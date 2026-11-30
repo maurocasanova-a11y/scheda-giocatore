@@ -1634,3 +1634,13 @@ body .con-sfondo.con-sfondo :is(.comb, .sch-carta).attivo { background: rgba(48,
 .comb.in-attesa, .sch-carta.in-attesa { border-style: dashed; opacity: .8; }
 .comb.in-attesa .comb-iniz, .sch-carta.in-attesa .sch-iniz { filter: grayscale(.8); }
 .comb-sotto .btn-piccolo { padding: 2px 8px; font-size: 12px; }
+/* Ultime azioni sullo schermo dei giocatori (incantesimi lanciati dalle schede collegate) */
+.sch-ultime-azioni { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.sch-ultima { font-size: 18px; color: var(--muto); }
+.sch-ultima.recente { font-size: 26px; color: var(--oro-chiaro, #f3dfa2); padding: 6px 18px; border-radius: 10px; background: rgba(157, 134, 214, .16); border: 1px solid rgba(157, 134, 214, .5); animation: sch-azione-arriva .6s ease; }
+@keyframes sch-azione-arriva { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 700px) { .sch-ultima { font-size: 14px; } .sch-ultima.recente { font-size: 17px; padding: 4px 10px; } }
+/* Scelta dei bersagli di un incantesimo (scheda collegata dal vivo) */
+.lb-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; margin: 8px 0 12px; }
+.lb-voce { padding: 6px 10px; border: 1px solid var(--bordo); border-radius: 8px; cursor: pointer; }
+.lb-voce:has(input:checked) { border-color: var(--oro); background: rgba(212, 175, 55, .1); }

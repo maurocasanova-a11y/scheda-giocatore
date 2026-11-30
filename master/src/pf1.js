@@ -4347,6 +4347,26 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     return gruppi.filter(([, l]) => l.length);
   }
+  // Lancio dalla scheda collegata a uno scontro dal vivo: su chi? (sé stessi e/o gli altri combattenti visibili)
+  function apriBersagliLancio(p, ds, sp, possibili, effetto, raggio) {
+    document.getElementById('st-overlay')?.remove();
+    const mio = norm(p.nome || '');
+    const altri = possibili.filter((x) => norm(x.nome) !== mio);
+    const voce = (id, nome, sel) => `<label class="riv lb-voce"><input type="checkbox" name="lb-bersaglio" value="${esc(id)}" ${sel ? 'checked' : ''}> ${esc(nome)}</label>`;
+    const ov = document.createElement('div');
+    ov.id = 'st-overlay';
+    ov.innerHTML = `<div class="info-box ia-box" role="dialog" aria-label="Bersagli di ${esc(sp.nome)}">
+      <div class="info-testa"><h2>✨ ${esc(sp.nome)}</h2><button class="btn-x" data-azione="pf1-scelta-talento-annulla" title="Annulla">×</button></div>
+      <div class="info-corpo">
+        <p class="muto">Su chi lo lanci? Il master lo vede nel tracker e l'azione compare sullo schermo del tavolo.${raggio ? ` Raggio di azione: ${esc(raggio)}.` : ''}${effetto ? ` Dura ${effetto.round} round.` : ''}</p>
+        <div class="riv-griglia lb-griglia">${voce('io', `${p.nome || 'Me stesso'} (me)`, true)}${altri.map((x) => voce(x.id, x.nome, false)).join('')}</div>
+        <div class="pf-piede"><button class="primario" data-azione="pf1-lancia-ok" data-id="${esc(ds.id)}" data-inc="${esc(ds.inc)}" data-inc-sp="${esc(ds.incSp)}">✨ Lancia</button>
+          <button class="btn-piccolo" data-azione="pf1-lancia-tutti" title="Spunta tutti i combattenti">Tutti</button>
+          <button data-azione="pf1-scelta-talento-annulla">Annulla</button></div>
+      </div></div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+  }
   function apriSceltaTalento(p, t) {
     document.getElementById('st-overlay')?.remove();
     const d = dati(p);
@@ -5640,17 +5660,27 @@ window.creaPF1 = function creaPF1(ctx) {
       // Durata in round (dal catalogo delle durate): dal vivo l'effetto arriva nel tracker del master
       const effetto = effettoInRound(sp.nome, ci.cl);
       const dur = effetto ? ` · ⏱ ${effetto.round} round` : '';
-      if (L === 0) { ctx.toast(`✨ <b>${nome}</b> lanciato (a volontà) · CD ${cd}${dur}`, '', { effetto }); return; }
+      const tot = ci.livelli[L]?.tot || 0;
+      if (L > 0 && inc.tipo === 'spontanei' && n(inc.slot[L]?.usati) >= tot) { ctx.toast(`Nessuno slot di ${L}° livello rimasto`, 'errore'); return; }
+      if (L > 0 && inc.tipo !== 'spontanei' && n(sp.lanciati) >= n(sp.preparati)) { ctx.toast(`<b>${nome}</b>: nessuna copia preparata rimasta`, 'errore'); return; }
+      // Scheda collegata a uno scontro dal vivo: prima si scelgono i bersagli (sé stessi e/o altri combattenti)
+      const v = incantesimoDi(sp.nome);
+      const [durataTesto, raggio] = DURATE_INC.get(norm(v ? v.nome : String(sp.nome || '').trim())) || [];
+      const personale = /^personale/i.test(raggio || '');
+      const possibili = ctx.bersagliDalVivo ? ctx.bersagliDalVivo() : null;
+      if (possibili && !el.dataset.conferma && !personale) { apriBersagliLancio(p, el.dataset, sp, possibili, effetto, raggio || ''); return; }
+      const bersagli = possibili ? (personale ? ['io'] : String(el.dataset.bersagli || '').split(',').filter(Boolean).slice(0, 20)) : null;
+      const lancio = possibili ? { nome: v ? v.nome : String(sp.nome || 'Incantesimo').slice(0, 80), bersagli, ...(effetto ? { round: effetto.round, durata: effetto.durata || durataTesto || '', raggio: effetto.raggio } : {}) } : null;
+      const su = possibili && bersagli.length ? ` su ${esc(bersagli.map((b) => (b === 'io' ? 'sé' : possibili.find((x) => x.id === b)?.nome || '?')).join(', '))}` : '';
+      const extra = { effetto, lancio };
+      if (L === 0) { ctx.toast(`✨ <b>${nome}</b> lanciato${su} (a volontà) · CD ${cd}${dur}`, '', extra); return; }
       if (inc.tipo === 'spontanei') {
-        const tot = ci.livelli[L]?.tot || 0;
         inc.slot[L] = inc.slot[L] || { base: '' };
-        if (n(inc.slot[L].usati) >= tot) { ctx.toast(`Nessuno slot di ${L}° livello rimasto`, 'errore'); return; }
         inc.slot[L].usati = n(inc.slot[L].usati) + 1;
-        ctx.toast(`✨ <b>${nome}</b> lanciato · CD ${cd} · slot di ${L}° rimasti: ${tot - inc.slot[L].usati}${dur}`, '', { effetto });
+        ctx.toast(`✨ <b>${nome}</b> lanciato${su} · CD ${cd} · slot di ${L}° rimasti: ${tot - inc.slot[L].usati}${dur}`, '', extra);
       } else {
-        if (n(sp.lanciati) >= n(sp.preparati)) { ctx.toast(`<b>${nome}</b>: nessuna copia preparata rimasta`, 'errore'); return; }
         sp.lanciati = n(sp.lanciati) + 1;
-        ctx.toast(`✨ <b>${nome}</b> lanciato · CD ${cd} · copie rimaste: ${n(sp.preparati) - sp.lanciati}${dur}`, '', { effetto });
+        ctx.toast(`✨ <b>${nome}</b> lanciato${su} · CD ${cd} · copie rimaste: ${n(sp.preparati) - sp.lanciati}${dur}`, '', extra);
       }
       ctx.salva();
       ctx.render();
@@ -6913,6 +6943,13 @@ window.creaPF1 = function creaPF1(ctx) {
       if (prendiTalentoConScelta(p, t, abil)) document.getElementById('st-overlay')?.remove();
     },
     'pf1-scelta-talento-annulla'() { document.getElementById('st-overlay')?.remove(); },
+    'pf1-lancia-tutti'() { for (const x of document.querySelectorAll('#st-overlay input[name=lb-bersaglio]')) x.checked = true; },
+    'pf1-lancia-ok'(el) {
+      const scelti = [...document.querySelectorAll('#st-overlay input[name=lb-bersaglio]:checked')].map((x) => x.value);
+      if (!scelti.length) { ctx.toast('Scegli almeno un bersaglio', 'errore'); return; }
+      document.getElementById('st-overlay')?.remove();
+      azioni['pf1-lancia']({ dataset: { ...el.dataset, conferma: '1', bersagli: scelti.join(',') } });
+    },
     'pf1-info-scoperta-arcana'(el) { infoScopertaArcana(el.dataset.nome); },
     'pf1-talento-scelto'(el) {
       const nome = document.getElementById(el.dataset.sel)?.value;
@@ -7281,6 +7318,7 @@ window.creaPF1 = function creaPF1(ctx) {
       sfondo: immagini ? sfondoDi(inc) : '',
       messaggio: String(inc.messaggio || ''),
       tiri: inc.tiriPubblici ? (inc.tiriSchermo || []).slice(0, 5) : [],
+      azioni: (inc.azioniSchermo || []).slice(0, 3).map((x) => String(x.testo || '').slice(0, 300)),
       carte,
     };
   }
@@ -7324,6 +7362,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <div class="sch-scala"><button class="btn-mini" data-azione="sch-scala" data-d="-1" title="Testo più piccolo">A−</button><button class="btn-mini" data-azione="sch-scala" data-d="1" title="Testo più grande">A+</button></div>
       </header>
       ${s.messaggio ? `<div class="sch-messaggio">📢 ${esc(s.messaggio)}</div>` : ''}
+      ${inScontro && (s.azioni || []).length ? `<div class="sch-ultime-azioni">${s.azioni.map((t, k) => `<div class="sch-ultima${k ? '' : ' recente'}">${esc(t)}</div>`).join('')}</div>` : ''}
       ${imgScena ? `<div class="sch-scena${scenaGrande ? ' grande' : ''}"><img src="${imgScena}" alt="Scena"></div>` : ''}
       ${scenaGrande ? '' : `<div class="sch-corpo-lista"><div class="sch-lista">${carte ? '<div class="sch-intest" aria-hidden="true"><span>Iniz</span><span></span><span>Nome</span><span>Salute</span><span>Stato</span></div>' : ''}${carte || '<p class="vuoto">Nessuno in combattimento.</p>'}</div>${tiri}</div>`}
     </div>`;
@@ -7978,6 +8017,38 @@ window.creaPF1 = function creaPF1(ctx) {
     collegaEffetto(inc, ef);
     annota(inc, `✨ ${nomeCb(cb)}: ${nome} nel tracker per ${round} round`);
     return true;
+  }
+  // Dal vivo, con i bersagli scelti dal giocatore: effetto nel tracker (se dura in round) e azione sullo schermo del tavolo.
+  // bersagli: "io" = chi lancia, gli altri sono id dei combattenti (solo quelli visibili ai giocatori). Restituisce il testo dell'azione.
+  function lancioDalVivo(c, pgId, l) {
+    const inc = c?.incontro;
+    if (!inc?.fase || !l || typeof l !== 'object') return '';
+    const nome = String(l.nome || '').trim().slice(0, 80);
+    const cb = (inc.combattenti || []).find((x) => x.pgId && x.pgId === pgId);
+    if (!nome || !cb) return '';
+    const ids = [...new Set((Array.isArray(l.bersagli) ? l.bersagli : []).slice(0, 20).map((b) => (b === 'io' ? cb.id : String(b))))]
+      .filter((id) => inc.combattenti.some((x) => x.id === id && !x.nascosto));
+    const visto = (x) => (x.ignoto ? 'Creatura misteriosa' : nomeCb(x));
+    const su = ids.map((id) => inc.combattenti.find((x) => x.id === id)).map((x) => (x === cb ? 'sé' : visto(x)));
+    const round = Math.round(Number(l.round));
+    let durata = '';
+    if (round >= 1 && round <= 1000) {
+      const raggio = String(l.raggio || '').slice(0, 120);
+      const ef = { id: uid(), nome, lanciatoreId: cb.id, bersagli: ids.length ? ids : /^personale/i.test(raggio) ? [cb.id] : [], rimanenti: round, inRound: true, bonus: {},
+        nota: `Dalla scheda del giocatore · durata ${String(l.durata || '').slice(0, 120)}${raggio ? ` · raggio ${raggio}` : ''}` };
+      inc.effetti = inc.effetti || [];
+      inc.effetti.push(ef);
+      if (ef.rimanenti === 1) avvisaEffetto(inc, ef, 'ultimo');
+      collegaEffetto(inc, ef);
+      durata = ` (${round} round)`;
+    }
+    const elenco = su.map((x, k) => (x === 'sé' && k === 0 ? 'di sé' : x));
+    const unisci = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0] || '');
+    const testo = `✨ ${visto(cb)} lancia ${nome}${su.length ? ` su ${unisci(elenco)}` : ''}${durata}`;
+    annota(inc, testo);
+    // Ultime azioni sullo schermo dei giocatori (la più recente in alto)
+    inc.azioniSchermo = [{ testo, round: n(inc.round) }, ...(inc.azioniSchermo || [])].slice(0, 3);
+    return testo;
   }
   // Livello dell'incantatore di un combattente: dalla scheda per i PG (la classe che conosce l'incantesimo, se c'è)
   function liDi(cb, nomeInc) {
@@ -8932,7 +9003,7 @@ window.creaPF1 = function creaPF1(ctx) {
     datiSchermo, renderSchermo, tiroSulloSchermo,
     // Sessione dal vivo (app.js): PF del personaggio come li vede il tracker, e una riga nel registro dello scontro in corso
     pfDalVivo: (pgId) => { try { const i = info({ pgId }); return { pf: i.pf, pfMax: i.pfMax, ps: i.ps, psMax: i.psMax }; } catch { return null; } },
-    effettoDalVivo, effettoInRound,
+    effettoDalVivo, effettoInRound, lancioDalVivo,
     annotaDalVivo: (c, testo) => { const inc = c.incontro; if (inc?.fase) annota(inc, testo); },
     vistaGrimorio,
     vistaBreviario,

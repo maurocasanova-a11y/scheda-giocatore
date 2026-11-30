@@ -1675,6 +1675,9 @@
     salva: () => salva(),
     render: () => render(),
     toast: (h, t, extra) => toast(h, t, extra),
+    // Scheda collegata a uno scontro dal vivo: i combattenti visibili sullo schermo del tavolo (bersagli degli incantesimi)
+    bersagliDalVivo: () => (GIOCATORE && dvG.codice && dvAttivo() && schermoDalVivo.dati?.fase
+      ? (schermoDalVivo.dati.carte || []).map((x) => ({ id: String(x.id), nome: String(x.nome) })) : null),
     eseguiTiro: (e, et, o) => eseguiTiro(e, et, o),
     personaggio: (id) => personaggio(id),
     ritratto: (p) => ritratto(p),
@@ -2952,7 +2955,9 @@
       const chi = dvM.giocatori[ev.uid]?.nome || copia.pg?.[ev.uid]?.nome || 'Un giocatore';
       pf1.annotaDalVivo(c, `${chi}: ${ev.testo}`);
       const pgId = dvM.giocatori[ev.uid]?.pgId;
-      if (ev.effetto && pgId && pf1.effettoDalVivo(c, pgId, ev.effetto)) toast(`📡 <b>${esc(chi)}</b>: <b>${esc(String(ev.effetto.nome))}</b> nel tracker per ${esc(String(ev.effetto.round))} round`);
+      const azione = ev.lancio && pgId ? pf1.lancioDalVivo(c, pgId, ev.lancio) : '';
+      if (azione) toast(`📡 <b>${esc(chi)}</b>: ${esc(azione)}`);
+      else if (ev.effetto && pgId && pf1.effettoDalVivo(c, pgId, ev.effetto)) toast(`📡 <b>${esc(chi)}</b>: <b>${esc(String(ev.effetto.nome))}</b> nel tracker per ${esc(String(ev.effetto.round))} round`);
       else toast(`📡 <b>${esc(chi)}</b>: ${esc(ev.testo)}`);
       DV.cancella(`sessioni/${dvM.codice}/eventi/${k}`).catch(() => {});
       cambiato = true;
@@ -2991,7 +2996,10 @@
       const ef = extra?.effetto;
       // Incantesimo con durata in round: arriva anche come effetto nel tracker del master
       const effetto = ef ? { nome: String(ef.nome).slice(0, 80), round: ef.round, durata: String(ef.durata || '').slice(0, 120), raggio: String(ef.raggio || '').slice(0, 120) } : null;
-      DV.mioUid().then((io) => DV.aggiungi(`sessioni/${dvG.codice}/eventi`, { uid: io, testo, t: DV.ORA, ...(effetto ? { effetto } : {}) })).catch(() => {});
+      // Lancio con i bersagli scelti (sé stessi = "io", gli altri con l'id del combattente nel tracker del master)
+      const l = extra?.lancio;
+      const lancio = l ? { nome: String(l.nome).slice(0, 80), bersagli: (l.bersagli || []).map(String).slice(0, 20), ...(l.round ? { round: l.round, durata: String(l.durata || '').slice(0, 120), raggio: String(l.raggio || '').slice(0, 120) } : {}) } : null;
+      DV.mioUid().then((io) => DV.aggiungi(`sessioni/${dvG.codice}/eventi`, { uid: io, testo, t: DV.ORA, ...(lancio ? { lancio } : effetto ? { effetto } : {}) })).catch(() => {});
     }
     const t = $('#toast');
     t.innerHTML = `<div class="toast ${tipo}">${html}</div>`;
