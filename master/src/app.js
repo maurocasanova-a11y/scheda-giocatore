@@ -2899,7 +2899,7 @@
     dvM.stop?.();
     clearTimeout(dvM.timer);
     Object.assign(dvM, { codice: '', campagnaId: '', stop: null, giocatori: {}, base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, battagliaInviata: null });
-    if (c) { delete c.dalVivo; salva(); }
+    if (c) { delete c.dalVivo; if (c.incontro) delete c.incontro.collegati; salva(); }
     try { if (codice) await DV.cancella(`sessioni/${codice}`); } catch { /* già chiusa */ }
     if (avvisa) toast(`📡 Sessione dal vivo <b>${esc(codice)}</b> chiusa: i giocatori non sono più collegati`);
     render();
@@ -2954,6 +2954,11 @@
     }
     // Giocatori che si sono scollegati (voce tolta dalla sessione)
     for (const u of Object.keys(dvM.giocatori)) if (!copia.pg?.[u]) { delete dvM.giocatori[u]; cambiato = true; }
+    // Chi è collegato dal vivo resta segnato nello scontro (icona 📡 nel tracker e sullo schermo, anche nella finestra della TV)
+    if (c.incontro) {
+      const collegati = Object.values(dvM.giocatori).map((g) => g.pgId).filter(Boolean).sort();
+      if (JSON.stringify(collegati) !== JSON.stringify(c.incontro.collegati || [])) { c.incontro.collegati = collegati; cambiato = true; }
+    }
     // Eventi (incantesimi lanciati…): nel registro dello scontro e in un avviso, poi si cancellano dal database
     for (const [k, ev] of Object.entries(copia.eventi || {})) {
       if (dvM.eventiVisti.has(k)) continue;

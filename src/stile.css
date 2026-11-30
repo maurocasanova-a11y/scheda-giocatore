@@ -1644,3 +1644,5 @@ body .con-sfondo.con-sfondo :is(.comb, .sch-carta).attivo { background: rgba(48,
 .lb-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; margin: 8px 0 12px; }
 .lb-voce { padding: 6px 10px; border: 1px solid var(--bordo); border-radius: 8px; cursor: pointer; }
 .lb-voce:has(input:checked) { border-color: var(--oro); background: rgba(212, 175, 55, .1); }
+/* PG collegato dal vivo dalla sua scheda */
+.badge-remoto { display: inline-flex; align-items: center; justify-content: center; margin-left: 4px; font-size: .8em; padding: 1px 5px; border-radius: 10px; background: rgba(90, 200, 140, .16); border: 1px solid rgba(90, 200, 140, .55); line-height: 1.3; }
