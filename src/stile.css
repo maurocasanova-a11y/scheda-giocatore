@@ -1629,3 +1629,8 @@ body.modo-schermo #contenuto > .schermo.tabellone { max-width: none; }
 body .con-sfondo.con-sfondo :is(.comb, .sch-carta, .pannello, .inc-musica, .inc-barra, .dv-master, .inc-effetti, .inc-pg, .sch-tiri, .sch-turno) { background: rgba(16, 12, 9, .7); backdrop-filter: blur(3px); }
 body .con-sfondo.con-sfondo :is(.comb, .sch-carta).attivo { background: rgba(48, 38, 20, .78); }
 @media (max-width: 700px) { .con-sfondo { background-attachment: scroll; } .schermo.con-sfondo { padding: 10px; } }
+/* Iniziativa ritardata: in attesa finché il master non lo fa rientrare */
+.badge-attesa { background: rgba(110, 160, 220, .18); border: 1px solid rgba(110, 160, 220, .6); color: #cfe3ff; }
+.comb.in-attesa, .sch-carta.in-attesa { border-style: dashed; opacity: .8; }
+.comb.in-attesa .comb-iniz, .sch-carta.in-attesa .sch-iniz { filter: grayscale(.8); }
+.comb-sotto .btn-piccolo { padding: 2px 8px; font-size: 12px; }

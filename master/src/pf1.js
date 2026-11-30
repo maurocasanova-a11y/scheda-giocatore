@@ -7250,11 +7250,11 @@ window.creaPF1 = function creaPF1(ctx) {
     const attivoTutto = inc.combattenti.find((x) => x.id === inc.attivo);
     const attivo = visibile(attivoTutto) ? attivoTutto : null;
     const iA = attivo ? ordine.indexOf(attivo) : -1;
-    const prossimo = attivo ? ordine[iA + 1] || ordine[0] : null;
+    const prossimo = attivo ? ordine.slice(iA + 1).find((x) => !x.ritardo) || ordine.find((x) => !x.ritardo && x !== attivo) : null;
     const carte = inc.combattenti.filter(visibile).map((cb) => {
       const i = info(cb);
       const r = i.pfMax > 0 ? i.pf / i.pfMax : null;
-      const vita = i.pfMax > 0 ? {
+      const vita = i.pfMax > 0 && !inc.vitaNascosta && !cb.vitaNascosta ? {
         perc: i.pf <= 0 ? 100 : Math.max(3, Math.min(100, Math.round(r * 100))), colore: i.pf <= 0 ? 'nera' : r > 0.5 ? 'verde' : r > 0.25 ? 'gialla' : 'rossa',
         titolo: salute(i), ps: i.psMax > 0 ? Math.max(0, Math.min(100, Math.round((i.ps / i.psMax) * 100))) : null,
       } : null;
@@ -7263,7 +7263,7 @@ window.creaPF1 = function creaPF1(ctx) {
         id: cb.id, pgId: cb.pgId || '', iniz: cb.iniz === '' || cb.iniz == null ? '' : String(cb.iniz), nome: nomeVisto(cb, i),
         badge: i.pg ? i.tipo : ignoto ? '?' : cb.mostro ? 'Mostro' : 'PNG', badgePg: i.pg && i.tipo === 'PG',
         img: immagini && !ignoto ? immagineCb(cb, i) : '', iniziali: ignoto ? '❓' : cb.mostro ? '👹' : String(i.nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join(''),
-        attivo: cb.id === inc.attivo, aTerra: !!statoPf(i, cb), sorpreso: inc.fase === 'sorpresa' && cb.consapevole === false, impreparato: impreparato(inc, cb),
+        attivo: cb.id === inc.attivo, aTerra: !!statoPf(i, cb), sorpreso: inc.fase === 'sorpresa' && cb.consapevole === false, impreparato: impreparato(inc, cb), attesa: !!cb.ritardo,
         condizioni: (cb.condizioni || []).map((x) => ({ nome: String(x.nome), durata: x.durata === '' || x.durata == null ? '' : String(x.durata),
           titolo: inc.sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(x.nome).replace(/\s+\d+$/, ''))] || '' : '' })),
         effetti: (inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => ({ nome: String(ef.nome), rimanenti: ef.rimanenti === '' || ef.rimanenti == null ? '' : String(ef.rimanenti) })),
@@ -7292,11 +7292,11 @@ window.creaPF1 = function creaPF1(ctx) {
     const imgScena = fidato ? s.scena : scena && RE_IMMAGINE.test(scena) ? scena : '';
     const imgSfondo = fidato ? (s.sfondo && RE_IMMAGINE.test(s.sfondo) ? s.sfondo : '') : sfondo && RE_IMMAGINE.test(sfondo) ? sfondo : '';
     const ritratto = (x) => (fidato && x.img ? x.img : `<span class="ritratto-iniziali">${esc(x.iniziali || '?')}</span>`);
-    const carte = (s.carte || []).map((x) => `<div class="sch-carta${x.attivo ? ' attivo' : ''}${x.aTerra ? ' a-terra' : ''}${x.sorpreso ? ' sorpreso' : ''}${mioPg && x.pgId === mioPg ? ' mio' : ''}">
+    const carte = (s.carte || []).map((x) => `<div class="sch-carta${x.attivo ? ' attivo' : ''}${x.attesa ? ' in-attesa' : ''}${x.aTerra ? ' a-terra' : ''}${x.sorpreso ? ' sorpreso' : ''}${mioPg && x.pgId === mioPg ? ' mio' : ''}">
         <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div>
         <span class="ritratto sch-img">${ritratto(x)}</span>
         <div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="badge ${x.pgId ? (x.badgePg ? 'badge-pg' : '') : 'badge-mostro'}">${esc(x.badge)}</span>
-          ${x.sorpreso ? '<span class="badge badge-sorpreso">sorpreso</span>' : ''}${x.impreparato ? '<span class="badge badge-impreparato">impreparato</span>' : ''}</div>
+          ${x.sorpreso ? '<span class="badge badge-sorpreso">sorpreso</span>' : ''}${x.impreparato ? '<span class="badge badge-impreparato">impreparato</span>' : ''}${x.attesa ? '<span class="badge badge-attesa">⏸ in attesa</span>' : ''}</div>
         <div class="sch-col-vita">${x.vita ? `${x.vita.ps != null ? `<div class="sch-vita sch-vita-ps" title="Stamina"><span style="width:${Number(x.vita.ps) || 0}%"></span></div>` : ''}<div class="sch-vita sch-vita-${['verde', 'gialla', 'rossa', 'nera'].includes(x.vita.colore) ? x.vita.colore : 'verde'}" title="${esc(x.vita.titolo)}"><span style="width:${Number(x.vita.perc) || 0}%"></span></div>` : ''}</div>
         <div class="sch-col-stato sch-chips">${fidato && x.voloHtml ? `<span class="sch-volo">${x.voloHtml}</span>` : ''}${(x.condizioni || []).map((k) => `<span class="chip sch-cond" title="${esc(k.titolo)}">${esc(k.nome)}${k.durata ? ` <b>${esc(k.durata)} r</b>` : ''}</span>`).join('')}${(x.effetti || []).map((ef) => `<span class="chip chip-effetto">✨ ${esc(ef.nome)}${ef.rimanenti ? ` <b>${esc(ef.rimanenti)} r</b>` : ''}</span>`).join('')}</div>
       </div>`).join('');
@@ -7606,7 +7606,9 @@ window.creaPF1 = function creaPF1(ctx) {
     if (p) togliBonus(p, cond.bonusId);
   }
   function ordina(inc) {
-    inc.combattenti.sort((a, b) => valIniz(b) - valIniz(a) || info(b).modIniz - info(a).modIniz || info(a).nome.localeCompare(info(b).nome));
+    // "scarto": spostamento minimo di chi è rientrato dopo aver ritardato (agisce subito prima del prossimo)
+    const v = (cb) => valIniz(cb) + (Number(cb.scarto) || 0);
+    inc.combattenti.sort((a, b) => v(b) - v(a) || info(b).modIniz - info(a).modIniz || info(a).nome.localeCompare(info(b).nome));
   }
 
   // Immagine di sfondo dello scontro (dietro il tracker e lo schermo dei giocatori): solo immagini come data URL
@@ -7647,7 +7649,7 @@ window.creaPF1 = function creaPF1(ctx) {
       }).join('');
       const caCella = modificabile ? `<input type="number" class="mini" value="${esc(cb.ca ?? '')}" data-inc="combattenti#${cb.id}|ca" ${attr} data-tipo="numero" aria-label="CA">`
         : i.scheda === 'sf' ? `<b>${i.ca}</b><small class="muto">/${i.cac}</small>` : `<b>${i.ca}</b>`;
-      return `<div class="comb plancia${attivoOra ? ' attivo' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}" data-cb="${cb.id}">
+      return `<div class="comb plancia${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}" data-cb="${cb.id}">
         <input class="comb-iniz" type="number" value="${esc(cb.iniz ?? '')}" data-inc="combattenti#${cb.id}|iniz" ${attr} data-tipo="numero" title="Iniziativa" placeholder="—">
         <div class="comb-nome">
           ${i.pg ? `<div class="comb-nome-riga">${i.p?.immagine && ctx.ritratto ? `<span class="ritratto ritratto-mini">${ctx.ritratto(i.p)}</span>` : ''}<a href="#/personaggio/${cb.pgId}${i.scheda === 'pf1' ? '/tavolo' : ''}">${esc(i.nome)}</a> <span class="badge ${i.tipo === 'PG' ? 'badge-pg' : ''}">${i.tipo}</span></div>`
@@ -7656,7 +7658,10 @@ window.creaPF1 = function creaPF1(ctx) {
             <span class="comb-schermo">
               <button class="btn-mini${cb.nascosto ? ' acceso' : ''}" data-azione="inc-nascondi" ${attr} data-cb="${cb.id}" title="${cb.nascosto ? 'Nascosto: non compare sullo schermo dei giocatori. Clicca per rivelarlo' : 'Nascondilo dallo schermo dei giocatori (imboscata, invisibile)'}">${cb.nascosto ? '🙈 nascosto' : '👁'}</button>
               ${i.pg ? '' : `<button class="btn-mini${cb.ignoto ? ' acceso' : ''}" data-azione="inc-ignoto" ${attr} data-cb="${cb.id}" title="${cb.ignoto ? 'Sullo schermo compare come «Creatura misteriosa». Clicca quando i personaggi lo identificano' : 'Mostralo come «Creatura misteriosa» finché non viene identificato'}">${cb.ignoto ? '❓ sconosciuto' : '❓'}</button>`}
-            </span></div>
+              <button class="btn-mini${cb.vitaNascosta || inc.vitaNascosta ? ' acceso' : ''}" data-azione="inc-vita-schermo" ${attr} data-cb="${cb.id}" title="${inc.vitaNascosta ? 'La salute è nascosta per tutti (pulsante «Salute sullo schermo» in alto)' : cb.vitaNascosta ? 'Barra della vita nascosta sullo schermo dei giocatori. Clicca per mostrarla' : 'Nascondi la sua barra della vita sullo schermo dei giocatori'}">${cb.vitaNascosta ? '💔 vita nascosta' : '❤'}</button>
+            </span>
+            ${cb.ritardo ? `<span class="badge badge-attesa" title="Ha ritardato l'iniziativa: i turni lo saltano finché non rientra">⏸ in attesa</span><button class="btn-piccolo primario" data-azione="inc-rientra" ${attr} data-cb="${cb.id}" title="Rientra adesso: agisce subito, e la sua iniziativa diventa quella del momento in cui rientra">▶ Agisce ora</button>` : ''}
+            ${attivoOra && inc.fase && !cb.ritardo ? `<button class="btn-piccolo" data-azione="inc-ritarda" ${attr} data-cb="${cb.id}" title="Ritarda l'iniziativa: resta in attesa e il turno passa al prossimo; rientra quando vuoi con «▶ Agisce ora»">⏸ Ritarda</button>` : ''}</div>
         </div>
         <div class="comb-ca" title="${impr && caImpr !== '' ? `Impreparato: CA ${caImpr}` : 'Classe Armatura'}">${caCella}</div>
         <div class="comb-pf">
@@ -7703,6 +7708,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <input id="inc-msg-${c.id}" class="pf-largo" value="${esc(inc.messaggio || '')}" placeholder="Messaggio da mostrare (es. «Il ponte crolla tra 2 round!»)">
         <button class="btn-piccolo" data-azione="inc-messaggio" ${attr}>📢 Mostra</button>
         ${inc.messaggio ? `<button class="btn-piccolo" data-azione="inc-messaggio-x" ${attr}>× messaggio</button>` : ''}
+        <button class="btn-piccolo${inc.vitaNascosta ? '' : ' acceso'}" data-azione="inc-vita-schermo" ${attr} title="Barre della vita sullo schermo dei giocatori: spegnile per tutti, oppure nascondile una per una con ❤ sulla riga">❤ Salute sullo schermo: <b>${inc.vitaNascosta ? 'no' : 'sì'}</b></button>
         <button class="btn-piccolo${inc.tiriPubblici ? ' acceso' : ''}" data-azione="inc-tiri-pubblici" ${attr} title="Durante lo scontro i tiri che fai (anche dei mostri) compaiono sullo schermo dei giocatori">🎲 Tiri sullo schermo: <b>${inc.tiriPubblici ? 'sì' : 'no'}</b></button>
       </div>
       ${ctx.pannelloDalVivo ? ctx.pannelloDalVivo(c) : ''}
@@ -8335,7 +8341,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const inc = incontroDi(c);
       const tirati = tiraIniziative(inc);
       ordina(inc);
-      for (const cb of inc.combattenti) { cb.agito = false; cb.azioni = nuoveAzioni({ sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2' }); delete cb.sorpresoDnd; }
+      for (const cb of inc.combattenti) { cb.agito = false; delete cb.ritardo; delete cb.scarto; cb.azioni = nuoveAzioni({ sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2' }); delete cb.sorpresoDnd; }
       inc.registro = [];
       inc.avvisi = [];
       inc.effetti = inc.effetti || [];
@@ -8382,7 +8388,9 @@ window.creaPF1 = function creaPF1(ctx) {
       ordina(inc);
       const lista = ordineTurno(inc);
       const i = lista.findIndex((x) => x.id === inc.attivo);
-      let prossimo = lista[i + 1];
+      // Chi ha ritardato l'iniziativa è in attesa: si salta finché il master non lo fa rientrare
+      let prossimo = lista.slice(i + 1).find((x) => !x.ritardo);
+      if (!inc.combattenti.some((x) => !x.ritardo)) { ctx.toast('Sono tutti in attesa: fai rientrare qualcuno con «▶ Agisce ora»', 'errore'); return; }
       // D&D: finito il turno da sorpreso, la reazione torna disponibile
       const prec = lista[i];
       if (prec?.sorpresoDnd) { delete prec.sorpresoDnd; if (prec.azioni) prec.azioni.reazione = false; }
@@ -8401,9 +8409,50 @@ window.creaPF1 = function creaPF1(ctx) {
         inc.round = inc.fase === 'sorpresa' ? 1 : n(inc.round) + 1;
         inc.fase = 'normale';
         annota(inc, `— Inizia il round ${inc.round} —`);
-        prossimo = inc.combattenti[0];
+        prossimo = inc.combattenti.find((x) => !x.ritardo);
       }
       avviaTurno(inc, prossimo);
+      ctx.salva();
+      ctx.render();
+    },
+    // Ritardare: chi è di turno si mette in attesa e il turno passa al prossimo
+    'inc-ritarda'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      const cb = inc.combattenti.find((x) => x.id === el.dataset.cb);
+      if (!cb || cb.id !== inc.attivo) return;
+      if (!inc.combattenti.some((x) => x !== cb && !x.ritardo)) { ctx.toast('Non c\'è nessun altro che possa agire', 'errore'); return; }
+      cb.ritardo = true;
+      annota(inc, `⏸ ${nomeCb(cb)} ritarda l'iniziativa (in attesa)`);
+      azioni['inc-turno'](el);
+    },
+    // Rientro: agisce subito, e da qui la sua iniziativa è quella del momento in cui è rientrato
+    'inc-rientra'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      const cb = inc.combattenti.find((x) => x.id === el.dataset.cb);
+      if (!cb?.ritardo) return;
+      ordina(inc);
+      const lista = ordineTurno(inc);
+      const i = lista.findIndex((x) => x.id === inc.attivo);
+      const prossimo = lista.slice(i + 1).find((x) => !x.ritardo && x !== cb);
+      const rif = prossimo || [...lista].reverse().find((x) => x !== cb);
+      cb.ritardo = false;
+      if (rif) {
+        cb.iniz = rif.iniz;
+        // subito prima del prossimo (o in fondo al round, se non c'è nessun altro dopo)
+        cb.scarto = (Number(rif.scarto) || 0) + (prossimo ? 0.001 : -0.001);
+      }
+      ordina(inc);
+      annota(inc, `▶ ${nomeCb(cb)} rientra e agisce ora (iniziativa ${cb.iniz === '' || cb.iniz == null ? '—' : cb.iniz})`);
+      avviaTurno(inc, cb);
+      ctx.salva();
+      ctx.render();
+    },
+    'inc-vita-schermo'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      if (el.dataset.cb) {
+        const cb = inc.combattenti.find((x) => x.id === el.dataset.cb);
+        if (cb) cb.vitaNascosta = !cb.vitaNascosta;
+      } else inc.vitaNascosta = !inc.vitaNascosta;
       ctx.salva();
       ctx.render();
     },
