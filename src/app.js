@@ -2668,11 +2668,12 @@
   }
   const scontroDvGiocatore = () => {
     const st = dvG.statoMaster;
-    if (!st || (!st.inScontro && !st.condizioni?.length)) return '<div id="dv-scontro"></div>';
+    if (!st || (!st.inScontro && !st.condizioni?.length && !st.effetti?.length)) return '<div id="dv-scontro"></div>';
     return `<div id="dv-scontro" class="dv-scontro${st.turno ? ' turno' : ''}">
       ${st.turno ? '<b class="dv-turno">⚔ Tocca a te!</b>' : st.inScontro ? `<span>⚔ In combattimento${st.di ? ` · turno di <b>${esc(st.di)}</b>` : ''}</span>` : ''}
       ${st.round ? `<span class="muto">round ${st.round}</span>` : ''}
-      ${(st.condizioni || []).map((x) => `<span class="chip chip-cond">${esc(x.nome)}${x.durata ? ` <small>${x.durata} r</small>` : ''}</span>`).join(' ')}</div>`;
+      ${(st.condizioni || []).map((x) => `<span class="chip chip-cond">${esc(x.nome)}${x.durata ? ` <small>${x.durata} r</small>` : ''}</span>`).join(' ')}
+      ${(Array.isArray(st.effetti) ? st.effetti : []).map((x) => `<span class="chip chip-effetto">✨ ${esc(x.nome)}${x.durata ? ` <small>${esc(x.durata)}</small>` : ''}</span>`).join(' ')}</div>`;
   };
   function dvGScollega(messaggio) {
     dvG.stop?.();
@@ -2849,6 +2850,11 @@
         inScontro: !!inc.fase, turno: !!(inc.fase && inc.attivo === cb.id), round: inc.fase === 'sorpresa' ? 0 : Number(inc.round) || 0,
         di: attivo && attivo.id !== cb.id ? (attivo.pgId ? personaggio(attivo.pgId)?.nome : attivo.nome) || '' : '',
         condizioni: (cb.condizioni || []).map((x) => ({ nome: String(x.nome), durata: x.durata === '' || x.durata == null ? 0 : Number(x.durata) })),
+        // Incantesimi ed effetti attivi su di lui (anche lanciati da altri)
+        effetti: (inc.effetti || []).filter((ef) => (ef.bersagli || []).includes(cb.id)).slice(0, 12).map((ef) => {
+          const r = ef.rimanenti === '' || ef.rimanenti == null ? null : Number(ef.rimanenti);
+          return { nome: String(ef.nome).slice(0, 80), durata: r == null ? '' : ef.inRound !== false ? `${r} r` : r >= 600 ? `~${Math.ceil(r / 600)} h` : `~${Math.ceil(r / 10)} min` };
+        }),
       } : null;
       const testo = JSON.stringify(st);
       if (dvM.statoInviato[u] !== testo) {
@@ -2998,7 +3004,8 @@
       const effetto = ef ? { nome: String(ef.nome).slice(0, 80), round: ef.round, durata: String(ef.durata || '').slice(0, 120), raggio: String(ef.raggio || '').slice(0, 120) } : null;
       // Lancio con i bersagli scelti (sé stessi = "io", gli altri con l'id del combattente nel tracker del master)
       const l = extra?.lancio;
-      const lancio = l ? { nome: String(l.nome).slice(0, 80), bersagli: (l.bersagli || []).map(String).slice(0, 20), ...(l.round ? { round: l.round, durata: String(l.durata || '').slice(0, 120), raggio: String(l.raggio || '').slice(0, 120) } : {}) } : null;
+      const lancio = l ? { nome: String(l.nome).slice(0, 80), bersagli: (l.bersagli || []).map(String).slice(0, 20), durata: String(l.durata || '').slice(0, 120), raggio: String(l.raggio || '').slice(0, 120),
+        ...(l.round ? { round: l.round, inRound: l.inRound !== false } : {}), ...(l.sconosciuto ? { sconosciuto: true } : {}) } : null;
       DV.mioUid().then((io) => DV.aggiungi(`sessioni/${dvG.codice}/eventi`, { uid: io, testo, t: DV.ORA, ...(lancio ? { lancio } : effetto ? { effetto } : {}) })).catch(() => {});
     }
     const t = $('#toast');
