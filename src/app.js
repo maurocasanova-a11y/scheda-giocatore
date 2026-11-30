@@ -425,7 +425,7 @@
         ${mostri.length ? `<input id="filtro-png" type="search" class="filtro" placeholder="Filtra mostri per nome o tipo…"><div class="lista-mostri">${mostri.map((p) => rigaMostro(c, p, idx)).join('')}</div>` : '<p class="muto">Nessun mostro.</p>'}`;
     }
     const schedePG = pg.map((p) => {
-      const riass = r.campi.slice(0, 3).map((k) => p.campi?.[k]).filter(Boolean).join(' · ');
+      const riass = r.campi.slice(0, 3).map((k) => campoPg(p, r, k)).filter(Boolean).join(' · ');
       return `<a class="scheda" href="#/personaggio/${p.id}">
         <div class="scheda-titolo"><span class="ritratto ritratto-piccolo">${ritratto(p)}</span>${esc(p.nome)}<button class="btn-cestino" data-azione="elimina-personaggio" data-id="${p.id}" title="Elimina il personaggio">🗑</button></div>
         <div class="scheda-sotto">${esc(riass || 'Scheda da compilare')}</div>
@@ -950,6 +950,24 @@
           ${ts ? voce('Tiri salvezza', ts.map((v) => (v == null ? '—' : (v >= 0 ? '+' : '') + v)).join(' / ')) : ''}${voce('Velocità', m[15])}
         </div>` : `<p class="muto pf-aiuto">${p.mostro ? 'Non trovato nel bestiario: controlla il nome.' : 'Collega un mostro del bestiario per vederne le statistiche e mandarlo nello scontro già pronto; altrimenti scrivi le sue caratteristiche nelle note.'}</p>`}
     </section>`;
+  }
+
+  // Valore di un campo per l'anteprima: classe, livello, razza e tema vengono dalla scheda automatica
+  // (i campi di testo possono essere rimasti indietro, es. «Livello 1» su un PG di 6°)
+  function campoPg(p, r, k) {
+    const sch = r.scheda === 'pf2' ? null : p.pf1 || p.sf || p.dnd;
+    const classi = sch?.classi?.filter((x) => x.nome) || [];
+    if (k === 'Livello') {
+      if (r.scheda === 'pf2' && p.pf2?.livello) return String(p.pf2.livello);
+      if (classi.length) return String(classi.reduce((a, x) => a + (parseInt(x.livello, 10) || 0), 0));
+    }
+    if (k === 'Classe') {
+      if (r.scheda === 'pf2' && p.pf2?.classe) return p.pf2.classe;
+      if (classi.length) return classi.map((x) => `${x.nome} ${x.livello}`).join(' / ');
+    }
+    if (/^(Razza|Specie \/ Razza)$/.test(k) && sch?.razza?.nome) return sch.razza.nome;
+    if (k === 'Tema' && p.sf?.tema?.nome) return p.sf.tema.nome;
+    return p.campi?.[k];
   }
 
   function vistaPersonaggio(id) {
