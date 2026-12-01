@@ -8631,7 +8631,8 @@ window.creaPF1 = function creaPF1(ctx) {
     },
     'inc-pf'(el) {
       const { cb } = cbDa(el);
-      const q = n(el.closest('.comb').querySelector('.inc-quanti').value);
+      // la quantità arriva dal campo della riga, o già scritta nel pulsante (Stream Deck)
+      const q = n(el.dataset.quanti ?? el.closest('.comb')?.querySelector('.inc-quanti')?.value);
       if (!cb || !q) return;
       const i = info(cb);
       const delta = Number(el.dataset.segno) * q;
@@ -9028,6 +9029,7 @@ window.creaPF1 = function creaPF1(ctx) {
     vistaSchermo,
     // Schermo dei giocatori: dati (anche per la sessione dal vivo), disegno, tiri pubblici
     datiSchermo, renderSchermo, tiroSulloSchermo,
+    nomeCombattente: (cb) => nomeCb(cb),
     // Sessione dal vivo (app.js): PF del personaggio come li vede il tracker, e una riga nel registro dello scontro in corso
     pfDalVivo: (pgId) => { try { const i = info({ pgId }); return { pf: i.pf, pfMax: i.pfMax, ps: i.ps, psMax: i.psMax }; } catch { return null; } },
     effettoDalVivo, effettoInRound, lancioDalVivo,

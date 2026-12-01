@@ -1440,6 +1440,22 @@
       </section>`;
   }
 
+  // Stream Deck: indirizzi da copiare nei tasti (la guida completa è in «GUIDA Stream Deck.md» nella cartella del programma)
+  function sezioneStreamDeck(sd) {
+    if (!sd) return '';
+    const base = `http://127.0.0.1:${sd.porta}`;
+    const esempi = [['turno', 'Turno successivo'], ['ritarda', 'Ritarda chi è di turno'], ['iniziativa', 'Tira iniziativa mancanti'], ['danno/5', '5 danni a chi è di turno'], ['cura/5', 'Cura 5 PF a chi è di turno'],
+      ['schermo/alterna', 'Apre o chiude lo schermo dei giocatori'], ['salute', 'Salute sullo schermo sì/no'], ['tiri-schermo', 'Tiri sullo schermo sì/no'], ['via-messaggio', 'Toglie il messaggio'], ['via-scena', 'Toglie l\'immagine di scena'],
+      ['dado/1d20', 'Tira 1d20 (o 2d6+3, 1d100…)'], ['vai/combattimento', 'Apre il combattimento (anche diario, personaggi, lore, dettagli, dadi…)']];
+    return `<section class="pannello imp-dati">
+        <h3>🎛 Stream Deck</h3>
+        <p>${sd.attivo ? `Collegamento attivo: <b>${esc(base)}</b>` : sd.porta > 0 ? `<span class="oltre">Non attivo: ${esc(sd.errore || 'errore sconosciuto')}</span>` : 'Spento (porta 0 in config.json).'}</p>
+        <p class="muto">Con il plugin gratuito <b>Web Requests</b> (o <b>API Ninja</b>) dello Stream Deck, ogni tasto chiama uno di questi indirizzi e l'app esegue il comando anche se non è in primo piano.
+          I comandi del tracker valgono per la campagna aperta, altrimenti per quella con uno scontro in corso. Solo questo PC può usarli.</p>
+        <table class="imp-sd">${esempi.map(([k, t]) => `<tr><td><code>${esc(base)}/${esc(k)}</code></td><td class="muto">${esc(t)}</td></tr>`).join('')}</table>
+        <p class="muto pf-aiuto">Istruzioni passo passo nel file <b>GUIDA Stream Deck.md</b> nella cartella del programma.</p>
+      </section>`;
+  }
   function vistaImpostazioni() {
     const s = statoDati;
     if (!window.gdr?.statoDati) return '<header class="intest"><h1>Impostazioni</h1></header><p class="vuoto">Le impostazioni dei dati sono disponibili solo nell\'app.</p>';
@@ -1488,6 +1504,7 @@
         <p class="muto pf-aiuto">Sul tablet: copia il file (Drive, cavo USB…), aprilo e premi <b>Installa</b>: va sopra la versione vecchia e i dati restano. Non disinstallare l'app prima di aggiornarla.</p>
       </section>` : ''}
       ${sezioneCopiaOnline()}
+      ${sezioneStreamDeck(s.streamDeck)}
       <section class="pannello imp-dati">
         <h3>Uso su più PC</h3>
         <p>Questo PC: <b>${esc(s.pc)}</b>${s.solaLettura ? ' · <span class="oltre">aperto in sola lettura</span>' : ''}</p>
@@ -3061,6 +3078,12 @@
   }
   if (window.gdr?.suComando) window.gdr.suComando(eseguiComando);
   else if (canaleComandi) canaleComandi.onmessage = (e) => eseguiComando(e.data);
+  // Stream Deck: i tasti chiamano il server locale dell'app, che passa qui il comando (solo la finestra principale)
+  if (window.gdr?.suStreamDeck && window.StreamDeck && !SCHERMO && !GIOCATORE) {
+    const sd = window.StreamDeck.crea({ campagne: () => S.campagne, campagna, sessione, personaggio, nave, azioni, eseguiTiro, toast,
+      hash: () => location.hash, vai: (h) => { location.hash = h; }, nomeCombattente: pf1.nomeCombattente });
+    window.gdr.suStreamDeck((cmd) => sd.esegui(cmd));
+  }
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-azione]');
     if (el && SCHERMO && el.dataset.remoto !== undefined) { e.preventDefault(); inviaComando(el); return; }
