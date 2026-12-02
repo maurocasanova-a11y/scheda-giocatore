@@ -7209,13 +7209,13 @@ window.creaPF1 = function creaPF1(ctx) {
         <button class="chip-x" data-azione="inc-musica-x" ${attr} data-brano="${b.id}" title="Togli dalla lista">×</button></span>`;
     }).join(' ');
     return `<div class="inc-musica" id="box-musica" data-camp="${c.id}">
-      <div class="pf-riga"><b>🎵 Musica</b>
+      <div class="pf-riga"><button class="btn-mini" data-azione="inc-musica-apri" ${attr} aria-expanded="${!m.chiusa}" title="${m.chiusa ? 'Apri: volume, lista dei brani e aggiunta' : 'Chiudi la casella (la musica continua)'}">${m.chiusa ? '▾' : '▴'}</button><b>🎵 Musica</b>
         ${inCorso ? `<span class="musica-ora">${suonando ? 'In riproduzione' : 'In pausa'}: <b>${esc(inCorso.nome)}</b></span>` : '<span class="muto">ferma</span>'}
         <button class="btn-piccolo" data-azione="inc-musica-prec" ${attr} title="Brano precedente">⏮</button>
         <button class="btn-piccolo" data-azione="inc-musica-pausa" ${attr} title="${suonando ? 'Pausa' : 'Suona'}">${suonando ? '⏸' : '▶'}</button>
         <button class="btn-piccolo" data-azione="inc-musica-succ" ${attr} title="Brano successivo">⏭</button>
         <button class="btn-piccolo" data-azione="inc-musica-stop" ${attr} title="Ferma">⏹</button>
-        <label title="Volume">🔉 <input type="range" min="0" max="1" step="0.05" value="${esc(m.volume ?? 0.6)}" data-musica-volume="${c.id}"></label>
+        ${m.chiusa ? '</div></div>' : `<label title="Volume">🔉 <input type="range" min="0" max="1" step="0.05" value="${esc(m.volume ?? 0.6)}" data-musica-volume="${c.id}"></label>
         <label>Ripeti <select data-musica-ripeti="${c.id}">${opz([['lista', 'tutta la lista'], ['brano', 'il brano'], ['no', 'no']], m.ripeti)}</select></label></div>
       <div class="pf-riga">${brani || '<span class="muto">Nessun brano: aggiungi un file audio o un link.</span>'}</div>
       <div class="pf-riga">
@@ -7223,7 +7223,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <input type="url" class="pf-largo" id="musica-link-${c.id}" placeholder="oppure incolla un link (mp3, YouTube, Spotify…)">
         <button class="btn-piccolo" data-azione="inc-musica-link" ${attr}>+ Link</button>
         <span class="muto pf-mini">I link YouTube e Spotify si aprono nel browser; i file e i link diretti a un file audio suonano qui.</span></div>
-    </div>`;
+    </div>`}`;
   }
 
   // ---- Volo nel tracker: chi vola (incantesimo, ali, levitazione) e a che altezza è in ogni round ----
@@ -8250,6 +8250,13 @@ window.creaPF1 = function creaPF1(ctx) {
       if (a && suono.brano && suono.campagna === c.id) { if (a.paused) a.play().catch(() => {}); else a.pause(); return; }
       const primo = musicaDi(c).brani.find((b) => b.tipo !== 'esterno');
       if (primo) suona(c, primo); else ctx.toast('Aggiungi prima un file audio o un link diretto', 'errore');
+    },
+    // Casella chiusa: resta una riga con i comandi; la scelta vale per la campagna
+    'inc-musica-apri'(el) {
+      const m = musicaDi(ctx.campagna(el.dataset.camp));
+      m.chiusa = !m.chiusa;
+      ctx.salva();
+      ridisegnaMusica();
     },
     'inc-musica-stop'() { if (suono.audio) { suono.audio.pause(); suono.audio.currentTime = 0; } suono.brano = null; ridisegnaMusica(); },
     'inc-musica-succ'(el) { cambiaBrano(el, 1); },
