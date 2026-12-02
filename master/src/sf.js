@@ -172,6 +172,33 @@ window.creaSF = function creaSF(ctx) {
   const connessioneDi = (d) => CONNESSIONI[d.mistico?.connessione] || null;
   // Incanalare Abilità: +1 al 2° livello (al 1° per la connessione Akashica), poi +1 ogni 3 livelli
   const incanalareMs = (L, akashica) => (L >= 2 ? 1 + Math.floor((L - 2) / 3) : akashica && L >= 1 ? 1 : 0);
+  // Epifanie (src/sf-epifanie.js, wiki «Mistico/Epifanie»): d.mistico.epifanie = { posto: nome }, al posto del potere della
+  // connessione con quel numero (0 = 1° livello … 6 = 18°). Contano solo quelle di un livello raggiunto e con i requisiti.
+  const EPIFANIE = window.SF_EPIFANIE || [];
+  const LIV_POTERI = [1, 3, 6, 9, 12, 15, 18];
+  const LIV_LEGAME = 11; // Legame Telepatico
+  // Perché un'epifania non si può prendere in quel posto ('' = si può)
+  function motivoEpifania(d, e, posto) {
+    const scelte = d.mistico?.epifanie || {};
+    if (e.liv > LIV_POTERI[posto]) return `dal ${e.liv}° livello`;
+    if (e.legame && LIV_POTERI[posto] < LIV_LEGAME) return 'serve Legame Telepatico';
+    if (LIV_POTERI.some((_, i) => i !== posto && scelte[i] === e.nome)) return 'già scelta';
+    const manca = (e.dopo || []).find((x) => !LIV_POTERI.some((_, i) => i < posto && scelte[i] === x));
+    return manca ? `serve prima ${manca}` : '';
+  }
+  // L'epifania valida in un posto, o null
+  function epifaniaIn(d, posto) {
+    const e = EPIFANIE.find((x) => x.nome === d.mistico?.epifanie?.[posto]);
+    return e && livMistico(d) >= LIV_POTERI[posto] && !motivoEpifania(d, e, posto) ? e : null;
+  }
+  const haEpifania = (d, nome) => LIV_POTERI.some((_, i) => epifaniaIn(d, i)?.nome === nome);
+  // Poteri della connessione secondaria: 1°, 3° e 6° livello, secondo le epifanie prese
+  const secondariaDi = (d) => (haEpifania(d, 'Connessione Secondaria') && d.mistico.secondaria !== d.mistico.connessione && CONNESSIONI[d.mistico.secondaria] ? d.mistico.secondaria : '');
+  const POTERI_SECONDARIA = ['Connessione Secondaria', 'Connessione Secondaria Migliorata', 'Connessione Secondaria Maggiore'];
+  // Ha davvero il potere di 1° livello di una connessione (non sostituito da un'epifania, o preso con la secondaria)
+  const haPrimoPotere = (d, nome) => livMistico(d) >= 1 && ((d.mistico?.connessione === nome && !epifaniaIn(d, 0)) || secondariaDi(d) === nome);
+  const abilEspanse = (d) => (connessioneDi(d) && haEpifania(d, 'Incanalare Abilità Espanso')
+    ? [...new Set([d.mistico.espansa1, d.mistico.espansa2])].filter((a) => a && !connessioneDi(d).abil.includes(a)) : []);
   // Incantesimi conosciuti per livello del mistico: [livello 0, 1°, 2°, …, 6°]
   const CONOSCIUTI_MS = [[4, 2], [5, 3], [6, 4], [6, 4, 2], [6, 4, 3], [6, 4, 4], [6, 5, 4, 2], [6, 5, 4, 3], [6, 5, 4, 4], [6, 5, 5, 4, 2], [6, 6, 5, 4, 3], [6, 6, 5, 4, 4],
     [6, 6, 5, 5, 4, 2], [6, 6, 6, 5, 4, 3], [6, 6, 6, 5, 4, 4], [6, 6, 6, 5, 5, 4, 2], [6, 6, 6, 6, 5, 4, 3], [6, 6, 6, 6, 5, 4, 4], [6, 6, 6, 6, 5, 5, 4], [6, 6, 6, 6, 6, 5, 5]];
@@ -314,8 +341,9 @@ window.creaSF = function creaSF(ctx) {
     if (spec) for (const a of spec.abil) eff.push({ bersaglio: 'abil:' + a, valore: 3, tipo: 'cognitivo', fonte: `Abilità Focalizzata (${d.operativo.spec})` });
     const livMs = livMistico(d);
     const conn = livMs ? connessioneDi(d) : null;
-    const incanalare = conn ? incanalareMs(livMs, d.mistico.connessione === 'Akashica') : 0;
-    if (incanalare) for (const a of conn.abil) eff.push({ bersaglio: 'abil:' + a, valore: incanalare, tipo: 'cognitivo', fonte: `Incanalare Abilità (${d.mistico.connessione})` });
+    const incanalare = conn ? incanalareMs(livMs, haPrimoPotere(d, 'Akashica')) : 0;
+    const espanse = livMs ? abilEspanse(d) : [];
+    if (incanalare) for (const a of [...conn.abil, ...espanse]) eff.push({ bersaglio: 'abil:' + a, valore: incanalare, tipo: 'cognitivo', fonte: `Incanalare Abilità (${d.mistico.connessione})` });
     // Soldato: Reazione Rapida (Incursore) +4 all'iniziativa; Vigilanza (Agguatatore) dà Iniziativa Migliorata come talento bonus
     const livSo = livSoldato(d);
     if (livStile(d, 'Incursore')) eff.push({ bersaglio: 'iniz', valore: 4, tipo: 'senza tipo', fonte: 'Reazione Rapida (Incursore)' });
@@ -373,8 +401,9 @@ window.creaSF = function creaSF(ctx) {
     // Abilità
     const diClasse = new Set(d.classi.flatMap((cl) => D.classi[nomeClasse(cl.nome)]?.abil || []));
     // Connessioni del mistico che danno un'abilità di classe (Infusione d'Ombra, Camminare nel Vuoto)
-    const abilConn = livMs ? { Ombra: 'Furtività', 'Sciamano delle Stelle': 'Pilotare' }[d.mistico?.connessione] : '';
-    if (abilConn) diClasse.add(abilConn);
+    if (haPrimoPotere(d, 'Ombra')) diClasse.add('Furtività');
+    if (haPrimoPotere(d, 'Sciamano delle Stelle')) diClasse.add('Pilotare');
+    if (livMs && conn && haEpifania(d, 'Incanalare Abilità Espanso')) for (const a of [...conn.abil, ...espanse]) diClasse.add(a);
     // Tema: l'abilità diventa di classe; se lo è già per la classe presa al 1° livello, +1 alle prove
     const at = abilTema(d);
     let temaPiu1 = '';
@@ -917,10 +946,38 @@ window.creaSF = function creaSF(ctx) {
 
   // Cosa fa un potere della connessione (src/sf-connessioni-poteri.js), con i valori del personaggio;
   // quelli non ancora ottenuti si leggono con i valori del livello in cui arrivano
-  function spiegaPotere(d, c, i, liv) {
-    const f = window.SF_CONNESSIONI_POTERI?.[d.mistico?.connessione]?.[i];
+  function spiegaPotere(d, c, i, liv, connessione = d.mistico?.connessione) {
+    const f = window.SF_CONNESSIONI_POTERI?.[connessione]?.[i];
     const L = Math.max(c.livMs, liv);
-    return f ? f({ L, S: incMaxMs(L), cd: 10 + Math.floor(L / 2) + c.m.SAG, inc: incanalareMs(L, d.mistico.connessione === 'Akashica'), bab: c.bab }) : '';
+    return f ? f({ L, S: incMaxMs(L), cd: 10 + Math.floor(L / 2) + c.m.SAG, inc: incanalareMs(L, haPrimoPotere(d, 'Akashica')), bab: c.bab }) : '';
+  }
+  // Elenco dei poteri della connessione, ognuno sostituibile con un'epifania
+  function elencoPoteri(p, d, c, cn) {
+    const L = c.livMs;
+    const sol = d.classi.filter((cl) => nomeClasse(cl.nome) === 'Solarian').reduce((a, cl) => a + n(cl.livello), 0);
+    const v = { L, sol, cd: 10 + Math.floor(L / 2) + c.m.SAG, pr: c.prMax };
+    const menu = (percorso, lista, scelto) => `<select data-sf="mistico|${percorso}" data-id="${p.id}" data-ridisegna-sf>${opz(lista, scelto || '')}</select>`;
+    return cn.poteri.map(([nome, l], i) => {
+      const scelta = d.mistico.epifanie?.[i] || '';
+      const e = epifaniaIn(d, i);
+      const preso = EPIFANIE.find((x) => x.nome === scelta);
+      const scegli = EPIFANIE.length && L >= LIV_POTERI[i] ? `<label class="ms-epifania"><small class="muto">Epifania al posto del potere</small> <select data-sf="mistico|epifanie|${i}" data-id="${p.id}" data-ridisegna-sf>
+          <option value="">— no, tieni ${esc(nome)} —</option>${EPIFANIE.filter((x) => x.liv <= LIV_POTERI[i] || x.nome === scelta).map((x) => { const no = motivoEpifania(d, x, i); return `<option value="${esc(x.nome)}"${x.nome === scelta ? ' selected' : no ? ' disabled' : ''}>${esc(x.nome)} (${x.liv}°)${no ? ` · ${esc(no)}` : ''}</option>`; }).join('')}</select></label>` : '';
+      if (!e) {
+        const avviso = preso && L >= LIV_POTERI[i] ? ` <span class="oltre">${esc(preso.nome)} non è valida qui: ${esc(motivoEpifania(d, preso, i))}</span>` : '';
+        return `<li class="${l <= L ? '' : 'muto'}"><b>${esc(nome)}</b> <small>${l}°</small> — ${esc(spiegaPotere(d, c, i, l))}${l <= L ? '' : ' <small>(non ancora)</small>'}${avviso}${scegli}</li>`;
+      }
+      let altro = '';
+      const sec = secondariaDi(d);
+      const k = POTERI_SECONDARIA.indexOf(e.nome);
+      if (k === 0) altro += `<label class="ms-epifania"><small class="muto">Seconda connessione</small> ${menu('secondaria', [['', '— scegli —'], ...Object.keys(CONNESSIONI).filter((x) => x !== d.mistico.connessione).map((x) => [x, x])], sec)}</label>`;
+      if (k >= 0) altro += sec ? `<div><b>${esc(CONNESSIONI[sec].poteri[k][0])}</b> <small>(${esc(sec)})</small> — ${esc(spiegaPotere(d, c, k, CONNESSIONI[sec].poteri[k][1], sec))}</div>` : k ? '<div class="oltre">Scegli la seconda connessione.</div>' : '';
+      if (e.nome === 'Incanalare Abilità Espanso') {
+        const altre = (tranne) => [['', '— scegli —'], ...D.abilita.map((x) => x[0]).filter((x) => !cn.abil.includes(x) && x !== tranne).map((x) => [x, x])];
+        altro += `<label class="ms-epifania"><small class="muto">Abilità</small> ${menu('espansa1', altre(d.mistico.espansa2), d.mistico.espansa1)} ${menu('espansa2', altre(d.mistico.espansa1), d.mistico.espansa2)}</label>`;
+      }
+      return `<li><b>💡 ${esc(e.nome)}</b> <small>epifania, al posto di ${esc(nome)} (${LIV_POTERI[i]}°)</small> — ${esc(e.testo(v))}${altro}${scegli}</li>`;
+    }).join('');
   }
   // Sezione «Mistico»: connessione, incantesimi conosciuti e privilegi calcolati dal livello (wiki «Mistico»)
   function sezioneMistico(p, d, c) {
@@ -941,6 +998,7 @@ window.creaSF = function creaSF(ctx) {
     return `<div class="pf-riga">
         <label>Connessione <select data-sf="mistico|connessione" data-id="${id}" data-ridisegna-sf>${opz([['', '— scegli —'], ...Object.keys(CONNESSIONI).map((x) => [x, x])], d.mistico?.connessione || '')}</select></label>
         <a class="btn-piccolo" href="${esc(linkWiki('Mistico/Connessioni'))}" target="_blank" rel="noopener">📖 connessioni</a>
+        <a class="btn-piccolo" href="${esc(linkWiki('Mistico/Epifanie'))}" target="_blank" rel="noopener">📖 epifanie</a>
         <a class="btn-piccolo" href="${esc(linkWiki('Mistico'))}" target="_blank" rel="noopener">📖 mistico</a>
         <span class="muto">livello da mistico <b>${L}</b> · CD incantesimi 10 + livello ${segno(c.m.SAG)}</span></div>
       ${cn ? `<div class="fede-righe">
@@ -953,14 +1011,14 @@ window.creaSF = function creaSF(ctx) {
           <small class="muto">— aggiunti da soli agli incantesimi conosciuti</small></div>
         </div>
         <h4>Poteri della connessione <small class="muto">CD tiri salvezza <b>${cdTs}</b> · CD prove di abilità <b>${cdAbil}</b> · PR = Punti Risolutezza</small></h4>
-        <ul class="op-privilegi">${cn.poteri.map(([nome, l], i) => `<li class="${l <= L ? '' : 'muto'}"><b>${esc(nome)}</b> <small>${l}°</small> — ${esc(spiegaPotere(d, c, i, l))}${l <= L ? '' : ' <small>(non ancora)</small>'}</li>`).join('')}</ul>
+        <ul class="op-privilegi">${elencoPoteri(p, d, c, cn)}</ul>
         <h4>Privilegi del mistico</h4>`
         : '<p class="oltre pf-aiuto">Scegli la connessione: dà due abilità associate (Incanalare Abilità), un incantesimo in più per ogni livello di incantesimi e i poteri della connessione.</p>'}
       <div class="pf-riga"><span class="muto">Incantesimi conosciuti (tabella del mistico, senza quelli della connessione):</span> ${conteggi}</div>
       <ul class="op-privilegi">
-        ${voce(true, 'Tocco di Cura', `1 volta al giorno, 10 minuti: cura un alleato fino a <b>${5 * L}</b> PF`)}
+        ${voce(true, 'Tocco di Cura', `${haEpifania(d, 'Tocco di Cura Potenziato') ? 'azione standard, 1 volta al giorno e poi 1 PR per uso' : '1 volta al giorno, 10 minuti'}: cura un alleato fino a <b>${5 * L}</b> PF`)}
         ${voce(L >= 2, 'Arma Specializzata', 'talento bonus per le armi della classe (danni già nella scheda)')}
-        ${voce(L >= 2 || d.mistico?.connessione === 'Akashica', 'Incanalare Abilità', c.incanalare ? `+${c.incanalare} cognitivo alle abilità della connessione` : '')}
+        ${voce(L >= 2 || haPrimoPotere(d, 'Akashica'), 'Incanalare Abilità', c.incanalare ? `+${c.incanalare} cognitivo alle abilità della connessione` : '')}
         ${voce(L >= 3, 'Collegamento Mentale', 'a volontà, una volta al giorno per creatura toccata')}
         ${voce(L >= 11, 'Legame Telepatico', 'permanente, fino a 6 creature consenzienti')}
         ${voce(L >= 19, 'Trascendenza', 'ogni incantesimo della connessione 1 volta al giorno senza slot; proiezione psichica (1 PR)')}
@@ -978,6 +1036,8 @@ window.creaSF = function creaSF(ctx) {
     if (!d.classi.some((cl) => nomeClasse(cl.nome))) { manca.push('scegli la classe di 1° livello'); return manca; }
     if (livOperativo(d) && !specDi(d)) manca.push("scegli la specializzazione dell'operativo");
     if (livMistico(d) && !connessioneDi(d)) manca.push('scegli la connessione del mistico');
+    if (connessioneDi(d) && haEpifania(d, 'Connessione Secondaria') && !secondariaDi(d)) manca.push('scegli la seconda connessione (epifania)');
+    if (connessioneDi(d) && haEpifania(d, 'Incanalare Abilità Espanso') && abilEspanse(d).length < 2) manca.push('scegli le due abilità di Incanalare Abilità Espanso');
     const livSo = livSoldato(d);
     if (livSo && !STILI[d.soldato?.primario]) manca.push('scegli lo stile di combattimento primario del soldato');
     if (livSo >= 9 && !stiliSoldato(d).some((x) => x.ruolo === 'secondario')) manca.push('scegli lo stile di combattimento secondario del soldato');
