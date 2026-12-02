@@ -284,7 +284,7 @@ window.creaSF = function creaSF(ctx) {
     razza: { nome: '', scelta: '', inclusi: false }, tema: { nome: '', car: '' }, chiave: '',
     classi: [], pf: { attuali: '', temp: '' }, ps: { attuali: '' }, pr: { usati: 0 }, ferite: null,
     ca: { cae: '', cac: '' }, ts: { tempra: { varie: '' }, riflessi: { varie: '' }, volonta: { varie: '' } }, iniz: { varie: '' },
-    abil: {}, gradiExtra: '', armi: [], armature: [], capacita: [], bonus: [], oggetti: [], crediti: '', taglia: '',
+    abil: {}, gradiExtra: '', armi: [], armature: [], capacita: [], bonus: [], oggetti: [], zaino: '', crediti: '', taglia: '',
     incantesimi: [], usiInc: {}, // incantesimi conosciuti [{ id, classe, nome, livello }] e slot usati { classe: { livello: n } }
   });
   function dati(p) {
@@ -316,6 +316,13 @@ window.creaSF = function creaSF(ctx) {
   };
 
   // ---- Calcoli ----
+  // Zaini che aumentano la Forza per la capacità di trasporto (wiki «Equipaggiamento/Zaino…»); non si cumulano.
+  // L'aumento vale solo per ciò che è nello zaino. Lo zaino si indossa: il suo volume conta fuori.
+  const ZAINI = {
+    consumo: { nome: 'Zaino di Consumo', forza: 1, volume: 1, nota: 'liv. 1, 3 crediti' },
+    industriale: { nome: 'Zaino Industriale', forza: 2, volume: 1, nota: 'liv. 1, 25 crediti' },
+    starfinder: { nome: 'Zaino degli Starfinder', forza: 4, volume: 1, nota: 'liv. 2, 750 crediti', effetto: 'prendi subito un oggetto dallo zaino, come estraendo un\'arma; riponi oggetti di volume 1 o meno come rinfoderandola' },
+  };
   // Volume di un oggetto: numero, "L" leggero, "—" trascurabile (regola comune in src/luoghi.js)
   const volumeDi = (testo, qta) => (window.Luoghi?.volumeDi ? window.Luoghi.volumeDi(testo, qta)
     : (/^L/i.test(String(testo || '').trim()) ? { interi: 0, leggeri: n(qta) } : { interi: n(String(testo || '').replace(',', '.')) * n(qta), leggeri: 0 }));
@@ -372,13 +379,26 @@ window.creaSF = function creaSF(ctx) {
     // Volume portato (wiki «Equipaggiamento»): oggetti nello zaino, armi e armature; 10 leggeri = 1, le frazioni non contano.
     // Oltre metà della Forza: ingombrato; oltre la Forza: sovraccarico.
     const vol = { interi: 0, leggeri: 0 };
-    const aggiungiVol = (testo, qta) => { const v = volumeDi(testo, qta); vol.interi += v.interi; vol.leggeri += v.leggeri; };
-    for (const o of d.oggetti) if (!window.Luoghi || window.Luoghi.porta(o, d, 'sf')) aggiungiVol(o.ingombro, o.qta === '' || o.qta == null ? 1 : o.qta);
+    const volZaino = { interi: 0, leggeri: 0 }; // la parte che sta nello zaino
+    const aggiungiVol = (testo, qta, inZaino) => { const v = volumeDi(testo, qta); for (const x of inZaino ? [vol, volZaino] : [vol]) { x.interi += v.interi; x.leggeri += v.leggeri; } };
+    const zaino = ZAINI[d.zaino] || null;
+    let zainoContato = false; // lo zaino scelto può essere già tra gli oggetti: è quello indossato, non si conta due volte
+    for (const o of d.oggetti) {
+      if (window.Luoghi && !window.Luoghi.porta(o, d, 'sf')) continue;
+      let qta = o.qta === '' || o.qta == null ? 1 : n(o.qta);
+      if (zaino && !zainoContato && qta >= 1 && norm(String(o.nome || '').trim()) === norm(zaino.nome)) { zainoContato = true; aggiungiVol(o.ingombro, 1); qta -= 1; }
+      aggiungiVol(o.ingombro, qta, !window.Luoghi || window.Luoghi.luogo(o, d, 'sf') === 'zaino');
+    }
+    if (zaino && !zainoContato) aggiungiVol(zaino.volume, 1);
     for (const a of d.armi) aggiungiVol(a.volume, 1);
     for (const a of d.armature) aggiungiVol(a.volume, 1);
     const volume = Math.floor(vol.interi) + Math.floor(vol.leggeri / 10);
     const forza = punteggio.FOR;
-    const carico = volume > forza ? 'sovraccarico' : volume > forza / 2 ? 'ingombrato' : '';
+    // Lo spazio in più dato dallo zaino si riempie solo con il volume che contiene
+    const volumeZaino = Math.floor(volZaino.interi) + Math.floor(volZaino.leggeri / 10);
+    const limiteVolume = forza / 2 + Math.min(volumeZaino, (zaino?.forza || 0) / 2);
+    const massimoVolume = forza + Math.min(volumeZaino, zaino?.forza || 0);
+    const carico = volume > massimoVolume ? 'sovraccarico' : volume > limiteVolume ? 'ingombrato' : '';
     // Armatura indossata e CA (il carico limita anche la DES alla CA: +2 ingombrato, +0 sovraccarico)
     const arm = d.armature.filter((a) => a.indossata);
     const suArmatura = (a) => (guardia && a.tipo !== 'scudo' ? 1 : 0);
@@ -471,7 +491,7 @@ window.creaSF = function creaSF(ctx) {
       return { classe: k, giorno, cd: (L) => 10 + L + mc };
     });
     return { base, punteggio, m, liv, livOp, livMs, livSo, temaPiu1, caccia, cacciaPerc, incanalare, chiave, bab, pfMax, psMax, prMax, pfAtt, psAtt, cae, cac, desMax, penalita, ts, iniz, abil, gradiSpesi, gradiDisp, armi, incantesimi, arm,
-      volume, leggeri: vol.leggeri, carico, limiteVolume: forza / 2, forza,
+      volume, leggeri: vol.leggeri, carico, limiteVolume, massimoVolume, volumeZaino, zaino, forza,
       bonusAttivi: d.bonus.filter((b) => b.attivo).map((b) => b.nome), cumuli: { voci: eff } };
   }
   function mappa(c) {
@@ -745,9 +765,11 @@ window.creaSF = function creaSF(ctx) {
     // Capacità di trasporto: volume portato rispetto a metà Forza (ingombrato) e Forza (sovraccarico)
     const statoCarico = `<div class="sf-carico ${c.carico || 'libero'}">
         <b>🎒 Volume portato ${c.volume}</b>${c.leggeri ? ` <small class="muto">(${c.leggeri} oggett${c.leggeri === 1 ? 'o leggero' : 'i leggeri'} = ${Math.floor(c.leggeri / 10)})</small>` : ''}
-        <span>senza difficoltà fino a ${String(c.limiteVolume).replace('.', ',')} · massimo ${c.forza} (Forza ${c.forza})</span>
+        <span>senza difficoltà fino a ${String(c.limiteVolume).replace('.', ',')} · massimo ${c.massimoVolume} (Forza ${c.forza}${c.zaino ? `, zaino +${c.zaino.forza}` : ''})</span>
+        <label>Zaino ${sel('zaino', [['', 'Zaino normale'], ...Object.entries(ZAINI).map(([k, z]) => [k, `${z.nome} (+${z.forza} Forza, ${z.nota})`])], d.zaino, 'data-ridisegna-sf')}</label>
         ${c.carico === 'ingombrato' ? '<span class="sf-cond">⚠ Ingombrato: velocità −3 m, DES max alla CA +2, −5 alle prove basate su FOR e DES (già applicati a CA e abilità)</span>'
     : c.carico === 'sovraccarico' ? '<span class="sf-cond">⛔ Sovraccarico: velocità 1,5 m, DES max alla CA +0, −5 alle prove basate su FOR e DES (già applicati a CA e abilità)</span>' : '<span class="muto">nessuna penalità</span>'}
+        ${c.zaino ? `<small>${esc(c.zaino.nome)}: +${c.zaino.forza} alla Forza solo per il volume nello zaino (ora ${c.volumeZaino}), non per armi, armature e il resto. Lo zaino ha volume ${c.zaino.volume}, già contato${c.zaino.effetto ? `; ${esc(c.zaino.effetto)}` : ''}.</small>` : ''}
         <small class="muto">Contano armi, armature e ciò che è nello zaino; casa e astronave no. Con l'armatura vale la penalità peggiore, non si sommano.</small></div>`;
     const corpoEquip = `${statoCarico}<h4>Armature e scudi</h4>${armature || '<p class="muto">Nessuna.</p>'}<div class="pf-piede">${aggiungi('armature', 'Armatura')}${sceltaArm}</div>
       <h4>Oggetti</h4>${oggetti || '<p class="muto">Nessun oggetto.</p>'}<div class="pf-piede">${aggiungi('oggetti', 'Oggetto')}
