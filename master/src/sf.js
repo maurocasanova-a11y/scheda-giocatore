@@ -140,6 +140,10 @@ window.creaSF = function creaSF(ctx) {
   // Incantesimi per classe: colonna di livello nei dati
   const COL_INC = { Mistico: 1, Tecnomante: 2, 'Stregone del Velo': 3 };
   const INCANTESIMI = C.incantesimi.map((v) => ({ nome: v[0], liv: { Mistico: v[1], Tecnomante: v[2], 'Stregone del Velo': v[3] }, scuola: v[4], tempo: v[5], gittata: v[6], durata: v[7], ts: v[8], ri: v[9], pagina: v[10] || v[0] }));
+  // Manca nel Database Incantesimi del wiki, ma ha la sua pagina (incantesimo variabile della connessione Guerrafondaio)
+  if (!INCANTESIMI.some((x) => x.nome === 'Convocare Creatura')) INCANTESIMI.push({ nome: 'Convocare Creatura', liv: { Mistico: '1-6', Tecnomante: '1-6', 'Stregone del Velo': '1-6' }, scuola: 'Evocazione (convocazione)', tempo: '1 round', gittata: 'media (30 m + 3 m/livello)', durata: '1 round/livello (I)', ts: 'nessuno', ri: 'no', pagina: 'Convocare Creatura' });
+  // Voce del catalogo per nome; «Stelle Cadenti (come Dardo Incantato)» usa i dati di Dardo Incantato
+  const voceInc = (nome) => INCANTESIMI.find((x) => x.nome === nome) || INCANTESIMI.find((x) => x.nome === (String(nome).match(/\(come (.+)\)$/) || [])[1]);
   // Livelli: "1" o "0-6" (incantesimi a più livelli): si prende il primo
   const livelloInc = (v, classe) => { const s = v.liv[classe]; return s === '' || s == null ? null : Number(String(s).split('-')[0]); };
   const sfogliaInc = {}; // classe -> livello mostrato nell'elenco
@@ -368,6 +372,9 @@ window.creaSF = function creaSF(ctx) {
     const iniz = m.DES + n(d.iniz.varie) + cumula(per('iniz'));
     // Abilità
     const diClasse = new Set(d.classi.flatMap((cl) => D.classi[nomeClasse(cl.nome)]?.abil || []));
+    // Connessioni del mistico che danno un'abilità di classe (Infusione d'Ombra, Camminare nel Vuoto)
+    const abilConn = livMs ? { Ombra: 'Furtività', 'Sciamano delle Stelle': 'Pilotare' }[d.mistico?.connessione] : '';
+    if (abilConn) diClasse.add(abilConn);
     // Tema: l'abilità diventa di classe; se lo è già per la classe presa al 1° livello, +1 alle prove
     const at = abilTema(d);
     let temaPiu1 = '';
@@ -631,7 +638,7 @@ window.creaSF = function creaSF(ctx) {
       const maxL = Math.max(0, ...inc.giorno.map((x, i) => (x === '' ? 0 : i + 1)));
       const noti = d.incantesimi.filter((x) => x.classe === inc.classe).sort((a, b) => a.livello - b.livello || a.nome.localeCompare(b.nome, 'it'));
       const perLiv = [...new Set(noti.map((x) => x.livello))].map((L) => `<div class="pf-riga"><b>${L}°</b> ${noti.filter((x) => x.livello === L).map((x) => {
-        const v = INCANTESIMI.find((y) => y.nome === x.nome);
+        const v = voceInc(x.nome);
         return `<span class="chip" title="${esc(v ? [v.scuola, v.tempo, v.gittata, v.durata, v.ts && `TS ${v.ts}`].filter(Boolean).join(' · ') : '')}">${esc(x.nome)}
           ${v ? `<a class="btn-mini" href="${esc(linkWiki(v.pagina))}" target="_blank" rel="noopener" title="Descrizione sul wiki">i</a>` : ''}
           <button class="btn-mini" data-azione="sf-lancia" data-id="${id}" data-classe="${esc(inc.classe)}" data-livello="${L}" data-nome="${esc(x.nome)}" title="Lancia (usa uno slot)">✨</button>
@@ -908,6 +915,13 @@ window.creaSF = function creaSF(ctx) {
       </ul>`;
   }
 
+  // Cosa fa un potere della connessione (src/sf-connessioni-poteri.js), con i valori del personaggio;
+  // quelli non ancora ottenuti si leggono con i valori del livello in cui arrivano
+  function spiegaPotere(d, c, i, liv) {
+    const f = window.SF_CONNESSIONI_POTERI?.[d.mistico?.connessione]?.[i];
+    const L = Math.max(c.livMs, liv);
+    return f ? f({ L, S: incMaxMs(L), cd: 10 + Math.floor(L / 2) + c.m.SAG, inc: incanalareMs(L, d.mistico.connessione === 'Akashica'), bab: c.bab }) : '';
+  }
   // Sezione «Mistico»: connessione, incantesimi conosciuti e privilegi calcolati dal livello (wiki «Mistico»)
   function sezioneMistico(p, d, c) {
     const id = p.id;
@@ -937,8 +951,10 @@ window.creaSF = function creaSF(ctx) {
           return `<span class="${l <= incMaxMs(L) ? '' : 'muto'}">${l}° ${esc(nome || '—')}</span>`;
         }).join(' · ')}${cn.variabile ? ` <small class="muto">(${esc(cn.variabile)}: incantesimo di livello variabile, al livello più alto che lanci)</small>` : ''}
           <small class="muto">— aggiunti da soli agli incantesimi conosciuti</small></div>
-        <div><span class="muto">Poteri della connessione</span> ${cn.poteri.map(([nome, l]) => `<span class="${l <= L ? '' : 'muto'}">${esc(nome)} (${l}°)</span>`).join(', ')}
-          · CD tiri salvezza <b>${cdTs}</b> · CD prove di abilità <b>${cdAbil}</b></div></div>`
+        </div>
+        <h4>Poteri della connessione <small class="muto">CD tiri salvezza <b>${cdTs}</b> · CD prove di abilità <b>${cdAbil}</b> · PR = Punti Risolutezza</small></h4>
+        <ul class="op-privilegi">${cn.poteri.map(([nome, l], i) => `<li class="${l <= L ? '' : 'muto'}"><b>${esc(nome)}</b> <small>${l}°</small> — ${esc(spiegaPotere(d, c, i, l))}${l <= L ? '' : ' <small>(non ancora)</small>'}</li>`).join('')}</ul>
+        <h4>Privilegi del mistico</h4>`
         : '<p class="oltre pf-aiuto">Scegli la connessione: dà due abilità associate (Incanalare Abilità), un incantesimo in più per ogni livello di incantesimi e i poteri della connessione.</p>'}
       <div class="pf-riga"><span class="muto">Incantesimi conosciuti (tabella del mistico, senza quelli della connessione):</span> ${conteggi}</div>
       <ul class="op-privilegi">
@@ -1461,7 +1477,7 @@ window.creaSF = function creaSF(ctx) {
     const qui = noti.filter((x) => x.livello === L).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
     if (!qui.some((x) => x.id === olo.scelto)) olo.scelto = qui[0]?.id || '';
     const scelto = qui.find((x) => x.id === olo.scelto);
-    const v = scelto ? INCANTESIMI.find((y) => y.nome === scelto.nome) : null;
+    const v = scelto ? voceInc(scelto.nome) : null;
     const tot = (Lv) => (Lv === 0 ? null : n(inc.giorno[Lv - 1]));
     const restano = (Lv) => (Lv === 0 ? null : Math.max(0, tot(Lv) - n(usi[Lv])));
     const tacche = (Lv) => (Lv === 0 ? '<span class="olo-inf">∞</span>' : Array.from({ length: tot(Lv) }, (_, i) => `<i class="${i < restano(Lv) ? 'on' : ''}"></i>`).join(''));
@@ -1469,7 +1485,7 @@ window.creaSF = function creaSF(ctx) {
         <b>${Lv === 0 ? 'LIV 0' : `LIV ${Lv}`}</b><span class="olo-tacche">${tacche(Lv)}</span>
         <small>${noti.filter((x) => x.livello === Lv).length} incant.</small></button>`).join('');
     const elenco = qui.map((x) => {
-      const w = INCANTESIMI.find((y) => y.nome === x.nome);
+      const w = voceInc(x.nome);
       return `<button class="olo-voce${x.id === olo.scelto ? ' scelta' : ''}" data-azione="sf-olo-scegli" data-sp="${x.id}">
         <span class="olo-voce-nome">${esc(x.nome)}</span><small>${esc(w ? w.scuola.split(' ')[0] : '')}${w?.tempo ? ` · ${esc(w.tempo)}` : ''}</small></button>`;
     }).join('') || `<p class="olo-muto">Nessun incantesimo conosciuto di livello ${L}. Aggiungili dalla scheda.</p>`;
