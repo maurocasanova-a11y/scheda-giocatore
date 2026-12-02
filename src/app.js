@@ -1778,6 +1778,15 @@
   });
   // Modulo Starfinder (src/sf.js)
   const sf = window.creaSF({
+    // Turno e round dello scontro in cui si trova il personaggio (dal tracker o, nel kit collegato dal vivo, dal master); null fuori dagli scontri
+    turnoPg: (p) => {
+      if (GIOCATORE) { const st = dvG.codice && dvG.pgId === p.id ? dvG.statoMaster : null; return st?.inScontro ? { turno: !!st.turno, round: Number(st.round) || 0 } : null; }
+      const inc = campagna(p.campagnaId)?.incontro;
+      const cb = inc?.fase ? inc.combattenti.find((x) => x.pgId === p.id) : null;
+      return cb ? { turno: inc.attivo === cb.id, round: inc.fase === 'sorpresa' ? 0 : Number(inc.round) || 0 } : null;
+    },
+    // Nel registro dello scontro, se il personaggio vi partecipa
+    annotaPg: (p, testo) => { const c = campagna(p.campagnaId); if (c?.incontro?.combattenti?.some((x) => x.pgId === p.id)) pf1.annotaDalVivo(c, testo); },
     esc, uid, norm,
     salva: () => salva(),
     render: () => render(),
@@ -2688,7 +2697,7 @@
         }
         dvGRicorda();
         const dopo = pf1.pfDalVivo(p.id);
-        toast(prima && dopo && prima.pf !== dopo.pf ? `❤ Il master: PF ${prima.pf} → <b>${dopo.pf}</b>` : '📡 Il master ha aggiornato la scheda');
+        toast(prima && dopo && dopo.ferito && prima.ferito !== dopo.ferito ? `🩸 Sei a 0 PF: <b>${esc(dopo.ferito)}</b>` : prima && dopo && prima.pf !== dopo.pf ? `❤ Il master: PF ${prima.pf} → <b>${dopo.pf}</b>` : '📡 Il master ha aggiornato la scheda');
         salva();
         dvRidisegna();
       }
@@ -2698,7 +2707,7 @@
       const cambiato = JSON.stringify(st) !== JSON.stringify(dvG.statoMaster);
       dvG.statoMaster = st;
       if (st?.turno && !eraTurno) { toast(`⚔ <b>Tocca a te!</b>${st.round ? ` (round ${st.round})` : ''}`); try { navigator.vibrate?.([200, 100, 200]); } catch { /* niente */ } }
-      if (cambiato) { const el = $('#dv-scontro'); if (el) el.outerHTML = scontroDvGiocatore(); }
+      if (cambiato) { const el = $('#dv-scontro'); if (el) el.outerHTML = scontroDvGiocatore(); if (p?.sf && pf1.pfDalVivo(p.id)?.ferito) dvRidisegna(); }
     }, () => {});
   }
   const scontroDvGiocatore = () => {
@@ -2973,6 +2982,11 @@
         const dopo = pf1.pfDalVivo(loc.id);
         if (prima && dopo) {
           if (prima.pf !== dopo.pf) pf1.annotaDalVivo(c, `❤ ${loc.nome}: PF ${prima.pf} → ${dopo.pf}`);
+          if (prima.ferito !== dopo.ferito) {
+            const t = dopo.ferito ? `🩸 ${loc.nome}: ${dopo.ferito.toLowerCase()} (PR ${dopo.pr ?? 0})` : `💚 ${loc.nome} torna cosciente`;
+            pf1.annotaDalVivo(c, t);
+            toast(esc(t), dopo.ferito ? 'errore' : undefined);
+          }
           if (prima.ps !== dopo.ps && dopo.psMax) pf1.annotaDalVivo(c, `💠 ${loc.nome}: PS ${prima.ps} → ${dopo.ps}`);
         }
       } else {

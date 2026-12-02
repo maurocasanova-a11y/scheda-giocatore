@@ -7130,7 +7130,10 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   const valIniz = (cb) => (cb.iniz === '' || cb.iniz == null ? -Infinity : n(cb.iniz));
   // A terra: PG e PNG con scheda sono inabili/morenti, gli altri sconfitti
-  const statoPf = (i, cb) => (i.pf <= 0 && (i.pfMax > 0 || cb.pf !== '') ? (i.scheda || i.tipo === 'PG' ? (i.pf === 0 ? 'Inabile' : 'Morente') : 'Sconfitto') : '');
+  // Starfinder («Ferite e Morte»): i PG sono morenti, privi di sensi o morti; mostri e PNG senza PR a 0 PF muoiono, salvo danno non letale
+  const FERITE_MOSTRO = { morto: 'Morto', svenuto: 'Privo di sensi', agonia: 'In agonia' };
+  const feritaMostro = (i, cb, inc) => (inc.sistema === 'sf' && !i.scheda && i.pf <= 0 && cb.pf !== '' && cb.pf != null ? (FERITE_MOSTRO[cb.ferite] ? cb.ferite : 'morto') : '');
+  const statoPf = (i, cb, inc) => (i.scheda === 'sf' ? i.s.ferito?.nome || '' : inc.sistema === 'sf' ? FERITE_MOSTRO[feritaMostro(i, cb, inc)] || '' : i.pf <= 0 && (i.pfMax > 0 || cb.pf !== '') ? (i.scheda || i.tipo === 'PG' ? (i.pf === 0 ? 'Inabile' : 'Morente') : 'Sconfitto') : '');
   // Salute "a parole" per lo schermo dei giocatori (i PF dei mostri restano segreti)
   function salute(i) {
     if (!(i.pfMax > 0)) return '';
@@ -7301,8 +7304,9 @@ window.creaPF1 = function creaPF1(ctx) {
         id: cb.id, pgId: cb.pgId || '', iniz: cb.iniz === '' || cb.iniz == null ? '' : String(cb.iniz), nome: nomeVisto(cb, i),
         badge: i.pg ? i.tipo : ignoto ? '?' : cb.mostro ? 'Mostro' : 'PNG', badgePg: i.pg && i.tipo === 'PG',
         img: immagini && !ignoto ? immagineCb(cb, i) : '', iniziali: ignoto ? '❓' : cb.mostro ? '👹' : String(i.nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join(''),
-        attivo: cb.id === inc.attivo, aTerra: !!statoPf(i, cb), sorpreso: inc.fase === 'sorpresa' && cb.consapevole === false, impreparato: impreparato(inc, cb), attesa: !!cb.ritardo, remoto: !!(cb.pgId && (inc.collegati || []).includes(cb.pgId)),
-        condizioni: (cb.condizioni || []).map((x) => ({ nome: String(x.nome), durata: x.durata === '' || x.durata == null ? '' : String(x.durata),
+        attivo: cb.id === inc.attivo, aTerra: !!statoPf(i, cb, inc), sorpreso: inc.fase === 'sorpresa' && cb.consapevole === false, impreparato: impreparato(inc, cb), attesa: !!cb.ritardo, remoto: !!(cb.pgId && (inc.collegati || []).includes(cb.pgId)),
+        // Starfinder: morente, privo di sensi o morto si vede anche sullo schermo dei giocatori
+        condizioni: [...(inc.sistema === 'sf' && statoPf(i, cb, inc) ? [{ nome: statoPf(i, cb, inc) }] : []), ...(cb.condizioni || [])].map((x) => ({ nome: String(x.nome), durata: x.durata === '' || x.durata == null ? '' : String(x.durata),
           titolo: inc.sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(x.nome).replace(/\s+\d+$/, ''))] || '' : '' })),
         effetti: (inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => ({ nome: String(ef.nome), rimanenti: ef.rimanenti === '' || ef.rimanenti == null ? '' : String(ef.rimanenti) })),
         voloHtml: immagini && cb.volo ? chipVolo(cb, inc, true) : '', vita,
@@ -7668,7 +7672,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const righe = inc.combattenti.map((cb) => {
       const i = info(cb);
       const perc = i.pfMax > 0 ? Math.max(0, Math.min(100, (i.pf / i.pfMax) * 100)) : 0;
-      const stato = statoPf(i, cb);
+      const stato = statoPf(i, cb, inc);
       const effettiCond = (nome) => (inc.sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '' : '');
       const condizioni = (cb.condizioni || []).map((x) => `<span class="chip chip-cond" title="${esc(effettiCond(x.nome))}">${esc(x.nome)}${inc.sistema === 'pf1' || inc.sistema === 'pf2' ? `<button class="btn-mini" data-azione="inc-cond-info" data-nome="${esc(x.nome)}" data-sistema="${esc(inc.sistema || 'pf1')}" title="Cosa comporta (dal wiki)">i</button>` : ''}${x.durata !== '' && x.durata != null ? ` <small>${x.durata} r</small>` : ''}<button class="chip-x" data-azione="inc-cond-x" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Rimuovi">×</button></span>`).join('');
       const modificabile = !i.scheda;
@@ -7712,10 +7716,12 @@ window.creaPF1 = function creaPF1(ctx) {
         <div class="comb-azioni">
           <input type="number" class="inc-quanti mini" min="0" placeholder="0" aria-label="Quantità">
           <button data-azione="inc-pf" data-segno="-1" ${attr} data-cb="${cb.id}" title="Danno: toglie i PF scritti a sinistra">− Danno</button>
+          ${inc.sistema === 'sf' ? `<button data-azione="inc-pf" data-segno="-1" data-nonletale="1" ${attr} data-cb="${cb.id}" title="Danno non letale: a 0 PF resta privo di sensi ma stabile">− Non let.</button>` : ''}
           <button data-azione="inc-pf" data-segno="1" ${attr} data-cb="${cb.id}" title="Cura: aggiunge i PF scritti a sinistra">+ Cura</button>
         </div>
         <button class="btn-mini comb-apri" data-azione="inc-dettagli" ${attr} data-cb="${cb.id}" aria-expanded="${aperto}" title="${aperto ? 'Chiudi i dettagli' : 'Tiri, azioni, volo e condizioni'}">${aperto ? '▴' : '▾'}</button>
         <button class="btn-x" data-azione="inc-rimuovi" ${attr} data-cb="${cb.id}" title="Togli dal combattimento">×</button>
+        ${inc.sistema === 'sf' ? riquadroFerito(i, cb, inc, attr) : ''}
         ${aperto ? `<div class="comb-dettagli">
           ${modificabile ? `<div class="comb-sotto">Mod. iniziativa <input type="number" class="mini" value="${esc(cb.modIniz ?? '')}" data-inc="combattenti#${cb.id}|modIniz" ${attr} data-tipo="numero"> · PF max <input type="number" class="mini" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero"></div>` : `<div class="comb-sotto">Mod. iniziativa <b>${segno(i.modIniz)}</b>${i.scheda === 'sf' ? ` · CAE <b>${i.ca}</b> / CAC <b>${i.cac}</b>` : ''}</div>`}
           ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'pf2' ? schedaPf2Combattimento(i) : cb.mostro && mostroDi(cb.mostro, cb.sistema) ? schedaMostro(cb, mostroDi(cb.mostro, cb.sistema), attr) : ''}
@@ -7801,6 +7807,42 @@ window.creaPF1 = function creaPF1(ctx) {
       for (const x of d.compagni || []) if (!presenti.has(x.id)) out.push({ p, d, r, x });
     }
     return out;
+  }
+
+  // ---- Starfinder: ferite e morte nel tracker (le regole dei personaggi sono in src/sf.js) ----
+  function riquadroFerito(i, cb, inc, attr) {
+    if (i.scheda === 'sf') return i.s.ferito ? ctx.sf().riquadroFerito(i.p) : '';
+    const st = feritaMostro(i, cb, inc);
+    if (!st) return '';
+    const tasto = (fa, testo, titolo) => `<button class="btn-piccolo" data-azione="inc-ferito" ${attr} data-cb="${cb.id}" data-fa="${fa}" title="${esc(titolo)}">${testo}</button>`;
+    const testo = { morto: 'Senza Punti Risolutezza, a 0 PF per danni letali si muore subito.',
+      svenuto: 'A 0 PF per danni non letali: non può agire. Un danno letale lo uccide.',
+      agonia: `Muore tra ${n(cb.agonia)} round se non viene curato; altri danni lo uccidono subito.` }[st];
+    return `<div class="riq-ferito ${{ morto: 'morto', svenuto: 'stabile', agonia: 'morente' }[st]}" role="status"><div class="riq-ferito-testa"><b>${{ morto: '☠ MORTO', svenuto: '💤 PRIVO DI SENSI', agonia: '🩸 IN AGONIA' }[st]}</b><span>${testo}</span>
+      ${st === 'morto' ? tasto('agonia', '⏳ Muore in 3 round', 'A scelta del master, per chi si vuole prendere vivo') : st === 'agonia' ? tasto('svenuto', '🩹 Stabilizzato', 'Non muore più: resta privo di sensi') : ''}</div></div>`;
+  }
+  // Danni e cure su mostri e PNG di Starfinder senza scheda; restituisce cosa succede a chi è a 0 PF
+  function dannoMostroSf(cb, i, inc, delta, nonLetale) {
+    const st = feritaMostro(i, cb, inc);
+    cb.pf = Math.max(0, delta > 0 && i.pfMax > 0 ? Math.min(i.pf + delta, i.pfMax) : i.pf + delta);
+    if (cb.pf > 0) { cb.ferite = ''; cb.agonia = 0; return st ? `💚 ${i.nome} torna in piedi con ${cb.pf} PF` : ''; }
+    if (st === 'morto') return '';
+    if (st === 'svenuto' && nonLetale) return '';
+    cb.ferite = nonLetale && !st ? 'svenuto' : 'morto';
+    return cb.ferite === 'svenuto' ? `💤 ${i.nome} va a 0 PF per danni non letali: privo di sensi` : `☠ ${i.nome} muore`;
+  }
+  // Fine del turno: il morente perde Punti Risolutezza, il mostro in agonia si avvicina alla morte
+  function fineTurnoFerite(inc, cb) {
+    if (inc.sistema !== 'sf' || !cb) return '';
+    const i = info(cb);
+    let testo = '';
+    if (i.scheda === 'sf') testo = ctx.sf().fineTurnoFerito(i.p, inc.fase === 'sorpresa' ? 0 : n(inc.round));
+    else if (feritaMostro(i, cb, inc) === 'agonia') {
+      cb.agonia = n(cb.agonia) - 1;
+      if (cb.agonia <= 0) { cb.ferite = 'morto'; testo = `☠ ${i.nome} muore`; } else testo = `🩸 ${i.nome} è in agonia: muore tra ${cb.agonia} round`;
+    }
+    if (testo) annota(inc, testo);
+    return testo;
   }
 
   // ---- Motore dello scontro: sorpresa, round, turni, effetti a durata, registro ----
@@ -7956,7 +7998,11 @@ window.creaPF1 = function creaPF1(ctx) {
       } else if (inRound && ef.rimanenti === 1) { inScadenza.push(ef.nome); avvisaEffetto(inc, ef, 'ultimo'); }
     }
     const nome = esc(nomeCb(cb));
-    ctx.toast(`⚔ ${inc.fase === 'sorpresa' ? 'Round di sorpresa · ' : `Round ${inc.round} · `}turno di <b>${nome}</b>${sorpresoDnd ? '<br>😲 Sorpreso: non può muoversi né agire in questo turno' : ''}${inc.fase === 'sorpresa' ? '<br>Solo un\'azione standard o di movimento' : ''}${perse ? `<br>⏳ ${perse} azion${perse > 1 ? 'i' : 'e'} in meno (Rallentato/Stordito)` : ''}${finite.length ? `<br>⏰ Scaduto: ${finite.map(esc).join(', ')}` : ''}${inScadenza.length ? `<br>⚠ Ultimo round: ${inScadenza.map(esc).join(', ')}` : ''}`);
+    // Starfinder: a inizio turno si ricorda cosa sta subendo chi è a 0 PF
+    const chi = inc.sistema === 'sf' ? info(cb) : null;
+    const fer = chi?.s?.ferito;
+    const ferito = fer ? `<br><b>${esc(fer.nome)}</b>: ${esc(fer.stato === 'stabile' ? fer.rimedi[0] : fer.subisce[0])}` : chi && statoPf(chi, cb, inc) ? `<br><b>${esc(statoPf(chi, cb, inc))}</b>` : '';
+    ctx.toast(`⚔ ${inc.fase === 'sorpresa' ? 'Round di sorpresa · ' : `Round ${inc.round} · `}turno di <b>${nome}</b>${ferito}${sorpresoDnd ? '<br>😲 Sorpreso: non può muoversi né agire in questo turno' : ''}${inc.fase === 'sorpresa' ? '<br>Solo un\'azione standard o di movimento' : ''}${perse ? `<br>⏳ ${perse} azion${perse > 1 ? 'i' : 'e'} in meno (Rallentato/Stordito)` : ''}${finite.length ? `<br>⏰ Scaduto: ${finite.map(esc).join(', ')}` : ''}${inScadenza.length ? `<br>⚠ Ultimo round: ${inScadenza.map(esc).join(', ')}` : ''}`);
   }
   // Avvisi di scadenza degli incantesimi in round: restano in cima al tracker finché il master non li chiude
   function avvisaEffetto(inc, ef, tipo) {
@@ -8447,6 +8493,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const tirati = tiraIniziative(inc);
       ordina(inc);
       for (const cb of inc.combattenti) { cb.agito = false; delete cb.ritardo; delete cb.scarto; cb.azioni = nuoveAzioni({ sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2' }); delete cb.sorpresoDnd; }
+      if (inc.sistema === 'sf') for (const cb of inc.combattenti) { const i = info(cb); if (i.scheda === 'sf') ctx.sf().nuovoScontro(i.p); }
       inc.registro = [];
       inc.avvisi = [];
       inc.effetti = inc.effetti || [];
@@ -8498,6 +8545,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (!inc.combattenti.some((x) => !x.ritardo)) { ctx.toast('Sono tutti in attesa: fai rientrare qualcuno con «▶ Agisce ora»', 'errore'); return; }
       // D&D: finito il turno da sorpreso, la reazione torna disponibile
       const prec = lista[i];
+      const ferita = fineTurnoFerite(inc, prec);
       if (prec?.sorpresoDnd) { delete prec.sorpresoDnd; if (prec.azioni) prec.azioni.reazione = false; }
       // PF2: alla fine del proprio turno Spaventato scende di 1 (wiki, Condizioni)
       if (inc.sistema === 'pf2' && prec) {
@@ -8519,12 +8567,14 @@ window.creaPF1 = function creaPF1(ctx) {
       avviaTurno(inc, prossimo);
       ctx.salva();
       ctx.render();
+      if (ferita) ctx.toast(esc(ferita), 'errore');
     },
     // Ritardare: chi è di turno si mette in attesa e il turno passa al prossimo
     'inc-ritarda'(el) {
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
       const cb = inc.combattenti.find((x) => x.id === el.dataset.cb);
       if (!cb || cb.id !== inc.attivo) return;
+      if (inc.sistema === 'sf' && statoPf(info(cb), cb, inc)) { ctx.toast('È a 0 PF: non può ritardare l\'iniziativa', 'errore'); return; }
       if (!inc.combattenti.some((x) => x !== cb && !x.ritardo)) { ctx.toast('Non c\'è nessun altro che possa agire', 'errore'); return; }
       cb.ritardo = true;
       annota(inc, `⏸ ${nomeCb(cb)} ritarda l'iniziativa (in attesa)`);
@@ -8547,6 +8597,8 @@ window.creaPF1 = function creaPF1(ctx) {
         cb.scarto = (Number(rif.scarto) || 0) + (prossimo ? 0.001 : -0.001);
       }
       ordina(inc);
+      const ferita = fineTurnoFerite(inc, inc.combattenti.find((x) => x.id === inc.attivo && x !== cb));
+      if (ferita) ctx.toast(esc(ferita), 'errore');
       annota(inc, `▶ ${nomeCb(cb)} rientra e agisce ora (iniziativa ${cb.iniz === '' || cb.iniz == null ? '—' : cb.iniz})`);
       avviaTurno(inc, cb);
       ctx.salva();
@@ -8636,28 +8688,43 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.salva();
       ctx.render();
     },
+    'inc-ferito'(el) {
+      const { inc, cb } = cbDa(el);
+      if (!cb || !feritaMostro(info(cb), cb, inc)) return;
+      cb.ferite = el.dataset.fa === 'agonia' ? 'agonia' : 'svenuto';
+      cb.agonia = cb.ferite === 'agonia' ? 3 : 0;
+      if (inc.fase) annota(inc, cb.ferite === 'agonia' ? `🩸 ${nomeCb(cb)} è in agonia: muore tra 3 round` : `🩹 ${nomeCb(cb)} è stato stabilizzato`);
+      ctx.salva();
+      ctx.render();
+    },
     'inc-pf'(el) {
-      const { cb } = cbDa(el);
+      const { inc, cb } = cbDa(el);
       // la quantità arriva dal campo della riga, o già scritta nel pulsante (Stream Deck)
       const q = n(el.dataset.quanti ?? el.closest('.comb')?.querySelector('.inc-quanti')?.value);
       if (!cb || !q) return;
       const i = info(cb);
       const delta = Number(el.dataset.segno) * q;
+      const nonLetale = !!el.dataset.nonletale;
+      let ferita = ''; // Starfinder: cosa succede a chi arriva (o è già) a 0 PF
       if (i.scheda === 'pf1') modificaPf(i.p, delta);
       // Starfinder: il danno toglie prima i Punti Stamina, poi i Punti Ferita; la cura va ai PF
-      else if (i.scheda === 'sf') ctx.sf().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
+      else if (i.scheda === 'sf') ferita = ctx.sf().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1, { nonLetale });
       else if (i.scheda === 'dnd') ctx.dnd().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
       else if (i.scheda === 'pf2') ctx.pf2().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
+      else if (inc.sistema === 'sf') ferita = dannoMostroSf(cb, i, inc, delta, nonLetale);
       else {
         let nuovo = i.pf + delta;
         if (delta > 0 && i.pfMax > 0) nuovo = Math.min(nuovo, i.pfMax);
         cb.pf = nuovo;
       }
-      const { inc } = cbDa(el);
       if (inc.fase) {
         const dopo = info(cb).pf;
-        annota(inc, `${i.nome} ${delta < 0 ? `subisce ${-delta} danni` : `recupera ${delta} PF`} (PF ${dopo}${i.pfMax ? '/' + i.pfMax : ''})${dopo <= 0 && i.pf > 0 ? ' — a terra!' : ''}`);
+        annota(inc, `${i.nome} ${delta < 0 ? `subisce ${-delta} danni${nonLetale ? ' non letali' : ''}` : `recupera ${delta} PF`} (PF ${dopo}${i.pfMax ? '/' + i.pfMax : ''})${!ferita && dopo <= 0 && i.pf > 0 ? ' — a terra!' : ''}`);
+        if (ferita) annota(inc, ferita);
       }
+      // Chi cade mentre era in attesa torna nell'ordine dei turni (da morente deve perdere PR)
+      if (ferita && cb.ritardo && info(cb).pf <= 0) cb.ritardo = false;
+      if (ferita) ctx.toast(esc(ferita), /^(🩸|☠)/.test(ferita) ? 'errore' : undefined);
       ctx.salva();
       ctx.render();
     },
@@ -9038,7 +9105,7 @@ window.creaPF1 = function creaPF1(ctx) {
     datiSchermo, renderSchermo, tiroSulloSchermo,
     nomeCombattente: (cb) => nomeCb(cb),
     // Sessione dal vivo (app.js): PF del personaggio come li vede il tracker, e una riga nel registro dello scontro in corso
-    pfDalVivo: (pgId) => { try { const i = info({ pgId }); return { pf: i.pf, pfMax: i.pfMax, ps: i.ps, psMax: i.psMax }; } catch { return null; } },
+    pfDalVivo: (pgId) => { try { const i = info({ pgId }); return { pf: i.pf, pfMax: i.pfMax, ps: i.ps, psMax: i.psMax, ferito: i.s?.ferito?.nome || '', pr: i.s?.prAtt }; } catch { return null; } },
     effettoDalVivo, effettoInRound, lancioDalVivo,
     annotaDalVivo: (c, testo) => { const inc = c.incontro; if (inc?.fase) annota(inc, testo); },
     vistaGrimorio,

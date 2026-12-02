@@ -251,7 +251,7 @@ window.creaSF = function creaSF(ctx) {
   const predefiniti = () => ({
     operativo: { spec: '' }, mistico: { connessione: '' }, // tema.abil: abilità scelta per i temi che la lasciano libera soldato: { primario: '', secondario: '', caccia: '' },
     razza: { nome: '', scelta: '', inclusi: false }, tema: { nome: '', car: '' }, chiave: '',
-    classi: [], pf: { attuali: '', temp: '' }, ps: { attuali: '' }, pr: { usati: 0 },
+    classi: [], pf: { attuali: '', temp: '' }, ps: { attuali: '' }, pr: { usati: 0 }, ferite: null,
     ca: { cae: '', cac: '' }, ts: { tempra: { varie: '' }, riflessi: { varie: '' }, volonta: { varie: '' } }, iniz: { varie: '' },
     abil: {}, gradiExtra: '', armi: [], armature: [], capacita: [], bonus: [], oggetti: [], crediti: '', taglia: '',
     incantesimi: [], usiInc: {}, // incantesimi conosciuti [{ id, classe, nome, livello }] e slot usati { classe: { livello: n } }
@@ -539,14 +539,14 @@ window.creaSF = function creaSF(ctx) {
     const corpoSalute = `<div class="pf-griglia">
       <div class="pf-box"><div class="pf-etich">Punti Stamina</div><div class="pf-pf">${num('ps|attuali', d.ps.attuali, `class="pf-grande" placeholder="${c.psMax}"`)} <span class="muto">/</span> <b class="pf-max">${k('psmax')}</b></div>
         <div class="muto pf-mini">(PS di classe + COS) × livello</div></div>
-      <div class="pf-box"><div class="pf-etich">Punti Ferita</div><div class="pf-pf">${num('pf|attuali', d.pf.attuali, `class="pf-grande" placeholder="${c.pfMax}"`)} <span class="muto">/</span> <b class="pf-max">${k('pfmax')}</b></div>
+      <div class="pf-box"><div class="pf-etich">Punti Ferita</div><div class="pf-pf">${num('pf|attuali', d.pf.attuali, `class="pf-grande" data-ridisegna-sf placeholder="${c.pfMax}"`)} <span class="muto">/</span> <b class="pf-max">${k('pfmax')}</b></div>
         <div class="pf-mini"><label>Temporanei ${num('pf|temp', d.pf.temp)}</label></div><div class="muto pf-mini">PF razziali + PF di classe × livello</div></div>
       <div class="pf-box"><div class="pf-etich">Punti Risolutezza</div><div class="pf-pf"><b class="pf-grande">${Math.max(0, c.prMax - n(d.pr.usati))}</b> <span class="muto">/</span> <b class="pf-max">${k('prmax')}</b></div>
         <div class="pf-mini"><button class="btn-piccolo" data-azione="sf-pr" data-id="${id}" data-d="1">− usa 1</button><button class="btn-piccolo" data-azione="sf-pr" data-id="${id}" data-d="-1">+ recupera</button></div>
         <div class="muto pf-mini">½ livello (min 1) + mod. ${NOMI_CAR[c.chiave]}</div></div>
       <div class="pf-box"><div class="pf-etich">Danni e cure</div>
-        <div class="pf-mini"><input type="number" min="0" class="sf-quanti mini" placeholder="0"><button class="btn-piccolo" data-azione="sf-danno" data-id="${id}" data-segno="-1">Danno</button><button class="btn-piccolo" data-azione="sf-danno" data-id="${id}" data-segno="1">Cura PF</button><button class="btn-piccolo" data-azione="sf-danno" data-id="${id}" data-segno="2" title="Recupera Punti Stamina">Recupera PS</button></div>
-        <div class="muto pf-mini">Il danno toglie prima i PS, poi i PF.</div>
+        <div class="pf-mini"><input type="number" min="0" class="sf-quanti mini" placeholder="0"><button class="btn-piccolo" data-azione="sf-danno" data-id="${id}" data-segno="-1">Danno</button><button class="btn-piccolo" data-azione="sf-danno" data-id="${id}" data-segno="-1" data-nonletale="1" title="A 0 PF resta privo di sensi ma stabile">Non letale</button><button class="btn-piccolo" data-azione="sf-danno" data-id="${id}" data-segno="1">Cura PF</button><button class="btn-piccolo" data-azione="sf-danno" data-id="${id}" data-segno="2" title="Recupera Punti Stamina">Recupera PS</button></div>
+        <div class="muto pf-mini">Il danno toglie prima i PF temporanei, poi i PS, poi i PF.</div>
         <button class="btn-piccolo" data-azione="sf-riposo" data-id="${id}" title="10 minuti di riposo spendendo 1 PR: Stamina al massimo">☕ Riposo breve (1 PR)</button>
         <button class="btn-piccolo" data-azione="sf-riposo-lungo" data-id="${id}" title="8 ore: PR, PS e PF (livello) recuperati">🌙 Riposo (8 ore)</button></div>
     </div>`;
@@ -732,6 +732,7 @@ window.creaSF = function creaSF(ctx) {
     }).join('') + '<p class="muto pf-aiuto">Tabelle dal wiki Absalom Outsider (starfinder.altervista.org).</p>';
 
     return `<div class="pf1-scheda" data-sf-scheda="${id}">
+      ${riquadroFerito(p)}
       <div class="pf-barra-azioni"><span class="muto">Bonus attivi: <b>${esc(c.bonusAttivi.join(', ') || 'nessuno')}</b></span></div>
       ${salita?.pgId === id ? sezioneSalita(p, d, c) : ''}
       ${sezione('razza', 'Razza e tema', corpoRazza)}
@@ -1021,19 +1022,147 @@ window.creaSF = function creaSF(ctx) {
     return null;
   }
 
-  // Danno: prima i Punti Stamina, poi i Punti Ferita
-  function applicaDanno(p, q, modo) {
+  // ---- Ferite e morte (wiki Absalom Outsider, «Ferite e Morte») ----
+  // d.ferite = { stato: 'morente' | 'stabile' | 'morto', roundCaduta, nelTurno, senzaPr, roundDanno, appenaStabile }; conta solo a 0 PF
+  const prRimasti = (d, c) => Math.max(0, c.prMax - n(d.pr.usati));
+  const statoFerite = (d, c) => (c.pfMax > 0 && c.pfAtt <= 0 ? d.ferite?.stato || 'morente' : '');
+  const NOMI_FERITE = { morente: 'Morente', stabile: 'Privo di sensi', morto: 'Morto' };
+  // Stabilizzarsi costa un quarto dei PR massimi (minimo 1, massimo 3)
+  const costoStabile = (c) => Math.min(3, Math.max(1, Math.floor(c.prMax / 4)));
+
+  // Danno: prima i PF temporanei, poi i Punti Stamina, poi i Punti Ferita. modo: -1 danno, 1 cura PF, 2 recupera PS.
+  // Restituisce cosa è successo a chi è a 0 PF ('' se nulla di particolare).
+  function applicaDanno(p, q, modo, { nonLetale = false } = {}) {
     const d = dati(p);
     const c = calcola(p);
-    let ps = c.psAtt, pf = c.pfAtt;
-    if (modo === -1) {
-      const daPs = Math.min(ps, q);
-      ps -= daPs;
-      pf = Math.max(0, pf - (q - daPs));
-    } else if (modo === 1) pf = Math.min(c.pfMax, pf + q);
-    else ps = Math.min(c.psMax, ps + q);
-    d.ps.attuali = ps;
-    d.pf.attuali = pf;
+    const stato = statoFerite(d, c);
+    const { psAtt: ps, pfAtt: pf } = c;
+    if (stato === 'morto') return `☠ ${p.nome} è morto: danni e cure non hanno effetto`;
+    if (modo === 1) {
+      d.pf.attuali = Math.min(c.pfMax, pf + q);
+      if (!stato) return '';
+      d.ferite = null;
+      return `💚 ${p.nome} torna cosciente con ${d.pf.attuali} PF`;
+    }
+    if (modo !== -1) { d.ps.attuali = Math.min(c.psMax, ps + q); return ''; }
+    const daTemp = Math.min(Math.max(0, n(d.pf.temp)), q);
+    if (daTemp) d.pf.temp = n(d.pf.temp) - daTemp || '';
+    const daPs = Math.min(ps, q - daTemp);
+    const aiPf = q - daTemp - daPs; // danno che arriva ai Punti Ferita
+    d.ps.attuali = ps - daPs;
+    d.pf.attuali = Math.max(0, pf - aiPf);
+    if (!(c.pfMax > 0)) return '';
+    const t = ctx.turnoPg?.(p) || null;
+    const muore = (perche) => { d.ferite = { stato: 'morto' }; return `☠ ${p.nome} muore: ${perche}`; };
+    if (!stato) {
+      if (aiPf < pf) return '';
+      // Danno massiccio: il danno oltre gli 0 PF è almeno pari ai PF massimi
+      if (aiPf - pf >= c.pfMax) return muore(`danno massiccio, ${aiPf - pf} danni oltre gli 0 PF (PF massimi ${c.pfMax})`);
+      if (nonLetale) { d.ferite = { stato: 'stabile' }; return `💤 ${p.nome} va a 0 PF per danni non letali: privo di sensi ma stabile`; }
+      d.ferite = { stato: 'morente', roundCaduta: t ? t.round : null, nelTurno: !!t?.turno, senzaPr: prRimasti(d, c) < 1 };
+      return `🩸 ${p.nome} va a 0 PF: privo di sensi e morente`;
+    }
+    // Già a 0 PF: danni da morente o da stabile
+    const f = d.ferite = { ...(d.ferite || {}), stato: 'morente' };
+    const ricade = stato === 'stabile' ? ' e torna morente' : '';
+    if (aiPf >= c.pfMax) return muore(`${aiPf} danni in un colpo solo a 0 PF (PF massimi ${c.pfMax})`);
+    // 1 PR al primo danno ai PF del round, poi 1 PR per ogni colpo oltre la metà dei PF massimi
+    const primo = aiPf > 0 && (!t || f.roundDanno !== t.round);
+    if (!primo && aiPf <= c.pfMax / 2) return ricade ? `🩸 ${p.nome} viene colpito${ricade}` : '';
+    if (t) f.roundDanno = t.round;
+    if (prRimasti(d, c) < 1) return muore('viene colpito a 0 PF e non ha più Punti Risolutezza');
+    d.pr.usati = n(d.pr.usati) + 1;
+    return `🩸 ${p.nome} viene colpito a 0 PF${ricade}: perde 1 PR (ne restano ${prRimasti(d, c)})`;
+  }
+
+  // Fine del turno di chi è a 0 PF: il morente perde 1 PR, e muore se non ne ha più
+  function fineTurnoFerito(p, round) {
+    const d = dati(p);
+    const c = calcola(p);
+    const f = d.ferite;
+    const stato = statoFerite(d, c);
+    if (f?.appenaStabile) f.appenaStabile = false;
+    if (stato !== 'morente') return '';
+    if (f?.nelTurno) { f.nelTurno = false; return `🩸 ${p.nome} è morente: è caduto nel proprio turno, gli effetti partono dalla fine del prossimo`; }
+    if (prRimasti(d, c) > 0) {
+      d.pr.usati = n(d.pr.usati) + 1;
+      const r = prRimasti(d, c);
+      return `🩸 ${p.nome} è morente: perde 1 PR a fine turno (${r ? `ne restano ${r}` : 'non ne ha più: alla prossima perdita muore'})`;
+    }
+    // Chi cade quando ha già 0 PR ha tempo fino alla fine del suo turno nel round successivo
+    if (f?.senzaPr) {
+      if (f.roundCaduta == null) f.roundCaduta = round;
+      if (round <= f.roundCaduta) return `🩸 ${p.nome} è morente senza PR: muore alla fine del suo prossimo turno, se nessuno lo aiuta`;
+    }
+    d.ferite = { stato: 'morto' };
+    return `☠ ${p.nome} muore: era morente e non ha più Punti Risolutezza`;
+  }
+
+  // Cosa sta subendo il ferito e cosa si può fare; null se non è a 0 PF
+  function condizioneFerito(p, calcolato) {
+    const d = dati(p);
+    const c = calcolato || calcola(p);
+    const stato = statoFerite(d, c);
+    if (!stato) return null;
+    const pr = prRimasti(d, c);
+    const costo = costoStabile(c);
+    const f = d.ferite || {};
+    const t = ctx.turnoPg?.(p) || null;
+    const subisce = [], rimedi = [];
+    if (stato === 'morto') subisce.push('Danni e cure non hanno effetto. Solo magie o tecnologie potenti possono riportarlo in vita.');
+    else if (stato === 'morente') {
+      const attesa = pr < 1 && f.senzaPr && (f.roundCaduta == null || !t || t.round <= f.roundCaduta);
+      subisce.push(f.nelTurno ? (pr > 0 ? `È caduto nel proprio turno: dalla fine del prossimo perde 1 PR per round (ne ha ${pr}).` : 'Non ha PR: muore alla fine del suo prossimo turno.')
+        : pr > 0 ? `Alla fine di ogni suo turno perde 1 PR (ne ha ${pr}); quando non ne ha più da perdere, muore.`
+          : attesa ? 'Non ha PR: muore alla fine del suo turno nel round dopo la caduta.' : 'Non ha più PR: MUORE alla fine del suo turno.');
+      subisce.push('È a 0 PF, privo di sensi: non può agire.');
+      subisce.push(pr > 0 ? `Se viene colpito ai PF perde 1 PR al primo colpo del round, e 1 PR per ogni altro colpo da più di ${Math.floor(c.pfMax / 2)} danni. Con ${c.pfMax} danni o più in un colpo muore.` : 'Se viene colpito ai PF muore subito.');
+      rimedi.push(pr >= costo ? `Nel suo turno può spendere ${costo} PR per stabilizzarsi.` : `Da solo non può stabilizzarsi: servono ${costo} PR.`);
+      rimedi.push('Un compagno lo stabilizza con una prova di Medicina CD 15.', 'Una cura di almeno 1 PF lo fa rinvenire.');
+    } else {
+      subisce.push('È a 0 PF, privo di sensi: non può agire, ma non perde più PR.');
+      subisce.push('Se subisce danni torna morente.');
+      rimedi.push(pr > 0 ? `All'inizio del suo turno può spendere 1 PR per tornare cosciente con 1 PF${f.appenaStabile ? ' (non nel round in cui si è stabilizzato)' : ''}.`
+        : 'Senza PR: dopo 1 ora prova di Costituzione (20 o più rinviene con 1 PF; da 10 a 19 riprova dopo 1 ora; 9 o meno muore).');
+      rimedi.push('Una cura di almeno 1 PF lo fa rinvenire.');
+    }
+    return { stato, nome: NOMI_FERITE[stato], pr, prMax: c.prMax, costo, subisce, rimedi, turno: !t || t.turno, appenaStabile: !!f.appenaStabile };
+  }
+  // Riquadro con l'avviso e i pulsanti, nella scheda e nel tracker
+  function riquadroFerito(p) {
+    const x = condizioneFerito(p);
+    if (!x) return '';
+    const tasto = (fa, testo, titolo, spento = '') => `<button class="btn-piccolo" data-azione="sf-ferito" data-id="${p.id}" data-fa="${fa}" title="${esc(spento || titolo)}"${spento ? ' disabled' : ''}>${testo}</button>`;
+    const fuori = x.turno ? '' : 'Si può fare solo nel suo turno';
+    const tasti = x.stato === 'morente' ? tasto('stabilizza', `✋ Si stabilizza (${x.costo} PR)`, 'Spende i PR: resta privo di sensi ma non è più morente', x.pr < x.costo ? 'Punti Risolutezza insufficienti' : fuori)
+        + tasto('soccorso', '🩹 Primo soccorso riuscito', 'Medicina CD 15 superata, o incantesimo Stabilizzare: diventa stabile')
+      : x.stato === 'stabile' ? tasto('restare', '💪 Resta in combattimento (1 PR)', 'Recupera 1 PF e i sensi, e fa il suo turno', x.pr < 1 ? 'Punti Risolutezza insufficienti' : fuori || (x.appenaStabile ? 'Non nello stesso round in cui si è stabilizzato' : ''))
+        : tasto('rinasce', '✨ Riportato in vita', 'Torna in vita con 1 PF (anche per correggere un errore)');
+    return `<div class="riq-ferito ${x.stato}" role="status">
+      <div class="riq-ferito-testa"><b>${{ morente: '🩸 MORENTE', stabile: '💤 PRIVO DI SENSI, STABILE', morto: '☠ MORTO' }[x.stato]}</b>${x.stato === 'morto' ? '' : `<span>Punti Risolutezza <b>${x.pr}</b> / ${x.prMax}</span>`}</div>
+      <ul>${x.subisce.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+      ${x.rimedi.length ? `<div><b>Cosa si può fare:</b> ${esc(x.rimedi.join(' '))}</div>` : ''}
+      <div class="riq-ferito-tasti">${tasti}</div></div>`;
+  }
+  function azioneFerito(p, fa) {
+    const d = dati(p);
+    const c = calcola(p);
+    const x = condizioneFerito(p, c);
+    if (!x) return '';
+    if (fa === 'stabilizza' && x.stato === 'morente' && x.turno && x.pr >= x.costo) {
+      d.pr.usati = n(d.pr.usati) + x.costo;
+      d.ferite = { stato: 'stabile', appenaStabile: !!ctx.turnoPg?.(p) };
+      return `✋ ${p.nome} spende ${x.costo} PR e si stabilizza (PR ${prRimasti(d, c)}/${c.prMax})`;
+    }
+    if (fa === 'soccorso' && x.stato === 'morente') { d.ferite = { stato: 'stabile' }; return `🩹 ${p.nome} è stato stabilizzato`; }
+    if (fa === 'restare' && x.stato === 'stabile' && x.turno && x.pr >= 1 && !x.appenaStabile) {
+      d.pr.usati = n(d.pr.usati) + 1;
+      d.pf.attuali = 1;
+      d.ferite = null;
+      return `💪 ${p.nome} spende 1 PR: torna cosciente con 1 PF`;
+    }
+    if (fa === 'rinasce' && x.stato === 'morto') { d.pf.attuali = 1; d.ferite = null; return `✨ ${p.nome} torna in vita con 1 PF`; }
+    return '';
   }
 
   // ---- Azioni ----
@@ -1074,13 +1203,23 @@ window.creaSF = function creaSF(ctx) {
       const p = ctx.personaggio(el.dataset.id);
       const q = n(el.closest('.pf-box').querySelector('.sf-quanti').value);
       if (!q) return;
-      applicaDanno(p, q, Number(el.dataset.segno));
+      const testo = applicaDanno(p, q, Number(el.dataset.segno), { nonLetale: !!el.dataset.nonletale });
+      if (testo) { ctx.annotaPg?.(p, testo); ctx.toast(esc(testo), /^(🩸|☠)/.test(testo) ? 'errore' : undefined); }
       ctx.salva(); ctx.render();
+    },
+    'sf-ferito'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const testo = p && azioneFerito(p, el.dataset.fa);
+      if (!testo) return;
+      ctx.annotaPg?.(p, testo);
+      ctx.salva(); ctx.render();
+      ctx.toast(esc(testo));
     },
     'sf-riposo'(el) {
       const p = ctx.personaggio(el.dataset.id);
       const d = dati(p);
       const c = calcola(p);
+      if (['morente', 'morto'].includes(statoFerite(d, c))) { ctx.toast('Chi è morente o morto non può riposare', 'errore'); return; }
       if (c.prMax - n(d.pr.usati) < 1) { ctx.toast('Serve almeno 1 Punto Risolutezza per recuperare la Stamina', 'errore'); return; }
       d.pr.usati = n(d.pr.usati) + 1;
       d.ps.attuali = '';
@@ -1091,6 +1230,8 @@ window.creaSF = function creaSF(ctx) {
       const p = ctx.personaggio(el.dataset.id);
       const d = dati(p);
       const c = calcola(p);
+      if (['morente', 'morto'].includes(statoFerite(d, c))) { ctx.toast('Chi è morente o morto non può riposare', 'errore'); return; }
+      d.ferite = null;
       d.pr.usati = 0;
       d.ps.attuali = '';
       d.usiInc = {};
@@ -1249,6 +1390,7 @@ window.creaSF = function creaSF(ctx) {
     const t = trova(d, el.dataset.sf);
     if (!t) return;
     t[0][t[1]] = valoreDa(el);
+    if (el.dataset.sf === 'pf|attuali') d.ferite = null; // PF scritti a mano: si riparte da capo (a 0 è morente)
     // Razza, tema e classe scritti anche nei campi di testo del personaggio (per elenchi e ricerca)
     p.campi = p.campi || {};
     if (el.dataset.sf === 'razza|nome') { d.razza.scelta = ''; p.campi.Razza = d.razza.nome; const r = razzaDi(d); if (r) d.taglia = r.taglia; }
@@ -1381,13 +1523,17 @@ window.creaSF = function creaSF(ctx) {
         modIniz: c.iniz, cae: c.cae, cac: c.cac, pfMax: c.pfMax, pfAtt: c.pfAtt, psMax: c.psMax, psAtt: c.psAtt, prAtt: Math.max(0, c.prMax - n(d.pr.usati)), prMax: c.prMax,
         ts: { tempra: c.ts.tempra.tot, riflessi: c.ts.riflessi.tot, volonta: c.ts.volonta.tot },
         armi: d.armi.map((a) => { const x = c.armi.find((y) => y.id === a.id); return { id: a.id, nome: a.nome || 'Arma', colpo: x?.colpo ?? 0, danni: x?.danni || '' }; }),
-        bonusAttivi: c.bonusAttivi,
+        bonusAttivi: c.bonusAttivi, ferito: condizioneFerito(p, c),
       };
     },
     tira: (p, chiave) => tira(p, chiave),
     // Bonus del personaggio (per condizioni ed effetti del tracker)
     bonusDi: (p) => dati(p).bonus,
-    danno: (p, q, modo) => applicaDanno(p, q, modo),
+    danno: (p, q, modo, opz) => applicaDanno(p, q, modo, opz),
+    // Ferite e morte nel tracker
+    condizioneFerito: (p) => condizioneFerito(p), riquadroFerito, fineTurnoFerito,
+    // Nuovo scontro: i round ripartono da capo, i conteggi legati a quelli vecchi non valgono più
+    nuovoScontro: (p) => { const f = dati(p).ferite; if (f) Object.assign(f, { roundDanno: null, roundCaduta: null, nelTurno: false, appenaStabile: false }); },
     // Nomi delle abilità del regolamento Starfinder allineati al wiki (es. "Scienza Biologica")
     migraRegolamento(r) {
       r.abilita = D.abilita.map(([nome, car]) => ({ nome, car, predefinito: '' }));
