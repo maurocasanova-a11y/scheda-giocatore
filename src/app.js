@@ -1035,6 +1035,15 @@
           const id = [razza, [classe, liv].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
           return id ? `<div class="intest-identita">${esc(id)}</div>` : '';
         })()}
+        ${(() => {
+          // Punti esperienza (src/esperienza.js): li scrive la fine dello scontro, qui si correggono a mano
+          const e = p.tipo === 'PG' ? window.Esperienza.stato(p, r.scheda) : null;
+          if (!e) return '';
+          return `<div class="intest-pe"><label>PE <input type="number" min="0" value="${esc(p.pe ?? '')}" placeholder="${e.base}" ${b('pe', 'data-tipo="numero" data-ridisegna')}></label>
+            ${e.prossimo ? `<span class="muto">${e.livello + 1}° livello a ${e.prossimo.toLocaleString('it-IT')}</span>` : ''}
+            ${r.scheda === 'pf1' ? `<label class="muto">progressione <select ${b('peVia', 'data-ridisegna')}>${opzioni(window.Esperienza.VIE.map((x) => [x, x]), p.peVia || 'media')}</select></label>` : ''}
+            ${e.sale ? `<b class="intest-sale">⬆ puoi salire al ${e.livello + 1}° livello</b>` : ''}</div>`;
+        })()}
         <div class="intest-sotto">${esc(r.nome)}${app.length ? ` · citato in ${app.length} session${app.length === 1 ? 'e' : 'i'}` : ''}</div></div>
         ${bloccoIniziativa(p, r)}</header>
       <div class="layout-scheda">
@@ -1709,7 +1718,7 @@
   // Combattenti visibili dello scontro a cui la scheda è collegata dal vivo (null se non c'è): servono per scegliere i bersagli
   const bersagliDalVivo = () => (GIOCATORE && dvG.codice && dvAttivo() && schermoDalVivo.dati?.fase
     ? (schermoDalVivo.dati.carte || []).map((x) => ({ id: String(x.id), nome: String(x.nome) })) : null);
-  const annullaTracker = window.Annulla.crea({ campagna: (id) => campagna(id), personaggio: (id) => personaggio(id), stato: () => S });
+  const annullaTracker = window.Annulla.crea({ campagna: (id) => campagna(id), personaggiDi: (id) => personaggiDi(id), personaggio: (id) => personaggio(id), stato: () => S });
   const pf1 = window.creaPF1({
     esc, uid, norm, numero,
     salva: () => salva(),
@@ -3247,7 +3256,7 @@
     if (el.dataset.ridisegna !== undefined) {
       const p = location.hash.slice(1).split('?')[0].split('/').filter(Boolean);
       // Ridisegna solo se non si sta scrivendo in un campo di testo della stessa pagina
-      if (el.tagName === 'SELECT' || el.dataset.campo === 'mostro') render(); else renderBarra(p);
+      if (el.tagName === 'SELECT' || ['mostro', 'pe'].includes(el.dataset.campo)) render(); else renderBarra(p);
     }
   });
   // Ctrl+Z nel combattimento (se si sta scrivendo in un campo, annulla la scrittura come sempre)

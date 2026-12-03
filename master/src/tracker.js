@@ -394,13 +394,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const minaccia = [...soglie].reverse().find(([, s]) => pe >= s)?.[0] || 'Banale';
     return { pe, gruppo, pg: liv.length, minaccia, soglie };
   }
+  // PE totali, solo il numero (in PF2 valgono per un gruppo di 4)
+  const peDi = (sistema, mostri, pers) => (sistema === 'pf2' ? n(minacciaPf2(mostri, pers)?.pe) : mostri.reduce((a, nome) => a + n(mostroDi(nome, sistema)?.[2]), 0));
   // PE di un gruppo di mostri (nomi del bestiario) per i personaggi indicati; in PF2 anche la minaccia
   function testoPe(sistema, mostri, pers, titolo = 'PE dei mostri in combattimento') {
     if (sistema === 'pf2') {
       const x = minacciaPf2(mostri, pers);
       return x && x.pe ? `<p class="muto inc-pe">PE dell'incontro: <b>${x.pe}</b> (gruppo di ${x.pg} PG di livello ${x.gruppo}) · minaccia <b>${x.minaccia}</b> <small>(${x.soglie.map(([nn, s]) => `${nn.toLowerCase()} ${s}`).join(', ')})</small></p>` : '';
     }
-    const pe = mostri.reduce((a, nome) => a + n(mostroDi(nome, sistema)?.[2]), 0);
+    const pe = peDi(sistema, mostri, pers);
     return pe ? `<p class="muto inc-pe">${titolo}: <b>${pe.toLocaleString('it-IT')}</b>${pers.length ? ` · a testa (${pers.length} PG): <b>${Math.floor(pe / pers.length).toLocaleString('it-IT')}</b>` : ''}</p>` : '';
   }
   // Pathfinder 2 nel tracker: CA, TS, colpi con i tre attacchi del turno, Morente e Ferito, tutti tirabili
@@ -703,6 +705,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <button data-azione="inc-sfondo" ${attr} title="Immagine di sfondo dietro il tracker e lo schermo dei giocatori (scurita per leggere bene)">🌄 ${inc.sfondo ? 'Cambia sfondo' : 'Immagine di sfondo'}</button>
         ${inc.sfondo ? `<button class="btn-piccolo" data-azione="inc-sfondo-x" ${attr} title="Togli l'immagine di sfondo">× sfondo</button>` : ''}
       </div>
+      ${fine.sezione(c, inc, attr)}
       <div class="inc-barra inc-schermo-extra">
         <span class="muto">Schermo giocatori:</span>
         <input id="inc-msg-${c.id}" class="pf-largo" value="${esc(inc.messaggio || '')}" placeholder="Messaggio da mostrare (es. «Il ponte crolla tra 2 round!»)">
@@ -1608,14 +1611,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     'inc-termina'(el) {
       const c = ctx.campagna(el.dataset.camp);
       const inc = incontroDi(c);
+      // A scontro iniziato si passa dal pannello con PE, bottino e diario
+      if (inc.fase) { fine.apri(c); ctx.render(); document.querySelector('.fs-pannello')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       if (!confirm("Terminare l'incontro? I mostri vengono tolti; i PF dei PG restano sulle schede, condizioni ed effetti dello scontro spariscono.")) return;
-      if ((inc.registro || []).length && confirm('Scrivere nel diario la bozza del riassunto dello scontro (chi c\'era, cosa è successo, com\'è finita)?')) bozzaDiario(c);
-      for (const cb of inc.combattenti) for (const x of cb.condizioni || []) scollegaCondizione(cb, x);
-      for (const ef of inc.effetti || []) scollegaEffetto(inc, ef);
-      c.incontro = { round: 0, attivo: null, combattenti: [] };
-      preparaScontro = null;
-      ctx.salva();
-      ctx.render();
+      chiudiScontro(c);
     },
     'inc-effetto-x'(el) {
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
@@ -1677,6 +1676,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           ef.bersagli = ef.bersagli.filter((x) => x !== cb.id);
         }
       }
+      // Un nemico tolto da sconfitto conta per i PE di fine scontro
+      if (inc.fase && !cb.pgId && !cb.compagnoId && sconfitto(cb, inc)) (inc.sconfittiTolti = inc.sconfittiTolti || []).push({ id: cb.id, nome: nomeCb(cb), mostro: cb.mostro || '' });
       if (inc.fase) annota(inc, `${nomeCb(cb)} lascia lo scontro`);
       inc.combattenti.splice(inc.combattenti.indexOf(cb), 1);
       ctx.salva();
@@ -1838,7 +1839,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     ctx.toast(`📜 Registro copiato nel diario della sessione <b>${esc(s.nome)}</b>`);
   }
   // Bozza del diario (src/riassunto-scontro.js): chi c'era, i momenti importanti, com'è finita. Rifatta per lo stesso scontro, sostituisce la precedente
-  function bozzaDiario(c) {
+  function bozzaDiario(c, ricompense = []) {
     const inc = incontroDi(c);
     const registro = inc.registro || [];
     if (!registro.length) { ctx.toast('Il registro è vuoto'); return; }
@@ -1846,12 +1847,25 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const i = info(cb);
       return { nome: i.nome, tipo: i.pg && i.tipo === 'PG' ? 'PG' : i.pg || cb.compagnoId ? 'altro' : 'nemico', giu: statoPf(i, cb, inc), parte: i.pfMax > 0 ? i.pf / i.pfMax : null };
     });
-    const { titolo, testo } = window.RiassuntoScontro.crea({ nome: inc.nome || '', registro, round: n(inc.round), combattenti, personaggi: ctx.personaggiDi(c.id).map((p) => p.nome) });
+    const { titolo, testo } = window.RiassuntoScontro.crea({ nome: inc.nome || '', registro, round: n(inc.round), combattenti, personaggi: ctx.personaggiDi(c.id).map((p) => p.nome), ricompense });
     const chiave = String(inc.avviato || registro[0].testo);
     const s = ctx.aggiungiAlDiario(c.id, testo, { titolo, vecchio: c.ultimaBozza?.chiave === chiave ? c.ultimaBozza : null });
     c.ultimaBozza = { chiave, sessione: s.id, testo, titolo, vista: true };
     ctx.salva();
     ctx.toast(`📝 Bozza scritta nel diario, sessione <b>${esc(s.nome)}</b> <a href="#/sessione/${s.id}/modifica">Apri e completa</a>`);
+  }
+
+  const sconfitto = (cb, inc) => !!statoPf(info(cb), cb, inc);
+  // Lo scontro finisce: condizioni ed effetti lasciano le schede e il tracker torna vuoto
+  function chiudiScontro(c, diario = false, ricompense = []) {
+    const inc = incontroDi(c);
+    if (diario) bozzaDiario(c, ricompense);
+    for (const cb of inc.combattenti) for (const x of cb.condizioni || []) scollegaCondizione(cb, x);
+    for (const ef of inc.effetti || []) scollegaEffetto(inc, ef);
+    c.incontro = { round: 0, attivo: null, combattenti: [] };
+    preparaScontro = null;
+    ctx.salva();
+    ctx.render();
   }
 
   // Nuovo effetto a durata (incantesimo o altro) lanciato da un combattente su uno o più bersagli
@@ -1932,6 +1946,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, ordina, annota, suona });
   Object.assign(azioni, scontri.azioni);
   Object.assign(moduli, scontri.moduli);
+  // ---- Fine dello scontro: PE, bottino e diario (src/fine-scontro.js) ----
+  const fine = window.creaFineScontro(ctx, { n, opz, incontroDi, sistemaDi, peDi, sconfitto, info, chiudi: chiudiScontro });
+  Object.assign(azioni, fine.azioni);
+  Object.assign(moduli, fine.moduli);
 
   function applicaIncontro(el) {
     const c = ctx.campagna(el.dataset.camp);
@@ -1980,7 +1998,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     },
     // Campi della pagina del combattimento: restituiscono true se l'evento riguardava il tracker
     input(el) {
-      if (scontri.input(el)) return true;
+      if (scontri.input(el) || fine.input(el)) return true;
       if (el.dataset.musicaVolume) {
         const c = ctx.campagna(el.dataset.musicaVolume);
         musicaDi(c).volume = Number(el.value);
@@ -1993,7 +2011,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       return false;
     },
     change(el) {
-      if (scontri.change(el)) return true;
+      if (scontri.change(el) || fine.change(el)) return true;
       if (el.dataset.musicaVolume || el.dataset.musicaRipeti) return true;
       if (el.dataset.inc && el.dataset.camp) {
         if (el.dataset.inc.endsWith('|iniz')) { ordina(incontroDi(ctx.campagna(el.dataset.camp))); ctx.salva(); }

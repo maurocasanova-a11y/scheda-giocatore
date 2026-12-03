@@ -970,6 +970,21 @@ body.modo-schermo #contenuto { max-width: none; padding: 18px 24px; height: 100v
 .dv-tiro.nat20 b { color: var(--verde); }
 .dv-tiro.nat1 { border-color: var(--rosso); }
 .dv-tiro.nat1 b { color: var(--rosso); }
+/* Fine dello scontro e punti esperienza */
+.fs-pannello { display: flex; flex-direction: column; gap: 12px; }
+.fs-pannello p { margin: 0; }
+.fs-blocco { display: flex; flex-direction: column; gap: 6px; }
+.fs-blocco .pf-riga { flex-wrap: wrap; margin: 0; }
+.fs-blocco .riga-form { margin: 0; align-items: center; }
+.fs-pe { width: 110px; }
+.fs-oggetto b { min-width: 160px; }
+.fs-chi { display: flex; flex-wrap: wrap; gap: 6px; }
+.fs-sale { border-color: var(--verde); }
+.intest-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; font-size: 14px; }
+.intest-pe label { display: inline-flex; align-items: center; gap: 6px; }
+.intest-pe input { width: 110px; padding: 3px 7px; }
+.intest-pe select { width: auto; padding: 3px 7px; }
+.intest-sale { color: var(--verde); }
 /* Scontri preparati */
 .sc-riga { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--bordo); border-radius: 6px; background: var(--pannello-2); }
 .sc-testo { flex: 1 1 260px; min-width: 0; }

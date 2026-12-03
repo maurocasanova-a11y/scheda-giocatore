@@ -919,6 +919,7 @@ window.creaPF2 = function creaPF2(ctx) {
       d.livello = n(d.livello) + 1;
       p.campi = p.campi || {};
       p.campi.Livello = String(d.livello);
+      if (n(p.pe) >= 1000) p.pe = n(p.pe) - 1000; // i PE in più restano per il livello dopo
       salita = null;
       ctx.salva(); ctx.render();
       ctx.toast(`⬆ <b>${esc(p.nome)}</b> è ora di ${d.livello}° livello${LIVELLI_AUMENTI.includes(d.livello) ? ' · segna i 4 aumenti di caratteristica' : ''}`);

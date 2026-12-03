@@ -1,7 +1,7 @@
 'use strict';
 // Scontri preparati: il master li compone prima della partita (mostri, PNG, sfondo, musica, appunti) e li mette in campo con un clic.
 // Stanno nella campagna, in c.scontri = [{ id, nome, note, mostri: [{ id, nome, qta, modIniz, ca, pf, scheda }], png: [id],
-// conPg, nascosti, tira, sfondo, brano, giocato }]. Creato da src/tracker.js, che passa le sue funzioni in «t».
+// conPg, nascosti, tira, sfondo, brano, bottino, giocato }]. Creato da src/tracker.js, che passa le sue funzioni in «t».
 window.creaScontri = function creaScontri(ctx, t) {
   const { esc, uid, norm } = ctx;
   const { n, opz } = t;
@@ -9,7 +9,7 @@ window.creaScontri = function creaScontri(ctx, t) {
   let modifica = ''; // scontro aperto in modifica
   const elenco = (c) => (Array.isArray(c.scontri) ? c.scontri : (c.scontri = []));
   const trova = (c, id) => (c.scontri || []).find((x) => x.id === id);
-  const nuovo = (nome = '') => ({ id: uid(), nome, note: '', mostri: [], png: [], conPg: true, nascosti: false, tira: false, sfondo: '', brano: '', giocato: '' });
+  const nuovo = (nome = '') => ({ id: uid(), nome, note: '', mostri: [], png: [], conPg: true, nascosti: false, tira: false, sfondo: '', brano: '', bottino: '', giocato: '' });
   const immagineOk = (x) => (x && t.RE_IMMAGINE.test(x) ? x : '');
   const mostriCampagna = (c) => ctx.personaggiDi(c.id).filter((p) => p.tipo === 'Mostro');
   const pngCampagna = (c) => ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PNG').sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
@@ -62,6 +62,7 @@ window.creaScontri = function creaScontri(ctx, t) {
         <button class="btn-piccolo" data-azione="sc-sfondo" ${a}>🌄 ${sfondo ? 'Cambia sfondo' : 'Immagine di sfondo'}</button>${sfondo ? `<button class="btn-piccolo" data-azione="sc-sfondo-x" ${a}>× sfondo</button>` : ''}
         ${brani.length ? `<label>🎵 Musica <select ${campo('brano')}>${opz([['', '— nessuna —'], ...brani.map((b) => [b.id, b.nome])], s.brano)}</select></label>` : '<span class="muto">🎵 Per far partire una musica, aggiungi prima un file audio nella casella Musica.</span>'}</div>
       <label class="sc-note">Appunti per te <textarea rows="3" placeholder="Tattica, terreno, cosa succede se scappano…" ${campo('note')}>${esc(s.note)}</textarea></label>
+      <label class="sc-note"><span>Bottino <small class="muto">(una cosa per riga: lo ritrovi già scritto a fine scontro)</small></span> <textarea rows="3" placeholder="${sis === 'sf' ? '450 crediti' : '150 mo, 30 ma'}&#10;Pozione di cura x2" ${campo('bottino')}>${esc(s.bottino || '')}</textarea></label>
       <div class="pf-piede"><button class="primario" data-azione="sc-chiudi" ${a}>Fatto</button></div></div>`;
   }
 
@@ -73,7 +74,7 @@ window.creaScontri = function creaScontri(ctx, t) {
       const a = `${attr} data-sc-id="${s.id}"`;
       if (modifica === s.id) return editor(c, s, attr);
       const chi = riassunto(c, s);
-      return `<div class="sc-riga"><div class="sc-testo"><b>${esc(s.nome || 'Scontro senza nome')}</b>${immagineOk(s.sfondo) ? ' <span title="Con immagine di sfondo">🌄</span>' : ''}${s.brano ? ' <span title="Con musica">🎵</span>' : ''}${s.nascosti ? ' <span title="Mostri nascosti ai giocatori">🙈</span>' : ''}${s.giocato ? ` <small class="muto">giocato il ${esc(s.giocato)}</small>` : ''}
+      return `<div class="sc-riga"><div class="sc-testo"><b>${esc(s.nome || 'Scontro senza nome')}</b>${immagineOk(s.sfondo) ? ' <span title="Con immagine di sfondo">🌄</span>' : ''}${s.brano ? ' <span title="Con musica">🎵</span>' : ''}${String(s.bottino || '').trim() ? ` <span title="Bottino: ${esc(s.bottino.trim())}">💰</span>` : ''}${s.nascosti ? ' <span title="Mostri nascosti ai giocatori">🙈</span>' : ''}${s.giocato ? ` <small class="muto">giocato il ${esc(s.giocato)}</small>` : ''}
           <div class="muto">${esc(chi || 'ancora vuoto')}</div>${s.note ? `<div class="sc-appunti">${esc(s.note)}</div>` : ''}${peso(c, s)}</div>
         <div class="sc-tasti"><button class="primario" data-azione="sc-gioca" ${a} ${chi ? '' : 'disabled'} title="Mette mostri e PNG nel tracker, con sfondo e musica">▶ Metti in campo</button>
           <button class="btn-piccolo" data-azione="sc-modifica" ${a}>✏ Modifica</button>
@@ -141,6 +142,7 @@ window.creaScontri = function creaScontri(ctx, t) {
       inc.combattenti.push(...arrivi);
       if (inc.fase) t.annota(inc, `Rinforzi: ${riassunto(c, s)}`); else inc.nome = s.nome;
       if (immagineOk(s.sfondo)) inc.sfondo = s.sfondo;
+      if (String(s.bottino || '').trim()) inc.bottino = [inc.bottino, s.bottino.trim()].filter(Boolean).join('\n');
       t.ordina(inc);
       const d = new Date();
       s.giocato = d.toLocaleDateString('it-IT');
@@ -176,7 +178,7 @@ window.creaScontri = function creaScontri(ctx, t) {
     if (m) {
       const r = s.mostri.find((x) => x.id === m[1]);
       if (r) r[m[2]] = m[2] === 'qta' ? Math.min(30, Math.max(1, n(el.value) || 1)) : m[2] === 'pf' ? el.value.trim() : el.value === '' ? '' : n(el.value);
-    } else if (['nome', 'note', 'brano'].includes(el.dataset.sc)) s[el.dataset.sc] = el.value;
+    } else if (['nome', 'note', 'brano', 'bottino'].includes(el.dataset.sc)) s[el.dataset.sc] = el.value;
     else if (['conPg', 'nascosti', 'tira'].includes(el.dataset.sc)) s[el.dataset.sc] = el.checked;
     ctx.salva();
   }

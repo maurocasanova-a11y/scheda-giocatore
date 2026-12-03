@@ -43,7 +43,7 @@
   }
 
   // s: { nome (dello scontro preparato, se c'è), registro: [{ round, testo }], round, combattenti: [{ nome, tipo: 'PG' | 'altro' | 'nemico', giu: '' | 'Morto'…, parte }] }
-  // parte = PF rimasti da 0 a 1. Restituisce { titolo, testo }
+  // parte = PF rimasti da 0 a 1; ricompense = righe di testo. Restituisce { titolo, testo }
   function crea(s) {
     const registro = s.registro || [];
     const stato = { caduti: new Set(), colpo: { danni: 0, chi: '' } };
@@ -92,7 +92,10 @@
     if (feriti.length) righe.push(`- Con metà dei PF o meno: ${elenco(feriti.map(cita))}.`);
     if (pg.length && !aTerra.length && !feriti.length) righe.push('- Il gruppo ne esce in buone condizioni.');
     if (stato.colpo.danni) righe.push(`- Colpo più forte: ${stato.colpo.danni} danni a ${stato.colpo.chi}.`);
-    righe.push('', '*Da completare: dove è successo, perché si è combattuto, cosa hanno trovato.*');
+    const r = s.ricompense || []; // righe già pronte (src/fine-scontro.js)
+    if (r.length) righe.push('', '**Ricompense**', ...r.map((x) => `- ${x}`));
+    const trovato = r.some((x) => /^(Monete|Oggetti)/.test(x));
+    righe.push('', trovato ? '*Da completare: dove è successo e perché si è combattuto.*' : '*Da completare: dove è successo, perché si è combattuto, cosa hanno trovato.*');
     return { titolo, testo: righe.join('\n') };
   }
   window.RiassuntoScontro = { crea };

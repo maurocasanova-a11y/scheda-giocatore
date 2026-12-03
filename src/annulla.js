@@ -75,7 +75,7 @@
 
   // ---- Storia delle azioni di ogni scontro (solo in memoria: si perde chiudendo il programma) ----
   const MASSIMO = 30;
-  const NOMI = { 'inc-turno': 'turno successivo', 'inc-termina': 'fine dello scontro', 'inc-avvia': 'inizio dello scontro', 'inc-rimuovi': 'combattente tolto', 'inc-iniziativa': 'iniziative tirate',
+  const NOMI = { 'inc-turno': 'turno successivo', 'inc-termina': 'fine dello scontro', 'fs-chiudi': 'fine dello scontro', 'inc-avvia': 'inizio dello scontro', 'inc-rimuovi': 'combattente tolto', 'inc-iniziativa': 'iniziative tirate',
     'inc-azione': 'azione segnata', 'inc-ado': 'attacco di opportunità', 'inc-cond-x': 'condizione tolta', 'inc-effetto-x': 'effetto terminato', 'inc-pg': 'personaggio aggiunto', 'inc-mostro': 'mostro aggiunto',
     'inc-compagni': 'compagni aggiunti', 'sc-gioca': 'scontro messo in campo', 'inc-rivela': 'nascosti rivelati', 'inc-png': 'PNG aggiunto', 'inc-nascondi': 'nascosto o rivelato', 'inc-ignoto': 'identificazione', 'inc-vita-schermo': 'salute sullo schermo', 'inc-altezza': 'altezza di volo' };
   // Finestre, musica, immagini e avvisi chiusi non si annullano
@@ -83,7 +83,7 @@
   // Chi è collegato dal vivo e i tiri sullo schermo non si annullano, ma tornano se è stato terminato tutto lo scontro
   const salta = (p, k, dopo) => (p.length === 2 && p[1] === 'incontro' && ['collegati', 'tiriSchermo'].includes(k) && dopo !== undefined) || (p.length === 2 && p[0] === 'pg' && ['modificato', 'immagine', 'documenti'].includes(k));
 
-  // ctx: { campagna(id), personaggio(id), stato() } — stato() cambia quando i dati vengono ricaricati: la storia vecchia non vale più
+  // ctx: { campagna(id), personaggio(id), personaggiDi(id campagna), stato() } — stato() cambia quando i dati vengono ricaricati: la storia vecchia non vale più
   function crea(ctx) {
     let storia = new Map();
     let stato = null;
@@ -95,6 +95,8 @@
       const c = !FUORI.test(nome) && campId ? ctx.campagna(campId) : null;
       if (!c) { fai(); return false; }
       const ids = (c.incontro?.combattenti || []).map((x) => x.pgId).filter(Boolean);
+      // Le ricompense di fine scontro possono andare anche a chi non combatteva
+      if (nome === 'fs-chiudi') for (const p of ctx.personaggiDi?.(campId) || []) if (p.tipo === 'PG' && !ids.includes(p.id)) ids.push(p.id);
       const prima = { c: { incontro: clona(c.incontro) }, pg: clona(schede(ids)) };
       fai();
       const ora = ctx.campagna(campId);
