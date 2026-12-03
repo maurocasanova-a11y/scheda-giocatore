@@ -1741,17 +1741,21 @@
       scelta.addEventListener('change', () => ok([...(scelta.files || [])].map((f) => ({ nome: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f), temporaneo: true }))));
       scelta.click();
     })),
-    // Aggiunge un testo in fondo al diario dell'ultima sessione della campagna (la crea se non ce n'è); restituisce il titolo
-    aggiungiAlDiario: (cid, testo) => {
+    sessione: (id) => { const s = S.sessioni.find((x) => x.id === id); return s ? { id: s.id, nome: `#${s.numero} ${titoloSessione(s)}` } : null; },
+    // Aggiunge un testo in fondo al diario della sessione di oggi (la crea se non c'è; prima delle 6 vale ancora quella di ieri sera).
+    // vecchio: { sessione, testo } già scritto prima, da sostituire se è rimasto uguale. Restituisce { id, nome }
+    aggiungiAlDiario: (cid, testo, { titolo = '', vecchio = null } = {}) => {
       const ss = sessioniDi(cid);
-      let s = ss[ss.length - 1];
+      const gia = vecchio && S.sessioni.find((x) => x.id === vecchio.sessione && x.campagnaId === cid && String(x.testo || '').includes(vecchio.testo));
+      const ieri = new Date().getHours() < 6 ? new Date(new Date(`${oggiISO()}T12:00:00Z`).getTime() - 86400000).toISOString().slice(0, 10) : '';
+      let s = gia || [...ss].reverse().find((x) => x.data === oggiISO() || (ieri && x.data === ieri));
       if (!s) {
-        s = { id: uid(), campagnaId: cid, numero: 1, data: oggiISO(), titolo: '', testo: '', creata: Date.now() };
+        s = { id: uid(), campagnaId: cid, numero: ss.reduce((m, x) => Math.max(m, Number(x.numero) || 0), 0) + 1, data: oggiISO(), titolo, testo: '', creata: Date.now() };
         S.sessioni.push(s);
       }
-      s.testo = `${s.testo ? s.testo.replace(/\s+$/, '') + '\n\n' : ''}${testo}`;
+      s.testo = gia ? s.testo.replace(vecchio.testo, () => testo) : `${s.testo ? s.testo.replace(/\s+$/, '') + '\n\n' : ''}${testo}`;
       salva();
-      return `#${s.numero} ${titoloSessione(s)}`;
+      return { id: s.id, nome: `#${s.numero} ${titoloSessione(s)}` };
     },
     // Immagine dal wiki e PDF: solo nell'app (nel browser di sviluppo non ci sono)
     wikiImmagine: (percorso, sito) => (window.gdr?.wikiImmagine ? window.gdr.wikiImmagine(percorso, sito) : Promise.reject(new Error('disponibile solo nell\'app'))),

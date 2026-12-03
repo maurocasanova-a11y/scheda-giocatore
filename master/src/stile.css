@@ -854,6 +854,7 @@ body.modo-schermo #contenuto { max-width: none; padding: 18px 24px; height: 100v
 .inc-avvisi { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; align-items: flex-start; }
 .inc-avviso { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 8px; font-weight: 600; }
 .inc-avviso > span { flex: 1; }
+.inc-avviso.inc-bozza { background: var(--pannello); border: 1px solid var(--oro); margin-bottom: 10px; }
 .inc-avviso.scaduto { background: rgba(200,60,50,.22); border: 1px solid #d0503f; color: #ffd2cc; }
 .inc-avviso.ultimo { background: rgba(224,160,48,.16); border: 1px solid #e0a030; color: #ffe1a8; }
 @media (prefers-reduced-motion: reduce) { .chip-effetto.in-scadenza { animation: none; } }

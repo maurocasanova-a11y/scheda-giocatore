@@ -7739,7 +7739,10 @@ window.creaPF1 = function creaPF1(ctx) {
       </div>`;
     }).join('');
     const attivo = inc.combattenti.find((x) => x.id === inc.attivo);
-    return `<div class="inc-barra">
+    // Dopo lo scontro: la bozza appena scritta si apre da qui
+    const bz = !inc.fase && c.ultimaBozza?.vista && ctx.sessione ? ctx.sessione(c.ultimaBozza.sessione) : null;
+    const notaBozza = bz ? `<div class="inc-avviso inc-bozza"><span>📝 «${esc(c.ultimaBozza.titolo)}» è nel diario, sessione ${esc(bz.nome)}</span><a class="bottone primario" href="#/sessione/${esc(bz.id)}/modifica">Apri e completa</a><button class="chip-x" data-azione="inc-bozza-x" ${attr} title="Nascondi">×</button></div>` : '';
+    return `${notaBozza}<div class="inc-barra">
         <div class="inc-round">${inc.fase === 'sorpresa' ? '<b>Round di sorpresa</b>' : `Round <b>${inc.round || '—'}</b>`}${attivo ? `<div class="muto inc-turno-di">turno di <b>${esc(nomeCb(attivo))}</b></div>` : ''}</div>
         ${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr}>Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}
         <button data-azione="inc-iniziativa" ${attr}>🎲 Tira iniziativa mancanti</button>
@@ -8201,7 +8204,7 @@ window.creaPF1 = function creaPF1(ctx) {
         </details>
         <details class="inc-registro"><summary>📜 Registro dello scontro <small class="muto">(${registro.length})</small></summary>
           ${perRound || '<p class="muto">Ancora vuoto.</p>'}
-          ${registro.length ? `<div class="pf-piede"><button class="btn-piccolo" data-azione="inc-registro-diario" ${attr}>📜 Copia nel diario della sessione</button></div>` : ''}
+          ${registro.length ? `<div class="pf-piede"><button class="btn-piccolo primario" data-azione="inc-registro-bozza" ${attr} title="Chi c'era, i momenti importanti round per round, com'è finita: da completare nel diario">📝 Scrivi la bozza nel diario</button> <button class="btn-piccolo" data-azione="inc-registro-diario" ${attr} title="Tutte le righe, così come sono">📜 Copia il registro completo</button></div>` : ''}
         </details>
       </div>
       <datalist id="pf1-effetti">${Object.keys(PRESET_BONUS).map((k) => `<option value="${esc(k)}">bonus sulla scheda</option>`).join('')}${[...INCANTESIMI.values()].map((v) => `<option value="${esc(v.nome)}">`).join('')}</datalist>`;
@@ -8518,6 +8521,7 @@ window.creaPF1 = function creaPF1(ctx) {
       for (const cb of inc.combattenti) { cb.agito = false; delete cb.ritardo; delete cb.scarto; cb.azioni = nuoveAzioni({ sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2', sistemaSf: inc.sistema === 'sf' }); delete cb.sorpresoDnd; }
       if (inc.sistema === 'sf') for (const cb of inc.combattenti) { const i = info(cb); if (i.scheda === 'sf') ctx.sf().nuovoScontro(i.p); }
       inc.registro = [];
+      inc.avviato = Date.now(); // distingue uno scontro dall'altro per la bozza del diario
       inc.avvisi = [];
       inc.effetti = inc.effetti || [];
       const consapevoli = inc.combattenti.filter((cb) => cb.consapevole !== false);
@@ -8640,7 +8644,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const c = ctx.campagna(el.dataset.camp);
       const inc = incontroDi(c);
       if (!confirm("Terminare l'incontro? I mostri vengono tolti; i PF dei PG restano sulle schede, condizioni ed effetti dello scontro spariscono.")) return;
-      if ((inc.registro || []).length && confirm('Copiare il registro dello scontro nel diario della sessione prima di chiuderlo?')) copiaRegistro(c);
+      if ((inc.registro || []).length && confirm('Scrivere nel diario la bozza del riassunto dello scontro (chi c\'era, cosa è successo, com\'è finita)?')) bozzaDiario(c);
       for (const cb of inc.combattenti) for (const x of cb.condizioni || []) scollegaCondizione(cb, x);
       for (const ef of inc.effetti || []) scollegaEffetto(inc, ef);
       c.incontro = { round: 0, attivo: null, combattenti: [] };
@@ -8683,6 +8687,8 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.salva();
       ctx.render();
     },
+    'inc-registro-bozza'(el) { bozzaDiario(ctx.campagna(el.dataset.camp)); ctx.render(); },
+    'inc-bozza-x'(el) { const c = ctx.campagna(el.dataset.camp); if (c.ultimaBozza) c.ultimaBozza.vista = false; ctx.salva(); ctx.render(); },
     'inc-registro-diario'(el) {
       const c = ctx.campagna(el.dataset.camp);
       copiaRegistro(c);
@@ -8861,8 +8867,24 @@ window.creaPF1 = function creaPF1(ctx) {
       if (x.round !== corrente) { corrente = x.round; righe.push(x.round === 0 ? 'Round di sorpresa' : `Round ${x.round}`); }
       if (!/^— Inizia il round/.test(x.testo)) righe.push(`- ${x.testo}`);
     }
-    const s = ctx.aggiungiAlDiario(c.id, `⚔ Scontro\n${righe.join('\n')}`);
-    ctx.toast(s ? `📜 Registro copiato nel diario della sessione <b>${esc(s)}</b>` : 'Registro non copiato', s ? '' : 'errore');
+    const s = ctx.aggiungiAlDiario(c.id, `⚔ Registro dello scontro\n${righe.join('\n')}`);
+    ctx.toast(`📜 Registro copiato nel diario della sessione <b>${esc(s.nome)}</b>`);
+  }
+  // Bozza del diario (src/riassunto-scontro.js): chi c'era, i momenti importanti, com'è finita. Rifatta per lo stesso scontro, sostituisce la precedente
+  function bozzaDiario(c) {
+    const inc = incontroDi(c);
+    const registro = inc.registro || [];
+    if (!registro.length) { ctx.toast('Il registro è vuoto'); return; }
+    const combattenti = inc.combattenti.map((cb) => {
+      const i = info(cb);
+      return { nome: i.nome, tipo: i.pg && i.tipo === 'PG' ? 'PG' : i.pg || cb.compagnoId ? 'altro' : 'nemico', giu: statoPf(i, cb, inc), parte: i.pfMax > 0 ? i.pf / i.pfMax : null };
+    });
+    const { titolo, testo } = window.RiassuntoScontro.crea({ registro, round: n(inc.round), combattenti, personaggi: ctx.personaggiDi(c.id).map((p) => p.nome) });
+    const chiave = String(inc.avviato || registro[0].testo);
+    const s = ctx.aggiungiAlDiario(c.id, testo, { titolo, vecchio: c.ultimaBozza?.chiave === chiave ? c.ultimaBozza : null });
+    c.ultimaBozza = { chiave, sessione: s.id, testo, titolo, vista: true };
+    ctx.salva();
+    ctx.toast(`📝 Bozza scritta nel diario, sessione <b>${esc(s.nome)}</b> <a href="#/sessione/${s.id}/modifica">Apri e completa</a>`);
   }
 
   // Nuovo effetto a durata (incantesimo o altro) lanciato da un combattente su uno o più bersagli
