@@ -961,6 +961,21 @@ body.modo-schermo #contenuto { max-width: none; padding: 18px 24px; height: 100v
 .pf2-tal.stato-no > span { opacity: .55; }
 .pf2-tal.stato-dubbio > span b { color: #e0c27a; }
 .pf2-inc-riga { flex-wrap: wrap; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,.08); }
+/* Scontri preparati */
+.sc-riga { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--bordo); border-radius: 6px; background: var(--pannello-2); }
+.sc-testo { flex: 1 1 260px; min-width: 0; }
+.sc-testo .inc-pe { margin: 2px 0 0; }
+.sc-appunti { white-space: pre-line; font-size: 13px; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--oro); }
+.sc-tasti { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sc-editor { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--oro); border-radius: 6px; }
+.sc-editor .pf-riga { flex-wrap: wrap; }
+.sc-nome-campo { flex: 1 1 260px; }
+.sc-nome-campo input { width: min(420px, 100%); font-weight: 600; }
+.sc-mostro b { min-width: 130px; }
+.sc-editor .sc-pf { width: 90px; padding: 2px 5px; font-size: 13px; }
+.sc-png { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.sc-note textarea { width: 100%; box-sizing: border-box; }
+.sc-miniatura { width: 72px; height: 42px; border-radius: 4px; border: 1px solid var(--bordo); background-size: cover; background-position: center; }
 .inc-musica { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: var(--raggio); background: var(--pannello); display: flex; flex-direction: column; gap: 8px; }
 .inc-musica .pf-riga { flex-wrap: wrap; }
 .inc-musica input[type="range"] { width: 110px; vertical-align: middle; }

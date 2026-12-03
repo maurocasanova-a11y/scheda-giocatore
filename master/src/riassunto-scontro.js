@@ -30,7 +30,8 @@
     if (/^✨ .+ lancia /.test(t)) return senzaIcona(t);
     if ((m = t.match(/^Round di sorpresa: agiscono (.+); sorpresi (.+)$/))) return `Di sorpresa agiscono ${m[1]}; colti alla sprovvista ${m[2]}`;
     if ((m = t.match(/^(?:Sorpresi|Ignari)\b[^:]*: ([^(]+)/))) return `Colti di sorpresa: ${m[1].trim()}`;
-    if ((m = t.match(/^(.+) entra nello scontro$/))) return t;
+    if (/^(.+) entra nello scontro$/.test(t)) return t;
+    if ((m = t.match(/^Rinforzi: (.+)$/))) return `arrivano rinforzi (${m[1]})`;
     if ((m = t.match(/^(.+) lascia lo scontro$/))) return stato.caduti.has(m[1]) ? '' : t;
     return '';
   }
@@ -41,7 +42,7 @@
     return m ? m[1].split(/,\s*/).map((x) => x.replace(/\s+-?\d+(\.\d+)?$/, '').trim()).filter(Boolean) : [];
   }
 
-  // s: { registro: [{ round, testo }], round, combattenti: [{ nome, tipo: 'PG' | 'altro' | 'nemico', giu: '' | 'Morto'…, parte }] }
+  // s: { nome (dello scontro preparato, se c'è), registro: [{ round, testo }], round, combattenti: [{ nome, tipo: 'PG' | 'altro' | 'nemico', giu: '' | 'Morto'…, parte }] }
   // parte = PF rimasti da 0 a 1. Restituisce { titolo, testo }
   function crea(s) {
     const registro = s.registro || [];
@@ -60,11 +61,12 @@
     const nemici = [...s.combattenti.filter((x) => x.tipo === 'nemico').map((x) => ({ nome: x.nome, giu: !!x.giu })), ...usciti.map((n) => ({ nome: n, giu: stato.caduti.has(n), uscito: true }))];
     const cita = (x) => `@[${x.nome}]`;
     const contro = raggruppa(nemici.map((x) => x.nome));
-    const titolo = contro.length ? `Scontro con ${elenco(contro.length > 4 ? [...contro.slice(0, 3), 'altri'] : contro)}` : 'Scontro';
+    const titolo = s.nome ? s.nome : contro.length ? `Scontro con ${elenco(contro.length > 4 ? [...contro.slice(0, 3), 'altri'] : contro)}` : 'Scontro';
 
     const righe = [`**⚔ ${titolo}**${s.round ? ` (${s.round} round)` : ''}`, ''];
     if (pg.length) righe.push(`Hanno combattuto: ${elenco(pg.map(cita))}.`);
     if (altri.length) righe.push(`C'erano anche: ${elenco(altri.map(cita))}.`);
+    if (s.nome && contro.length) righe.push(`Contro: ${elenco(contro)}.`);
     if (perRound.length) {
       righe.push('', '**Cosa è successo**');
       const MASSIMO = 40;

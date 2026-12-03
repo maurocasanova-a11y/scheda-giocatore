@@ -77,7 +77,7 @@
   const MASSIMO = 30;
   const NOMI = { 'inc-turno': 'turno successivo', 'inc-termina': 'fine dello scontro', 'inc-avvia': 'inizio dello scontro', 'inc-rimuovi': 'combattente tolto', 'inc-iniziativa': 'iniziative tirate',
     'inc-azione': 'azione segnata', 'inc-ado': 'attacco di opportunità', 'inc-cond-x': 'condizione tolta', 'inc-effetto-x': 'effetto terminato', 'inc-pg': 'personaggio aggiunto', 'inc-mostro': 'mostro aggiunto',
-    'inc-compagni': 'compagni aggiunti', 'inc-png': 'PNG aggiunto', 'inc-nascondi': 'nascosto o rivelato', 'inc-ignoto': 'identificazione', 'inc-vita-schermo': 'salute sullo schermo', 'inc-altezza': 'altezza di volo' };
+    'inc-compagni': 'compagni aggiunti', 'sc-gioca': 'scontro messo in campo', 'inc-rivela': 'nascosti rivelati', 'inc-png': 'PNG aggiunto', 'inc-nascondi': 'nascosto o rivelato', 'inc-ignoto': 'identificazione', 'inc-vita-schermo': 'salute sullo schermo', 'inc-altezza': 'altezza di volo' };
   // Finestre, musica, immagini e avvisi chiusi non si annullano
   const FUORI = /^inc-(annulla|avviso|musica|sfondo|scena|schermo|info|dettagli|durata|cond-info|prepara|registro|tiri)/;
   // Chi è collegato dal vivo e i tiri sullo schermo non si annullano, ma tornano se è stato terminato tutto lo scontro

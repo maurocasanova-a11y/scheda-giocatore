@@ -1,0 +1,188 @@
+'use strict';
+// Scontri preparati: il master li compone prima della partita (mostri, PNG, sfondo, musica, appunti) e li mette in campo con un clic.
+// Stanno nella campagna, in c.scontri = [{ id, nome, note, mostri: [{ id, nome, qta, modIniz, ca, pf, scheda }], png: [id],
+// conPg, nascosti, tira, sfondo, brano, giocato }]. Creato da src/tracker.js, che passa le sue funzioni in «t».
+window.creaScontri = function creaScontri(ctx, t) {
+  const { esc, uid, norm } = ctx;
+  const { n, opz } = t;
+  const aperti = new Set(); // campagne con il pannello aperto
+  let modifica = ''; // scontro aperto in modifica
+  const elenco = (c) => (Array.isArray(c.scontri) ? c.scontri : (c.scontri = []));
+  const trova = (c, id) => (c.scontri || []).find((x) => x.id === id);
+  const nuovo = (nome = '') => ({ id: uid(), nome, note: '', mostri: [], png: [], conPg: true, nascosti: false, tira: false, sfondo: '', brano: '', giocato: '' });
+  const immagineOk = (x) => (x && t.RE_IMMAGINE.test(x) ? x : '');
+  const mostriCampagna = (c) => ctx.personaggiDi(c.id).filter((p) => p.tipo === 'Mostro');
+  const pngCampagna = (c) => ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PNG').sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+
+  // Nome del bestiario di una riga (il mostro della campagna può averne uno diverso dal suo nome)
+  const nomeBestiario = (m) => { const p = m.scheda ? ctx.personaggio(m.scheda) : null; return p ? p.mostro || p.nome : m.nome; };
+  const riassunto = (c, s) => {
+    const l = s.mostri.map((m) => (n(m.qta) > 1 ? `${m.nome} ×${n(m.qta)}` : m.nome));
+    const png = s.png.map((id) => ctx.personaggio(id)?.nome).filter(Boolean);
+    return [...l, ...png].join(', ');
+  };
+  // PE e difficoltà per i PG della campagna
+  function peso(c, s) {
+    const nomi = s.mostri.flatMap((m) => Array(Math.max(1, n(m.qta))).fill(nomeBestiario(m)));
+    return t.testoPe(t.sistemaDi(c), nomi, ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PG'), 'PE totali');
+  }
+
+  function editor(c, s, attr) {
+    const a = `${attr} data-sc-id="${s.id}"`;
+    const campo = (k, extra = '') => `data-sc="${k}" ${a} ${extra}`;
+    const sis = t.sistemaDi(c);
+    const righe = s.mostri.map((m) => {
+      const noto = sis && t.mostroDi(nomeBestiario(m), sis);
+      return `<div class="pf-riga sc-mostro"><b>${esc(m.nome)}</b>${noto ? `<small class="muto">${sis === 'pf2' ? 'liv.' : 'GS'} ${esc(noto[1])}</small>` : '<small class="muto">non è nel bestiario: scrivi i valori</small>'}
+        <label>Quanti <input type="number" min="1" max="30" class="mini" value="${esc(m.qta)}" ${campo(`mostri#${m.id}|qta`, 'data-sc-ridisegna')}></label>
+        <label title="Vuoto = dal bestiario">Iniz <input type="number" class="mini" value="${esc(m.modIniz)}" placeholder="${noto ? 'auto' : '0'}" ${campo(`mostri#${m.id}|modIniz`)}></label>
+        <label title="Vuoto = dal bestiario">CA <input type="number" class="mini" value="${esc(m.ca)}" placeholder="${noto ? 'auto' : '—'}" ${campo(`mostri#${m.id}|ca`)}></label>
+        <label title="Vuoto = PF medi del bestiario; un'espressione (2d8+4) si tira per ognuno">PF <input class="sc-pf" value="${esc(m.pf)}" placeholder="${noto ? 'medi' : 'es. 20'}" ${campo(`mostri#${m.id}|pf`)}></label>
+        <button class="btn-x" data-azione="sc-mostro-x" ${a} data-riga="${m.id}" title="Togli">×</button></div>`;
+    }).join('');
+    const png = pngCampagna(c);
+    const brani = (c.musica?.brani || []).filter((b) => b.tipo !== 'esterno' && !b.temporaneo);
+    const sfondo = immagineOk(s.sfondo);
+    return `<div class="sc-editor">
+      <div class="pf-riga"><label class="sc-nome-campo">Nome <input value="${esc(s.nome)}" placeholder="es. Agguato al ponte" ${campo('nome')}></label></div>
+      ${righe || '<p class="muto">Nessun mostro ancora: aggiungili qui sotto.</p>'}
+      <form class="riga-form inc-mostro" data-form="sc-mostro" autocomplete="off">
+        <input type="hidden" name="camp" value="${c.id}"><input type="hidden" name="sc" value="${s.id}">
+        <input name="nome" list="sc-bestiario" placeholder="Mostro: scrivi per cercare nel bestiario" required>
+        <label>Quanti <input name="qta" type="number" min="1" max="30" value="1"></label><button>+ Mostro</button></form>
+      <datalist id="sc-bestiario">${mostriCampagna(c).map((p) => `<option value="${esc(p.nome)}">mostro della campagna</option>`).join('')}${sis ? t.bestiario(sis).map((m) => `<option value="${esc(m[0])}">${sis === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('') : ''}</datalist>
+      ${peso(c, s)}
+      ${png.length ? `<div class="sc-png"><span class="muto">PNG che partecipano:</span> ${png.map((p) => `<label class="riv"><input type="checkbox" data-azione="sc-png" ${a} data-pg="${p.id}" ${s.png.includes(p.id) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('')}</div>` : ''}
+      <div class="pf-riga">
+        <label class="pf-chk"><input type="checkbox" ${campo('conPg')} ${s.conPg !== false ? 'checked' : ''}> aggiungi anche tutti i PG</label>
+        <label class="pf-chk" title="I mostri non compaiono sullo schermo dei giocatori finché non li riveli con 👁"><input type="checkbox" ${campo('nascosti')} ${s.nascosti ? 'checked' : ''}> mostri nascosti ai giocatori (imboscata)</label>
+        <label class="pf-chk" title="Invece dei PF medi del bestiario"><input type="checkbox" ${campo('tira')} ${s.tira ? 'checked' : ''}> tira i PF</label></div>
+      <div class="pf-riga">
+        ${sfondo ? `<span class="sc-miniatura" style="background-image:url('${sfondo}')"></span>` : ''}
+        <button class="btn-piccolo" data-azione="sc-sfondo" ${a}>🌄 ${sfondo ? 'Cambia sfondo' : 'Immagine di sfondo'}</button>${sfondo ? `<button class="btn-piccolo" data-azione="sc-sfondo-x" ${a}>× sfondo</button>` : ''}
+        ${brani.length ? `<label>🎵 Musica <select ${campo('brano')}>${opz([['', '— nessuna —'], ...brani.map((b) => [b.id, b.nome])], s.brano)}</select></label>` : '<span class="muto">🎵 Per far partire una musica, aggiungi prima un file audio nella casella Musica.</span>'}</div>
+      <label class="sc-note">Appunti per te <textarea rows="3" placeholder="Tattica, terreno, cosa succede se scappano…" ${campo('note')}>${esc(s.note)}</textarea></label>
+      <div class="pf-piede"><button class="primario" data-azione="sc-chiudi" ${a}>Fatto</button></div></div>`;
+  }
+
+  function sezione(c, inc, attr) {
+    const l = c.scontri || [];
+    const aperto = aperti.has(c.id);
+    const mostriInCampo = inc.combattenti.some((cb) => !cb.pgId && !cb.compagnoId);
+    const righe = !aperto ? '' : l.map((s) => {
+      const a = `${attr} data-sc-id="${s.id}"`;
+      if (modifica === s.id) return editor(c, s, attr);
+      const chi = riassunto(c, s);
+      return `<div class="sc-riga"><div class="sc-testo"><b>${esc(s.nome || 'Scontro senza nome')}</b>${immagineOk(s.sfondo) ? ' <span title="Con immagine di sfondo">🌄</span>' : ''}${s.brano ? ' <span title="Con musica">🎵</span>' : ''}${s.nascosti ? ' <span title="Mostri nascosti ai giocatori">🙈</span>' : ''}${s.giocato ? ` <small class="muto">giocato il ${esc(s.giocato)}</small>` : ''}
+          <div class="muto">${esc(chi || 'ancora vuoto')}</div>${s.note ? `<div class="sc-appunti">${esc(s.note)}</div>` : ''}${peso(c, s)}</div>
+        <div class="sc-tasti"><button class="primario" data-azione="sc-gioca" ${a} ${chi ? '' : 'disabled'} title="Mette mostri e PNG nel tracker, con sfondo e musica">▶ Metti in campo</button>
+          <button class="btn-piccolo" data-azione="sc-modifica" ${a}>✏ Modifica</button>
+          <button class="btn-piccolo" data-azione="sc-duplica" ${a} title="Una copia da cambiare">⧉</button>
+          <button class="btn-x" data-azione="sc-elimina" ${a} title="Elimina lo scontro preparato">×</button></div></div>`;
+    }).join('');
+    return `<div class="inc-musica inc-scontri">
+      <div class="pf-riga"><button class="btn-mini" data-azione="sc-apri" ${attr} aria-expanded="${aperto}" title="${aperto ? 'Chiudi' : 'Apri'}">${aperto ? '▴' : '▾'}</button><b>📋 Scontri preparati</b> <span class="muto">${l.length ? l.length : 'nessuno'}</span>
+        <button class="btn-piccolo" data-azione="sc-nuovo" ${attr}>+ Prepara uno scontro</button>
+        ${mostriInCampo ? `<button class="btn-piccolo" data-azione="sc-salva" ${attr} title="Salva i mostri e i PNG che sono ora nel tracker come scontro preparato">💾 Salva quello in campo</button>` : ''}</div>
+      ${righe}${aperto && !l.length ? '<p class="muto">Componi qui gli scontri prima della partita: mostri, PNG, sfondo, musica e appunti. Al tavolo li metti in campo con un clic.</p>' : ''}</div>`;
+  }
+
+  const daEl = (el) => { const c = ctx.campagna(el.dataset.camp); return { c, s: trova(c, el.dataset.scId) }; };
+  const fine = () => { ctx.salva(); ctx.render(); };
+  const azioni = {
+    'sc-apri'(el) { const id = el.dataset.camp; if (aperti.has(id)) aperti.delete(id); else aperti.add(id); ctx.render(); },
+    'sc-nuovo'(el) { const c = ctx.campagna(el.dataset.camp); const s = nuovo(); elenco(c).push(s); aperti.add(c.id); modifica = s.id; fine(); },
+    'sc-modifica'(el) { modifica = el.dataset.scId; ctx.render(); },
+    'sc-chiudi'(el) { const { s } = daEl(el); if (s && !s.nome.trim()) s.nome = riassunto(ctx.campagna(el.dataset.camp), s) ? `Scontro con ${riassunto(ctx.campagna(el.dataset.camp), s)}`.slice(0, 80) : ''; modifica = ''; fine(); },
+    'sc-duplica'(el) { const { c, s } = daEl(el); if (!s) return; const k = JSON.parse(JSON.stringify(s)); k.id = uid(); k.nome = `${s.nome} (copia)`; k.giocato = ''; for (const m of k.mostri) m.id = uid(); elenco(c).splice(elenco(c).indexOf(s) + 1, 0, k); fine(); },
+    'sc-elimina'(el) { const { c, s } = daEl(el); if (!s || !confirm(`Eliminare lo scontro preparato «${s.nome || 'senza nome'}»?`)) return; c.scontri = elenco(c).filter((x) => x !== s); fine(); },
+    'sc-mostro-x'(el) { const { s } = daEl(el); if (!s) return; s.mostri = s.mostri.filter((m) => m.id !== el.dataset.riga); fine(); },
+    'sc-png'(el) { const { s } = daEl(el); if (!s) return; s.png = s.png.includes(el.dataset.pg) ? s.png.filter((x) => x !== el.dataset.pg) : [...s.png, el.dataset.pg]; fine(); },
+    async 'sc-sfondo'(el) {
+      const { s } = daEl(el);
+      try { const url = s && await ctx.scegliImmagine(1600); if (url) { s.sfondo = url; fine(); } } catch (e) { ctx.toast(esc(e.message), 'errore'); }
+    },
+    'sc-sfondo-x'(el) { const { s } = daEl(el); if (s) { s.sfondo = ''; fine(); } },
+    // Dal tracker: i mostri uguali diventano una riga sola
+    'sc-salva'(el) {
+      const c = ctx.campagna(el.dataset.camp);
+      const inc = t.incontroDi(c);
+      const s = nuovo(inc.nome || '');
+      for (const cb of inc.combattenti) {
+        if (cb.compagnoId) continue;
+        if (cb.pgId) { const p = ctx.personaggio(cb.pgId); if (p?.tipo === 'PNG') s.png.push(p.id); continue; }
+        const nome = String(cb.nome || '?').replace(/\s+\d+$/, '');
+        // Del bestiario si tengono vuoti i valori automatici, degli altri quelli scritti
+        const m = cb.mostro ? t.mostroDi(cb.mostro, cb.sistema) : null;
+        const v = (x, auto) => (x === '' || x == null || (m && String(x) === String(auto)) ? '' : x);
+        const riga = { id: uid(), nome: m && norm(nome) !== norm(m[0]) && !cb.schedaMostro ? m[0] : nome, qta: 1, modIniz: v(cb.modIniz, n(m?.[6])), ca: v(cb.ca, m?.[8]), pf: m ? '' : v(cb.pfMax), scheda: cb.schedaMostro || '' };
+        const gia = s.mostri.find((x) => x.nome === riga.nome && x.scheda === riga.scheda && String(x.ca) === String(riga.ca) && String(x.pf) === String(riga.pf));
+        if (gia) gia.qta++; else s.mostri.push(riga);
+      }
+      s.sfondo = immagineOk(inc.sfondo);
+      elenco(c).push(s); aperti.add(c.id); modifica = s.id;
+      fine();
+    },
+    'sc-gioca'(el) {
+      const { c, s } = daEl(el);
+      if (!s) return;
+      const inc = t.incontroDi(c);
+      const altri = inc.combattenti.filter((cb) => !cb.pgId && !cb.compagnoId).length;
+      if (inc.fase ? !confirm(`Lo scontro è già iniziato: «${s.nome}» entra come rinforzo?`) : altri && !confirm(`Nel tracker ci sono già ${altri} mostri. Aggiungere anche quelli di «${s.nome}»?`)) return;
+      // Prima si creano tutti (un'espressione dei PF sbagliata ferma tutto senza lasciare lo scontro a metà)
+      const arrivi = [];
+      try {
+        for (const m of s.mostri) arrivi.push(...t.creaMostri(c, { ...m, nome: nomeBestiario(m), comeNome: m.scheda ? ctx.personaggio(m.scheda)?.nome || m.nome : '', tira: s.tira, gia: [...inc.combattenti, ...arrivi] }));
+      } catch (e) { ctx.toast(`PF non validi in «${esc(s.nome)}»: ${esc(e.message)}`, 'errore'); return; }
+      if (s.nascosti) for (const cb of arrivi) cb.nascosto = true;
+      const presenti = new Set(inc.combattenti.map((x) => x.pgId).filter(Boolean));
+      const pers = ctx.personaggiDi(c.id).filter((p) => !presenti.has(p.id) && ((p.tipo === 'PG' && s.conPg !== false) || s.png.includes(p.id)));
+      for (const p of pers) arrivi.push({ id: uid(), pgId: p.id, iniz: '', modIniz: 0, ca: '', pfMax: '', pf: '', condizioni: [] });
+      inc.combattenti.push(...arrivi);
+      if (inc.fase) t.annota(inc, `Rinforzi: ${riassunto(c, s)}`); else inc.nome = s.nome;
+      if (immagineOk(s.sfondo)) inc.sfondo = s.sfondo;
+      t.ordina(inc);
+      const d = new Date();
+      s.giocato = d.toLocaleDateString('it-IT');
+      aperti.delete(c.id);
+      modifica = '';
+      fine();
+      const brano = s.brano && (c.musica?.brani || []).find((b) => b.id === s.brano);
+      if (brano) t.suona(c, brano);
+      ctx.toast(`📋 <b>${esc(s.nome)}</b> è in campo${inc.fase ? ': tira l\'iniziativa di chi è arrivato' : ': premi «⚔ Inizia lo scontro»'}`);
+    },
+  };
+  const moduli = {
+    'sc-mostro'(f) {
+      const c = ctx.campagna(f.get('camp'));
+      const s = trova(c, f.get('sc'));
+      const scritto = String(f.get('nome') || '').trim();
+      if (!s || !scritto) return;
+      const p = mostriCampagna(c).find((x) => norm(x.nome) === norm(scritto));
+      const sis = t.sistemaDi(c);
+      const nome = p ? p.nome : (sis && t.mostroDi(scritto, sis)?.[0]) || scritto;
+      const qta = Math.min(30, Math.max(1, n(f.get('qta')) || 1));
+      const gia = s.mostri.find((m) => norm(m.nome) === norm(nome) && (m.scheda || '') === (p?.id || ''));
+      if (gia) gia.qta = Math.min(30, n(gia.qta) + qta);
+      else s.mostri.push({ id: uid(), nome, qta, modIniz: '', ca: '', pf: '', scheda: p?.id || '' });
+      fine();
+    },
+  };
+  // Campi dell'editor (data-sc="nome", "mostri#id|qta"…)
+  function scrivi(el) {
+    const { s } = daEl(el);
+    if (!s) return;
+    const m = el.dataset.sc.match(/^mostri#([^|]+)\|(qta|modIniz|ca|pf)$/);
+    if (m) {
+      const r = s.mostri.find((x) => x.id === m[1]);
+      if (r) r[m[2]] = m[2] === 'qta' ? Math.min(30, Math.max(1, n(el.value) || 1)) : m[2] === 'pf' ? el.value.trim() : el.value === '' ? '' : n(el.value);
+    } else if (['nome', 'note', 'brano'].includes(el.dataset.sc)) s[el.dataset.sc] = el.value;
+    else if (['conPg', 'nascosti', 'tira'].includes(el.dataset.sc)) s[el.dataset.sc] = el.checked;
+    ctx.salva();
+  }
+  return {
+    sezione, azioni, moduli,
+    input(el) { if (!el.dataset.sc) return false; scrivi(el); return true; },
+    change(el) { if (!el.dataset.sc) return false; scrivi(el); if (el.dataset.scRidisegna !== undefined) ctx.render(); return true; },
+  };
+};

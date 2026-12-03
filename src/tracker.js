@@ -377,14 +377,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   };
   // PE dell'incontro in PF2: dipendono dal livello del mostro rispetto al livello del gruppo
   const PE_PF2 = { '-4': 10, '-3': 15, '-2': 20, '-1': 30, 0: 40, 1: 60, 2: 80, 3: 120, 4: 160 };
-  function minacciaPf2(inc) {
-    const liv = inc.combattenti.filter((cb) => cb.pgId).map((cb) => n(ctx.personaggio(cb.pgId)?.pf2?.livello)).filter(Boolean);
+  function minacciaPf2(mostri, pers) {
+    const liv = pers.map((p) => n(p?.pf2?.livello)).filter(Boolean);
     if (!liv.length) return null;
     const gruppo = Math.round(liv.reduce((a, b) => a + b, 0) / liv.length);
     let pe = 0;
-    for (const cb of inc.combattenti) {
-      if (!cb.mostro) continue;
-      const m = mostroDi(cb.mostro, 'pf2');
+    for (const nome of mostri) {
+      const m = mostroDi(nome, 'pf2');
       if (!m) continue;
       const diff = n(m[1]) - gruppo;
       pe += diff < -4 ? 0 : diff > 4 ? 160 + (diff - 4) * 40 : PE_PF2[diff];
@@ -394,6 +393,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const soglie = [['Banale', 40 + 10 * k], ['Bassa', 60 + 15 * k], ['Moderata', 80 + 20 * k], ['Severa', 120 + 30 * k], ['Estrema', 160 + 40 * k]];
     const minaccia = [...soglie].reverse().find(([, s]) => pe >= s)?.[0] || 'Banale';
     return { pe, gruppo, pg: liv.length, minaccia, soglie };
+  }
+  // PE di un gruppo di mostri (nomi del bestiario) per i personaggi indicati; in PF2 anche la minaccia
+  function testoPe(sistema, mostri, pers, titolo = 'PE dei mostri in combattimento') {
+    if (sistema === 'pf2') {
+      const x = minacciaPf2(mostri, pers);
+      return x && x.pe ? `<p class="muto inc-pe">PE dell'incontro: <b>${x.pe}</b> (gruppo di ${x.pg} PG di livello ${x.gruppo}) · minaccia <b>${x.minaccia}</b> <small>(${x.soglie.map(([nn, s]) => `${nn.toLowerCase()} ${s}`).join(', ')})</small></p>` : '';
+    }
+    const pe = mostri.reduce((a, nome) => a + n(mostroDi(nome, sistema)?.[2]), 0);
+    return pe ? `<p class="muto inc-pe">${titolo}: <b>${pe.toLocaleString('it-IT')}</b>${pers.length ? ` · a testa (${pers.length} PG): <b>${Math.floor(pe / pers.length).toLocaleString('it-IT')}</b>` : ''}</p>` : '';
   }
   // Pathfinder 2 nel tracker: CA, TS, colpi con i tre attacchi del turno, Morente e Ferito, tutti tirabili
   function schedaPf2Combattimento(i) {
@@ -700,10 +708,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <input id="inc-msg-${c.id}" class="pf-largo" value="${esc(inc.messaggio || '')}" placeholder="Messaggio da mostrare (es. «Il ponte crolla tra 2 round!»)">
         <button class="btn-piccolo" data-azione="inc-messaggio" ${attr}>📢 Mostra</button>
         ${inc.messaggio ? `<button class="btn-piccolo" data-azione="inc-messaggio-x" ${attr}>× messaggio</button>` : ''}
+        ${inc.combattenti.some((cb) => cb.nascosto) ? `<button class="btn-piccolo acceso" data-azione="inc-rivela" ${attr} title="Compaiono tutti sullo schermo dei giocatori">👁 Rivela i nascosti (${inc.combattenti.filter((cb) => cb.nascosto).length})</button>` : ''}
         <button class="btn-piccolo${inc.vitaNascosta ? '' : ' acceso'}" data-azione="inc-vita-schermo" ${attr} title="Barre della vita sullo schermo dei giocatori: spegnile per tutti, oppure nascondile una per una con ❤ sulla riga">❤ Salute sullo schermo: <b>${inc.vitaNascosta ? 'no' : 'sì'}</b></button>
         <button class="btn-piccolo${inc.tiriPubblici ? ' acceso' : ''}" data-azione="inc-tiri-pubblici" ${attr} title="Durante lo scontro i tiri che fai (anche dei mostri) compaiono sullo schermo dei giocatori">🎲 Tiri sullo schermo: <b>${inc.tiriPubblici ? 'sì' : 'no'}</b></button>
       </div>
       ${ctx.pannelloDalVivo ? ctx.pannelloDalVivo(c) : ''}
+      ${scontri.sezione(c, inc, attr)}
       ${sezioneMusica(c, attr)}
       ${sezioneScontro(c, inc, attr)}
       ${pngDa(c).length ? `<div class="inc-pg"><span class="muto">PNG della campagna:</span>
@@ -722,15 +732,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <label class="pf-chk" title="Tira i dadi vita del bestiario per ogni mostro invece dei PF medi"><input type="checkbox" name="tira"> tira i PF</label>
         <button>Aggiungi</button>
       </form>
-      ${(() => {
-        if (inc.sistema === 'pf2') {
-          const x = minacciaPf2(inc);
-          return x && x.pe ? `<p class="muto inc-pe">PE dell'incontro: <b>${x.pe}</b> (gruppo di ${x.pg} PG di livello ${x.gruppo}) · minaccia <b>${x.minaccia}</b> <small>(${x.soglie.map(([nn, s]) => `${nn.toLowerCase()} ${s}`).join(', ')})</small></p>` : '';
-        }
-        const pe = inc.combattenti.reduce((a, cb) => a + (cb.mostro ? n(mostroDi(cb.mostro, cb.sistema)?.[2]) : 0), 0);
-        const pg = inc.combattenti.filter((cb) => cb.pgId).length;
-        return pe ? `<p class="muto inc-pe">PE dei mostri in combattimento: <b>${pe.toLocaleString('it-IT')}</b>${pg ? ` · a testa (${pg} PG): <b>${Math.floor(pe / pg).toLocaleString('it-IT')}</b>` : ''}</p>` : '';
-      })()}
+      ${testoPe(inc.sistema, inc.combattenti.filter((cb) => cb.mostro).map((cb) => cb.mostro), inc.combattenti.filter((cb) => cb.pgId).map((cb) => ctx.personaggio(cb.pgId)))}
       ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
       <div class="lista-comb">${righe ? `<div class="comb-testa" aria-hidden="true"><span>Iniz</span><span>Nome</span><span>CA</span><span>Punti ferita</span><span>Condizioni ed effetti</span><span>Danno / cura</span><span></span><span></span></div>` : ''}${righe ||'<p class="vuoto">Nessuno in combattimento. Aggiungi i PG e i mostri, poi tira l\'iniziativa.</p>'}</div>
       <datalist id="pf1-condizioni">${condizioniDi(inc.sistema).map((x) => `<option value="${x}">`).join('')}</datalist>`;
@@ -1329,6 +1331,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ctx.salva();
       ctx.render();
     },
+    'inc-rivela'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      for (const cb of inc.combattenti) delete cb.nascosto;
+      ctx.salva();
+      ctx.render();
+    },
     'inc-ignoto'(el) {
       const cb = incontroDi(ctx.campagna(el.dataset.camp)).combattenti.find((x) => x.id === el.dataset.cb);
       if (!cb) return;
@@ -1838,7 +1846,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const i = info(cb);
       return { nome: i.nome, tipo: i.pg && i.tipo === 'PG' ? 'PG' : i.pg || cb.compagnoId ? 'altro' : 'nemico', giu: statoPf(i, cb, inc), parte: i.pfMax > 0 ? i.pf / i.pfMax : null };
     });
-    const { titolo, testo } = window.RiassuntoScontro.crea({ registro, round: n(inc.round), combattenti, personaggi: ctx.personaggiDi(c.id).map((p) => p.nome) });
+    const { titolo, testo } = window.RiassuntoScontro.crea({ nome: inc.nome || '', registro, round: n(inc.round), combattenti, personaggi: ctx.personaggiDi(c.id).map((p) => p.nome) });
     const chiave = String(inc.avviato || registro[0].testo);
     const s = ctx.aggiungiAlDiario(c.id, testo, { titolo, vecchio: c.ultimaBozza?.chiave === chiave ? c.ultimaBozza : null });
     c.ultimaBozza = { chiave, sessione: s.id, testo, titolo, vista: true };
@@ -1883,32 +1891,47 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (collegati) ctx.toast(`✨ <b>${esc(ef.nome)}</b>: bonus attivo sulla scheda di ${collegati} PG, si spegne da solo alla scadenza`);
   };
 
-  moduli['inc-mostro'] = (f) => {
-    const c = ctx.campagna(f.get('camp'));
-    const inc = incontroDi(c);
-    const nome = f.get('nome').trim();
-    const qta = Math.min(30, Math.max(1, n(f.get('qta')) || 1));
-    // Mostro del bestiario: iniziativa, CA e PF dal blocco statistiche (se non scritti a mano)
+  // Combattenti per un mostro del bestiario (iniziativa, CA e PF dal blocco statistiche, se non scritti a mano) o inventato.
+  // comeNome: nome da mostrare (mostri della campagna); gia: combattenti presenti, per continuare la numerazione.
+  // Errore se l'espressione dei PF non è valida
+  function creaMostri(c, { nome, qta, modIniz, ca, pf: pfScritti, tira, scheda: schedaMostro, comeNome = '', gia = [] }) {
+    const quanti = Math.min(30, Math.max(1, n(qta) || 1));
     const sistema = sistemaDi(c);
     const m = sistema ? mostroDi(nome, sistema) : null;
     const dadiVita = m?.[12] && /\d+d\d+/.test(m[12]) ? m[12].match(/\d+d\d+(?:\s*[+-]\s*\d+)?/)[0].replace(/\s/g, '') : '';
-    const espr = String(f.get('pf') || '').trim() || (m && f.get('tira') && dadiVita ? dadiVita : '');
-    for (let i = 0; i < qta; i++) {
+    const espr = String(pfScritti ?? '').trim() || (m && tira && dadiVita ? dadiVita : '');
+    const vuoto = (x) => x === '' || x == null;
+    const base = comeNome || (m ? m[0] : nome);
+    const numeri = gia.filter((x) => !x.pgId).map((x) => String(x.nome).match(/^(.*?)(?:\s+(\d+))?$/)).filter((x) => x && norm(x[1]) === norm(base)).map((x) => n(x[2]) || 1);
+    const da = Math.max(0, ...numeri);
+    return Array.from({ length: quanti }, (_, i) => {
       let pf = m && !espr ? n(m[11]) : '';
       if (espr) {
-        try { pf = /d/i.test(espr) ? Math.max(1, Dadi.tira(espr).totale) : n(espr); } catch (e) { ctx.toast(esc(e.message), 'errore'); return; }
+        if (!/d/i.test(espr) && !Number.isFinite(Number(espr))) throw new Error(`«${espr}» non è un numero`);
+        pf = /d/i.test(espr) ? Math.max(1, Dadi.tira(espr).totale) : n(espr);
       }
-      const vuoto = (k) => f.get(k) === '' || f.get(k) == null;
-      inc.combattenti.push({
-        id: uid(), nome: qta > 1 ? `${m ? m[0] : nome} ${i + 1}` : m ? m[0] : nome, mostro: m ? m[0] : '', sistema: m ? sistema : '', iniz: '',
-        modIniz: vuoto('modIniz') ? (m ? n(m[6]) : 0) : n(f.get('modIniz')),
-        ca: vuoto('ca') ? (m ? m[8] : '') : n(f.get('ca')), pfMax: pf, pf, condizioni: [],
-      });
-    }
+      return {
+        id: uid(), nome: quanti > 1 || da ? `${base} ${da + i + 1}` : base, mostro: m ? m[0] : '', sistema: m ? sistema : '', iniz: '',
+        modIniz: vuoto(modIniz) ? (m ? n(m[6]) : 0) : n(modIniz),
+        ca: vuoto(ca) ? (m ? m[8] : '') : n(ca), pfMax: pf, pf, condizioni: [], ...(schedaMostro ? { schedaMostro } : {}),
+      };
+    });
+  }
+  moduli['inc-mostro'] = (f) => {
+    const c = ctx.campagna(f.get('camp'));
+    const inc = incontroDi(c);
+    try {
+      inc.combattenti.push(...creaMostri(c, { nome: f.get('nome').trim(), qta: f.get('qta'), modIniz: f.get('modIniz'), ca: f.get('ca'), pf: f.get('pf'), tira: !!f.get('tira'), gia: inc.combattenti }));
+    } catch (e) { ctx.toast(esc(e.message), 'errore'); return; }
     ordina(inc);
     ctx.salva();
     ctx.render();
   };
+
+  // ---- Scontri preparati prima della partita (src/scontri.js) ----
+  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, ordina, annota, suona });
+  Object.assign(azioni, scontri.azioni);
+  Object.assign(moduli, scontri.moduli);
 
   function applicaIncontro(el) {
     const c = ctx.campagna(el.dataset.camp);
@@ -1945,6 +1968,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     },
     // Campi della pagina del combattimento: restituiscono true se l'evento riguardava il tracker
     input(el) {
+      if (scontri.input(el)) return true;
       if (el.dataset.musicaVolume) {
         const c = ctx.campagna(el.dataset.musicaVolume);
         musicaDi(c).volume = Number(el.value);
@@ -1957,6 +1981,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       return false;
     },
     change(el) {
+      if (scontri.change(el)) return true;
       if (el.dataset.musicaVolume || el.dataset.musicaRipeti) return true;
       if (el.dataset.inc && el.dataset.camp) {
         if (el.dataset.inc.endsWith('|iniz')) { ordina(incontroDi(ctx.campagna(el.dataset.camp))); ctx.salva(); }
