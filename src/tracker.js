@@ -1964,6 +1964,18 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       effettoDalVivo, effettoInRound, lancioDalVivo,
       // PF persi segnati dal giocatore sulla sua scheda: in D&D mettono a rischio la concentrazione
       dannoDalVivo: (c, pgId, danni, pfDopo) => { const inc = c.incontro; const cb = inc?.fase ? inc.combattenti.find((x) => x.pgId === pgId) : null; return cb ? dannoConcentrato(inc, cb, danni, pfDopo) : ''; },
+      // Iniziativa tirata dal giocatore: 'messa' nel tracker, 'gia' se lo scontro è iniziato e ce l'ha già, '' se non partecipa
+      iniziativaDalVivo: (c, pgId, totale) => {
+        const inc = c.incontro;
+        const cb = inc?.combattenti?.find((x) => x.pgId === pgId);
+        if (!cb || !Number.isFinite(totale)) return '';
+        if (inc.fase && cb.iniz !== '' && cb.iniz != null) return 'gia';
+        cb.iniz = totale;
+        delete cb.scarto;
+        ordina(inc);
+        if (inc.fase) annota(inc, `🎲 ${nomeCb(cb)}: iniziativa ${totale}`);
+        return 'messa';
+      },
       annotaDalVivo: (c, testo) => { const inc = c.incontro; if (inc?.fase) annota(inc, testo); },
     },
     // Campi della pagina del combattimento: restituiscono true se l'evento riguardava il tracker

@@ -266,6 +266,7 @@
     S.tiri.unshift(tiro);
     S.tiri.length = Math.min(S.tiri.length, 100);
     if (!GIOCATORE && !SCHERMO) pf1.tiroSulloSchermo(S.campagne, tiro); // «tiri sullo schermo» del tracker
+    if (GIOCATORE) dvGTiro(tiro); // dal vivo il risultato arriva al master
     salva();
     toast(htmlTiro(tiro, true));
     return tiro;
@@ -2370,6 +2371,8 @@
       } catch (e) { toast(`Kit non creato: ${esc(e.message)}`, 'errore'); }
     },
     // Sessione dal vivo
+    'dv-tiri'() { dvG.tiriPrivati = !dvG.tiriPrivati; dvGRicorda(); render(); },
+    'dv-tiri-pulisci'() { dvM.tiri = []; render(); },
     async 'dv-scollega'() {
       const codice = dvG.codice;
       dvGScollega();
@@ -2633,9 +2636,9 @@
   // ---------- Giocatore: collegamento della scheda ----------
   const CHIAVE_DV_GIOCATORE = 'dal-vivo-giocatore';
   // ultimoComando: l'ultima correzione del master applicata (null = alla prima lettura si saltano quelle già presenti)
-  const dvG = { codice: '', pgId: '', ultimo: '', timer: null, stato: '', ultimoComando: null, statoMaster: null, stop: null };
+  const dvG = { tiriPrivati: false, codice: '', pgId: '', ultimo: '', timer: null, stato: '', ultimoComando: null, statoMaster: null, stop: null };
   try { Object.assign(dvG, JSON.parse(localStorage.getItem(CHIAVE_DV_GIOCATORE) || '{}')); } catch { /* niente */ }
-  const dvGRicorda = () => { try { localStorage.setItem(CHIAVE_DV_GIOCATORE, JSON.stringify({ codice: dvG.codice, pgId: dvG.pgId, ultimoComando: dvG.ultimoComando })); } catch { /* niente */ } };
+  const dvGRicorda = () => { try { localStorage.setItem(CHIAVE_DV_GIOCATORE, JSON.stringify({ codice: dvG.codice, pgId: dvG.pgId, ultimoComando: dvG.ultimoComando, tiriPrivati: !!dvG.tiriPrivati })); } catch { /* niente */ } };
   // Ascolta le correzioni del master (danni, cure, condizioni, modifiche alla scheda) e lo stato dello scontro (turno, condizioni)
   // Astronavi mandate dal master nella sessione: si aggiungono o si aggiornano (segnate «dalVivo»)
   function dvGRiceviNavi(copia) {
@@ -2717,16 +2720,33 @@
       // Stato dello scontro: tocca a te, round, condizioni del tracker
       const st = copia?.stato || null;
       const eraTurno = !!dvG.statoMaster?.turno;
+      const eraIniz = !!dvG.statoMaster?.iniz;
       const cambiato = JSON.stringify(st) !== JSON.stringify(dvG.statoMaster);
       dvG.statoMaster = st;
+      if (st?.iniz && !eraIniz) { toast('⚔ <b>Tira l\'iniziativa!</b>'); try { navigator.vibrate?.([150, 80, 150]); } catch { /* niente */ } }
       if (st?.turno && !eraTurno) { toast(`⚔ <b>Tocca a te!</b>${st.round ? ` (round ${st.round})` : ''}`); try { navigator.vibrate?.([200, 100, 200]); } catch { /* niente */ } }
       if (cambiato) { const el = $('#dv-scontro'); if (el) el.outerHTML = scontroDvGiocatore(); if (p?.sf && pf1.pfDalVivo(p.id)?.ferito) dvRidisegna(); }
     }, negata);
   }
+  // Tiro fatto sulla scheda collegata: il master vede etichetta, totale e dadi (se il giocatore non li tiene per sé)
+  function dvGTiro(tiro) {
+    if (!dvG.codice || dvG.tiriPrivati || !dvAttivo()) return;
+    const t = window.TiriVivo.confeziona(tiro, personaggio(dvG.pgId)?.nome);
+    if (!t) return;
+    const codice = dvG.codice;
+    DV.mioUid().then((io) => DV.aggiungi(`sessioni/${codice}/eventi`, { uid: io, testo: window.TiriVivo.riga(t).slice(0, 480), t: DV.ORA, tiro: t })).catch(() => {});
+  }
+  // Pulsante dell'iniziativa adatto alla scheda
+  const tastoIniziativa = (p) => {
+    const [azione, tiro] = { pf1: ['pf1-tira', 'init'], sf: ['sf-tira', 'iniz'], dnd: ['dnd-tira', 'iniz'], pf2: ['pf2-tira', 'iniz'] }[regDi(p)?.scheda] || ['tira-iniziativa', ''];
+    return `<button class="primario" data-azione="${azione}" data-id="${p.id}" data-tiro="${tiro}">🎲 Tira l'iniziativa</button>`;
+  };
   const scontroDvGiocatore = () => {
     const st = dvG.statoMaster;
-    if (!st || (!st.inScontro && !st.condizioni?.length && !st.effetti?.length)) return '<div id="dv-scontro"></div>';
-    return `<div id="dv-scontro" class="dv-scontro${st.turno ? ' turno' : ''}">
+    const pg = personaggio(dvG.pgId);
+    if (!st || (!st.inScontro && !st.iniz && !st.condizioni?.length && !st.effetti?.length)) return '<div id="dv-scontro"></div>';
+    return `<div id="dv-scontro" class="dv-scontro${st.turno || st.iniz ? ' turno' : ''}">
+      ${st.iniz && pg ? `<b class="dv-turno">⚔ ${st.inScontro ? 'Entri nello scontro' : 'Sta per iniziare uno scontro'}</b> ${tastoIniziativa(pg)}` : ''}
       ${st.turno ? '<b class="dv-turno">⚔ Tocca a te!</b>' : st.inScontro ? `<span>⚔ In combattimento${st.di ? ` · turno di <b>${esc(st.di)}</b>` : ''}</span>` : ''}
       ${st.round ? `<span class="muto">round ${st.round}</span>` : ''}
       ${(st.condizioni || []).map((x) => `<span class="chip chip-cond">${esc(x.nome)}${x.durata ? ` <small>${x.durata} r</small>` : ''}</span>`).join(' ')}
@@ -2788,6 +2808,7 @@
     if (dvG.codice && dvG.pgId === p.id) {
       return `<div class="barra-azioni dv-giocatore">${statoDvGiocatore()}
         <button class="btn-piccolo" data-azione="dv-scollega">Scollega</button>
+        <button class="btn-piccolo${dvG.tiriPrivati ? '' : ' acceso'}" data-azione="dv-tiri" title="Se è sì, il master vede i risultati dei dadi che tiri dalla scheda">🎲 Tiri al master: <b>${dvG.tiriPrivati ? 'no' : 'sì'}</b></button>
         <span class="muto">Il master vede la scheda in tempo reale; danni, cure e condizioni che segna lui arrivano qui.</span></div>
       ${scontroDvGiocatore()}`;
     }
@@ -2821,7 +2842,7 @@
   // ---------- Master: sessione aperta dal tracker ----------
   // base[pgId]: la scheda come la conosce il giocatore; inAttesa[pgId]: correzioni mandate e non ancora confermate;
   // statoInviato[uid]: l'ultimo stato dello scontro mandato a quel giocatore
-  const dvM = { codice: '', campagnaId: '', stop: null, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, timer: null };
+  const dvM = { tiri: [], codice: '', campagnaId: '', stop: null, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, timer: null };
   // Campi della scheda che restano del master (non viaggiano verso il giocatore)
   const CAMPI_DEL_MASTER = ['id', 'campagnaId', 'tipo', 'importato', 'documenti', 'idGiocatore'];
   const schedaPerGiocatore = (p) => { const x = JSON.parse(JSON.stringify(p)); for (const k of CAMPI_DEL_MASTER) delete x[k]; return x; };
@@ -2904,7 +2925,7 @@
       // Stato dello scontro per quel giocatore
       const cb = inc?.combattenti?.find((x) => x.pgId === p.id);
       const st = cb ? {
-        inScontro: !!inc.fase, turno: !!(inc.fase && inc.attivo === cb.id), round: inc.fase === 'sorpresa' ? 0 : Number(inc.round) || 0,
+        inScontro: !!inc.fase, iniz: cb.iniz === '' || cb.iniz == null, turno: !!(inc.fase && inc.attivo === cb.id), round: inc.fase === 'sorpresa' ? 0 : Number(inc.round) || 0,
         di: attivo && attivo.id !== cb.id ? (attivo.pgId ? personaggio(attivo.pgId)?.nome : attivo.nome) || '' : '',
         condizioni: (cb.condizioni || []).map((x) => ({ nome: String(x.nome), durata: x.durata === '' || x.durata == null ? 0 : Number(x.durata) })),
         // Incantesimi ed effetti attivi su di lui (anche lanciati da altri)
@@ -2955,7 +2976,7 @@
     const codice = dvM.codice;
     dvM.stop?.();
     clearTimeout(dvM.timer);
-    Object.assign(dvM, { codice: '', campagnaId: '', stop: null, giocatori: {}, base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, battagliaInviata: null });
+    Object.assign(dvM, { tiri: [], codice: '', campagnaId: '', stop: null, giocatori: {}, base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, battagliaInviata: null });
     if (c) { delete c.dalVivo; if (c.incontro) delete c.incontro.collegati; salva(); }
     try { if (codice) await DV.cancella(`sessioni/${codice}`); } catch { /* già chiusa */ }
     if (avvisa) toast(`📡 Sessione dal vivo <b>${esc(codice)}</b> chiusa: i giocatori non sono più collegati`);
@@ -3029,6 +3050,12 @@
       dvM.eventiVisti.add(k);
       const chi = dvM.giocatori[ev.uid]?.nome || copia.pg?.[ev.uid]?.nome || 'Un giocatore';
       const pgId = dvM.giocatori[ev.uid]?.pgId;
+      const tiro = window.TiriVivo.leggi(ev.tiro);
+      if (tiro) {
+        if (dvTiroArrivato(c, chi, pgId, tiro)) cambiato = true;
+        DV.cancella(`sessioni/${dvM.codice}/eventi/${k}`).catch(() => {});
+        continue;
+      }
       const azione = ev.lancio && pgId ? pf1.lancioDalVivo(c, pgId, ev.lancio) : '';
       if (!azione) pf1.annotaDalVivo(c, `${chi}: ${ev.testo}`); // il lancio con i bersagli scrive già la sua riga nel registro
       if (azione) toast(`📡 <b>${esc(chi)}</b>: ${esc(azione)}`);
@@ -3043,6 +3070,20 @@
     if (h.includes(c.id) || [...pgCambiati].some((id) => h.includes(id))) dvRidisegna();
   }
   // Pannello nel tracker di combattimento
+  // Tiro di un giocatore: avviso, elenco degli ultimi nel tracker, schermo del tavolo (se i tiri sono pubblici) e iniziativa.
+  // true se va ridisegnata la pagina (iniziativa nel tracker); altrimenti si aggiorna solo l'elenco, senza disturbare il master
+  function dvTiroArrivato(c, chi, pgId, t) {
+    dvM.tiri = [{ chi, ...t, quando: Date.now() }, ...dvM.tiri].slice(0, 12);
+    const messa = t.iniziativa && pgId ? pf1.iniziativaDalVivo(c, pgId, t.totale) : '';
+    pf1.tiroSulloSchermo([c], { etichetta: `${chi} · ${t.etichetta || t.espr}`, espr: t.espr, totale: t.totale });
+    toast(`🎲 <b>${esc(chi)}</b> · ${esc(t.etichetta || t.espr)}: <b>${esc(t.totale)}</b>${t.nat === 20 ? ' ⭐ 20 naturale' : t.nat === 1 ? ' 💥 1 naturale' : ''}${messa === 'messa' ? '<br>Iniziativa nel tracker' : messa === 'gia' ? '<br>L\'iniziativa nel tracker resta quella di prima' : ''}`);
+    if (messa === 'messa') return true;
+    salva();
+    const box = document.getElementById('dv-tiri-box');
+    if (box) box.innerHTML = tiriDalVivo();
+    return false;
+  }
+  const tiriDalVivo = () => (dvM.tiri.length ? `<div class="dv-tiri"><span class="muto">🎲 Tiri dei giocatori</span>${dvM.tiri.map((t) => `<span class="chip dv-tiro${t.nat === 20 ? ' nat20' : t.nat === 1 ? ' nat1' : ''}" title="${esc(`${t.espr}${t.dettaglio ? ' = ' + t.dettaglio : ''}${t.nat ? ` · ${t.nat} naturale` : ''} · ${new Date(t.quando).toLocaleTimeString('it-IT')}`)}">${esc(t.chi)} · ${esc(t.etichetta || t.espr)} <b>${esc(t.totale)}</b>${t.esito ? ` <small>${esc(t.esito)}</small>` : ''}</span>`).join('')}<button class="chip-x" data-azione="dv-tiri-pulisci" title="Svuota l'elenco">×</button></div>` : '');
   function pannelloDalVivo(c) {
     if (!dvAttivo() || SCHERMO) return '';
     if (c.dalVivo?.codice && dvM.codice !== c.dalVivo.codice) setTimeout(() => { if (c.dalVivo?.codice && dvM.codice !== c.dalVivo.codice) dvMAscolta(c); }, 0);
@@ -3058,6 +3099,7 @@
       <div class="dv-giocatori">${gg.length ? gg.map((g) => `<a class="chip dv-chip" href="#/personaggio/${g.pgId}">🟢 ${esc(g.nome)} <small>${ora(g.aggiornato)}</small></a>`).join(' ') : '<span class="muto">Nessun giocatore collegato: nella scheda premono «📡 Collegati alla sessione» e scrivono il codice.</span>'}
         ${dvM.errore ? `<span class="oltre">⚠ ${esc(dvM.errore)}</span>` : ''}</div>
       <button class="btn-piccolo pericolo" data-azione="dv-chiudi" ${attr}>Chiudi sessione</button>
+      <div id="dv-tiri-box">${dvM.codice === c.dalVivo.codice ? tiriDalVivo() : ''}</div>
     </div>`;
   }
 

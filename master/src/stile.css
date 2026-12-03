@@ -961,6 +961,15 @@ body.modo-schermo #contenuto { max-width: none; padding: 18px 24px; height: 100v
 .pf2-tal.stato-no > span { opacity: .55; }
 .pf2-tal.stato-dubbio > span b { color: #e0c27a; }
 .pf2-inc-riga { flex-wrap: wrap; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,.08); }
+/* Tiri dei giocatori dal vivo */
+#dv-tiri-box { flex-basis: 100%; }
+#dv-tiri-box:empty { display: none; }
+.dv-tiri { display: flex; flex-wrap: wrap; gap: 5px 6px; align-items: center; font-size: 13px; }
+.dv-tiro b { font-size: 15px; margin-left: 3px; }
+.dv-tiro.nat20 { border-color: var(--verde); }
+.dv-tiro.nat20 b { color: var(--verde); }
+.dv-tiro.nat1 { border-color: var(--rosso); }
+.dv-tiro.nat1 b { color: var(--rosso); }
 /* Scontri preparati */
 .sc-riga { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--bordo); border-radius: 6px; background: var(--pannello-2); }
 .sc-testo { flex: 1 1 260px; min-width: 0; }
