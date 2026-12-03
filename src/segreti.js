@@ -180,7 +180,8 @@
     const moduli = {
       async 'sg-rispondi'(f, form) {
         const testo = testoDi(f.get('testo'), MAX_RISPOSTA);
-        if (!testo || !ctx.giocatore()?.codice) return;
+        if (!testo) return;
+        if (!ctx.giocatore()?.codice) { toast('La sessione dal vivo è chiusa: il messaggio non è partito', 'errore'); return; }
         try { await evento({ testo, segreto: true }); form?.reset(); toast('🤫 Mandato al master'); } catch (e) { toast(`Non mandato: ${esc(e.message)}`, 'errore'); }
       },
       async 'sg-manda'(f) {
