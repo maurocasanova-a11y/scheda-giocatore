@@ -354,7 +354,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const RE_DANNO_COND = /\s+(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)$/i;
   const condSf = (nome) => CONDIZIONI_SF.find((x) => norm(x.nome) === norm(String(nome).replace(RE_DANNO_COND, '').trim()));
   const condizioniDi = (sistema) => (sistema === 'dnd' ? CONDIZIONI_DND : sistema === 'pf2' ? CONDIZIONI_PF2 : sistema === 'sf' ? CONDIZIONI_SF.map((x) => x.nome) : CONDIZIONI);
-  const cosaComporta = (sistema, nome) => (sistema === 'sf' ? condSf(nome)?.testo || '' : sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '' : '');
+  const cosaComporta = (sistema, nome) => (sistema === 'sf' ? condSf(nome)?.testo || '' : sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '' : window.CondizioniMostri.testo(sistema, nome));
+  // Quanto le condizioni cambiano i numeri di chi non ha la scheda (src/condizioni-mostri.js); extra = altre condizioni da contare
+  const CMo = window.CondizioniMostri;
+  const variazioni = (inc, cb, extra = []) => CMo.calcola(inc.sistema || cb.sistema, [...(cb.condizioni || []), ...extra], cb.mostro ? mostroDi(cb.mostro, cb.sistema) : null);
+  // Iniziativa: modificatore e, in D&D, vantaggio o svantaggio
+  function tiraIniz(inc, cb, i) {
+    const v = i.scheda ? null : variazioni(inc, cb);
+    return Dadi.tira(CMo.tiro('1d20', v?.modo.iniz || 0).espr).totale + i.modIniz + (v?.iniz || 0);
+  }
   // Danni a ogni turno di una condizione (sanguinante, in fiamme): dado o numero, '' se non ne fa o non sono scritti
   const dannoCond = (nome) => { const c = condSf(nome); return c && c.danno !== undefined ? (String(nome).match(RE_DANNO_COND) || [])[1]?.replace(/\s/g, '') || c.danno : ''; };
   const impreparatoSf = (cb) => (cb.condizioni || []).some((x) => (condSf(x.nome)?.eff || []).some((e) => e[2] === 'impreparato'));
@@ -507,17 +515,50 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       });
     }
   }
-  function schedaMostro(cb, m, attr) {
-    const tiro = (espr, etich, testo) => `<button class="btn-piccolo comb-tiro" data-azione="inc-tira" data-espr="${esc(espr)}" data-etich="${esc(`${cb.nome} · ${etich}`)}">${testo}</button>`;
+  const CHIAVI_CM = [['ca', 'CA'], ['caMischia', 'CA contro la mischia'], ['caDistanza', 'CA contro gli attacchi a distanza'], ['mischia', 'colpire in mischia'], ['distanza', 'colpire a distanza'], ['danniMischia', 'danni in mischia'], ['danniDistanza', 'danni a distanza'],
+    ['ts0', 'Tempra'], ['ts1', 'Riflessi'], ['ts2', 'Volontà'], ['iniz', 'iniziativa'], ['perc', 'Percezione']];
+  // Perché i numeri sono cambiati: i mostri del bestiario li hanno già nei pulsanti, per gli altri questo elenco è il conto da fare
+  function riepilogoCondizioni(v, m, cb) {
+    const val = (k) => (/^ts\d/.test(k) ? v.ts[k[2]] : v[k]);
+    const voci = CHIAVI_CM.filter(([k]) => val(k)).map(([k, nome]) => `<span title="${esc(v.perche(k))}">${nome} <b class="${val(k) < 0 ? 'cm-meno' : 'cm-piu'}">${/^ca[MD]/.test(k) && cb.ca !== '' && cb.ca != null ? n(cb.ca) + v.ca + v[k] : segno(val(k))}</b></span>`);
+    const md = (x, k, nome) => { if (x) voci.push(`<span title="${esc(v.perche(k))}">${nome}: <b class="${x < 0 ? 'cm-meno' : 'cm-piu'}">${x < 0 ? 'svantaggio' : 'vantaggio'}</b></span>`); };
+    md(v.modo.att, 'modo.att', 'colpire'); md(v.modo.iniz, 'modo.iniz', 'iniziativa e prove');
+    if (!m) { v.modo.ts.forEach((x, i) => md(x, `modo.ts.${i}`, `TS ${['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'][i]}`)); if (v.fallisce.length) voci.push('TS FOR e DES: <b class="cm-meno">falliti</b>'); }
+    return `<div class="cm-riepilogo">${voci.length ? `<div><span class="muto">${m ? 'Condizioni già contate nei tiri:' : 'Con le condizioni:'}</span> ${voci.join(' · ')}</div>` : ''}${v.note.map((x) => `<div class="muto">${esc(x)}</div>`).join('')}</div>`;
+  }
+  function schedaMostro(cb, m, v) {
+    const tiro = (espr, etich, testo, cambio = 0, perche = '') => `<button class="btn-piccolo comb-tiro${cambio ? (cambio < 0 ? ' cm-meno' : ' cm-piu') : ''}" data-azione="inc-tira" data-espr="${esc(espr)}" data-etich="${esc(`${cb.nome} · ${etich}`)}"${perche ? ` title="${esc(perche)}"` : ''}>${testo}</button>`;
+    // Numero con le condizioni: evidenziato, con il valore di partenza e il perché al passaggio del mouse
+    const num = (base, cambio, k, f = (x) => x) => (cambio && base !== '' && base != null ? `<span class="${cambio < 0 ? 'cm-meno' : 'cm-piu'}" title="${esc(`di base ${f(n(base))}: ${v.perche(k)}`)}">${f(n(base) + cambio)}</span>` : f === segno ? segno(base) : base);
+    const freccia = (x) => (x < 0 ? ' ▼' : x > 0 ? ' ▲' : '');
+    const tsTasto = (k, i) => {
+      if (ts[i] == null) return '';
+      if (v.fallisce.includes(i)) return `<span class="comb-fallito" title="${esc(v.perche(`fallisce.${i}`))}">${k} fallito</span>`;
+      const cambio = v.ts[i] || 0, md = v.modo.ts[i], tot = n(ts[i]) + cambio;
+      return tiro(CMo.tiro(`1d20${fmtMod(tot)}`, md).espr, `${k}${md ? (md < 0 ? ' (svantaggio)' : ' (vantaggio)') : ''}`, `${k} ${segno(tot)}${freccia(md)}`, cambio || md, cambio ? `di base ${segno(ts[i])}: ${v.perche(`ts${i}`)}` : md ? v.perche(`modo.ts.${i}`) : '');
+    };
+    // Attacchi: il bonus, e i danni se cambia la Forza, già con le condizioni
+    const colpo = (a, aDistanza) => {
+      const k = v.chiaveColpire(a.primo, aDistanza), kd = aDistanza ? 'danniDistanza' : 'danniMischia';
+      const cambio = v[k], md = v.modo.att;
+      const danni = a.danni && v[kd] ? CMo.danni(a.danni, v[kd]) : a.danni;
+      const titolo = cambio ? `di base ${a.bonus}: ${v.perche(k)}` : md ? v.perche('modo.att') : '';
+      return { bonus: a.bonus.split('/').map((b) => Number(b) + cambio), cambio: cambio || md, md, titolo,
+        danni: a.danni ? tiro(danni, `danni ${a.nome}`, esc(danni === a.danni ? a.dettaglio : a.dettaglio.replace(/^\s*\d+d\d+(?:\s*[+-]\s*\d+)?/, danni)), v[kd], v[kd] ? `di base ${a.danni}: ${v.perche(kd)}` : '') : '' };
+    };
+    const tutti = () => [...attacchiMostro(mischia).map((a) => [a, colpo(a, false)]), ...attacchiMostro(distanza).map((a) => [a, colpo(a, true)])];
     const [nome, gs, pe, tipo, taglia, , , perc, ca, contatto, impreparato, , dv, ts, difese, vel, mischia, distanza, , , bmc, dmc] = m;
     const sf = cb.sistema === 'sf';
+    // CA da impreparato: quanto le condizioni la cambiano rispetto a chi è solo impreparato
+    const caImprCon = (l) => CMo.calcola(cb.sistema || 'pf1', [...l, 'Impreparato'], m).ca;
+    const vImpr = caImprCon(cb.condizioni || []) - caImprCon([]);
     const dnd = cb.sistema === 'dnd';
     if (cb.sistema === 'pf2') {
-      const ts2 = ['Tem', 'Rif', 'Vol'].map((k, i) => (ts[i] == null ? '' : tiro(`1d20${fmtMod(ts[i])}`, k, `${k} ${segno(ts[i])}`))).join('');
-      const colpi = [...attacchiMostro(mischia), ...attacchiMostro(distanza)].map((a) => `<span class="comb-colpi">${esc(a.nome)} ${a.bonus.split('/').map((b, k) => tiro(`1d20${fmtMod(Number(b))}`, `${a.nome} (${k + 1}° attacco)`, b)).join('')}${a.danni ? tiro(a.danni, `danni ${a.nome}`, esc(a.dettaglio)) : ''}</span>`).join('');
+      const ts2 = ['Tem', 'Rif', 'Vol'].map(tsTasto).join('');
+      const colpi = tutti().map(([a, x]) => `<span class="comb-colpi">${esc(a.nome)} ${x.bonus.map((b, k) => tiro(`1d20${fmtMod(b)}`, `${a.nome} (${k + 1}° attacco)`, segno(b), x.cambio, x.titolo)).join('')}${x.danni}</span>`).join('');
       return `<div class="comb-scheda">
       <small class="muto">Livello ${esc(gs)} · ${esc(taglia)} · ${esc(tipo)}</small>
-      <span class="muto">CA</span> <b>${ca}</b> <small class="muto">${perc !== '' ? `Percezione ${segno(perc)}` : ''}${vel ? ` · ${esc(vel)}` : ''}</small>
+      <span class="muto">CA</span> <b>${num(ca, v.ca, 'ca')}</b> <small class="muto">${perc !== '' ? `Percezione ${num(perc, v.perc, 'perc', segno)}` : ''}${vel ? ` · ${esc(vel)}` : ''}</small>
       <span class="comb-gruppo">${ts2}</span>
       ${colpi ? `<span class="comb-gruppo">${colpi}</span>` : ''}
       ${difese ? `<small class="muto">${esc(difese)}</small>` : ''}
@@ -526,14 +567,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     }
     // D&D: tiri salvezza su tutte e sei le caratteristiche
     const nomiTs = dnd ? ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'] : ['Tem', 'Rif', 'Vol'];
-    const tsBtn = nomiTs.map((k, i) => (ts[i] == null ? '' : tiro(`1d20${fmtMod(ts[i])}`, k, `${k} ${segno(ts[i])}`))).join('');
-    const att = [...attacchiMostro(mischia), ...attacchiMostro(distanza)].map((a) => `${tiro(`1d20${fmtMod(a.primo)}`, a.nome, `${esc(a.nome)} ${esc(a.bonus)}`)}${a.danni ? tiro(a.danni, `danni ${a.nome}`, esc(a.dettaglio)) : ''}`).join('');
+    const tsBtn = nomiTs.map(tsTasto).join('');
+    const att = tutti().map(([a, x]) => `${tiro(CMo.tiro(`1d20${fmtMod(x.bonus[0])}`, x.md).espr, `${a.nome}${x.md ? (x.md < 0 ? ' (svantaggio)' : ' (vantaggio)') : ''}`, `${esc(a.nome)} ${x.bonus.map(segno).join('/')}${freccia(x.md)}`, x.cambio, x.titolo)}${x.danni}`).join('');
     // Starfinder: CAE/CAC e ruolo (nel campo "impreparato" dello schema PF1)
     const difesa = dnd
-      ? `<span class="muto">CA</span> <b>${ca}</b> <small class="muto">${perc !== '' ? `Percezione passiva ${n(perc) + 10}` : ''}${vel ? ` · ${esc(vel)}` : ''}${dv ? ` · PF ${esc(dv)}` : ''}</small>`
+      ? `<span class="muto">CA</span> <b>${num(ca, v.ca, 'ca')}</b> <small class="muto">${perc !== '' ? `Percezione passiva ${num(n(perc) + 10, v.perc, 'perc')}` : ''}${vel ? ` · ${esc(vel)}` : ''}${dv ? ` · PF ${esc(dv)}` : ''}</small>`
       : sf
-      ? `<span class="muto">CAE</span> <b>${ca}</b> <span class="muto">CAC</span> <b>${contatto}</b> <small class="muto">manovre ${n(contatto) + 8}${impreparato ? ` · ${esc(impreparato)}` : ''}${perc !== '' ? ` · Percezione ${segno(perc)}` : ''}${vel ? ` · ${esc(vel)}` : ''}</small>`
-      : `<span class="muto">CA</span> <b>${ca}</b> <small class="muto">contatto ${contatto} · impreparato ${impreparato}${dmc !== '' ? ` · BMC ${segno(bmc)} · DMC ${dmc}` : ''}${perc !== '' ? ` · Percezione ${segno(perc)}` : ''}${vel ? ` · ${esc(vel)}` : ''}</small>`;
+      ? `<span class="muto">CAE</span> <b>${num(ca, v.ca, 'ca')}</b> <span class="muto">CAC</span> <b>${num(contatto, v.ca, 'ca')}</b> <small class="muto">manovre ${num(n(contatto) + 8, v.ca, 'ca')}${impreparato ? ` · ${esc(impreparato)}` : ''}${perc !== '' ? ` · Percezione ${num(perc, v.perc, 'perc', segno)}` : ''}${vel ? ` · ${esc(vel)}` : ''}</small>`
+      : `<span class="muto">CA</span> <b>${num(ca, v.ca, 'ca')}</b> <small class="muto">contatto ${num(contatto, v.contatto, 'contatto')} · impreparato ${num(impreparato, vImpr, 'ca')}${dmc !== '' ? ` · BMC ${num(bmc, v.bmc, 'bmc', segno)} · DMC ${num(dmc, v.dmc, 'dmc')}` : ''}${perc !== '' ? ` · Percezione ${num(perc, v.perc, 'perc', segno)}` : ''}${vel ? ` · ${esc(vel)}` : ''}</small>`;
     return `<div class="comb-scheda">
       <small class="muto">GS ${esc(gs)} · ${esc(pe)} PE · ${esc(taglia)} ${esc(tipo)}${dv && !dnd ? ` · DV ${esc(dv)}` : ''}</small>
       ${difesa}
@@ -633,7 +674,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const sorpreso = (inc.fase === 'sorpresa' && cb.consapevole === false) || !!cb.sorpresoDnd;
       const mo = cb.mostro ? mostroDi(cb.mostro, cb.sistema) : null;
       // In Starfinder l'impreparato ha −2 alla CA invece di perdere la DES
-      const caImpr = impr ? (i.scheda === 'pf1' ? i.c.sorpresa : i.scheda === 'sf' ? (impreparatoSf(cb) ? `${i.ca}/${i.cac}` : `${i.ca - 2}/${i.cac - 2}`) : mo && cb.sistema !== 'sf' ? mo[10] : '') : '';
+      const v = modificabile ? variazioni(inc, cb) : null;
+      const haCa = modificabile && cb.ca !== '' && cb.ca != null;
+      const caImpr = impr ? (modificabile ? (haCa && (mo || inc.sistema === 'sf') ? n(cb.ca) + variazioni(inc, cb, ['Impreparato']).ca : '') : i.scheda === 'pf1' ? i.c.sorpresa : i.scheda === 'sf' ? (impreparatoSf(cb) ? `${i.ca}/${i.cac}` : `${i.ca - 2}/${i.cac - 2}`) : '') : '';
+      const caOra = haCa && v.ca ? n(cb.ca) + v.ca : '';
       const stati = `${sorpreso ? '<span class="badge badge-sorpreso" title="Non agisce nel round di sorpresa">sorpreso</span>' : ''}${impr ? `<span class="badge badge-impreparato" title="Non ha ancora agito: ${inc.sistema === 'sf' ? '−2 alla CA e niente reazioni' : 'niente bonus di DES alla CA'}${caImpr !== '' ? ` (CA ${caImpr})` : ''}">impreparato${caImpr !== '' ? ` · CA ${caImpr}` : ''}</span>` : ''}`;
       const attivoOra = cb.id === inc.attivo;
       const aperto = attivoOra ? !dettagliChiusi.has(cb.id) : dettagliAperti.has(cb.id);
@@ -643,7 +687,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         const inRound = ef.inRound !== false;
         return `<span class="chip chip-effetto chip-piccolo${inRound && r === 1 ? ' in-scadenza' : ''}" title="${esc(ef.nota || 'Effetto a durata')}">✨ ${esc(ef.nome)}${r == null ? '' : ` <b>${inRound ? `${r} r` : r >= 600 ? `~${Math.ceil(r / 600)} h` : `~${Math.ceil(r / 10)} min`}</b>`}</span>`;
       }).join('');
-      const caCella = modificabile ? `<input type="number" class="mini" value="${esc(cb.ca ?? '')}" data-inc="combattenti#${cb.id}|ca" ${attr} data-tipo="numero" aria-label="CA">`
+      const caCella = modificabile ? `<input type="number" class="mini" value="${esc(cb.ca ?? '')}" data-inc="combattenti#${cb.id}|ca" ${attr} data-tipo="numero" aria-label="CA">${caOra !== '' ? `<div class="comb-ca-ora ${v.ca < 0 ? 'cm-meno' : 'cm-piu'}" title="Con le condizioni: ${esc(v.perche('ca'))}. Togli la condizione e torna ${esc(cb.ca)}">→ <b>${caOra}</b></div>` : ''}`
         : i.scheda === 'sf' ? `<b>${i.ca}</b><small class="muto">/${i.cac}</small>` : `<b>${i.ca}</b>`;
       return `<div class="comb plancia${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}" data-cb="${cb.id}">
         <input class="comb-iniz" type="number" value="${esc(cb.iniz ?? '')}" data-inc="combattenti#${cb.id}|iniz" ${attr} data-tipo="numero" title="Iniziativa" placeholder="—">
@@ -676,7 +720,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         ${inc.sistema === 'sf' ? riquadroFerito(i, cb, inc, attr) : ''}
         ${aperto ? `<div class="comb-dettagli">
           ${modificabile ? `<div class="comb-sotto">Mod. iniziativa <input type="number" class="mini" value="${esc(cb.modIniz ?? '')}" data-inc="combattenti#${cb.id}|modIniz" ${attr} data-tipo="numero"> · PF max <input type="number" class="mini" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero"></div>` : `<div class="comb-sotto">Mod. iniziativa <b>${segno(i.modIniz)}</b>${i.scheda === 'sf' ? ` · CAE <b>${i.ca}</b> / CAC <b>${i.cac}</b>` : ''}</div>`}
-          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'pf2' ? schedaPf2Combattimento(i) : cb.mostro && mostroDi(cb.mostro, cb.sistema) ? schedaMostro(cb, mostroDi(cb.mostro, cb.sistema), attr) : ''}
+          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'pf2' ? schedaPf2Combattimento(i) : cb.mostro && mo ? schedaMostro(cb, mo, v) : ''}
+          ${v?.cambia ? riepilogoCondizioni(v, mo, cb) : ''}
           ${inc.fase ? pulsantiAzioni(inc, cb, attr) : ''}
           ${voloTracker(cb, inc, attr)}
           <div class="comb-cond">
@@ -815,7 +860,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     for (const cb of inc.combattenti) {
       if (cb.iniz !== '' && cb.iniz != null) continue;
       const i = info(cb);
-      cb.iniz = Dadi.tira('1d20').totale + i.modIniz;
+      cb.iniz = tiraIniz(inc, cb, i);
       tirati.push(`${i.nome} ${cb.iniz}`);
     }
     return tirati;
@@ -1191,9 +1236,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     },
     // Maiusc = vantaggio, Ctrl = svantaggio (2d20, il più alto o il più basso)
     'inc-tira'(el, e) {
-      const modo = e?.shiftKey ? 'kh1' : e?.ctrlKey ? 'kl1' : '';
-      const espr = modo ? el.dataset.espr.replace(/^1d20/, `2d20${modo}`) : el.dataset.espr;
-      ctx.eseguiTiro(espr, el.dataset.etich + (modo === 'kh1' ? ' (vantaggio)' : modo === 'kl1' ? ' (svantaggio)' : ''));
+      const t = CMo.tiro(el.dataset.espr, e?.shiftKey ? 1 : e?.ctrlKey ? -1 : 0);
+      ctx.eseguiTiro(t.espr, el.dataset.etich.replace(/ \((?:s?vantaggio)\)$/, '') + (t.modo > 0 ? ' (vantaggio)' : t.modo < 0 ? ' (svantaggio)' : ''));
     },
     'inc-png'(el) {
       const c = ctx.campagna(el.dataset.camp);
@@ -1459,7 +1503,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       for (const cb of inc.combattenti) {
         if (cb.iniz !== '' && cb.iniz != null) continue;
         const i = info(cb);
-        cb.iniz = Dadi.tira('1d20').totale + i.modIniz;
+        cb.iniz = tiraIniz(inc, cb, i);
         tirati.push(`${esc(i.nome)} ${cb.iniz}`);
       }
       if (!tirati.length) { ctx.toast("Tutti hanno già l'iniziativa. Per ritirarla, svuota il campo."); return; }
@@ -1732,6 +1776,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const scelto = riga.querySelector('.inc-cond-sel')?.value || '';
       let nome = scritto || scelto;
       if (!cb || !nome) return;
+      // Condizioni con un valore («Nauseato 1»): nel campo si può scrivere solo il numero
+      if (scelto && /^\d+$/.test(scritto) && cbDa(el).inc.sistema !== 'sf') nome = `${scelto.replace(/\s+\d+$/, '')} ${scritto}`;
       if (cbDa(el).inc.sistema === 'sf') {
         // Sanguinante e In Fiamme: scelta la condizione, nel campo si possono scrivere solo i danni
         if (scelto && RE_DANNO_COND.test(' ' + scritto) && condSf(scelto)?.danno !== undefined) nome = `${scelto} ${scritto}`;

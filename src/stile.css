@@ -1053,6 +1053,13 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
 .tal-dentro > summary { cursor: pointer; padding: 4px 0; }
 .comb-colpi { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; }
 .comb-colpi .comb-tiro { padding: 2px 6px; }
+/* Numeri cambiati dalle condizioni (src/condizioni-mostri.js) */
+.cm-meno, .comb-tiro.cm-meno { color: var(--rosso); }
+.cm-piu, .comb-tiro.cm-piu { color: var(--verde); }
+.comb-tiro.cm-meno, .comb-tiro.cm-piu { border-color: currentColor; }
+.comb-fallito { font-size: 12px; padding: 2px 8px; color: var(--rosso); text-decoration: line-through; }
+.comb-ca-ora { font-size: 15px; white-space: nowrap; }
+.cm-riepilogo { font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
 .pf2-prep { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; }
 .pf2-extra { display: inline-block; }
 .pf2-extra[open] { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
