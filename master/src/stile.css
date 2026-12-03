@@ -1084,6 +1084,10 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
 .comb-tiro.cm-meno, .comb-tiro.cm-piu { border-color: currentColor; }
 .comb-fallito { font-size: 12px; padding: 2px 8px; color: var(--rosso); text-decoration: line-through; }
 .comb-ca-ora { font-size: 15px; white-space: nowrap; }
+.ef-numeri { color: var(--oro); }
+.ef-campo { flex: 1 1 260px; }
+.ef-campo input { flex: 1; min-width: 160px; }
+.ef-editor { padding: 8px 10px; border: 1px solid var(--oro); border-radius: 6px; }
 .cm-riepilogo { font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
 .pf2-prep { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; }
 .pf2-extra { display: inline-block; }

@@ -1,10 +1,11 @@
 'use strict';
 // Come le condizioni cambiano i numeri di mostri, compagni e PNG senza scheda nel tracker (chi ha la scheda fa i conti lì).
 // Solo calcoli: i valori di partenza non si toccano mai, così tolta la condizione tornano da soli.
-//   calcola(sistema, condizioni, m) → variazioni da sommare ai valori del mostro (m = riga del bestiario, può mancare):
+//   calcola(sistema, condizioni, m, effetti) → variazioni da sommare ai valori del mostro (m = riga del bestiario, può mancare):
 //     ca, iniz, perc, ts [per tiro salvezza], mischia, distanza, danniMischia, danniDistanza, bmc, dmc, caMischia, caDistanza (in più alla CA
 //     solo contro quegli attacchi), contatto; D&D: modo { att, iniz, ts: [] } con 1 = vantaggio, −1 = svantaggio, e fallisce: [] (tiri salvezza persi);
-//     perche(chiave) = «Scosso −2, Prono −4»; note = promemoria; colpire(attacco, aDistanza) = variazione di quell'attacco.
+//     dado(chiave) = «+1d4» da sommare al tiro; perche(chiave) = «Scosso −2, Prono −4»; note = promemoria; colpire(attacco, aDistanza) = variazione di quell'attacco.
+// effetti = [{ nome, voci }] degli incantesimi e effetti a durata (src/effetti-scontro.js).
 // Le condizioni di Starfinder stanno in src/sf-condizioni.js; i testi di D&D e Pathfinder 2 sono riassunti scritti a mano.
 (function () {
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -71,15 +72,20 @@
 
   const modDi = (punteggio) => Math.floor((punteggio - 10) / 2);
 
-  function calcola(sistema, condizioni, m) {
+  // Pathfinder 1: questi bonus alla CA non valgono contro gli attacchi di contatto; questi valgono anche per la DMC
+  const NO_CONTATTO = new Set(['armatura', 'scudo', 'armatura naturale', 'potenziamento arm. naturale']);
+  const IN_DMC = new Set(['deviazione', 'schivare', 'cognitivo', 'fortuna', 'morale', 'profano', 'sacro', 'circostanza']);
+  const SOMMANO = new Set(['senza tipo', 'schivare', 'circostanza']);
+
+  function calcola(sistema, condizioni, m, effetti = []) {
     const voci = {}; // chiave → [{ v, nome, g }]
     const agg = (chiavi, v, nome, g = '') => { if (v) for (const k of [].concat(chiavi)) (voci[k] = voci[k] || []).push({ v, nome, g }); };
-    // Delle penalità dello stesso gruppo vale solo la peggiore
+    // Delle penalità dello stesso gruppo vale solo la peggiore, dei bonus solo il migliore
     const valide = (k) => {
       const out = [];
       for (const x of voci[k] || []) {
-        const i = x.g ? out.findIndex((y) => y.g === x.g) : -1;
-        if (i < 0) out.push(x); else if (x.v < out[i].v) out[i] = x;
+        const i = x.g ? out.findIndex((y) => y.g === x.g && y.v < 0 === x.v < 0) : -1;
+        if (i < 0) out.push(x); else if (Math.abs(x.v) > Math.abs(out[i].v)) out[i] = x;
       }
       return out;
     };
@@ -94,11 +100,58 @@
     }
     const ha = (...l) => l.filter((k) => viste.has(k));
     const nomeDi = (k) => viste.get(k)[1];
-    const TS = ['ts0', 'ts1', 'ts2'], COLPIRE = ['mischia', 'mischiaDes', 'distanza'], DANNI = ['danniMischia', 'danniDistanza'];
+    const TS = sistema === 'dnd' ? ['ts0', 'ts1', 'ts2', 'ts3', 'ts4', 'ts5'] : ['ts0', 'ts1', 'ts2'], COLPIRE = ['mischia', 'mischiaDes', 'distanza'], DANNI = ['danniMischia', 'danniDistanza'];
     const car = m?.[18] || [];
+
+    // ---- Incantesimi ed effetti a durata: lo stesso due volte conta una volta sola ----
+    const dadi = {}; // chiave → [{ dado, s, nome }]
+    const indifesa = ha('accecato', 'accovacciato', 'stordito', 'immobilizzato', 'impreparato', 'indifeso', 'paralizzato', 'privo di sensi', 'pietrificato', 'morente', 'stabilizzato').length > 0;
+    const DOVE_EF = { colpire: [...COLPIRE, ...(sistema === 'pf1' ? ['bmc'] : [])], mischia: ['mischia', 'mischiaDes'], distanza: 'distanza', danni: DANNI, ts: TS, tempra: 'ts0', riflessi: 'ts1', volonta: 'ts2', abilita: 'perc',
+      perc: sistema === 'pf2' ? ['perc', 'iniz'] : 'perc', iniz: 'iniz', ca: 'ca', bmc: 'bmc', dmc: 'dmc', FOR: 'FOR', DES: 'DES', COS: 'COS', SAG: 'SAG', tsFOR: 'ts0', tsDES: 'ts1', tsCOS: 'ts2', tsINT: 'ts3', tsSAG: 'ts4', tsCAR: 'ts5' };
+    const bab = num(m?.[19]);
+    const visti = new Set();
+    for (const ef of effetti) {
+      if (!ef.voci?.length || visti.has(norm(ef.nome))) continue;
+      visti.add(norm(ef.nome));
+      for (const x of ef.voci) {
+        if (x.nota) { note.add(`${ef.nome}: ${x.nota}`); continue; }
+        // Attacco Poderoso, Mira Letale e Maestria: dal bonus di attacco base del mostro
+        if (['attaccoPoderoso', 'tiroMortale', 'maestria'].includes(x.k)) {
+          if (bab == null) { note.add(`${ef.nome}: manca il bonus di attacco base, i numeri vanno contati a mano`); continue; }
+          const q = 1 + Math.floor(bab / 4);
+          if (x.k === 'maestria') { agg(['mischia', 'mischiaDes', 'bmc'], -q, ef.nome); if (!indifesa) agg(['ca', 'contatto', 'dmc'], q, ef.nome); }
+          else if (x.k === 'tiroMortale') { agg('distanza', -q, ef.nome); agg('danniDistanza', 2 * q, ef.nome); }
+          else { agg(['mischia', 'mischiaDes', 'bmc'], -q, ef.nome); agg('danniMischia', 2 * q, ef.nome); }
+          continue;
+        }
+        const dove = DOVE_EF[x.k];
+        if (!dove) continue;
+        if (x.modo) {
+          const l = x.k === 'colpire' ? [modo.att] : x.k === 'iniz' ? [modo.iniz] : [].concat(dove).map((k) => modo.ts[k[2]]);
+          for (const y of l) y?.push([x.modo, ef.nome]);
+        } else if (x.dado) for (const k of [].concat(dove)) { if (k !== 'bmc') (dadi[k] = dadi[k] || []).push({ dado: x.dado, s: x.s, nome: ef.nome }); }
+        else {
+          const tipo = x.tipo || 'senza tipo';
+          // In Pathfinder 2 le penalità di stato delle condizioni e degli effetti sono dello stesso tipo
+          const g = sistema === 'dnd' ? '' : sistema === 'pf2' ? (tipo === 'circostanza' ? 'circ' : tipo === 'senza tipo' ? '' : tipo) : x.v < 0 || SOMMANO.has(tipo) ? '' : 'b:' + tipo;
+          if (x.k === 'ca' && sistema === 'pf1') {
+            if (tipo === 'schivare' && x.v > 0 && indifesa) continue; // senza Destrezza non si schiva
+            agg('ca', x.v, ef.nome, g);
+            if (!NO_CONTATTO.has(tipo)) agg('contatto', x.v, ef.nome, g);
+            if (x.v < 0 || IN_DMC.has(tipo)) agg('dmc', x.v, ef.nome, g);
+            if (tipo === 'armatura' || tipo === 'scudo') note.add(`${ef.nome}: non si somma a ${tipo === 'scudo' ? 'uno scudo' : 'un\'armatura'} che ha già`);
+          } else agg(dove, x.v, ef.nome, g);
+        }
+      }
+    }
 
     if (sistema === 'pf1') {
       const imm = viste.has('immobilizzato');
+      // Costituzione e Saggezza dagli effetti (Ira, Saggezza del Gufo)
+      for (const [k, i, dove] of [['COS', 2, 'ts0'], ['SAG', 4, ['ts2', 'perc']]]) {
+        const base = m ? num(car[i]) : 10;
+        if (tot(k) && base != null) agg(dove, modDi(Math.max(0, base + tot(k))) - modDi(base), `${valide(k).map((x) => x.nome).join(', ')} (${k === 'COS' ? 'Costituzione' : 'Saggezza'})`);
+      }
       for (const [k, [v, nome]] of viste) {
         if (['scosso', 'spaventato', 'in preda al panico'].includes(k)) agg([...COLPIRE, 'bmc', ...TS, 'perc'], -2, nome, 'paura');
         else if (k === 'infermo') agg([...COLPIRE, 'bmc', ...TS, 'perc', ...DANNI], -2, nome);
@@ -130,7 +183,7 @@
         // Nella CA la Destrezza conta solo fin dove la lascia arrivare l'armatura: lo dice la differenza con la CA da impreparato
         const perso = num(m?.[8]) != null && num(m?.[10]) != null ? Math.max(0, m[8] - m[10]) : Math.max(0, prima);
         const inCa = prima > 0 ? Math.min(prima, perso) : prima;
-        const resta = dopo > 0 ? Math.min(dopo, perso) : dopo;
+        const resta = dopo > 0 && perso < prima ? Math.min(dopo, perso) : dopo;
         agg(['ca', 'contatto'], resta - inCa, nome);
         agg('dmc', dopo - prima, nome);
         if (perde.length || inerme.length) {
@@ -199,11 +252,14 @@
     if (difese) for (const [k, [, nome]] of viste) if (k.length > 4 && difese.includes(k)) note.add(`⚠ Nel bestiario è immune a ${nome}`);
 
     const netto = (l) => Math.sign((l.some((x) => x[0] > 0) ? 1 : 0) - (l.some((x) => x[0] < 0) ? 1 : 0));
-    const d = { ts: [0, 1, 2].map((i) => tot('ts' + i)), modo: { att: netto(modo.att), iniz: netto(modo.iniz), ts: modo.ts.map(netto) }, fallisce: Object.keys(fallisce).map(Number), note: [...note] };
+    const d = { ts: TS.map((k) => tot(k)), modo: { att: netto(modo.att), iniz: netto(modo.iniz), ts: modo.ts.map(netto) }, fallisce: Object.keys(fallisce).map(Number), note: [...note] };
     for (const k of ['ca', 'contatto', 'iniz', 'perc', 'mischia', 'mischiaDes', 'distanza', 'danniMischia', 'danniDistanza', 'bmc', 'dmc', 'caMischia', 'caDistanza']) d[k] = tot(k);
+    const segnoDado = (x) => (x.s < 0 ? '-' : '+') + x.dado;
+    d.dado = (k) => (dadi[k] || []).map(segnoDado).join('');
+    d.dadi = Object.fromEntries(Object.keys(dadi).map((k) => [k, d.dado(k)]));
     const nomi = (l) => l.map(([v, nome]) => `${nome}: ${v > 0 ? 'vantaggio' : 'svantaggio'}`).join(', ');
-    d.perche = (k) => (k === 'modo.att' ? nomi(modo.att) : k === 'modo.iniz' ? nomi(modo.iniz) : /^modo\.ts/.test(k) ? nomi(modo.ts[k.slice(7)]) : /^fallisce/.test(k) ? `${(fallisce[k.slice(8)] || []).join(', ')}: fallisce da solo`
-      : valide(k).map((x) => `${x.nome} ${seg(x.v)}`).join(', '));
+    d.perche = (k) => (k === 'modo.att' ? nomi(modo.att) : k === 'modo.iniz' ? nomi(modo.iniz) : /^modo\.ts/.test(k) ? nomi(modo.ts[k.slice(8)]) : /^fallisce/.test(k) ? `${(fallisce[k.slice(9)] || []).join(', ')}: fallisce da solo`
+      : [...valide(k).map((x) => `${x.nome} ${seg(x.v)}`), ...(dadi[k] || []).map((x) => `${x.nome} ${segnoDado(x)}`)].join(', '));
     // In mischia con la Destrezza: chi non ha Forza e chi, più agile che forte, ha un bonus che torna con la Destrezza
     d.conDes = (primo) => {
       const f = num(car[0]), s = num(car[1]);
@@ -215,7 +271,7 @@
       return Math.abs(resto - modDi(s)) < Math.abs(resto - modDi(f));
     };
     d.chiaveColpire = (primo, aDistanza) => (aDistanza ? 'distanza' : d.conDes(primo) ? 'mischiaDes' : 'mischia');
-    d.cambia = !!(d.note.length || d.fallisce.length || d.modo.att || d.modo.iniz || d.modo.ts.some(Boolean) || Object.keys(voci).some((k) => !['FOR', 'DES'].includes(k) && tot(k)));
+    d.cambia = !!(d.note.length || Object.keys(dadi).length || d.fallisce.length || d.modo.att || d.modo.iniz || d.modo.ts.some(Boolean) || Object.keys(voci).some((k) => !['FOR', 'DES', 'COS', 'SAG'].includes(k) && tot(k)));
     return d;
   }
 

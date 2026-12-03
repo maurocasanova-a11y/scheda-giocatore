@@ -76,7 +76,7 @@
   // ---- Storia delle azioni di ogni scontro (solo in memoria: si perde chiudendo il programma) ----
   const MASSIMO = 30;
   const NOMI = { 'inc-turno': 'turno successivo', 'inc-termina': 'fine dello scontro', 'fs-chiudi': 'fine dello scontro', 'inc-avvia': 'inizio dello scontro', 'inc-rimuovi': 'combattente tolto', 'inc-iniziativa': 'iniziative tirate',
-    'inc-azione': 'azione segnata', 'inc-ado': 'attacco di opportunità', 'inc-cond-x': 'condizione tolta', 'inc-effetto-x': 'effetto terminato', 'inc-pg': 'personaggio aggiunto', 'inc-mostro': 'mostro aggiunto',
+    'inc-azione': 'azione segnata', 'inc-ado': 'attacco di opportunità', 'inc-cond-x': 'condizione tolta', 'inc-effetto-x': 'effetto terminato', 'inc-effetto-numeri': 'numeri o bersagli di un effetto', 'inc-pg': 'personaggio aggiunto', 'inc-mostro': 'mostro aggiunto',
     'inc-compagni': 'compagni aggiunti', 'sc-gioca': 'scontro messo in campo', 'inc-rivela': 'nascosti rivelati', 'inc-png': 'PNG aggiunto', 'inc-nascondi': 'nascosto o rivelato', 'inc-ignoto': 'identificazione', 'inc-vita-schermo': 'salute sullo schermo', 'inc-altezza': 'altezza di volo' };
   // Finestre, musica, immagini e avvisi chiusi non si annullano
   const FUORI = /^inc-(annulla|avviso|musica|sfondo|scena|schermo|info|dettagli|durata|cond-info|prepara|registro|tiri)/;

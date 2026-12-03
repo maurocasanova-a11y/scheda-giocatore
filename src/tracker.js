@@ -357,7 +357,18 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const cosaComporta = (sistema, nome) => (sistema === 'sf' ? condSf(nome)?.testo || '' : sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '' : window.CondizioniMostri.testo(sistema, nome));
   // Quanto le condizioni cambiano i numeri di chi non ha la scheda (src/condizioni-mostri.js); extra = altre condizioni da contare
   const CMo = window.CondizioniMostri;
-  const variazioni = (inc, cb, extra = []) => CMo.calcola(inc.sistema || cb.sistema, [...(cb.condizioni || []), ...extra], cb.mostro ? mostroDi(cb.mostro, cb.sistema) : null);
+  const variazioni = (inc, cb, extra = []) => CMo.calcola(inc.sistema || cb.sistema, [...(cb.condizioni || []), ...extra], cb.mostro ? mostroDi(cb.mostro, cb.sistema) : null, effettiSu(inc, cb));
+  // Incantesimi ed effetti a durata che lo hanno tra i bersagli, con i numeri che cambiano (src/effetti-scontro.js)
+  const ES = window.EffettiScontro;
+  const effettiSu = (inc, cb) => (inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => ({ nome: ef.nome, voci: vociEffetto(inc, ef, cb) }));
+  const parteDi = (cb) => (cb.compagnoId ? 'pg' : !cb.pgId ? 'mostro' : ctx.personaggio(cb.pgId)?.tipo === 'PG' ? 'pg' : '');
+  // I numeri scritti dal master (ef.numeri) valgono al posto di quelli automatici
+  function vociEffetto(inc, ef, cb) {
+    if (String(ef.numeri || '').trim()) return ES.leggi(ef.numeri, inc.sistema).voci;
+    const lanc = inc.combattenti.find((x) => x.id === ef.lanciatoreId);
+    const [a, b] = [lanc ? parteDi(lanc) : '', cb ? parteDi(cb) : ''];
+    return ES.voci(inc.sistema, ef.nome, { preset: PRESET_BONUS, avverso: !!a && !!b && a !== b });
+  }
   // Iniziativa: modificatore e, in D&D, vantaggio o svantaggio
   function tiraIniz(inc, cb, i) {
     const v = i.scheda ? null : variazioni(inc, cb);
@@ -520,42 +531,47 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Perché i numeri sono cambiati: i mostri del bestiario li hanno già nei pulsanti, per gli altri questo elenco è il conto da fare
   function riepilogoCondizioni(v, m, cb) {
     const val = (k) => (/^ts\d/.test(k) ? v.ts[k[2]] : v[k]);
-    const voci = CHIAVI_CM.filter(([k]) => val(k)).map(([k, nome]) => `<span title="${esc(v.perche(k))}">${nome} <b class="${val(k) < 0 ? 'cm-meno' : 'cm-piu'}">${/^ca[MD]/.test(k) && cb.ca !== '' && cb.ca != null ? n(cb.ca) + v.ca + v[k] : segno(val(k))}</b></span>`);
+    const dnd = v.ts.length === 6;
+    const chiavi = dnd ? [...CHIAVI_CM.filter(([k]) => !/^ts/.test(k)), ...['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((x, i) => [`ts${i}`, `TS ${x}`])] : CHIAVI_CM;
+    const voci = chiavi.filter(([k]) => val(k)).map(([k, nome]) => `<span title="${esc(v.perche(k))}">${nome} <b class="${val(k) < 0 ? 'cm-meno' : 'cm-piu'}">${/^ca[MD]/.test(k) && cb.ca !== '' && cb.ca != null ? n(cb.ca) + v.ca + v[k] : segno(val(k))}</b></span>`);
+    for (const [k, nome] of chiavi) if (v.dadi[k]) voci.push(`<span title="${esc(v.perche(k))}">${nome} <b class="${v.dadi[k][0] === '-' ? 'cm-meno' : 'cm-piu'}">${v.dadi[k]}</b></span>`);
     const md = (x, k, nome) => { if (x) voci.push(`<span title="${esc(v.perche(k))}">${nome}: <b class="${x < 0 ? 'cm-meno' : 'cm-piu'}">${x < 0 ? 'svantaggio' : 'vantaggio'}</b></span>`); };
     md(v.modo.att, 'modo.att', 'colpire'); md(v.modo.iniz, 'modo.iniz', 'iniziativa e prove');
     if (!m) { v.modo.ts.forEach((x, i) => md(x, `modo.ts.${i}`, `TS ${['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'][i]}`)); if (v.fallisce.length) voci.push('TS FOR e DES: <b class="cm-meno">falliti</b>'); }
-    return `<div class="cm-riepilogo">${voci.length ? `<div><span class="muto">${m ? 'Condizioni già contate nei tiri:' : 'Con le condizioni:'}</span> ${voci.join(' · ')}</div>` : ''}${v.note.map((x) => `<div class="muto">${esc(x)}</div>`).join('')}</div>`;
+    return `<div class="cm-riepilogo">${voci.length ? `<div><span class="muto">${m ? 'Già contato nei tiri:' : 'Con condizioni ed effetti:'}</span> ${voci.join(' · ')}</div>` : ''}${v.note.map((x) => `<div class="muto">${esc(x)}</div>`).join('')}</div>`;
   }
-  function schedaMostro(cb, m, v) {
+  function schedaMostro(cb, m, v, inc) {
     const tiro = (espr, etich, testo, cambio = 0, perche = '') => `<button class="btn-piccolo comb-tiro${cambio ? (cambio < 0 ? ' cm-meno' : ' cm-piu') : ''}" data-azione="inc-tira" data-espr="${esc(espr)}" data-etich="${esc(`${cb.nome} · ${etich}`)}"${perche ? ` title="${esc(perche)}"` : ''}>${testo}</button>`;
     // Numero con le condizioni: evidenziato, con il valore di partenza e il perché al passaggio del mouse
     const num = (base, cambio, k, f = (x) => x) => (cambio && base !== '' && base != null ? `<span class="${cambio < 0 ? 'cm-meno' : 'cm-piu'}" title="${esc(`di base ${f(n(base))}: ${v.perche(k)}`)}">${f(n(base) + cambio)}</span>` : f === segno ? segno(base) : base);
+    const versoDado = (d) => (!d ? 0 : d[0] === '-' ? -1 : 1);
     const freccia = (x) => (x < 0 ? ' ▼' : x > 0 ? ' ▲' : '');
     const tsTasto = (k, i) => {
       if (ts[i] == null) return '';
       if (v.fallisce.includes(i)) return `<span class="comb-fallito" title="${esc(v.perche(`fallisce.${i}`))}">${k} fallito</span>`;
-      const cambio = v.ts[i] || 0, md = v.modo.ts[i], tot = n(ts[i]) + cambio;
-      return tiro(CMo.tiro(`1d20${fmtMod(tot)}`, md).espr, `${k}${md ? (md < 0 ? ' (svantaggio)' : ' (vantaggio)') : ''}`, `${k} ${segno(tot)}${freccia(md)}`, cambio || md, cambio ? `di base ${segno(ts[i])}: ${v.perche(`ts${i}`)}` : md ? v.perche(`modo.ts.${i}`) : '');
+      const cambio = v.ts[i] || 0, md = v.modo.ts[i], tot = n(ts[i]) + cambio, dado = v.dado(`ts${i}`);
+      return tiro(CMo.tiro(`1d20${fmtMod(tot)}${dado}`, md).espr, `${k}${md ? (md < 0 ? ' (svantaggio)' : ' (vantaggio)') : ''}`, `${k} ${segno(tot)}${dado}${freccia(md)}`, cambio || versoDado(dado) || md, [cambio || dado ? `di base ${segno(ts[i])}: ${v.perche(`ts${i}`)}` : '', md ? v.perche(`modo.ts.${i}`) : ''].filter(Boolean).join(' · '));
     };
     // Attacchi: il bonus, e i danni se cambia la Forza, già con le condizioni
     const colpo = (a, aDistanza) => {
       const k = v.chiaveColpire(a.primo, aDistanza), kd = aDistanza ? 'danniDistanza' : 'danniMischia';
       const cambio = v[k], md = v.modo.att;
-      const danni = a.danni && v[kd] ? CMo.danni(a.danni, v[kd]) : a.danni;
-      const titolo = cambio ? `di base ${a.bonus}: ${v.perche(k)}` : md ? v.perche('modo.att') : '';
-      return { bonus: a.bonus.split('/').map((b) => Number(b) + cambio), cambio: cambio || md, md, titolo,
-        danni: a.danni ? tiro(danni, `danni ${a.nome}`, esc(danni === a.danni ? a.dettaglio : a.dettaglio.replace(/^\s*\d+d\d+(?:\s*[+-]\s*\d+)?/, danni)), v[kd], v[kd] ? `di base ${a.danni}: ${v.perche(kd)}` : '') : '' };
+      const dado = v.dado(k), dadoDanni = v.dado(kd);
+      const danni = a.danni && (v[kd] || dadoDanni) ? CMo.danni(a.danni, v[kd]) + dadoDanni : a.danni;
+      const titolo = [cambio || dado ? `di base ${a.bonus}: ${v.perche(k)}` : '', md ? v.perche('modo.att') : ''].filter(Boolean).join(' · ');
+      return { bonus: a.bonus.split('/').map((b) => Number(b) + cambio), cambio: cambio || versoDado(dado) || md, md, titolo, dado,
+        danni: a.danni ? tiro(danni, `danni ${a.nome}`, esc(danni === a.danni ? a.dettaglio : a.dettaglio.replace(/^\s*\d+d\d+(?:\s*[+-]\s*\d+)?/, danni)), v[kd] || versoDado(dadoDanni), v[kd] || dadoDanni ? `di base ${a.danni}: ${v.perche(kd)}` : '') : '' };
     };
     const tutti = () => [...attacchiMostro(mischia).map((a) => [a, colpo(a, false)]), ...attacchiMostro(distanza).map((a) => [a, colpo(a, true)])];
     const [nome, gs, pe, tipo, taglia, , , perc, ca, contatto, impreparato, , dv, ts, difese, vel, mischia, distanza, , , bmc, dmc] = m;
     const sf = cb.sistema === 'sf';
     // CA da impreparato: quanto le condizioni la cambiano rispetto a chi è solo impreparato
-    const caImprCon = (l) => CMo.calcola(cb.sistema || 'pf1', [...l, 'Impreparato'], m).ca;
-    const vImpr = caImprCon(cb.condizioni || []) - caImprCon([]);
+    const caImprCon = (l) => CMo.calcola(cb.sistema || 'pf1', [...l, 'Impreparato'], m, effettiSu(inc, cb)).ca;
+    const vImpr = caImprCon(cb.condizioni || []) - CMo.calcola(cb.sistema || 'pf1', ['Impreparato'], m).ca;
     const dnd = cb.sistema === 'dnd';
     if (cb.sistema === 'pf2') {
       const ts2 = ['Tem', 'Rif', 'Vol'].map(tsTasto).join('');
-      const colpi = tutti().map(([a, x]) => `<span class="comb-colpi">${esc(a.nome)} ${x.bonus.map((b, k) => tiro(`1d20${fmtMod(b)}`, `${a.nome} (${k + 1}° attacco)`, segno(b), x.cambio, x.titolo)).join('')}${x.danni}</span>`).join('');
+      const colpi = tutti().map(([a, x]) => `<span class="comb-colpi">${esc(a.nome)} ${x.bonus.map((b, k) => tiro(`1d20${fmtMod(b)}${x.dado}`, `${a.nome} (${k + 1}° attacco)`, segno(b) + x.dado, x.cambio, x.titolo)).join('')}${x.danni}</span>`).join('');
       return `<div class="comb-scheda">
       <small class="muto">Livello ${esc(gs)} · ${esc(taglia)} · ${esc(tipo)}</small>
       <span class="muto">CA</span> <b>${num(ca, v.ca, 'ca')}</b> <small class="muto">${perc !== '' ? `Percezione ${num(perc, v.perc, 'perc', segno)}` : ''}${vel ? ` · ${esc(vel)}` : ''}</small>
@@ -568,7 +584,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // D&D: tiri salvezza su tutte e sei le caratteristiche
     const nomiTs = dnd ? ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'] : ['Tem', 'Rif', 'Vol'];
     const tsBtn = nomiTs.map(tsTasto).join('');
-    const att = tutti().map(([a, x]) => `${tiro(CMo.tiro(`1d20${fmtMod(x.bonus[0])}`, x.md).espr, `${a.nome}${x.md ? (x.md < 0 ? ' (svantaggio)' : ' (vantaggio)') : ''}`, `${esc(a.nome)} ${x.bonus.map(segno).join('/')}${freccia(x.md)}`, x.cambio, x.titolo)}${x.danni}`).join('');
+    const att = tutti().map(([a, x]) => `${tiro(CMo.tiro(`1d20${fmtMod(x.bonus[0])}${x.dado}`, x.md).espr, `${a.nome}${x.md ? (x.md < 0 ? ' (svantaggio)' : ' (vantaggio)') : ''}`, `${esc(a.nome)} ${x.bonus.map(segno).join('/')}${x.dado}${freccia(x.md)}`, x.cambio, x.titolo)}${x.danni}`).join('');
     // Starfinder: CAE/CAC e ruolo (nel campo "impreparato" dello schema PF1)
     const difesa = dnd
       ? `<span class="muto">CA</span> <b>${num(ca, v.ca, 'ca')}</b> <small class="muto">${perc !== '' ? `Percezione passiva ${num(n(perc) + 10, v.perc, 'perc')}` : ''}${vel ? ` · ${esc(vel)}` : ''}${dv ? ` · PF ${esc(dv)}` : ''}</small>`
@@ -687,7 +703,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         const inRound = ef.inRound !== false;
         return `<span class="chip chip-effetto chip-piccolo${inRound && r === 1 ? ' in-scadenza' : ''}" title="${esc(ef.nota || 'Effetto a durata')}">✨ ${esc(ef.nome)}${r == null ? '' : ` <b>${inRound ? `${r} r` : r >= 600 ? `~${Math.ceil(r / 600)} h` : `~${Math.ceil(r / 10)} min`}</b>`}</span>`;
       }).join('');
-      const caCella = modificabile ? `<input type="number" class="mini" value="${esc(cb.ca ?? '')}" data-inc="combattenti#${cb.id}|ca" ${attr} data-tipo="numero" aria-label="CA">${caOra !== '' ? `<div class="comb-ca-ora ${v.ca < 0 ? 'cm-meno' : 'cm-piu'}" title="Con le condizioni: ${esc(v.perche('ca'))}. Togli la condizione e torna ${esc(cb.ca)}">→ <b>${caOra}</b></div>` : ''}`
+      const caCella = modificabile ? `<input type="number" class="mini" value="${esc(cb.ca ?? '')}" data-inc="combattenti#${cb.id}|ca" ${attr} data-tipo="numero" aria-label="CA">${caOra !== '' ? `<div class="comb-ca-ora ${v.ca < 0 ? 'cm-meno' : 'cm-piu'}" title="Con condizioni ed effetti: ${esc(v.perche('ca'))}. Finiti quelli, torna ${esc(cb.ca)}">→ <b>${caOra}</b></div>` : ''}`
         : i.scheda === 'sf' ? `<b>${i.ca}</b><small class="muto">/${i.cac}</small>` : `<b>${i.ca}</b>`;
       return `<div class="comb plancia${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}" data-cb="${cb.id}">
         <input class="comb-iniz" type="number" value="${esc(cb.iniz ?? '')}" data-inc="combattenti#${cb.id}|iniz" ${attr} data-tipo="numero" title="Iniziativa" placeholder="—">
@@ -720,7 +736,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         ${inc.sistema === 'sf' ? riquadroFerito(i, cb, inc, attr) : ''}
         ${aperto ? `<div class="comb-dettagli">
           ${modificabile ? `<div class="comb-sotto">Mod. iniziativa <input type="number" class="mini" value="${esc(cb.modIniz ?? '')}" data-inc="combattenti#${cb.id}|modIniz" ${attr} data-tipo="numero"> · PF max <input type="number" class="mini" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero"></div>` : `<div class="comb-sotto">Mod. iniziativa <b>${segno(i.modIniz)}</b>${i.scheda === 'sf' ? ` · CAE <b>${i.ca}</b> / CAC <b>${i.cac}</b>` : ''}</div>`}
-          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'pf2' ? schedaPf2Combattimento(i) : cb.mostro && mo ? schedaMostro(cb, mo, v) : ''}
+          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'pf2' ? schedaPf2Combattimento(i) : cb.mostro && mo ? schedaMostro(cb, mo, v, inc) : ''}
           ${v?.cambia ? riepilogoCondizioni(v, mo, cb) : ''}
           ${inc.fase ? pulsantiAzioni(inc, cb, attr) : ''}
           ${voloTracker(cb, inc, attr)}
@@ -867,17 +883,17 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   // Collega/scollega i bonus di un effetto (es. Benedizione) alle schede dei PG bersaglio
   function collegaEffetto(inc, ef) {
-    const preset = Object.keys(PRESET_BONUS).find((k) => norm(k) === norm(ef.nome));
-    if (!preset) return 0;
+    const preset = Object.keys(PRESET_BONUS).find((k) => norm(k) === norm(ef.nome)) || ef.nome;
     ef.bonus = ef.bonus || {};
     let quanti = 0;
     for (const id of ef.bersagli) {
       const cb = inc.combattenti.find((x) => x.id === id);
       const p = cb?.pgId ? ctx.personaggio(cb.pgId) : null;
-      // I valori sono quelli di Pathfinder 1: negli altri regolamenti lo stesso nome può fare altro
-      const lista = p && ctx.regDi(p).scheda === 'pf1' ? bonusDi(p) : null;
-      if (!lista) continue;
-      const b = { id: uid(), nome: `${preset} (scontro)`, attivo: true, effetti: PRESET_BONUS[preset].map((e) => ({ id: uid(), ...e })) };
+      // Le schede con i bonus attivabili sono quelle di Pathfinder 1 e Starfinder; gli altri (mostri, PNG) li conta il tracker da sé
+      const lista = p ? bonusDi(p) : null;
+      const effetti = lista ? ES.perScheda(vociEffetto(inc, ef, cb), inc.sistema) : [];
+      if (!effetti.length) continue;
+      const b = { id: uid(), nome: `${preset} (scontro)`, attivo: true, effetti: effetti.map((e) => ({ id: uid(), ...e })) };
       lista.push(b);
       ef.bonus[id] = b.id;
       quanti++;
@@ -1165,6 +1181,24 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const ci = adatto ? c.incantatori.find((x) => x.id === adatto.id) : null;
     return ci ? ci.cl : Math.max(0, ...c.incantatori.map((x) => x.cl));
   }
+  // Numeri di un effetto, per il chip: quelli del primo bersaglio (o quelli automatici, se non ne ha ancora)
+  const testoNumeri = (inc, ef) => ES.testo(vociEffetto(inc, ef, inc.combattenti.find((x) => ef.bersagli.includes(x.id))), inc.sistema);
+  const AIUTO_NUMERI = 'Scrivili separati da virgole: CA +2, colpire −1, danni +1d4, TS +1, Riflessi −1, Percezione −2, iniziativa +4. In D&amp;D anche «colpire svantaggio» o «TS DES vantaggio». Vuoto = automatici; 0 = nessuno';
+  let numeriDi = ''; // effetto con bersagli e numeri aperti
+  function editorNumeri(c, inc) {
+    const ef = (inc.effetti || []).find((x) => x.id === numeriDi);
+    if (!ef) return '';
+    return `<form class="riga-form ef-editor" data-form="inc-effetto-numeri" autocomplete="off"><input type="hidden" name="camp" value="${c.id}"><input type="hidden" name="ef" value="${ef.id}">
+      <b>✨ ${esc(ef.nome)}</b><label class="ef-campo" title="${AIUTO_NUMERI}">Numeri <input id="ef-numeri" name="numeri" value="${esc(ef.numeri || testoNumeri(inc, ef))}" placeholder="es. CA +2, colpire −1"></label>
+      <div class="inc-bersagli"><span class="muto">Bersagli:</span> ${inc.combattenti.map((cb) => `<label class="pf-chk"><input type="checkbox" name="bersagli" value="${cb.id}" ${ef.bersagli.includes(cb.id) ? 'checked' : ''}> ${esc(nomeCb(cb))}</label>`).join('')}</div>
+      <button class="primario">Applica</button><button type="button" data-azione="inc-effetto-numeri" data-camp="${c.id}" data-ef="${ef.id}">Chiudi</button></form>`;
+  }
+  // Numeri scritti male: avviso, e non si cambia niente
+  function numeriOk(inc, testo) {
+    const { errori } = ES.leggi(testo, inc.sistema);
+    if (errori.length) ctx.toast(`Non capisco ${errori.map((x) => `«${esc(x)}»`).join(', ')}. Scrivi per esempio: CA +2, colpire −1, TS +1`, 'errore');
+    return !errori.length;
+  }
   function sezioneScontro(c, inc, attr) {
     // Pannello di preparazione: chi è consapevole dei nemici
     if (preparaScontro === c.id && !inc.fase) {
@@ -1182,7 +1216,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const r = ef.rimanenti === '' || ef.rimanenti == null ? null : n(ef.rimanenti);
       const durata = r == null ? '∞' : inRound ? `${r} r` : r >= 600 ? `~${Math.ceil(r / 600)} h` : `~${Math.ceil(r / 10)} min`;
       return `<span class="chip chip-effetto${inRound && r === 1 ? ' in-scadenza' : ''}" title="${esc(ef.nota || '')}${inRound && r === 1 ? ' — ultimo round' : !inRound && r != null ? ' — durata lunga: nessun avviso di scadenza' : ''}">✨ <b>${esc(ef.nome)}</b>${lanc ? ` <small>da ${esc(nomeCb(lanc))}</small>` : ''}${su.length ? ` <small>su ${esc(su.join(', '))}</small>` : ''}
-        <b class="chip-durata">${inRound && r === 1 ? '⚠ ' : ''}${durata}</b>${Object.keys(ef.bonus || {}).length ? ' <small title="Bonus attivo sulle schede dei PG bersaglio">📋</small>' : ''}
+        <b class="chip-durata">${inRound && r === 1 ? '⚠ ' : ''}${durata}</b>${Object.keys(ef.bonus || {}).length ? ' <small title="Bonus attivo sulle schede dei PG bersaglio">📋</small>' : ''}${(() => { const t = testoNumeri(inc, ef); return t ? ` <small class="ef-numeri" title="Numeri che cambia ai bersagli${ef.numeri ? ', scritti da te' : ''}">${esc(t)}</small>` : ''; })()}
+        <button class="btn-mini" data-azione="inc-effetto-numeri" ${attr} data-ef="${ef.id}" title="Bersagli e numeri di questo effetto">✎</button>
         <button class="chip-x" data-azione="inc-effetto-x" ${attr} data-ef="${ef.id}" title="Termina l'effetto">×</button></span>`;
     }).join('');
     const opzLanc = inc.combattenti.map((cb) => [cb.id, nomeCb(cb)]);
@@ -1195,7 +1230,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return `<div class="inc-effetti">
         ${avvisi ? `<div class="inc-avvisi">${avvisi}${(inc.avvisi || []).length > 1 ? `<button class="btn-piccolo" data-azione="inc-avviso-x" ${attr} data-avv="" title="Chiude tutti gli avvisi">Chiudi tutti</button>` : ''}</div>` : ''}
         <div class="inc-effetti-lista">${effetti || '<span class="muto">Nessun effetto a durata attivo.</span>'}</div>
-        <details class="inc-nuovo-effetto"><summary>✨ Aggiungi incantesimo o effetto a durata</summary>
+        ${editorNumeri(c, inc)}<details class="inc-nuovo-effetto"><summary>✨ Aggiungi incantesimo o effetto a durata</summary>
           <form class="riga-form" data-form="inc-effetto" autocomplete="off">
             <input type="hidden" name="camp" value="${c.id}">
             <label>Lanciato da <select name="lanciatore">${opz(opzLanc, inc.attivo)}</select></label>
@@ -1205,6 +1240,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
               <select name="unita"><option value="round">round</option><option value="minuti">minuti</option><option value="ore">ore</option></select></label>
             <button type="button" class="btn-piccolo" data-azione="inc-durata-wiki" ${attr} title="Legge la durata dal wiki e la calcola dal livello dell'incantatore">📖 dal wiki</button>
             <span class="muto inc-durata-nota"></span>
+            <label class="ef-campo" title="${AIUTO_NUMERI}">Numeri <input name="numeri" placeholder="vuoto = automatici, se li conosco"></label>
             <div class="inc-bersagli"><span class="muto">Bersagli:</span> ${inc.combattenti.map((cb) => `<label class="pf-chk"><input type="checkbox" name="bersagli" value="${cb.id}"> ${esc(nomeCb(cb))}</label>`).join('')}</div>
             <button class="primario">Aggiungi effetto</button>
           </form>
@@ -1214,7 +1250,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           ${registro.length ? `<div class="pf-piede"><button class="btn-piccolo primario" data-azione="inc-registro-bozza" ${attr} title="Chi c'era, i momenti importanti round per round, com'è finita: da completare nel diario">📝 Scrivi la bozza nel diario</button> <button class="btn-piccolo" data-azione="inc-registro-diario" ${attr} title="Tutte le righe, così come sono">📜 Copia il registro completo</button></div>` : ''}
         </details>
       </div>
-      <datalist id="pf1-effetti">${Object.keys(PRESET_BONUS).map((k) => `<option value="${esc(k)}">bonus sulla scheda</option>`).join('')}${[...INCANTESIMI.values()].map((v) => `<option value="${esc(v.nome)}">`).join('')}</datalist>`;
+      <datalist id="pf1-effetti">${(ES.TAB[inc.sistema] ? ES.noti(inc.sistema, PRESET_BONUS) : Object.keys(PRESET_BONUS)).map((k) => `<option value="${esc(k)}">numeri automatici</option>`).join('')}${[...INCANTESIMI.values()].map((v) => `<option value="${esc(v.nome)}">`).join('')}</datalist>`;
   }
 
   const cbDa = (el) => {
@@ -1660,6 +1696,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       if (!confirm("Terminare l'incontro? I mostri vengono tolti; i PF dei PG restano sulle schede, condizioni ed effetti dello scontro spariscono.")) return;
       chiudiScontro(c);
     },
+    'inc-effetto-numeri'(el) { numeriDi = numeriDi === el.dataset.ef ? '' : el.dataset.ef; ctx.render(); document.getElementById('ef-numeri')?.focus(); },
     'inc-effetto-x'(el) {
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
       const ef = (inc.effetti || []).find((x) => x.id === el.dataset.ef);
@@ -1919,13 +1956,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const c = ctx.campagna(f.get('camp'));
     const inc = incontroDi(c);
     const nome = f.get('nome').trim();
-    if (!nome) return;
+    const numeri = String(f.get('numeri') || '').trim();
+    if (!nome || !numeriOk(inc, numeri)) return;
     const durata = f.get('durata');
     const unita = ['minuti', 'ore'].includes(f.get('unita')) ? f.get('unita') : 'round';
     const v = incantesimoDi(nome);
     // Si conta sempre in round; "inRound" = durata espressa in round, l'unica che dà l'avviso di scadenza
     const ef = { id: uid(), nome: v ? v.nome : nome, lanciatoreId: f.get('lanciatore'), bersagli: f.getAll('bersagli'),
-      rimanenti: durata === '' || durata == null ? '' : Math.max(1, n(durata)) * ({ round: 1, minuti: 10, ore: 600 }[unita]), inRound: unita === 'round' && durata !== '' && durata != null, bonus: {} };
+      rimanenti: durata === '' || durata == null ? '' : Math.max(1, n(durata)) * ({ round: 1, minuti: 10, ore: 600 }[unita]), inRound: unita === 'round' && durata !== '' && durata != null, bonus: {}, ...(numeri ? { numeri } : {}) };
     // D&D: se l'incantesimo richiede concentrazione, quello su cui ci si concentrava finisce
     const chiLancia = inc.combattenti.find((x) => x.id === ef.lanciatoreId);
     if (inc.sistema === 'dnd' && chiLancia && concDnd(ef.nome)) { finisceConcentrazione(inc, chiLancia, 'concentrazione spostata su un altro incantesimo'); ef.conc = true; }
@@ -1948,7 +1986,31 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     annota(inc, `✨ ${lanc ? nomeCb(lanc) : '?'} lancia ${ef.nome}${su.length ? ` su ${su.join(', ')}` : ''} (${ef.rimanenti === '' ? 'durata libera' : `${durata} ${unita}`})`);
     ctx.salva();
     ctx.render();
-    if (collegati) ctx.toast(`✨ <b>${esc(ef.nome)}</b>: bonus attivo sulla scheda di ${collegati} PG, si spegne da solo alla scadenza`);
+    const altri = ef.bersagli.map((id) => inc.combattenti.find((x) => x.id === id)).filter((x) => x && !info(x).scheda && vociEffetto(inc, ef, x).length).length;
+    if (collegati || altri) ctx.toast(`✨ <b>${esc(ef.nome)}</b>: ${[collegati ? `bonus attivo sulla scheda di ${collegati} PG` : '', altri ? `numeri cambiati a ${altri} tra mostri e PNG` : ''].filter(Boolean).join(', ')}. Finisce da solo alla scadenza`);
+    else if (ef.bersagli.some((id) => { const x = inc.combattenti.find((y) => y.id === id); return x && !info(x).scheda; })) ctx.toast(`✨ <b>${esc(ef.nome)}</b> è nel tracker. Se cambia dei numeri, scrivili con ✎ accanto al suo nome`);
+  };
+  // Bersagli e numeri cambiati dopo (anche per gli incantesimi arrivati dal vivo)
+  moduli['inc-effetto-numeri'] = (f) => {
+    const inc = incontroDi(ctx.campagna(f.get('camp')));
+    const ef = (inc.effetti || []).find((x) => x.id === f.get('ef'));
+    let numeri = String(f.get('numeri') || '').trim();
+    if (!ef || !numeriOk(inc, numeri)) return;
+    const prima = ef.bersagli;
+    const nuovi = f.getAll('bersagli');
+    // Lasciati come quelli automatici: restano automatici (una Preghiera aiuta gli uni e ostacola gli altri)
+    if (!ef.numeri && numeri === testoNumeri(inc, ef)) numeri = '';
+    scollegaEffetto(inc, ef);
+    ef.bonus = {};
+    ef.bersagli = nuovi;
+    if (numeri) ef.numeri = numeri; else delete ef.numeri;
+    for (const cb of inc.combattenti) if (cb.volo?.efId === ef.id && !nuovi.includes(cb.id)) cb.volo.efId = '';
+    collegaEffetto(inc, ef);
+    const arrivati = nuovi.filter((id) => !prima.includes(id)).map((id) => inc.combattenti.find((x) => x.id === id)).filter(Boolean).map(nomeCb);
+    if (inc.fase && arrivati.length) annota(inc, `✨ ${ef.nome} ora vale anche per ${arrivati.join(', ')}`);
+    numeriDi = '';
+    ctx.salva();
+    ctx.render();
   };
 
   // Combattenti per un mostro del bestiario (iniziativa, CA e PF dal blocco statistiche, se non scritti a mano) o inventato.
