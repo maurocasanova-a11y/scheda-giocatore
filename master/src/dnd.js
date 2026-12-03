@@ -553,7 +553,7 @@ window.creaDND = function creaDND(ctx) {
         return `<span class="chip${x.prep && L > 0 && !s.preparato ? ' muto' : ''}" title="${esc(v ? [v.scuola, v.tempo, v.gittata, v.componenti, v.durata].filter(Boolean).join(' · ') : '')}">
           ${x.prep && L > 0 ? `<input type="checkbox" data-azione="dnd-prepara" data-id="${id}" data-inc="${s.id}" ${s.preparato ? 'checked' : ''} title="Preparato">` : ''}${esc(s.nome)}${v?.conc ? ' <small title="Concentrazione">Ⓒ</small>' : ''}${v?.rituale ? ' <small title="Rituale">Ⓡ</small>' : ''}
           ${infoInc(v, s.nome)}
-          ${L > 0 ? `<button class="btn-mini" data-azione="dnd-lancia" data-id="${id}" data-inc="${s.id}" title="Lancia: usa lo slot più basso disponibile">✨</button>` : ''}
+          <button class="btn-mini" data-azione="dnd-lancia" data-id="${id}" data-inc="${s.id}" title="${L > 0 ? 'Lancia: usa lo slot più basso disponibile' : 'Lancia il trucchetto (a volontà)'}">✨</button>
           <button class="chip-x" data-azione="dnd-rimuovi" data-id="${id}" data-lista="incantesimi" data-elem="${s.id}" title="Togli">×</button></span>`;
       }).join(' ')}</div>`).join('');
       const Lv = sfoglia[x.classe] ?? '';
@@ -927,19 +927,25 @@ window.creaDND = function creaDND(ctx) {
       if (!s) return;
       const v = incantesimoDi(s.nome);
       const x = c.incantatori.find((y) => y.classe === s.classe);
+      const patto = s.classe === 'Warlock' && c.patto;
+      const L = s.livello === 0 || patto ? 0 : c.slot.findIndex((tot, i) => i + 1 >= s.livello && n(d.slotUsati[i + 1]) < tot) + 1;
+      if (s.livello > 0 && patto && n(d.pattoUsati) >= c.patto.slot) { ctx.toast('Nessuno slot del patto rimasto', 'errore'); return; }
+      if (s.livello > 0 && !patto && !L) { ctx.toast(`Nessuno slot di ${s.livello}° livello o superiore rimasto`, 'errore'); return; }
+      // Dal vivo si scelgono prima i bersagli
+      const l = window.Lancio ? window.Lancio.prepara(ctx, p, el, 'dnd-lancia', { nome: s.nome, voce: v, livello: c.liv, sistema: 'dnd', conc: !!v?.conc }) : { su: '', dur: '', extra: {} };
+      if (!l) return;
+      const fine = ` · CD ${x?.cd ?? ''}${v?.conc ? ' · concentrazione' : ''}${l.dur}`;
+      if (s.livello === 0) { ctx.toast(`✨ <b>${esc(s.nome)}</b> lanciato${l.su} (trucchetto)${fine}`, '', l.extra); return; }
       // Il warlock usa gli slot del patto; gli altri lo slot più basso disponibile di livello pari o superiore
-      if (s.classe === 'Warlock' && c.patto) {
-        if (n(d.pattoUsati) >= c.patto.slot) { ctx.toast('Nessuno slot del patto rimasto', 'errore'); return; }
+      if (patto) {
         d.pattoUsati = n(d.pattoUsati) + 1;
         ctx.salva(); ctx.render();
-        ctx.toast(`✨ <b>${esc(s.nome)}</b> con uno slot del patto di ${c.patto.livello}° · CD ${x?.cd ?? ''}${v?.conc ? ' · concentrazione' : ''}`);
+        ctx.toast(`✨ <b>${esc(s.nome)}</b>${l.su} con uno slot del patto di ${c.patto.livello}°${fine}`, '', l.extra);
         return;
       }
-      const L = c.slot.findIndex((tot, i) => i + 1 >= s.livello && n(d.slotUsati[i + 1]) < tot) + 1;
-      if (!L) { ctx.toast(`Nessuno slot di ${s.livello}° livello o superiore rimasto`, 'errore'); return; }
       d.slotUsati[L] = n(d.slotUsati[L]) + 1;
       ctx.salva(); ctx.render();
-      ctx.toast(`✨ <b>${esc(s.nome)}</b> con uno slot di ${L}°${L > s.livello ? ' (livello superiore)' : ''} · CD ${x?.cd ?? ''}${v?.conc ? ' · concentrazione' : ''}`);
+      ctx.toast(`✨ <b>${esc(s.nome)}</b>${l.su} con uno slot di ${L}°${L > s.livello ? ' (livello superiore)' : ''}${fine}`, '', l.extra);
     },
     'dnd-arma-base'(el) {
       const p = ctx.personaggio(el.dataset.id);

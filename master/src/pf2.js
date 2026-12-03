@@ -847,25 +847,29 @@ window.creaPF2 = function creaPF2(ctx) {
       if (!s) return;
       const v = incantesimoDi(s.nome);
       const dati2 = `CD ${10 + c.incAtt} · attacco ${segno(c.incAtt)}${v?.ts ? ` · TS ${esc(v.ts)}` : ''}`;
-      if (s.tipo === 'T') { ctx.toast(`✨ <b>${esc(s.nome)}</b> (trucchetto, ${Math.ceil(c.liv / 2)}° livello) · ${dati2}`); return; }
+      if (s.tipo === 'R') { ctx.toast(`📜 <b>${esc(s.nome)}</b> è un rituale: richiede le prove del rituale`); return; }
+      // Prima si controlla di poterlo lanciare, poi (dal vivo) si scelgono i bersagli, infine si usa lo slot
+      const preparati = (LANCIO[d.classe] || 'prep') === 'prep';
+      const sl = s.tipo === 'T' || s.tipo === 'F' || preparati ? {} : slotDi(d, c).slot;
+      const r = Object.keys(sl).map(Number).sort((a, b) => a - b).find((x) => x >= n(s.rango) && n(d.slot.usati[x]) < sl[x]);
+      if (s.tipo === 'F' && n(d.focus.usati) >= n(d.focus.max)) { ctx.toast('Nessun punto focus rimasto', 'errore'); return; }
+      if (s.tipo !== 'T' && s.tipo !== 'F' && preparati && n(s.lanciati) >= n(s.prep)) { ctx.toast(`<b>${esc(s.nome)}</b>: nessuna copia preparata rimasta`, 'errore'); return; }
+      if (s.tipo !== 'T' && s.tipo !== 'F' && !preparati && !r) { ctx.toast(`Nessuno slot di ${s.rango}° livello o superiore rimasto`, 'errore'); return; }
+      const l = window.Lancio ? window.Lancio.prepara(ctx, p, el, 'pf2-lancia', { nome: s.nome, voce: v && { durata: v.durata, gittata: v.raggio }, livello: c.liv, sistema: 'pf2' }) : { su: '', dur: '', extra: {} };
+      if (!l) return;
+      if (s.tipo === 'T') { ctx.toast(`✨ <b>${esc(s.nome)}</b>${l.su} (trucchetto, ${Math.ceil(c.liv / 2)}° livello) · ${dati2}${l.dur}`, '', l.extra); return; }
       if (s.tipo === 'F') {
-        if (n(d.focus.usati) >= n(d.focus.max)) { ctx.toast('Nessun punto focus rimasto', 'errore'); return; }
         d.focus.usati = n(d.focus.usati) + 1;
-      } else if (s.tipo === 'R') { ctx.toast(`📜 <b>${esc(s.nome)}</b> è un rituale: richiede le prove del rituale`); return; }
-      else if ((LANCIO[d.classe] || 'prep') === 'prep') {
-        if (n(s.lanciati) >= n(s.prep)) { ctx.toast(`<b>${esc(s.nome)}</b>: nessuna copia preparata rimasta`, 'errore'); return; }
+      } else if (preparati) {
         s.lanciati = n(s.lanciati) + 1;
       } else {
-        const sl = slotDi(d, c).slot;
-        const r = Object.keys(sl).map(Number).sort((a, b) => a - b).find((x) => x >= n(s.rango) && n(d.slot.usati[x]) < sl[x]);
-        if (!r) { ctx.toast(`Nessuno slot di ${s.rango}° livello o superiore rimasto`, 'errore'); return; }
         d.slot.usati[r] = n(d.slot.usati[r]) + 1;
         ctx.salva(); ctx.render();
-        ctx.toast(`✨ <b>${esc(s.nome)}</b> con uno slot di ${r}°${r > n(s.rango) ? ' (intensificato)' : ''} · ${dati2}`);
+        ctx.toast(`✨ <b>${esc(s.nome)}</b>${l.su} con uno slot di ${r}°${r > n(s.rango) ? ' (intensificato)' : ''} · ${dati2}${l.dur}`, '', l.extra);
         return;
       }
       ctx.salva(); ctx.render();
-      ctx.toast(`✨ <b>${esc(s.nome)}</b> · ${dati2}${s.tipo === 'F' ? ` · punti focus ${n(d.focus.max) - n(d.focus.usati)}/${n(d.focus.max)}` : ''}`);
+      ctx.toast(`✨ <b>${esc(s.nome)}</b>${l.su} · ${dati2}${s.tipo === 'F' ? ` · punti focus ${n(d.focus.max) - n(d.focus.usati)}/${n(d.focus.max)}` : ''}${l.dur}`, '', l.extra);
     },
     'pf2-armatura-wiki'(el) {
       const p = ctx.personaggio(el.dataset.id);

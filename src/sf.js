@@ -1381,14 +1381,18 @@ window.creaSF = function creaSF(ctx) {
       const d = dati(p);
       const L = Number(el.dataset.livello);
       const nome = esc(el.dataset.nome);
-      if (L === 0) { ctx.toast(`✨ <b>${nome}</b> lanciato (livello 0, a volontà)`); return; }
       const inc = calcola(p).incantesimi.find((x) => x.classe === el.dataset.classe);
       const tot = n(inc?.giorno[L - 1]);
       const usi = d.usiInc[el.dataset.classe] = d.usiInc[el.dataset.classe] || {};
-      if (n(usi[L]) >= tot) { ctx.toast(`Nessuno slot di ${L}° livello rimasto per <b>${nome}</b>`, 'errore'); return; }
+      if (L > 0 && n(usi[L]) >= tot) { ctx.toast(`Nessuno slot di ${L}° livello rimasto per <b>${nome}</b>`, 'errore'); return; }
+      // Livello dell'incantatore: i livelli di tutte le classi incantatrici. Dal vivo si scelgono prima i bersagli
+      const li = d.classi.filter((cl) => CLASSI_INC[nomeClasse(cl.nome)]).reduce((a, cl) => a + n(cl.livello), 0);
+      const l = window.Lancio ? window.Lancio.prepara(ctx, p, el, 'sf-lancia', { nome: el.dataset.nome, voce: voceInc(el.dataset.nome), livello: li, sistema: 'sf' }) : { su: '', dur: '', extra: {} };
+      if (!l) return;
+      if (L === 0) { ctx.toast(`✨ <b>${nome}</b> lanciato${l.su} (livello 0, a volontà)${l.dur}`, '', l.extra); return; }
       usi[L] = n(usi[L]) + 1;
       ctx.salva(); ctx.render();
-      ctx.toast(`✨ <b>${nome}</b> lanciato · slot di ${L}° rimasti: ${tot - usi[L]} · CD ${inc.cd(L)}`);
+      ctx.toast(`✨ <b>${nome}</b> lanciato${l.su} · slot di ${L}° rimasti: ${tot - usi[L]} · CD ${inc.cd(L)}${l.dur}`, '', l.extra);
     },
     'sf-slot'(el) {
       const p = ctx.personaggio(el.dataset.id);

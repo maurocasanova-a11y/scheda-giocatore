@@ -1705,6 +1705,9 @@
 
   // Modulo Pathfinder 1 (src/pf1.js). Le funzioni sono passate come lambda perché
   // alcune sono dichiarate più avanti nel file.
+  // Combattenti visibili dello scontro a cui la scheda è collegata dal vivo (null se non c'è): servono per scegliere i bersagli
+  const bersagliDalVivo = () => (GIOCATORE && dvG.codice && dvAttivo() && schermoDalVivo.dati?.fase
+    ? (schermoDalVivo.dati.carte || []).map((x) => ({ id: String(x.id), nome: String(x.nome) })) : null);
   const annullaTracker = window.Annulla.crea({ campagna: (id) => campagna(id), personaggio: (id) => personaggio(id), stato: () => S });
   const pf1 = window.creaPF1({
     esc, uid, norm, numero,
@@ -1712,8 +1715,7 @@
     render: () => render(),
     toast: (h, t, extra) => toast(h, t, extra),
     // Scheda collegata a uno scontro dal vivo: i combattenti visibili sullo schermo del tavolo (bersagli degli incantesimi)
-    bersagliDalVivo: () => (GIOCATORE && dvG.codice && dvAttivo() && schermoDalVivo.dati?.fase
-      ? (schermoDalVivo.dati.carte || []).map((x) => ({ id: String(x.id), nome: String(x.nome) })) : null),
+    bersagliDalVivo: () => bersagliDalVivo(),
     eseguiTiro: (e, et, o) => eseguiTiro(e, et, o),
     personaggio: (id) => personaggio(id),
     ritratto: (p) => ritratto(p),
@@ -1780,6 +1782,7 @@
   });
   // Modulo Starfinder (src/sf.js)
   const sf = window.creaSF({
+    bersagliDalVivo: () => bersagliDalVivo(),
     // Turno e round dello scontro in cui si trova il personaggio (dal tracker o, nel kit collegato dal vivo, dal master); null fuori dagli scontri
     turnoPg: (p) => {
       if (GIOCATORE) { const st = dvG.codice && dvG.pgId === p.id ? dvG.statoMaster : null; return st?.inScontro ? { turno: !!st.turno, round: Number(st.round) || 0 } : null; }
@@ -1837,6 +1840,7 @@
 
   // Modulo D&D 5e (src/dnd.js)
   const dnd = window.creaDND({
+    bersagliDalVivo: () => bersagliDalVivo(),
     esc, uid, norm,
     salva: () => salva(),
     render: () => render(),
@@ -1847,6 +1851,7 @@
 
   // Modulo Pathfinder 2 (src/pf2.js)
   const pf2 = window.creaPF2({
+    bersagliDalVivo: () => bersagliDalVivo(),
     esc, uid, norm,
     salva: () => salva(),
     render: () => render(),
@@ -3053,7 +3058,7 @@
   function toast(html, tipo = '', extra = {}) {
     // Scheda collegata dal vivo: gli incantesimi lanciati e i riposi arrivano anche al master (nel registro dello scontro)
     if (GIOCATORE && dvG.codice && tipo !== 'errore' && dvAttivo()
-      && ((/^\s*✨/.test(html) && /lanciat|con uno slot|slot del patto/i.test(html)) || /^\s*🌙/.test(html))) {
+      && (extra?.lancio || (/^\s*✨/.test(html) && /lanciat|con uno slot|slot del patto/i.test(html)) || /^\s*🌙/.test(html))) {
       const testo = testoSemplice(html).slice(0, 480);
       const ef = extra?.effetto;
       // Incantesimo con durata in round: arriva anche come effetto nel tracker del master
@@ -3061,7 +3066,7 @@
       // Lancio con i bersagli scelti (sé stessi = "io", gli altri con l'id del combattente nel tracker del master)
       const l = extra?.lancio;
       const lancio = l ? { nome: String(l.nome).slice(0, 80), bersagli: (l.bersagli || []).map(String).slice(0, 20), durata: String(l.durata || '').slice(0, 120), raggio: String(l.raggio || '').slice(0, 120),
-        ...(l.round ? { round: l.round, inRound: l.inRound !== false } : {}), ...(l.sconosciuto ? { sconosciuto: true } : {}) } : null;
+        ...(l.round ? { round: l.round, inRound: l.inRound !== false } : {}), ...(l.sconosciuto ? { sconosciuto: true } : {}), ...(l.libera ? { libera: true } : {}), ...(l.conc ? { conc: true } : {}) } : null;
       DV.mioUid().then((io) => DV.aggiungi(`sessioni/${dvG.codice}/eventi`, { uid: io, testo, t: DV.ORA, ...(lancio ? { lancio } : effetto ? { effetto } : {}) })).catch(() => {});
     }
     const t = $('#toast');
@@ -3078,6 +3083,7 @@
   Object.assign(azioni, mp.azioni);
   Object.assign(azioni, dnd.azioni);
   Object.assign(azioni, pf2.azioni);
+  Object.assign(azioni, window.Lancio.azioni(azioni, (h, t) => toast(h, t)));
   Object.assign(moduli, sf.moduli);
 
   // ---- Annulla del tracker (src/annulla.js): ogni azione fatta nel combattimento si può disfare ----
