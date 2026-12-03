@@ -27,6 +27,8 @@ window.creaSF = function creaSF(ctx) {
     ['FOR', 'Forza'], ['DES', 'Destrezza'], ['COS', 'Costituzione'], ['INT', 'Intelligenza'], ['SAG', 'Saggezza'], ['CAR', 'Carisma'],
     ['colpire', 'Tiri per colpire'], ['danni', 'Danni'], ['ca', 'CA (CAE e CAC)'], ['cae', 'CA Energia'], ['cac', 'CA Cinetica'],
     ['ts', 'Tutti i tiri salvezza'], ['tempra', 'Tempra'], ['riflessi', 'Riflessi'], ['volonta', 'Volontà'], ['abilita', 'Tutte le abilità'], ['iniz', 'Iniziativa'],
+    ['colpireMischia', 'Colpire in mischia'], ['danniMischia', 'Danni in mischia e da lancio'], ['abilFORDES', 'Abilità di Forza e Destrezza'], ['abilDES', 'Abilità di Destrezza'],
+    ['volume', 'Volume senza ingombro'], ['DES0', 'Destrezza a 0 (mod. −5)'],
   ];
   const E = (bersaglio, valore, tipo = 'senza tipo') => ({ bersaglio, valore, tipo });
   const PRESET = {
@@ -51,6 +53,12 @@ window.creaSF = function creaSF(ctx) {
       if (g.length < 2) continue;
       const m = g.reduce((a, b) => (b.v > a.v ? b : a));
       for (const x of g) if (x !== m) { x.conta = false; x.motivo = CUMULABILI.has(x.tipo) ? `stessa fonte (${m.fonte})` : `superato da ${m.fonte || 'altro'} (${segno(m.v)} ${x.tipo})`; }
+    }
+    // Penalità delle condizioni che non si sommano (es. impreparato per due motivi): dello stesso gruppo vale la peggiore
+    for (const g of new Set(voci.filter((x) => x.v < 0 && x.gruppo).map((x) => x.gruppo))) {
+      const l = voci.filter((x) => x.v < 0 && x.gruppo === g);
+      const m = l.reduce((a, b) => (b.v < a.v ? b : a));
+      for (const x of l) if (x !== m) { x.conta = false; x.motivo = `non si somma a ${m.fonte || 'un\'altra condizione'}`; }
     }
     return { totale: voci.reduce((a, x) => a + (x.conta ? x.v : 0), 0), voci };
   }
@@ -368,6 +376,7 @@ window.creaSF = function creaSF(ctx) {
       punteggio[s] = base[s] + mRazza + mTema + cumula(per(s));
       m[s] = Math.floor((punteggio[s] - 10) / 2);
     }
+    if (per('DES0').length) { punteggio.DES = 0; m.DES = -5; } // indifeso o paralizzato
     const chiave = chiaveDi(d);
     const bab = d.classi.reduce((a, cl) => a + valRiga(cl, 0), 0);
     // Salute e risolutezza
@@ -396,7 +405,7 @@ window.creaSF = function creaSF(ctx) {
     const forza = punteggio.FOR;
     // Lo spazio in più dato dallo zaino si riempie solo con il volume che contiene
     const volumeZaino = Math.floor(volZaino.interi) + Math.floor(volZaino.leggeri / 10);
-    const limiteVolume = forza / 2 + Math.min(volumeZaino, (zaino?.forza || 0) / 2);
+    const limiteVolume = Math.max(0, forza / 2 + Math.min(volumeZaino, (zaino?.forza || 0) / 2) + cumula(per('volume')));
     const massimoVolume = forza + Math.min(volumeZaino, zaino?.forza || 0);
     const carico = volume > massimoVolume ? 'sovraccarico' : volume > limiteVolume ? 'ingombrato' : '';
     // Armatura indossata e CA (il carico limita anche la DES alla CA: +2 ingombrato, +0 sovraccarico)
@@ -454,13 +463,13 @@ window.creaSF = function creaSF(ctx) {
       const pen = Math.max(CON_PENALITA.has(nome) ? penalita : 0, carico && (car === 'FOR' || car === 'DES') ? 5 : 0);
       // Gradi spesi che non servono: i gradi gratuiti arrivano già al massimo (livello del personaggio)
       const sprecati = gratis ? Math.max(0, Math.min(n(s.gradi), n(s.gradi) + gratis - liv)) : 0;
-      abil[nome] = { tot: gr + (m[car] || 0) + (classe && gr > 0 ? 3 : 0) + n(s.varie) - pen + cumula(per('abilita', 'abil:' + nome)), classe, gratis: Math.max(0, gr - n(s.gradi)), gratisMax: gratis, sprecati };
+      abil[nome] = { tot: gr + (m[car] || 0) + (classe && gr > 0 ? 3 : 0) + n(s.varie) - pen + cumula(per('abilita', 'abil:' + nome, ...(car === 'DES' ? ['abilFORDES', 'abilDES'] : car === 'FOR' ? ['abilFORDES'] : []))), classe, gratis: Math.max(0, gr - n(s.gradi)), gratisMax: gratis, sprecati };
     }
     const umano = razza && /^umano$/i.test(d.razza.nome) ? liv : 0; // tratto Esperto: +1 grado per livello
     const gradiDisp = d.classi.reduce((a, cl) => a + Math.max(1, n(D.classi[nomeClasse(cl.nome)]?.gradi) + m.INT) * n(cl.livello), 0) + umano + n(d.gradiExtra);
     // Attacchi: arma specializzata dal 3° livello (+livello ai danni, +½ livello con le armi piccole)
-    const colpire = cumula(per('colpire'));
-    const danniB = cumula(per('danni'));
+    const colpire = { mischia: cumula(per('colpire', 'colpireMischia')), distanza: cumula(per('colpire')) };
+    const danniB = { mischia: cumula(per('danni', 'danniMischia')), distanza: cumula(per('danni')) };
     // Proprietà dell'arma (dal wiki, salvate con l'arma o nel campo critico/speciale):
     // Operativo → in mischia si può usare DES invece di FOR per colpire (si prende la migliore) e la specializzazione
     // vale ½ livello; Lancio → attacco a distanza con DES, ma ai danni si aggiunge la FOR.
@@ -470,11 +479,11 @@ window.creaSF = function creaSF(ctx) {
       const operativa = /\boperativ[oa]\b/i.test(props);
       const lancio = !mischia && /\blancio\b/i.test(props);
       const carColpo = mischia ? (operativa && m.DES > m.FOR ? 'DES' : 'FOR') : 'DES';
-      const colpo = bab + m[carColpo] + n(a.bonus) + colpire;
+      const colpo = bab + m[carColpo] + n(a.bonus) + colpire[mischia ? 'mischia' : 'distanza'];
       const mezzo = a.categoria === 'piccola' || (mischia && operativa);
       const spec = a.specializzata !== false && liv >= 3 ? (mezzo ? Math.floor(liv / 2) : a.categoria === 'granata' ? 0 : liv) : 0;
       const forDanni = mischia || lancio;
-      const bonusDanni = (forDanni ? m.FOR : 0) + spec + n(a.bonusDanni) + danniB;
+      const bonusDanni = (forDanni ? m.FOR : 0) + spec + n(a.bonusDanni) + danniB[forDanni ? 'mischia' : 'distanza'];
       const nota = [operativa && mischia ? `${carColpo} per colpire (operativa)` : '', lancio ? 'DES per colpire, FOR ai danni (lancio)' : ''].filter(Boolean).join(' · ');
       return { id: a.id, colpo, danni: `${a.danni || '1d4'}${bonusDanni ? (bonusDanni > 0 ? '+' : '') + bonusDanni : ''}`, spec, nota };
     });

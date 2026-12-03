@@ -7307,7 +7307,7 @@ window.creaPF1 = function creaPF1(ctx) {
         attivo: cb.id === inc.attivo, aTerra: !!statoPf(i, cb, inc), sorpreso: inc.fase === 'sorpresa' && cb.consapevole === false, impreparato: impreparato(inc, cb), attesa: !!cb.ritardo, remoto: !!(cb.pgId && (inc.collegati || []).includes(cb.pgId)),
         // Starfinder: morente, privo di sensi o morto si vede anche sullo schermo dei giocatori
         condizioni: [...(inc.sistema === 'sf' && statoPf(i, cb, inc) ? [{ nome: statoPf(i, cb, inc) }] : []), ...(cb.condizioni || [])].map((x) => ({ nome: String(x.nome), durata: x.durata === '' || x.durata == null ? '' : String(x.durata),
-          titolo: inc.sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(x.nome).replace(/\s+\d+$/, ''))] || '' : '' })),
+          titolo: cosaComporta(inc.sistema, x.nome) })),
         effetti: (inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => ({ nome: String(ef.nome), rimanenti: ef.rimanenti === '' || ef.rimanenti == null ? '' : String(ef.rimanenti) })),
         voloHtml: immagini && cb.volo ? chipVolo(cb, inc, true) : '', vita,
       };
@@ -7435,6 +7435,32 @@ window.creaPF1 = function creaPF1(ctx) {
   const CONDIZIONI_DND = ['Accecato', 'Afferrato', 'Affascinato', 'Assordato', 'Avvelenato', 'Incapacitato', 'Invisibile', 'Paralizzato', 'Pietrificato', 'Privo di sensi', 'Prono', 'Spaventato', 'Stordito', 'Trattenuto', 'Indebolimento'];
   // D&D nel tracker: CA, PF temporanei, i sei tiri salvezza, armi (Maiusc/Ctrl per vantaggio/svantaggio) e tiri contro la morte
   const CONDIZIONI_PF2 = ['Abbagliato', 'Accecato', 'Accelerato', 'Affascinato', 'Affaticato', 'Afferrato', 'Assordato', 'Condannato 1', 'Confuso', 'Controllato', 'Danno Persistente', 'Immobilizzato', 'Impreparato', 'In Fuga', 'Indebolito 1', 'Inosservato', 'Invisibile', 'Maldestro 1', 'Nascosto', 'Nauseato 1', 'Non Individuato', 'Occultato', 'Paralizzato', 'Pietrificato', 'Privo di Sensi', 'Prono', 'Rallentato 1', 'Risucchiato 1', 'Sbigottito 1', 'Spaventato 1', 'Spaventato 2', 'Stordito 1', 'Trattenuto'];
+  // Starfinder: condizioni in src/sf-condizioni.js. «Sanguinante 1d6» → la voce Sanguinante, con i danni scritti nel nome
+  const CONDIZIONI_SF = window.SF_CONDIZIONI || [];
+  const RE_DANNO_COND = /\s+(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)$/i;
+  const condSf = (nome) => CONDIZIONI_SF.find((x) => norm(x.nome) === norm(String(nome).replace(RE_DANNO_COND, '').trim()));
+  const condizioniDi = (sistema) => (sistema === 'dnd' ? CONDIZIONI_DND : sistema === 'pf2' ? CONDIZIONI_PF2 : sistema === 'sf' ? CONDIZIONI_SF.map((x) => x.nome) : CONDIZIONI);
+  const cosaComporta = (sistema, nome) => (sistema === 'sf' ? condSf(nome)?.testo || '' : sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '' : '');
+  // Danni a ogni turno di una condizione (sanguinante, in fiamme): dado o numero, '' se non ne fa o non sono scritti
+  const dannoCond = (nome) => { const c = condSf(nome); return c && c.danno !== undefined ? (String(nome).match(RE_DANNO_COND) || [])[1]?.replace(/\s/g, '') || c.danno : ''; };
+  const impreparatoSf = (cb) => (cb.condizioni || []).some((x) => (condSf(x.nome)?.eff || []).some((e) => e[2] === 'impreparato'));
+  // Perché non può usare la reazione ('' = può)
+  const senzaReazione = (inc, cb) => {
+    if (impreparato(inc, cb)) return 'Non ha ancora agito: niente reazioni';
+    const i = info(cb);
+    if (statoPf(i, cb, inc)) return 'È a 0 PF';
+    const x = (cb.condizioni || []).find((y) => condSf(y.nome)?.noReazione);
+    return x ? `${x.nome}: niente reazioni` : '';
+  };
+  // Descrizione di una condizione dalla pagina «Condizioni» del wiki: dal suo titolo a quello successivo
+  const estraiCondSf = (nome) => (doc) => {
+    const r = blocchiTesto(doc).map((x) => x.replace(/\s*\[[^\]]*\]$/, ''));
+    const titoli = new Set([...CONDIZIONI_SF.map((x) => x.nome), 'Morente', 'Morto', 'Rotto', 'Stabile'].map(norm));
+    const i = r.findIndex((x) => norm(x) === norm(nome));
+    if (i < 0) return '';
+    const j = r.findIndex((x, k) => k > i && (titoli.has(norm(x)) || /^Fonte\s*:/i.test(x)));
+    return r.slice(i + 1, j < 0 ? i + 8 : j).join('\n\n');
+  };
   // PE dell'incontro in PF2: dipendono dal livello del mostro rispetto al livello del gruppo
   const PE_PF2 = { '-4': 10, '-3': 15, '-2': 20, '-1': 30, 0: 40, 1: 60, 2: 80, 3: 120, 4: 160 };
   function minacciaPf2(inc) {
@@ -7636,7 +7662,9 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     const lista = p ? bonusDi(p) : null;
     if (!lista) return false;
-    const eff = CONDIZIONI_EFFETTI[norm(cond.nome)]?.();
+    // Starfinder: penalità della sua tabella (quelle dello stesso gruppo non si sommano)
+    const sf = p.sf && ctx.regDi(p).scheda === 'sf';
+    const eff = sf ? condSf(cond.nome)?.eff?.map(([bersaglio, valore, gruppo]) => ({ bersaglio, valore, tipo: 'senza tipo', ...(gruppo ? { gruppo } : {}) })) : CONDIZIONI_EFFETTI[norm(cond.nome)]?.();
     if (!eff) return false;
     const b = { id: uid(), nome: `${cond.nome} (combattimento)`, attivo: true, effetti: eff.map((e) => ({ id: uid(), ...e })) };
     lista.push(b);
@@ -7673,16 +7701,16 @@ window.creaPF1 = function creaPF1(ctx) {
       const i = info(cb);
       const perc = i.pfMax > 0 ? Math.max(0, Math.min(100, (i.pf / i.pfMax) * 100)) : 0;
       const stato = statoPf(i, cb, inc);
-      const effettiCond = (nome) => (inc.sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '' : '');
-      const condizioni = (cb.condizioni || []).map((x) => `<span class="chip chip-cond" title="${esc(effettiCond(x.nome))}">${esc(x.nome)}${inc.sistema === 'pf1' || inc.sistema === 'pf2' ? `<button class="btn-mini" data-azione="inc-cond-info" data-nome="${esc(x.nome)}" data-sistema="${esc(inc.sistema || 'pf1')}" title="Cosa comporta (dal wiki)">i</button>` : ''}${x.durata !== '' && x.durata != null ? ` <small>${x.durata} r</small>` : ''}<button class="chip-x" data-azione="inc-cond-x" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Rimuovi">×</button></span>`).join('');
+      const effettiCond = (nome) => cosaComporta(inc.sistema, nome);
+      const condizioni = (cb.condizioni || []).map((x) => `<span class="chip chip-cond" title="${esc(effettiCond(x.nome))}">${esc(x.nome)}${inc.sistema === 'sf' && dannoCond(x.nome) ? `<button class="btn-mini" data-azione="inc-cond-danno" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Tira e applica i danni di questo turno">🎲 ${esc(dannoCond(x.nome))}</button>` : ''}${inc.sistema === 'pf1' || inc.sistema === 'pf2' || (inc.sistema === 'sf' && condSf(x.nome)) ? `<button class="btn-mini" data-azione="inc-cond-info" data-nome="${esc(x.nome)}" data-sistema="${esc(inc.sistema || 'pf1')}" title="Cosa comporta (dal wiki)">i</button>` : ''}${x.durata !== '' && x.durata != null ? ` <small>${x.durata} r</small>` : ''}<button class="chip-x" data-azione="inc-cond-x" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Rimuovi">×</button></span>`).join('');
       const modificabile = !i.scheda;
       // Impreparato finché non agisce; sorpreso se non è consapevole durante il round di sorpresa
       const impr = impreparato(inc, cb);
       const sorpreso = (inc.fase === 'sorpresa' && cb.consapevole === false) || !!cb.sorpresoDnd;
       const mo = cb.mostro ? mostroDi(cb.mostro, cb.sistema) : null;
       // In Starfinder l'impreparato ha −2 alla CA invece di perdere la DES
-      const caImpr = impr ? (i.scheda === 'pf1' ? i.c.sorpresa : i.scheda === 'sf' ? `${i.ca - 2}/${i.cac - 2}` : mo && cb.sistema !== 'sf' ? mo[10] : '') : '';
-      const stati = `${sorpreso ? '<span class="badge badge-sorpreso" title="Non agisce nel round di sorpresa">sorpreso</span>' : ''}${impr ? `<span class="badge badge-impreparato" title="Non ha ancora agito: niente bonus di DES alla CA${caImpr !== '' ? ` (CA ${caImpr})` : ''}">impreparato${caImpr !== '' ? ` · CA ${caImpr}` : ''}</span>` : ''}`;
+      const caImpr = impr ? (i.scheda === 'pf1' ? i.c.sorpresa : i.scheda === 'sf' ? (impreparatoSf(cb) ? `${i.ca}/${i.cac}` : `${i.ca - 2}/${i.cac - 2}`) : mo && cb.sistema !== 'sf' ? mo[10] : '') : '';
+      const stati = `${sorpreso ? '<span class="badge badge-sorpreso" title="Non agisce nel round di sorpresa">sorpreso</span>' : ''}${impr ? `<span class="badge badge-impreparato" title="Non ha ancora agito: ${inc.sistema === 'sf' ? '−2 alla CA e niente reazioni' : 'niente bonus di DES alla CA'}${caImpr !== '' ? ` (CA ${caImpr})` : ''}">impreparato${caImpr !== '' ? ` · CA ${caImpr}` : ''}</span>` : ''}`;
       const attivoOra = cb.id === inc.attivo;
       const aperto = attivoOra ? !dettagliChiusi.has(cb.id) : dettagliAperti.has(cb.id);
       // Effetti a durata che hanno questo combattente tra i bersagli
@@ -7728,8 +7756,8 @@ window.creaPF1 = function creaPF1(ctx) {
           ${inc.fase ? pulsantiAzioni(inc, cb, attr) : ''}
           ${voloTracker(cb, inc, attr)}
           <div class="comb-cond">
-            <select class="inc-cond-sel" title="Condizione dal wiki"><option value="">+ condizione…</option>${(inc.sistema === 'dnd' ? CONDIZIONI_DND : inc.sistema === 'pf2' ? CONDIZIONI_PF2 : CONDIZIONI).map((x) => `<option value="${esc(x)}" title="${esc(effettiCond(x))}">${esc(x)}</option>`).join('')}</select>
-            <input class="inc-cond-nome" list="pf1-condizioni" placeholder="o scrivi">
+            <select class="inc-cond-sel" title="Condizione dal wiki"><option value="">+ condizione…</option>${condizioniDi(inc.sistema).map((x) => `<option value="${esc(x)}" title="${esc(effettiCond(x))}">${esc(x)}</option>`).join('')}</select>
+            <input class="inc-cond-nome" list="pf1-condizioni" placeholder="o scrivi"${inc.sistema === 'sf' ? ' title="Per Sanguinante e In Fiamme scegli la condizione e scrivi qui i danni, es. 1d6"' : ''}>
             <input class="inc-cond-durata mini" type="number" min="1" placeholder="round">
             <button class="btn-piccolo" data-azione="inc-cond" ${attr} data-cb="${cb.id}">+</button>
             ${(cb.condizioni || []).map((x) => effettiCond(x.nome) ? `<div class="cond-effetto"><b>${esc(x.nome)}</b>: ${esc(effettiCond(x.nome))}</div>` : '').join('')}
@@ -7787,7 +7815,7 @@ window.creaPF1 = function creaPF1(ctx) {
       })()}
       ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
       <div class="lista-comb">${righe ? `<div class="comb-testa" aria-hidden="true"><span>Iniz</span><span>Nome</span><span>CA</span><span>Punti ferita</span><span>Condizioni ed effetti</span><span>Danno / cura</span><span></span><span></span></div>` : ''}${righe ||'<p class="vuoto">Nessuno in combattimento. Aggiungi i PG e i mostri, poi tira l\'iniziativa.</p>'}</div>
-      <datalist id="pf1-condizioni">${(inc.sistema === 'dnd' ? CONDIZIONI_DND : inc.sistema === 'pf2' ? CONDIZIONI_PF2 : CONDIZIONI).map((x) => `<option value="${x}">`).join('')}</datalist>`;
+      <datalist id="pf1-condizioni">${condizioniDi(inc.sistema).map((x) => `<option value="${x}">`).join('')}</datalist>`;
   }
 
   // PNG della campagna non ancora nello scontro
@@ -7913,7 +7941,8 @@ window.creaPF1 = function creaPF1(ctx) {
   const AZIONI = [['standard', 'Standard'], ['movimento', 'Movimento'], ['veloce', 'Veloce'], ['immediata', 'Immediata']];
   const AZIONI_DND = [['azione', 'Azione'], ['bonus', 'Azione bonus'], ['movimento', 'Movimento'], ['reazione', 'Reazione']];
   const AZIONI_PF2 = [['a1', '◆ 1'], ['a2', '◆ 2'], ['a3', '◆ 3'], ['reazione', 'Reazione']];
-  const azioniDi = (inc) => inc.sistema === 'dnd' ? AZIONI_DND : inc.sistema === 'pf2' ? AZIONI_PF2 : AZIONI;
+  const AZIONI_SF = [['standard', 'Standard'], ['movimento', 'Movimento'], ['rapida', 'Rapida'], ['reazione', 'Reazione']];
+  const azioniDi = (inc) => inc.sistema === 'sf' ? AZIONI_SF : inc.sistema === 'dnd' ? AZIONI_DND : inc.sistema === 'pf2' ? AZIONI_PF2 : AZIONI;
   // Attacchi di opportunità per round: 1, più il mod. di DES con Riflessi in Combattimento
   function maxAdo(cb) {
     const i = info(cb);
@@ -7924,6 +7953,7 @@ window.creaPF1 = function creaPF1(ctx) {
   // A inizio turno tutto torna disponibile; un'azione immediata usata fuori turno consuma la veloce di questo turno
   function nuoveAzioni(cb) {
     if (cb.sistemaDnd) return { azione: false, bonus: false, movimento: false, reazione: false };
+    if (cb.sistemaSf) return { standard: false, movimento: false, rapida: false, reazione: false };
     if (cb.sistemaPf2) return { a1: false, a2: false, a3: false, reazione: false };
     const fuori = !!cb.azioni?.immediataFuori;
     return { standard: false, movimento: false, veloce: fuori, immediata: fuori, immediataFuori: false, ado: 0 };
@@ -7943,6 +7973,18 @@ window.creaPF1 = function creaPF1(ctx) {
       ${tastoDnd('movimento', 'Movimento', 'Movimento fino alla velocità', !suo)}
       ${tastoDnd('reazione', 'Reazione', 'Reazione (es. attacco di opportunità): una per round, torna disponibile all\'inizio del proprio turno', !!cb.sorpresoDnd)}
     </div>`;
+    // Starfinder: standard, movimento e rapida, oppure un'azione completa che le usa tutte; una reazione per round
+    if (inc.sistema === 'sf') {
+      const no = senzaReazione(inc, cb);
+      const completa = a.standard && a.movimento && a.rapida;
+      return `<div class="comb-turno">
+        ${tastoDnd('standard', 'Standard', sorpresa ? 'Round di sorpresa: standard OPPURE movimento' : 'Azione standard: un attacco, un incantesimo… Si può usare anche per una di movimento o rapida', !suo)}
+        ${tastoDnd('movimento', 'Movimento', sorpresa ? 'Round di sorpresa: standard OPPURE movimento' : 'Azione di movimento: muoversi, passo difensivo, ricaricare, estrarre un\'arma, alzarsi…', !suo)}
+        ${tastoDnd('rapida', 'Rapida', 'Azione rapida: cadere prono, cambiare impugnatura…', !suo)}
+        <button class="azione-turno${completa ? ' usata' : ''}" data-azione="inc-azione" ${attr} data-cb="${cb.id}" data-k="completa" title="Azione completa (attacco completo con −4, carica, corsa, ritirarsi…): usa standard, movimento e rapida" ${!suo || sorpresa ? 'disabled' : ''}>${completa ? '✔ ' : ''}Completa</button>
+        ${tastoDnd('reazione', 'Reazione', no || 'Reazione (attacco di opportunità…): una per round, torna all\'inizio del proprio turno', !!no && !a.reazione)}
+      </div>`;
+    }
     const max = maxAdo(cb);
     const tasto = (k, nome, titolo, disattivo = false) => `<button class="azione-turno${a[k] ? ' usata' : ''}" data-azione="inc-azione" ${attr} data-cb="${cb.id}" data-k="${k}" title="${esc(titolo)}" ${disattivo ? 'disabled' : ''}>${a[k] ? '✔ ' : ''}${nome}</button>`;
     return `<div class="comb-turno">
@@ -7958,7 +8000,7 @@ window.creaPF1 = function creaPF1(ctx) {
   function avviaTurno(inc, cb) {
     inc.attivo = cb.id;
     cb.agito = true; // da qui non è più impreparato
-    cb.azioni = nuoveAzioni({ ...cb, sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2' });
+    cb.azioni = nuoveAzioni({ ...cb, sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2', sistemaSf: inc.sistema === 'sf' });
     // PF2: Rallentato e Stordito tolgono azioni a inizio turno (lo stordimento si consuma)
     let perse = 0;
     if (inc.sistema === 'pf2') {
@@ -8002,7 +8044,9 @@ window.creaPF1 = function creaPF1(ctx) {
     const chi = inc.sistema === 'sf' ? info(cb) : null;
     const fer = chi?.s?.ferito;
     const ferito = fer ? `<br><b>${esc(fer.nome)}</b>: ${esc(fer.stato === 'stabile' ? fer.rimedi[0] : fer.subisce[0])}` : chi && statoPf(chi, cb, inc) ? `<br><b>${esc(statoPf(chi, cb, inc))}</b>` : '';
-    ctx.toast(`⚔ ${inc.fase === 'sorpresa' ? 'Round di sorpresa · ' : `Round ${inc.round} · `}turno di <b>${nome}</b>${ferito}${sorpresoDnd ? '<br>😲 Sorpreso: non può muoversi né agire in questo turno' : ''}${inc.fase === 'sorpresa' ? '<br>Solo un\'azione standard o di movimento' : ''}${perse ? `<br>⏳ ${perse} azion${perse > 1 ? 'i' : 'e'} in meno (Rallentato/Stordito)` : ''}${finite.length ? `<br>⏰ Scaduto: ${finite.map(esc).join(', ')}` : ''}${inScadenza.length ? `<br>⚠ Ultimo round: ${inScadenza.map(esc).join(', ')}` : ''}`);
+    // Starfinder: cosa limita il turno e i danni da subire subito (sanguinante, in fiamme)
+    const limiti = inc.sistema === 'sf' ? (cb.condizioni || []).filter((x) => condSf(x.nome)?.turno).map((x) => `<br>${condSf(x.nome).danno !== undefined ? '🩸' : '⛔'} <b>${esc(x.nome)}</b>: ${esc(condSf(x.nome).turno)}${dannoCond(x.nome) ? ' (🎲 accanto alla condizione)' : condSf(x.nome).danno === '' ? ' (danni non scritti)' : ''}`).join('') : '';
+    ctx.toast(`⚔ ${inc.fase === 'sorpresa' ? 'Round di sorpresa · ' : `Round ${inc.round} · `}turno di <b>${nome}</b>${ferito}${limiti}${sorpresoDnd ? '<br>😲 Sorpreso: non può muoversi né agire in questo turno' : ''}${inc.fase === 'sorpresa' ? '<br>Solo un\'azione standard o di movimento' : ''}${perse ? `<br>⏳ ${perse} azion${perse > 1 ? 'i' : 'e'} in meno (Rallentato/Stordito)` : ''}${finite.length ? `<br>⏰ Scaduto: ${finite.map(esc).join(', ')}` : ''}${inScadenza.length ? `<br>⚠ Ultimo round: ${inScadenza.map(esc).join(', ')}` : ''}`);
   }
   // Avvisi di scadenza degli incantesimi in round: restano in cima al tracker finché il master non li chiude
   function avvisaEffetto(inc, ef, tipo) {
@@ -8229,7 +8273,8 @@ window.creaPF1 = function creaPF1(ctx) {
       const a = cb.azioni = cb.azioni || nuoveAzioni({});
       const k = el.dataset.k;
       const suo = inc.attivo === cb.id;
-      if (k === 'completo') { const v = !(a.standard && a.movimento); a.standard = v; a.movimento = v; }
+      if (k === 'completa') { const v = !(a.standard && a.movimento && a.rapida); a.standard = v; a.movimento = v; a.rapida = v; }
+      else if (k === 'completo') { const v = !(a.standard && a.movimento); a.standard = v; a.movimento = v; }
       else if ((k === 'standard' || k === 'movimento') && inc.fase === 'sorpresa') { const v = !a[k]; a.standard = v; a.movimento = v; }
       else if (k === 'immediata') {
         a.immediata = !a.immediata;
@@ -8492,7 +8537,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const inc = incontroDi(c);
       const tirati = tiraIniziative(inc);
       ordina(inc);
-      for (const cb of inc.combattenti) { cb.agito = false; delete cb.ritardo; delete cb.scarto; cb.azioni = nuoveAzioni({ sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2' }); delete cb.sorpresoDnd; }
+      for (const cb of inc.combattenti) { cb.agito = false; delete cb.ritardo; delete cb.scarto; cb.azioni = nuoveAzioni({ sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2', sistemaSf: inc.sistema === 'sf' }); delete cb.sorpresoDnd; }
       if (inc.sistema === 'sf') for (const cb of inc.combattenti) { const i = info(cb); if (i.scheda === 'sf') ctx.sf().nuovoScontro(i.p); }
       inc.registro = [];
       inc.avvisi = [];
@@ -8731,8 +8776,17 @@ window.creaPF1 = function creaPF1(ctx) {
     'inc-cond'(el) {
       const { cb } = cbDa(el);
       const riga = el.closest('.comb');
-      const nome = riga.querySelector('.inc-cond-nome').value.trim() || riga.querySelector('.inc-cond-sel')?.value || '';
+      const scritto = riga.querySelector('.inc-cond-nome').value.trim();
+      const scelto = riga.querySelector('.inc-cond-sel')?.value || '';
+      let nome = scritto || scelto;
       if (!cb || !nome) return;
+      if (cbDa(el).inc.sistema === 'sf') {
+        // Sanguinante e In Fiamme: scelta la condizione, nel campo si possono scrivere solo i danni
+        if (scelto && RE_DANNO_COND.test(' ' + scritto) && condSf(scelto)?.danno !== undefined) nome = `${scelto} ${scritto}`;
+        // Chi è già affaticato e si affatica ancora diventa esausto
+        const gia = (cb.condizioni || []).find((x) => norm(x.nome) === 'affaticato');
+        if (gia && norm(nome) === 'affaticato') { scollegaCondizione(cb, gia); cb.condizioni = cb.condizioni.filter((x) => x !== gia); nome = 'Esausto'; }
+      }
       const durata = riga.querySelector('.inc-cond-durata').value;
       cb.condizioni = cb.condizioni || [];
       const cond = { id: uid(), nome, durata: durata === '' ? '' : Math.max(1, n(durata)) };
@@ -8769,8 +8823,27 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.salva();
       ctx.render();
     },
+    // Danni del turno di Sanguinante e In Fiamme: si tirano e si applicano
+    'inc-cond-danno'(el) {
+      const { inc, cb } = cbDa(el);
+      const x = (cb?.condizioni || []).find((y) => y.id === el.dataset.cond);
+      const espr = x && dannoCond(x.nome);
+      if (!espr) return;
+      const q = /d/i.test(espr) ? Math.max(0, Dadi.tira(espr).totale) : n(espr);
+      const chi = nomeCb(cb);
+      const fuoco = norm(condSf(x.nome).nome) === 'in fiamme';
+      if (inc.fase) annota(inc, `${fuoco ? '🔥' : '🩸'} ${chi}: ${x.nome}, ${q} danni`);
+      ctx.toast(`${fuoco ? '🔥' : '🩸'} <b>${esc(chi)}</b> subisce ${q} danni (${esc(x.nome)})${fuoco ? `<br>A fine round: Riflessi CD ${10 + q} per spegnere le fiamme` : ''}`);
+      // dopo il toast: se i danni fanno cadere qualcuno, resta visibile quell'avviso
+      azioni['inc-pf']({ dataset: { camp: el.dataset.camp, cb: cb.id, segno: '-1', quanti: String(q) }, closest: () => null });
+    },
     'inc-cond-info'(el) {
       const nome = el.dataset.nome;
+      if (el.dataset.sistema === 'sf') {
+        const c = condSf(nome);
+        if (c) apriInfo(c.nome, `<div class="info-fatti">${fatto('In breve', c.testo)}</div>`, 'Condizioni', estraiCondSf(c.nome), 'sf');
+        return;
+      }
       const pf2 = el.dataset.sistema === 'pf2';
       const breve = pf2 ? '' : EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '';
       apriInfo(nome, breve ? `<div class="info-fatti">${fatto('In breve', breve)}</div>` : '', paginaWiki(pf2 ? String(nome).replace(/\s+\d+$/, '') : paginaCondizione(nome)), estraiIncantesimo, pf2 ? 'pf2' : 'pf1');
