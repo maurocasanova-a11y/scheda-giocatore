@@ -1006,6 +1006,31 @@ body.modo-schermo #contenuto { max-width: none; padding: 18px 24px; height: 100v
 .intest-pe input { width: 110px; padding: 3px 7px; }
 .intest-pe select { width: auto; padding: 3px 7px; }
 .intest-sale { color: var(--verde); }
+/* Prima della sessione (src/prima.js) */
+.prima { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 14px; align-items: start; }
+.prima > .pannello { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.prima h3, .prima p { margin: 0; }
+.prima-largo { grid-column: 1 / -1; }
+.prima-sospeso { display: flex; align-items: center; gap: 10px; }
+.prima-sospeso > span { flex: 1; }
+.prima-titolo { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.prima-racconto { white-space: pre-wrap; line-height: 1.7; max-height: 360px; overflow: auto; overflow-wrap: anywhere; padding-right: 8px; }
+.prima-prima { font-size: 13px; }
+.prima-cosa, .prima-png { display: flex; align-items: flex-start; gap: 8px; }
+.prima-cosa > label, .prima-png > div { flex: 1; min-width: 0; }
+.prima-cosa > label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+.prima-cosa input { width: auto; }
+.prima-cosa.fatta span { text-decoration: line-through; color: var(--muto); }
+.prima .riga-form { margin: 0; }
+.prima > .pannello > .btn-piccolo { align-self: flex-start; }
+.prima-appunti { display: flex; flex-direction: column; gap: 4px; }
+.prima-pg { display: flex; align-items: flex-start; padding: 6px; border-radius: 6px; color: inherit; }
+.prima-pg:hover { background: var(--pannello-2); text-decoration: none; }
+.prima-pg-testo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.prima-valori { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 14px; }
+.prima-segni { font-size: 13px; color: var(--rosso); }
+.prima-scelta { display: flex; align-items: center; gap: 8px; }
+.prima-scelta select { width: auto; max-width: 260px; }
 /* Scontri preparati */
 .sc-riga { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--bordo); border-radius: 6px; background: var(--pannello-2); }
 .sc-testo { flex: 1 1 260px; min-width: 0; }

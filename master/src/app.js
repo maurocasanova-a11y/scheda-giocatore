@@ -227,14 +227,18 @@
     return esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
   }
   function renderTesto(testo, pers, evidenziato, campagnaId) {
-    return tokenizza(testo, pers).map((t) => {
-      if (t.t === 'testo') return formatoInline(t.v);
+    // Le citazioni si mettono dopo la formattazione, così **grassetto** e *corsivo* valgono anche attorno a un nome
+    const cit = [];
+    const metti = (html) => `\u0001${cit.push(html) - 1}\u0001`;
+    const tutto = tokenizza(testo, pers).map((t) => {
+      if (t.t === 'testo') return t.v.replace(/\u0001/g, '');
       if (t.t === 'ignoto') {
-        return `<button class="cit cit-ignota" data-azione="crea-png-da-citazione" data-campagna="${esc(campagnaId)}" data-nome="${esc(t.v)}" title="Personaggio non ancora creato: clicca per crearlo">${esc(t.v)} <span>+</span></button>`;
+        return metti(`<button class="cit cit-ignota" data-azione="crea-png-da-citazione" data-campagna="${esc(campagnaId)}" data-nome="${esc(t.v)}" title="Personaggio non ancora creato: clicca per crearlo">${esc(t.v)} <span>+</span></button>`);
       }
       const p = personaggio(t.id);
-      return `<a class="cit ${p?.tipo === 'PG' ? 'cit-pg' : 'cit-png'}${evidenziato === t.id ? ' evidenziato' : ''}" href="#/personaggio/${esc(t.id)}" title="${esc(p?.ruolo || p?.tipo || '')}">${esc(t.v)}</a>`;
+      return metti(`<a class="cit ${p?.tipo === 'PG' ? 'cit-pg' : 'cit-png'}${evidenziato === t.id ? ' evidenziato' : ''}" href="#/personaggio/${esc(t.id)}" title="${esc(p?.ruolo || p?.tipo || '')}">${esc(t.v)}</a>`);
     }).join('');
+    return formatoInline(tutto).replace(/\u0001(\d+)\u0001/g, (_, i) => cit[i]);
   }
   function chipCitati(testo, pers, link = true) {
     const conta = contaCitazioni(testo, pers);
@@ -345,11 +349,12 @@
     if (!c) return nonTrovato();
     const r = regolamento(c.regolamentoId);
     const navi = S.astronavi.filter((x) => x.campagnaId === c.id);
-    const schede = [['diario', 'Diario delle sessioni'], ['personaggi', 'Personaggi'], ['lore', `Lore${c.lore?.length ? ` (${c.lore.length})` : ''}`], ['combattimento', 'Combattimento'], ...(r?.scheda === 'sf' ? [['astronavi', `Astronavi${navi.length ? ` (${navi.length})` : ''}`]] : []), ['dettagli', 'Dettagli']];
+    const schede = [['diario', 'Diario delle sessioni'], ['prima', 'Prima della sessione'], ['personaggi', 'Personaggi'], ['lore', `Lore${c.lore?.length ? ` (${c.lore.length})` : ''}`], ['combattimento', 'Combattimento'], ...(r?.scheda === 'sf' ? [['astronavi', `Astronavi${navi.length ? ` (${navi.length})` : ''}`]] : []), ['dettagli', 'Dettagli']];
     let corpo = '';
     if (scheda === 'personaggi') corpo = schedaPersonaggi(c, sotto);
     else if (scheda === 'lore') corpo = schedaLore(c, sotto);
     else if (scheda === 'combattimento') corpo = pf1.vistaIncontro(c);
+    else if (scheda === 'prima') corpo = prima.vista(c);
     else if (scheda === 'dettagli') corpo = schedaDettagli(c);
     else if (scheda === 'astronavi') corpo = schedaAstronavi(c);
     else corpo = schedaDiario(c);
@@ -984,6 +989,17 @@
     return p.campi?.[k];
   }
 
+  // Riga d'identità: razza/stirpe, classi e livello dalla scheda automatica (o dai campi di testo)
+  function identita(p, r) {
+    const k = p.campi || {};
+    const sch = p.pf1 || p.sf || p.dnd;
+    const classiSch = r.scheda !== 'pf2' && sch?.classi?.filter((x) => x.nome).map((x) => `${x.nome} ${x.livello}`).join(' / ');
+    const razza = r.scheda === 'pf2' ? [p.pf2?.stirpe, p.pf2?.lignaggio].filter(Boolean).join(', ') : sch?.razza?.nome || k['Specie / Razza'] || k.Razza || k.Ascendenza || '';
+    const classe = r.scheda === 'pf2' ? (p.pf2?.classe ? `${p.pf2.classe} ${p.pf2.livello}` : '') : classiSch || k.Classe || '';
+    const liv = k.Livello && classe && !/\d/.test(classe) ? `livello ${k.Livello}` : '';
+    return [razza, [classe, liv].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
+  }
+
   function vistaPersonaggio(id) {
     const p = personaggio(id);
     if (!p) return nonTrovato();
@@ -1037,17 +1053,7 @@
           ${p.immagine ? `<button class="btn-mini ritratto-togli" data-azione="ritratto-togli" data-id="${p.id}" title="Togli l'immagine">×</button>` : ''}
         </div>
         <div class="intest-nome"><h1><span data-titolo="personaggio:${p.id}">${esc(p.nome)}</span> <span class="badge ${p.tipo === 'PG' ? 'badge-pg' : ''}">${esc(p.tipo)}</span> <button class="btn-cestino" data-azione="pg-esporta" data-id="${p.id}" title="Salva il file della scheda (da mandare al giocatore o da importare altrove)">📤</button> <button class="btn-cestino" data-azione="elimina-personaggio" data-id="${p.id}" title="Elimina il personaggio">🗑</button></h1>
-        ${(() => {
-          // Riga d'identità: razza/stirpe, classi e livello dalla scheda automatica (o dai campi di testo)
-          const k = p.campi || {};
-          const sch = p.pf1 || p.sf || p.dnd;
-          const classiSch = r.scheda !== 'pf2' && sch?.classi?.filter((x) => x.nome).map((x) => `${x.nome} ${x.livello}`).join(' / ');
-          const razza = r.scheda === 'pf2' ? [p.pf2?.stirpe, p.pf2?.lignaggio].filter(Boolean).join(', ') : sch?.razza?.nome || k['Specie / Razza'] || k.Razza || k.Ascendenza || '';
-          const classe = r.scheda === 'pf2' ? (p.pf2?.classe ? `${p.pf2.classe} ${p.pf2.livello}` : '') : classiSch || k.Classe || '';
-          const liv = k.Livello && classe && !/\d/.test(classe) ? `livello ${k.Livello}` : '';
-          const id = [razza, [classe, liv].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
-          return id ? `<div class="intest-identita">${esc(id)}</div>` : '';
-        })()}
+        ${identita(p, r) ? `<div class="intest-identita">${esc(identita(p, r))}</div>` : ''}
         ${(() => {
           // Punti esperienza (src/esperienza.js): li scrive la fine dello scontro, qui si correggono a mano
           const e = p.tipo === 'PG' ? window.Esperienza.stato(p, r.scheda) : null;
@@ -1469,7 +1475,7 @@
     const base = `http://127.0.0.1:${sd.porta}`;
     const esempi = [['turno', 'Turno successivo'], ['ritarda', 'Ritarda chi è di turno'], ['iniziativa', 'Tira iniziativa mancanti'], ['annulla', 'Annulla l\'ultima azione nel tracker'], ['danno/5', '5 danni a chi è di turno'], ['cura/5', 'Cura 5 PF a chi è di turno'],
       ['schermo/alterna', 'Apre o chiude lo schermo dei giocatori'], ['salute', 'Salute sullo schermo sì/no'], ['tiri-schermo', 'Tiri sullo schermo sì/no'], ['via-messaggio', 'Toglie il messaggio'], ['via-scena', 'Toglie l\'immagine di scena'],
-      ['dado/1d20', 'Tira 1d20 (o 2d6+3, 1d100…)'], ['vai/combattimento', 'Apre il combattimento (anche diario, personaggi, lore, dettagli, dadi…)']];
+      ['dado/1d20', 'Tira 1d20 (o 2d6+3, 1d100…)'], ['vai/combattimento', 'Apre il combattimento (anche diario, prima, personaggi, lore, dettagli, dadi…)']];
     return `<section class="pannello imp-dati">
         <h3>🎛 Stream Deck</h3>
         <p>${sd.attivo ? `Collegamento attivo: <b>${esc(base)}</b>` : sd.porta > 0 ? `<span class="oltre">Non attivo: ${esc(sd.errore || 'errore sconosciuto')}</span>` : 'Spento (porta 0 in config.json).'}</p>
@@ -1875,6 +1881,15 @@
     personaggio: (id) => personaggio(id),
   });
 
+  // Pagina «Prima della sessione» (src/prima.js)
+  const prima = window.creaPrima({
+    esc, uid, salva: () => salva(), render: () => render(), campagna, personaggiDi, sessioniDi, titoloSessione, fmtData, renderTesto, contaCitazioni, citazioniIgnote, ritratto,
+    identita: (p) => identita(p, regDi(p)),
+    info: (p) => pf1.infoPersonaggio(p),
+    scontri: (c) => pf1.scontriPreparati(c),
+    percezione: (p, i) => (i.scheda === 'pf1' ? i.c.abil?.Percezione : i.scheda === 'pf2' ? i.modIniz : i.scheda === 'sf' ? sf.calcola(p).abil?.Percezione?.tot : i.scheda === 'dnd' ? dnd.calcola(p).passiva : null),
+  });
+
   const moduli = {
     'nuova-campagna'(d) {
       const c = { id: uid(), nome: d.get('nome').trim(), regolamentoId: d.get('regolamentoId'), master: '', stato: 'Attiva', descrizione: '', creata: Date.now() };
@@ -1927,7 +1942,7 @@
       if (eseguiTiro(d.get('espr'), d.get('etichetta').trim())) { render(); $('#espr-dado')?.select(); }
     },
   };
-  Object.assign(moduli, mp.moduli);
+  Object.assign(moduli, mp.moduli, prima.moduli);
 
   const azioni = {
     'nuova-sessione'(el) {
@@ -3152,7 +3167,7 @@
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);
   Object.assign(azioni, nv.azioni);
-  Object.assign(azioni, mp.azioni);
+  Object.assign(azioni, mp.azioni, prima.azioni);
   Object.assign(azioni, dnd.azioni);
   Object.assign(azioni, pf2.azioni);
   Object.assign(azioni, window.Lancio.azioni(azioni, (h, t) => toast(h, t)));
@@ -3243,6 +3258,7 @@
     }
     if (sg.input(el)) return;
     if (nv.input(el)) return;
+    if (prima.input(el)) return;
     if (pf1.input(el)) return;
     if (sf.input(el)) return;
     if (dnd.input(el)) return;
@@ -3261,6 +3277,7 @@
   document.addEventListener('change', (e) => {
     const el = e.target;
     if (nv.change(el)) return;
+    if (prima.change(el)) return;
     if (pf1.change(el)) return;
     if (sf.change(el)) return;
     if (dnd.change(el)) return;

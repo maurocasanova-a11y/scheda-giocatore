@@ -2,7 +2,7 @@
 // Ogni comando diventa un'azione già esistente dell'app (le stesse dei pulsanti), sulla campagna «del momento»:
 // quella aperta a schermo, altrimenti quella con uno scontro in corso.
 (function () {
-  const SEZIONI_CAMPAGNA = ['diario', 'personaggi', 'lore', 'combattimento', 'astronavi', 'dettagli'];
+  const SEZIONI_CAMPAGNA = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'astronavi', 'dettagli'];
   const SEZIONI_GENERALI = ['campagne', 'dadi', 'regolamenti', 'impostazioni'];
 
   // ctx: { campagne(), campagna(id), sessione(id), personaggio(id), nave(id), hash(), vai(hash), azioni, eseguiTiro(espr, etichetta), toast(html) }

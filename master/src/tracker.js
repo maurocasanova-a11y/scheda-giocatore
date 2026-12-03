@@ -2023,6 +2023,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       // Schermo dei giocatori: dati (anche per la sessione dal vivo), disegno, tiri pubblici
       datiSchermo, renderSchermo, tiroSulloSchermo,
       nomeCombattente: (cb) => nomeCb(cb),
+      // Pagina «Prima della sessione» (src/prima.js)
+      infoPersonaggio: (p) => { try { return info({ pgId: p.id }); } catch { return null; } },
+      scontriPreparati: (c) => scontri.preparati(c),
       // Sessione dal vivo (app.js): PF del personaggio come li vede il tracker, e una riga nel registro dello scontro in corso
       pfDalVivo: (pgId) => { try { const i = info({ pgId }); return { pf: i.pf, pfMax: i.pfMax, ps: i.ps, psMax: i.psMax, ferito: i.s?.ferito?.nome || '', pr: i.s?.prAtt }; } catch { return null; } },
       effettoDalVivo, effettoInRound, lancioDalVivo,

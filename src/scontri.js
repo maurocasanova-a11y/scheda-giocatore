@@ -90,10 +90,12 @@ window.creaScontri = function creaScontri(ctx, t) {
 
   const daEl = (el) => { const c = ctx.campagna(el.dataset.camp); return { c, s: trova(c, el.dataset.scId) }; };
   const fine = () => { ctx.salva(); ctx.render(); };
+  // Dalla pagina «Prima della sessione» (data-vai) si passa al combattimento, dove c'è il pannello
+  const concludi = (el) => { if (!el.dataset.vai) { fine(); return; } ctx.salva(); location.hash = `#/campagna/${el.dataset.camp}/combattimento`; };
   const azioni = {
     'sc-apri'(el) { const id = el.dataset.camp; if (aperti.has(id)) aperti.delete(id); else aperti.add(id); ctx.render(); },
-    'sc-nuovo'(el) { const c = ctx.campagna(el.dataset.camp); const s = nuovo(); elenco(c).push(s); aperti.add(c.id); modifica = s.id; fine(); },
-    'sc-modifica'(el) { modifica = el.dataset.scId; ctx.render(); },
+    'sc-nuovo'(el) { const c = ctx.campagna(el.dataset.camp); const s = nuovo(); elenco(c).push(s); aperti.add(c.id); modifica = s.id; concludi(el); },
+    'sc-modifica'(el) { modifica = el.dataset.scId; aperti.add(el.dataset.camp); concludi(el); },
     'sc-chiudi'(el) { const { s } = daEl(el); if (s && !s.nome.trim()) s.nome = riassunto(ctx.campagna(el.dataset.camp), s) ? `Scontro con ${riassunto(ctx.campagna(el.dataset.camp), s)}`.slice(0, 80) : ''; modifica = ''; fine(); },
     'sc-duplica'(el) { const { c, s } = daEl(el); if (!s) return; const k = JSON.parse(JSON.stringify(s)); k.id = uid(); k.nome = `${s.nome} (copia)`; k.giocato = ''; for (const m of k.mostri) m.id = uid(); elenco(c).splice(elenco(c).indexOf(s) + 1, 0, k); fine(); },
     'sc-elimina'(el) { const { c, s } = daEl(el); if (!s || !confirm(`Eliminare lo scontro preparato «${s.nome || 'senza nome'}»?`)) return; c.scontri = elenco(c).filter((x) => x !== s); fine(); },
@@ -148,7 +150,7 @@ window.creaScontri = function creaScontri(ctx, t) {
       s.giocato = d.toLocaleDateString('it-IT');
       aperti.delete(c.id);
       modifica = '';
-      fine();
+      concludi(el);
       const brano = s.brano && (c.musica?.brani || []).find((b) => b.id === s.brano);
       if (brano) t.suona(c, brano);
       ctx.toast(`📋 <b>${esc(s.nome)}</b> è in campo${inc.fase ? ': tira l\'iniziativa di chi è arrivato' : ': premi «⚔ Inizia lo scontro»'}`);
@@ -184,6 +186,7 @@ window.creaScontri = function creaScontri(ctx, t) {
   }
   return {
     sezione, azioni, moduli,
+    preparati: (c) => (c.scontri || []).map((s) => ({ s, chi: riassunto(c, s), peso: peso(c, s) })),
     input(el) { if (!el.dataset.sc) return false; scrivi(el); return true; },
     change(el) { if (!el.dataset.sc) return false; scrivi(el); if (el.dataset.scRidisegna !== undefined) ctx.render(); return true; },
   };
