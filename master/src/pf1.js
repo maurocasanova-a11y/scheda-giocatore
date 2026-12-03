@@ -7770,6 +7770,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <div class="inc-round">${inc.fase === 'sorpresa' ? '<b>Round di sorpresa</b>' : `Round <b>${inc.round || '—'}</b>`}${attivo ? `<div class="muto inc-turno-di">turno di <b>${esc(nomeCb(attivo))}</b></div>` : ''}</div>
         ${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr}>Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}
         <button data-azione="inc-iniziativa" ${attr}>🎲 Tira iniziativa mancanti</button>
+        ${(() => { const da = ctx.daAnnullare?.(c.id) || ''; return `<button data-azione="inc-annulla" ${attr} title="${da ? `Annulla: ${esc(da)} (Ctrl+Z)` : 'Niente da annullare'}" ${da ? '' : 'disabled'}>↩ Annulla</button>`; })()}
         <button class="pericolo" data-azione="inc-termina" ${attr}>Termina incontro</button>
         <button data-azione="inc-schermo" ${attr} title="Apre il tracker in una seconda finestra da spostare su un altro monitor per i giocatori">🖥 Schermo giocatori</button>
         <button data-azione="inc-scena" ${attr} title="Immagine o mappa mostrata sullo schermo dei giocatori sopra l'ordine di iniziativa">🖼 ${inc.scena ? 'Cambia scena' : 'Immagine di scena'}</button>

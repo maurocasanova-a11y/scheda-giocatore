@@ -1444,7 +1444,7 @@
   function sezioneStreamDeck(sd) {
     if (!sd) return '';
     const base = `http://127.0.0.1:${sd.porta}`;
-    const esempi = [['turno', 'Turno successivo'], ['ritarda', 'Ritarda chi è di turno'], ['iniziativa', 'Tira iniziativa mancanti'], ['danno/5', '5 danni a chi è di turno'], ['cura/5', 'Cura 5 PF a chi è di turno'],
+    const esempi = [['turno', 'Turno successivo'], ['ritarda', 'Ritarda chi è di turno'], ['iniziativa', 'Tira iniziativa mancanti'], ['annulla', 'Annulla l\'ultima azione nel tracker'], ['danno/5', '5 danni a chi è di turno'], ['cura/5', 'Cura 5 PF a chi è di turno'],
       ['schermo/alterna', 'Apre o chiude lo schermo dei giocatori'], ['salute', 'Salute sullo schermo sì/no'], ['tiri-schermo', 'Tiri sullo schermo sì/no'], ['via-messaggio', 'Toglie il messaggio'], ['via-scena', 'Toglie l\'immagine di scena'],
       ['dado/1d20', 'Tira 1d20 (o 2d6+3, 1d100…)'], ['vai/combattimento', 'Apre il combattimento (anche diario, personaggi, lore, dettagli, dadi…)']];
     return `<section class="pannello imp-dati">
@@ -1705,6 +1705,7 @@
 
   // Modulo Pathfinder 1 (src/pf1.js). Le funzioni sono passate come lambda perché
   // alcune sono dichiarate più avanti nel file.
+  const annullaTracker = window.Annulla.crea({ campagna: (id) => campagna(id), personaggio: (id) => personaggio(id), stato: () => S });
   const pf1 = window.creaPF1({
     esc, uid, norm, numero,
     salva: () => salva(),
@@ -1775,6 +1776,7 @@
     pf2: () => pf2,
     urlMusica: (b) => urlMusica(b),
     pannelloDalVivo: (c) => pannelloDalVivo(c),
+    daAnnullare: (id) => annullaTracker.prossima(id),
   });
   // Modulo Starfinder (src/sf.js)
   const sf = window.creaSF({
@@ -3078,6 +3080,27 @@
   Object.assign(azioni, pf2.azioni);
   Object.assign(moduli, sf.moduli);
 
+  // ---- Annulla del tracker (src/annulla.js): ogni azione fatta nel combattimento si può disfare ----
+  const campTracker = () => (location.hash.match(/^#\/campagna\/([^/?]+)\/combattimento/) || [])[1] || '';
+  function conAnnulla(nome, campId, fai) {
+    const id = campId || campTracker();
+    if (GIOCATORE || SCHERMO || !id) { fai(); return; }
+    if (annullaTracker.esegui(id, nome, fai)) aggiornaTastoAnnulla(id);
+  }
+  // L'azione ha già ridisegnato la pagina prima di finire nella storia: si aggiorna solo il pulsante
+  function aggiornaTastoAnnulla(id) {
+    const b = document.querySelector('[data-azione="inc-annulla"]');
+    const nome = annullaTracker.prossima(id);
+    if (b && b.dataset.camp === id) { b.disabled = !nome; b.title = nome ? `Annulla: ${nome} (Ctrl+Z)` : 'Niente da annullare'; }
+  }
+  azioni['inc-annulla'] = (el) => {
+    const r = annullaTracker.annulla(el.dataset.camp);
+    if (!r) { toast('Niente da annullare'); return; }
+    salva();
+    render();
+    toast(`↩ Annullato: <b>${esc(r.nome)}</b>${r.saltate ? '<br>⚠ Qualcosa era già cambiato dopo: controlla' : ''}`);
+  };
+
   // ================= Eventi =================
   // Le finestre di sola lettura (libro, breviario) non scrivono i dati: certi comandi li eseguono la finestra principale
   const canaleComandi = !window.gdr && 'BroadcastChannel' in window ? new BroadcastChannel('cronache-comandi') : null;
@@ -3094,14 +3117,16 @@
   else if (canaleComandi) canaleComandi.onmessage = (e) => eseguiComando(e.data);
   // Stream Deck: i tasti chiamano il server locale dell'app, che passa qui il comando (solo la finestra principale)
   if (window.gdr?.suStreamDeck && window.StreamDeck && !SCHERMO && !GIOCATORE) {
-    const sd = window.StreamDeck.crea({ campagne: () => S.campagne, campagna, sessione, personaggio, nave, azioni, eseguiTiro, toast,
+    // anche i comandi dei tasti si possono annullare
+    const conStoria = new Proxy(azioni, { get: (t, k) => (typeof t[k] === 'function' ? (el, e) => conAnnulla(k, el?.dataset?.camp, () => t[k](el, e)) : t[k]) });
+    const sd = window.StreamDeck.crea({ campagne: () => S.campagne, campagna, sessione, personaggio, nave, azioni: conStoria, eseguiTiro, toast,
       hash: () => location.hash, vai: (h) => { location.hash = h; }, nomeCombattente: pf1.nomeCombattente });
     window.gdr.suStreamDeck((cmd) => sd.esegui(cmd));
   }
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-azione]');
     if (el && SCHERMO && el.dataset.remoto !== undefined) { e.preventDefault(); inviaComando(el); return; }
-    if (el && azioni[el.dataset.azione]) { e.preventDefault(); azioni[el.dataset.azione](el, e); }
+    if (el && azioni[el.dataset.azione]) { e.preventDefault(); conAnnulla(el.dataset.azione, el.dataset.camp, () => azioni[el.dataset.azione](el, e)); }
   });
   document.addEventListener('submit', (e) => {
     const f = e.target;
@@ -3112,7 +3137,7 @@
       $('#cerca-globale').value = '';
       return;
     }
-    if (f.dataset.form && moduli[f.dataset.form]) { e.preventDefault(); moduli[f.dataset.form](new FormData(f), f); }
+    if (f.dataset.form && moduli[f.dataset.form]) { e.preventDefault(); conAnnulla(f.dataset.form, campTracker(), () => moduli[f.dataset.form](new FormData(f), f)); }
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
@@ -3168,6 +3193,14 @@
       // Ridisegna solo se non si sta scrivendo in un campo di testo della stessa pagina
       if (el.tagName === 'SELECT' || el.dataset.campo === 'mostro') render(); else renderBarra(p);
     }
+  });
+  // Ctrl+Z nel combattimento (se si sta scrivendo in un campo, annulla la scrittura come sempre)
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+    const id = campTracker();
+    if (!id || GIOCATORE || SCHERMO || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    e.preventDefault();
+    azioni['inc-annulla']({ dataset: { camp: id } });
   });
   document.addEventListener('keydown', (e) => {
     if (!ac || e.target !== ac.ta) return;

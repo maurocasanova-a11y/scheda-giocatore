@@ -53,6 +53,9 @@
           if (!inc.fase || !inc.attivo) return { ok: false, testo: 'Nessuno scontro in corso' };
           az('inc-ritarda', { cb: inc.attivo });
           return { ok: true };
+        case 'annulla':
+          az('inc-annulla');
+          return { ok: true, testo: 'Annullata l\'ultima azione' };
         case 'iniziativa':
           if (!inc.combattenti.length) return { ok: false, testo: 'Tracker vuoto' };
           az('inc-iniziativa');
