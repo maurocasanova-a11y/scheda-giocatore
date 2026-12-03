@@ -2993,6 +2993,8 @@
         const dopo = pf1.pfDalVivo(loc.id);
         if (prima && dopo) {
           if (prima.pf !== dopo.pf) pf1.annotaDalVivo(c, `❤ ${loc.nome}: PF ${prima.pf} → ${dopo.pf}`);
+          const conc = dopo.pf < prima.pf ? pf1.dannoDalVivo(c, loc.id, prima.pf - dopo.pf, dopo.pf) : '';
+          if (conc) toast(`🧠 ${esc(conc)}`, 'errore');
           if (prima.ferito !== dopo.ferito) {
             const t = dopo.ferito ? `🩸 ${loc.nome}: ${dopo.ferito.toLowerCase()} (PR ${dopo.pr ?? 0})` : `💚 ${loc.nome} torna cosciente`;
             pf1.annotaDalVivo(c, t);
@@ -3024,9 +3026,9 @@
       if (dvM.eventiVisti.has(k)) continue;
       dvM.eventiVisti.add(k);
       const chi = dvM.giocatori[ev.uid]?.nome || copia.pg?.[ev.uid]?.nome || 'Un giocatore';
-      pf1.annotaDalVivo(c, `${chi}: ${ev.testo}`);
       const pgId = dvM.giocatori[ev.uid]?.pgId;
       const azione = ev.lancio && pgId ? pf1.lancioDalVivo(c, pgId, ev.lancio) : '';
+      if (!azione) pf1.annotaDalVivo(c, `${chi}: ${ev.testo}`); // il lancio con i bersagli scrive già la sua riga nel registro
       if (azione) toast(`📡 <b>${esc(chi)}</b>: ${esc(azione)}`);
       else if (ev.effetto && pgId && pf1.effettoDalVivo(c, pgId, ev.effetto)) toast(`📡 <b>${esc(chi)}</b>: <b>${esc(String(ev.effetto.nome))}</b> nel tracker per ${esc(String(ev.effetto.round))} round`);
       else toast(`📡 <b>${esc(chi)}</b>: ${esc(ev.testo)}`);

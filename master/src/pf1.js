@@ -7913,6 +7913,7 @@ window.creaPF1 = function creaPF1(ctx) {
       } else delete cb.volo;
     }
     inc.effetti = (inc.effetti || []).filter((x) => x !== ef);
+    if (inc.avvisi) inc.avvisi = inc.avvisi.filter((a) => a.conc !== ef.id);
     annota(inc, `✨ Termina ${ef.nome}${motivo ? ` (${motivo})` : ''}`);
   }
   // ---- Azioni del turno: standard, movimento, veloce, immediata, attacchi di opportunità ----
@@ -8109,6 +8110,21 @@ window.creaPF1 = function creaPF1(ctx) {
     annota(inc, `✨ ${nomeCb(cb)}: ${nome} nel tracker per ${round} round`);
     return true;
   }
+  // ---- D&D: concentrazione (un incantesimo alla volta; i danni la mettono a rischio) ----
+  const concDnd = (nome) => !!(window.DND_CONTENUTI?.incantesimi || []).find((v) => norm(v[0]) === norm(nome || ''))?.[7];
+  const concentrazioniDi = (inc, cb) => (inc.effetti || []).filter((x) => x.conc && x.lanciatoreId === cb.id);
+  function finisceConcentrazione(inc, cb, motivo) { for (const x of concentrazioniDi(inc, cb)) terminaEffetto(inc, x, motivo); }
+  // Chi è concentrato ha subito danni: a 0 PF perde la concentrazione, altrimenti avviso con la CD del tiro salvezza
+  function dannoConcentrato(inc, cb, danni, pfDopo) {
+    const l = concentrazioniDi(inc, cb);
+    if (!l.length || !(danni > 0)) return '';
+    if (pfDopo <= 0) { finisceConcentrazione(inc, cb, 'a 0 PF la concentrazione finisce'); return ''; }
+    const cd = Math.max(10, Math.floor(danni / 2));
+    const testo = `${nomeCb(cb)} è in concentrazione su ${l[0].nome}: tiro salvezza su Costituzione CD ${cd}`;
+    annota(inc, `🧠 ${testo}`);
+    inc.avvisi = [...(inc.avvisi || []).filter((a) => a.conc !== l[0].id), { id: uid(), efId: `conc-${l[0].id}-${uid()}`, conc: l[0].id, tipo: 'ultimo', round: n(inc.round), testo: `${testo}, o l'incantesimo finisce` }];
+    return testo;
+  }
   // Dal vivo, con i bersagli scelti dal giocatore: effetto nel tracker (se dura in round) e azione sullo schermo del tavolo.
   // bersagli: "io" = chi lancia, gli altri sono id dei combattenti (solo quelli visibili ai giocatori). Restituisce il testo dell'azione.
   function lancioDalVivo(c, pgId, l) {
@@ -8127,8 +8143,7 @@ window.creaPF1 = function creaPF1(ctx) {
     // che non è nel catalogo, a durata libera (lo chiude il master)
     const aTempo = round >= 1 && round <= 100000;
     // D&D: ci si concentra su un incantesimo alla volta, il nuovo fa finire il precedente
-    const prima = l.conc ? (inc.effetti || []).filter((x) => x.conc && x.lanciatoreId === cb.id) : [];
-    for (const x of prima) terminaEffetto(inc, x, 'concentrazione spostata su un altro incantesimo');
+    if (l.conc) finisceConcentrazione(inc, cb, 'concentrazione spostata su un altro incantesimo');
     if (aTempo || l.sconosciuto || l.libera) {
       const raggio = String(l.raggio || '').slice(0, 120);
       const inRound = aTempo ? l.inRound !== false : false;
@@ -8183,7 +8198,8 @@ window.creaPF1 = function creaPF1(ctx) {
     const registro = inc.registro || [];
     const perRound = [...new Set(registro.map((x) => x.round))].map((r) => `<div class="reg-round"><b>${r === 0 ? 'Sorpresa' : `Round ${r}`}</b><ul>${registro.filter((x) => x.round === r).map((x) => `<li>${esc(x.testo)}</li>`).join('')}</ul></div>`).join('');
     const avvisi = (inc.avvisi || []).map((a) => `<div class="inc-avviso ${a.tipo}">
-        <span>${a.tipo === 'scaduto' ? '⏰' : '⚠'} ${esc(a.testo)} <small class="muto">(round ${a.round || '—'})</small></span>
+        <span>${a.conc ? '🧠' : a.tipo === 'scaduto' ? '⏰' : '⚠'} ${esc(a.testo)} <small class="muto">(round ${a.round || '—'})</small></span>
+        ${a.conc ? `<button class="btn-piccolo" data-azione="inc-effetto-x" ${attr} data-ef="${a.conc}" data-motivo="concentrazione persa" title="Tiro salvezza fallito: l'incantesimo finisce">Fallito</button><button class="btn-piccolo" data-azione="inc-avviso-x" ${attr} data-avv="${a.id}" title="Tiro salvezza superato: resta in concentrazione">Superato</button>` : ''}
         <button class="chip-x" data-azione="inc-avviso-x" ${attr} data-avv="${a.id}" title="Chiudi l'avviso">×</button></div>`).join('');
     return `<div class="inc-effetti">
         ${avvisi ? `<div class="inc-avvisi">${avvisi}${(inc.avvisi || []).length > 1 ? `<button class="btn-piccolo" data-azione="inc-avviso-x" ${attr} data-avv="" title="Chiude tutti gli avvisi">Chiudi tutti</button>` : ''}</div>` : ''}
@@ -8655,7 +8671,7 @@ window.creaPF1 = function creaPF1(ctx) {
     'inc-effetto-x'(el) {
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
       const ef = (inc.effetti || []).find((x) => x.id === el.dataset.ef);
-      if (ef) terminaEffetto(inc, ef, 'interrotto');
+      if (ef) terminaEffetto(inc, ef, el.dataset.motivo || 'interrotto');
       ctx.salva();
       ctx.render();
     },
@@ -8750,6 +8766,8 @@ window.creaPF1 = function creaPF1(ctx) {
         const dopo = info(cb).pf;
         annota(inc, `${i.nome} ${delta < 0 ? `subisce ${-delta} danni${nonLetale ? ' non letali' : ''}` : `recupera ${delta} PF`} (PF ${dopo}${i.pfMax ? '/' + i.pfMax : ''})${!ferita && dopo <= 0 && i.pf > 0 ? ' — a terra!' : ''}`);
         if (ferita) annota(inc, ferita);
+        const conc = delta < 0 ? dannoConcentrato(inc, cb, -delta, dopo) : '';
+        if (conc) ctx.toast(`🧠 ${esc(conc)}`, 'errore');
       }
       // Chi cade mentre era in attesa torna nell'ordine dei turni (da morente deve perdere PR)
       if (ferita && cb.ritardo && info(cb).pf <= 0) cb.ritardo = false;
@@ -8899,6 +8917,9 @@ window.creaPF1 = function creaPF1(ctx) {
     // Si conta sempre in round; "inRound" = durata espressa in round, l'unica che dà l'avviso di scadenza
     const ef = { id: uid(), nome: v ? v.nome : nome, lanciatoreId: f.get('lanciatore'), bersagli: f.getAll('bersagli'),
       rimanenti: durata === '' || durata == null ? '' : Math.max(1, n(durata)) * ({ round: 1, minuti: 10, ore: 600 }[unita]), inRound: unita === 'round' && durata !== '' && durata != null, bonus: {} };
+    // D&D: se l'incantesimo richiede concentrazione, quello su cui ci si concentrava finisce
+    const chiLancia = inc.combattenti.find((x) => x.id === ef.lanciatoreId);
+    if (inc.sistema === 'dnd' && chiLancia && concDnd(ef.nome)) { finisceConcentrazione(inc, chiLancia, 'concentrazione spostata su un altro incantesimo'); ef.conc = true; }
     inc.effetti = inc.effetti || [];
     inc.effetti.push(ef);
     if (ef.inRound && ef.rimanenti === 1) avvisaEffetto(inc, ef, 'ultimo');
@@ -9180,6 +9201,8 @@ window.creaPF1 = function creaPF1(ctx) {
     // Sessione dal vivo (app.js): PF del personaggio come li vede il tracker, e una riga nel registro dello scontro in corso
     pfDalVivo: (pgId) => { try { const i = info({ pgId }); return { pf: i.pf, pfMax: i.pfMax, ps: i.ps, psMax: i.psMax, ferito: i.s?.ferito?.nome || '', pr: i.s?.prAtt }; } catch { return null; } },
     effettoDalVivo, effettoInRound, lancioDalVivo,
+    // PF persi segnati dal giocatore sulla sua scheda: in D&D mettono a rischio la concentrazione
+    dannoDalVivo: (c, pgId, danni, pfDopo) => { const inc = c.incontro; const cb = inc?.fase ? inc.combattenti.find((x) => x.pgId === pgId) : null; return cb ? dannoConcentrato(inc, cb, danni, pfDopo) : ''; },
     annotaDalVivo: (c, testo) => { const inc = c.incontro; if (inc?.fase) annota(inc, testo); },
     vistaGrimorio,
     vistaBreviario,
