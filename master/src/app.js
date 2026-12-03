@@ -2719,7 +2719,10 @@
       dvG.statoMaster = st;
       if (st?.turno && !eraTurno) { toast(`⚔ <b>Tocca a te!</b>${st.round ? ` (round ${st.round})` : ''}`); try { navigator.vibrate?.([200, 100, 200]); } catch { /* niente */ } }
       if (cambiato) { const el = $('#dv-scontro'); if (el) el.outerHTML = scontroDvGiocatore(); if (p?.sf && pf1.pfDalVivo(p.id)?.ferito) dvRidisegna(); }
-    }, () => {});
+    }, (e) => {
+      // Il master ha chiuso la sessione: ci si scollega, invece di restare «dal vivo» e riprovare per sempre
+      if (e?.negato && dvG.codice === codice) dvGScollega(`📡 La sessione <b>${esc(codice)}</b> è stata chiusa dal master`);
+    });
   }
   const scontroDvGiocatore = () => {
     const st = dvG.statoMaster;

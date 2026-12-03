@@ -1,6 +1,6 @@
 'use strict';
 // Bozza per il diario a partire dal registro dello scontro: chi c'era, i momenti importanti round per round, com'è finita.
-// Non inventa niente: usa solo le righe scritte dal tracker (src/pf1.js, «annota») e lo stato finale dei combattenti.
+// Non inventa niente: usa solo le righe scritte dal tracker (src/tracker.js, «annota») e lo stato finale dei combattenti.
 (function () {
   const base = (nome) => String(nome).replace(/\s+\d+$/, '');
   // "Goblin 1, Goblin 2, Goblin 3" → "Goblin ×3"; chi è da solo tiene il nome intero

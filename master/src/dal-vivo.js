@@ -92,6 +92,21 @@
       else if (data === null) delete o[k];
       else o[k] = data;
     };
+    // Connessione chiusa: rete caduta, gettone scaduto o sessione che non c'è più? Una lettura normale lo dice
+    async function chiusa() {
+      try { fonte?.close(); } catch { /* niente */ }
+      for (const ultimo of [false, true]) {
+        try { await leggi(p); break; } catch (e) {
+          if (fermo) return;
+          if (e.stato !== 401 && e.stato !== 403) break; // rete: si riprova fra poco
+          if (!ultimo) { if (accesso) accesso.scade = 0; continue; } // forse era solo il gettone: un'altra prova con uno nuovo
+          alErrore(Object.assign(new Error('accesso negato dal database'), { negato: true }));
+          riprova(60000);
+          return;
+        }
+      }
+      riprova(5000);
+    }
     const riprova = (ms) => { if (fermo) return; clearTimeout(attesa); attesa = setTimeout(apri, ms); };
     async function apri() {
       if (fermo) return;
@@ -109,8 +124,9 @@
       fonte.addEventListener('put', gestisci(false));
       fonte.addEventListener('patch', gestisci(true));
       fonte.addEventListener('auth_revoked', () => { accesso && (accesso.scade = 0); riprova(500); });
-      fonte.addEventListener('cancel', () => { try { fonte.close(); } catch { /* niente */ } alErrore(new Error('accesso negato dal database')); });
-      fonte.onerror = () => { if (fonte.readyState === 2) riprova(5000); };
+      const questa = fonte;
+      fonte.addEventListener('cancel', () => { if (questa === fonte) chiusa(); });
+      fonte.onerror = () => { if (questa === fonte && questa.readyState === 2) chiusa(); };
     }
     apri();
     // Il gettone scade dopo un'ora: lo si rinnova prima e si riapre l'ascolto
