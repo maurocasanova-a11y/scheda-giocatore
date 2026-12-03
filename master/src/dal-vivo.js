@@ -107,6 +107,7 @@
       }
       riprova(5000);
     }
+    const controlla = () => { leggi(p).catch((e) => { if (!fermo && (e.stato === 401 || e.stato === 403)) chiusa(); }); };
     const riprova = (ms) => { if (fermo) return; clearTimeout(attesa); attesa = setTimeout(apri, ms); };
     async function apri() {
       if (fermo) return;
@@ -118,7 +119,10 @@
       const gestisci = (unisci) => (ev) => {
         let d;
         try { d = JSON.parse(ev.data); } catch { return; }
+        // Tutto vuoto dove prima c'era qualcosa: la sessione è stata cancellata? Il database non chiude l'ascolto da solo, si controlla
+        const svuotato = d.path === '/' && d.data === null && copia !== null;
         applica(d.path, d.data, unisci);
+        if (svuotato) controlla();
         try { alCambio(copia, d); } catch (e) { console.error(e); }
       };
       fonte.addEventListener('put', gestisci(false));
