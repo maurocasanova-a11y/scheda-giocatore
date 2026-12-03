@@ -782,6 +782,19 @@
     ? `<img src="${p.immagine}" alt="">`
     : `<span class="ritratto-iniziali">${esc(iniziali(p.nome))}</span>`);
   // Riduce l'immagine scelta (lato lungo 256 px, JPEG) per non appesantire il file dei dati
+  // Fa scegliere un'immagine dal computer e la restituisce ridotta (lato lungo al massimo "lato" pixel); null se annullato
+  const scegliImmagine = (lato = 256) => new Promise((ok, ko) => {
+    const scelta = document.createElement('input');
+    scelta.type = 'file';
+    scelta.accept = 'image/png,image/jpeg,image/webp,image/gif';
+    scelta.addEventListener('change', () => {
+      const file = scelta.files?.[0];
+      if (!file) { ok(null); return; }
+      if (file.size > 30 * 1024 * 1024) { ko(new Error('Immagine troppo grande (massimo 30 MB)')); return; }
+      riduciImmagine(file, lato).then(ok, ko);
+    });
+    scelta.click();
+  });
   function riduciImmagine(file, lato = 256) {
     return new Promise((ok, ko) => {
       const lettore = new FileReader();
@@ -1345,7 +1358,7 @@
     if (GIOCATORE && p[0] === 'personaggio' && personaggio(p[1])) html = barraGiocatore(personaggio(p[1])) + html;
     // Master: PG collegato dal vivo (le modifiche fatte qui arrivano al telefono del giocatore)
     else if (!GIOCATORE && !SCHERMO && p[0] === 'personaggio' && dvM.codice && Object.values(dvM.giocatori).some((g) => g.pgId === p[1])) {
-      html = `<div class="dv-avviso-master">📡 <b>Collegato dal vivo</b> (sessione ${esc(dvM.codice)}): la scheda la compila il giocatore; danni, cure, condizioni e le modifiche che fai qui arrivano subito anche al suo telefono.</div>` + html;
+      html = `<div class="dv-avviso-master">📡 <b>Collegato dal vivo</b> (sessione ${esc(dvM.codice)}): la scheda la compila il giocatore; danni, cure, condizioni e le modifiche che fai qui arrivano subito anche al suo telefono. <button class="btn-piccolo" data-azione="sg-scrivi" data-uid="${esc(Object.entries(dvM.giocatori).find(([, g]) => g.pgId === p[1])[0])}">🤫 Scrivigli in segreto</button></div>` + html;
     }
     // Libro o breviario aperti nella stessa pagina (kit dei giocatori): pulsante per tornare alla scheda
     const libroInPagina = ['grimorio', 'breviario', 'olografico'].includes(p[0]) && !SCHERMO;
@@ -1655,7 +1668,7 @@
       <button class="primario" data-azione="pg-esporta" data-id="${p.id}">💾 Salva il file per il master</button>
       <button data-azione="giocatore-carica" title="Carica il file di una scheda (tua o rimandata dal master)">📥 Importa scheda</button>
       ${linkSchermo()}<span class="muto">La scheda resta salvata in questo browser; il file serve per mandarla al master.</span></div>
-      ${barraDalVivoGiocatore(p)}`;
+      ${barraDalVivoGiocatore(p)}${sg.boxGiocatore()}`;
   }
   // File della scheda: il personaggio con il regolamento a cui appartiene (senza la campagna)
   function esportaScheda(p) {
@@ -1729,19 +1742,7 @@
     eseguiTiro: (e, et, o) => eseguiTiro(e, et, o),
     personaggio: (id) => personaggio(id),
     ritratto: (p) => ritratto(p),
-    // Fa scegliere un'immagine dal computer e la restituisce ridotta (lato lungo al massimo "lato" pixel); null se annullato
-    scegliImmagine: (lato = 256) => new Promise((ok, ko) => {
-      const scelta = document.createElement('input');
-      scelta.type = 'file';
-      scelta.accept = 'image/png,image/jpeg,image/webp,image/gif';
-      scelta.addEventListener('change', () => {
-        const file = scelta.files?.[0];
-        if (!file) { ok(null); return; }
-        if (file.size > 30 * 1024 * 1024) { ko(new Error('Immagine troppo grande (massimo 30 MB)')); return; }
-        riduciImmagine(file, lato).then(ok, ko);
-      });
-      scelta.click();
-    }),
+    scegliImmagine: (lato) => scegliImmagine(lato),
     // Musica dello scontro: nell'app i file vengono copiati nella cartella dati; nel browser di sviluppo valgono solo per questa sessione
     scegliMusica: () => (window.gdr?.scegliMusica ? window.gdr.scegliMusica() : new Promise((ok) => {
       const scelta = document.createElement('input');
@@ -2726,6 +2727,7 @@
         salva();
         dvRidisegna();
       }
+      sg.arrivati(copia?.segreti);
       // Stato dello scontro: tocca a te, round, condizioni del tracker
       const st = copia?.stato || null;
       const eraTurno = !!dvG.statoMaster?.turno;
@@ -2855,6 +2857,10 @@
   // Campi della scheda che restano del master (non viaggiano verso il giocatore)
   const CAMPI_DEL_MASTER = ['id', 'campagnaId', 'tipo', 'importato', 'documenti', 'idGiocatore'];
   const schedaPerGiocatore = (p) => { const x = JSON.parse(JSON.stringify(p)); for (const k of CAMPI_DEL_MASTER) delete x[k]; return x; };
+  // Messaggi e immagini segrete per un solo giocatore (src/segreti.js)
+  const sg = window.Segreti.crea({ esc, DV, toast: (h, t) => toast(h, t), render: () => render(), scegliImmagine,
+    giocatore: () => (GIOCATORE ? dvG : null), master: () => dvM,
+    vai: () => { const h = GIOCATORE ? `#/personaggio/${dvG.pgId}` : `#/campagna/${dvM.campagnaId}/combattimento`; if (location.hash === h) render(); else location.hash = h; } });
   // Dopo ogni salvataggio del master: le modifiche ai PG collegati partono verso i giocatori, con lo stato dello scontro
   function dvMProgramma() {
     if (!dvM.codice) return;
@@ -2972,6 +2978,7 @@
   }
   function dvMAscolta(c) {
     dvM.stop?.();
+    sg.chiusa();
     Object.assign(dvM, { codice: c.dalVivo.codice, campagnaId: c.id, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', base: {}, inAttesa: {}, statoInviato: {} });
     dvM.stop = DV.ascolta(`sessioni/${dvM.codice}`, (copia) => dvMElabora(copia), (e) => {
       dvM.errore = e.message;
@@ -2984,6 +2991,7 @@
     const c = campagna(dvM.campagnaId);
     const codice = dvM.codice;
     dvM.stop?.();
+    sg.chiusa();
     clearTimeout(dvM.timer);
     Object.assign(dvM, { tiri: [], codice: '', campagnaId: '', stop: null, giocatori: {}, base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, battagliaInviata: null });
     if (c) { delete c.dalVivo; if (c.incontro) delete c.incontro.collegati; salva(); }
@@ -3059,6 +3067,7 @@
       dvM.eventiVisti.add(k);
       const chi = dvM.giocatori[ev.uid]?.nome || copia.pg?.[ev.uid]?.nome || 'Un giocatore';
       const pgId = dvM.giocatori[ev.uid]?.pgId;
+      if (sg.daEvento(k, ev, copia)) continue; // mai nel registro: è un segreto
       const tiro = window.TiriVivo.leggi(ev.tiro);
       if (tiro) {
         if (dvTiroArrivato(c, chi, pgId, tiro)) cambiato = true;
@@ -3073,6 +3082,7 @@
       DV.cancella(`sessioni/${dvM.codice}/eventi/${k}`).catch(() => {});
       cambiato = true;
     }
+    sg.dalDatabase(copia);
     if (!cambiato) return;
     salva();
     const h = location.hash;
@@ -3109,6 +3119,7 @@
         ${dvM.errore ? `<span class="oltre">⚠ ${esc(dvM.errore)}</span>` : ''}</div>
       <button class="btn-piccolo pericolo" data-azione="dv-chiudi" ${attr}>Chiudi sessione</button>
       <div id="dv-tiri-box">${dvM.codice === c.dalVivo.codice ? tiriDalVivo() : ''}</div>
+      <div id="sg-master">${dvM.codice === c.dalVivo.codice ? sg.boxMaster() : ''}</div>
     </div>`;
   }
 
@@ -3135,6 +3146,8 @@
     timerToast = setTimeout(() => t.classList.remove('visibile'), tipo === 'errore' || html.includes('annulla-eliminazione') ? 10000 : 4500);
   }
 
+  Object.assign(azioni, sg.azioni);
+  Object.assign(moduli, sg.moduli);
   Object.assign(azioni, pf1.azioni);
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);
@@ -3228,6 +3241,7 @@
       salva();
       return;
     }
+    if (sg.input(el)) return;
     if (nv.input(el)) return;
     if (pf1.input(el)) return;
     if (sf.input(el)) return;

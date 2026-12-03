@@ -970,6 +970,27 @@ body.modo-schermo #contenuto { max-width: none; padding: 18px 24px; height: 100v
 .dv-tiro.nat20 b { color: var(--verde); }
 .dv-tiro.nat1 { border-color: var(--rosso); }
 .dv-tiro.nat1 b { color: var(--rosso); }
+/* Messaggi segreti dal vivo */
+#sg-master { flex-basis: 100%; }
+#sg-master:empty { display: none; }
+.sg-box { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.sg-box form, .sg-lista { width: 100%; box-sizing: border-box; margin: 0; }
+.sg-compone { display: flex; flex-direction: column; gap: 8px; }
+.sg-compone textarea { width: 100%; box-sizing: border-box; }
+.sg-compone .pf-riga { flex-wrap: wrap; margin: 0; }
+.sg-miniatura { height: 48px; border-radius: 4px; border: 1px solid var(--bordo); }
+.sg-nuovi { background: var(--rosso); color: #fff; border-radius: 10px; padding: 0 7px; }
+.sg-lista { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; }
+.sg-mess { padding: 6px 10px; border-left: 3px solid var(--oro); background: var(--pannello-2); border-radius: 4px; }
+.sg-mess.pg { border-left-color: var(--verde); }
+.sg-testo { white-space: pre-line; overflow-wrap: anywhere; }
+.sg-img { display: block; max-width: 100%; border-radius: 6px; margin: 6px 0; }
+.sg-lista .sg-img { max-height: 220px; }
+#sg-velo { position: fixed; inset: 0; z-index: 210; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 4, 8, .93); }
+.sg-carta { width: min(560px, 100%); max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border: 1px solid var(--oro); border-radius: var(--raggio); background: var(--pannello); }
+.sg-carta h3, .sg-carta p { margin: 0; }
+.sg-scorri { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; font-size: 18px; }
+@media print { .sg-box, #sg-velo { display: none !important; } }
 /* Fine dello scontro e punti esperienza */
 .fs-pannello { display: flex; flex-direction: column; gap: 12px; }
 .fs-pannello p { margin: 0; }
