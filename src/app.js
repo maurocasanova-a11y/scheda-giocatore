@@ -267,6 +267,9 @@
       const dieci = r.parti.filter((p) => p.tipo === 'dadi' && p.facce === 10).flatMap((p) => p.valori).filter((x) => x.v === 10).length;
       if (dieci >= 2) tiro.nota = `${Math.floor(dieci / 2)} coppia/e di 10`;
     }
+    // Attacchi di D&D: 20 naturale (o 19, 18 del Campione) = critico, 1 naturale = mancato
+    const d20 = opz.critico && r.parti[0]?.facce === 20 ? r.parti[0].sub : 0;
+    if (d20) tiro.nota = d20 >= opz.critico ? `💥 ${d20} naturale: colpo critico` : d20 === 1 ? '1 naturale: mancato' : '';
     S.tiri.unshift(tiro);
     S.tiri.length = Math.min(S.tiri.length, 100);
     if (!GIOCATORE && !SCHERMO) pf1.tiroSulloSchermo(S.campagne, tiro); // «tiri sullo schermo» del tracker

@@ -450,12 +450,17 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const { p, s } = i;
     const tasto = (tiro, testo, titolo) => `<button class="btn-piccolo comb-tiro" data-azione="dnd-tira" data-id="${p.id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)} (Maiusc = vantaggio, Ctrl = svantaggio)">${testo}</button>`;
     const ts = ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k) => tasto('ts:' + k, `${k} ${segno(s.ts[k])}${s.tsDadi[k]}`, `TS ${k}`)).join('');
-    const armi = s.armi.map((a) => `${tasto('colpo:' + a.id, `${esc(a.nome)} ${segno(a.colpo)}${a.dado}`, `attacco con ${a.nome}`)}${a.danni ? tasto('danni:' + a.id, esc(a.danni), `danni ${a.nome}`) : ''}`).join('');
+    const armi = s.armi.map((a) => `${tasto('colpo:' + a.id, `${esc(a.nome)} ${segno(a.colpo)}${a.dado}`, `attacco con ${a.nome}`)}${a.danni ? tasto('danni:' + a.id, esc(a.danni), `danni ${a.nome}`) : ''}${a.critico ? tasto('critico:' + a.id, '💥', `danni di un colpo critico, ${a.critico}`) : ''}${a.due ? `${tasto('due:' + a.id, `2 mani ${esc(a.due.espr)}`, `danni ${a.nome} a due mani`)}${tasto('duecritico:' + a.id, '💥', `critico a due mani, ${a.due.critico}`)}` : ''}`).join('');
+    const priv = [s.ire ? `<button class="btn-piccolo${s.inIra ? ' attivo' : ''}" data-azione="dnd-ira" data-id="${p.id}" title="${s.inIra ? 'Termina l\'ira' : 'Entra in ira: azione bonus, consuma un uso'}">😡 ${s.inIra ? 'in ira: dimezza i danni contundenti, perforanti e taglienti' : 'ira'}</button>` : '',
+      s.furtivo ? `${tasto('furtivo', `Furtivo ${s.furtivo}`, 'Attacco Furtivo')}${tasto('furtivo:c', '💥', `Attacco Furtivo con un critico, ${s.furtivoCritico}`)}` : '',
+      s.punizione ? `<button class="btn-piccolo" data-azione="dnd-punizione" data-id="${p.id}" title="Punizione Divina: spendi uno slot dopo aver colpito in mischia">⚡ Punizione</button>` : ''].filter(Boolean).join('');
     const morte = s.pfAtt <= 0 ? n(s.morte?.fallimenti) >= 3 ? '<span class="oltre">☠ morto</span>' : n(s.morte?.successi) >= 3 ? '<span class="muto">a terra, stabile</span>' : `<span class="oltre">a terra · contro la morte ✔ ${n(s.morte?.successi)} ✖ ${n(s.morte?.fallimenti)}</span> <button class="btn-piccolo comb-tiro" data-azione="dnd-tira-morte" data-id="${p.id}">🎲 morte</button>` : '';
     return `<div class="comb-scheda">
       <span class="muto">CA</span> <b>${s.ca}</b>${s.temp ? ` <small class="muto">PF temporanei ${s.temp}</small>` : ''} ${morte}
       <span class="comb-gruppo">${ts}</span>
       ${armi ? `<span class="comb-gruppo">${armi}</span>` : ''}
+      ${priv ? `<span class="comb-gruppo">${priv}</span>` : ''}
+      ${s.incantesimo ? `<span class="comb-gruppo"><small class="muto">✨ ${esc(s.incantesimo.nome)}</small>${s.incantesimo.tiri}</span>` : ''}
       ${s.condizioni.length ? `<small class="muto">Condizioni: ${esc(s.condizioni.join(', '))}</small>` : ''}${s.modi || ''}
     </div>`;
   }
@@ -549,7 +554,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return `<div class="cm-riepilogo">${voci.length ? `<div><span class="muto">${m ? 'Già contato nei tiri:' : 'Con condizioni ed effetti:'}</span> ${voci.join(' · ')}</div>` : ''}${v.note.map((x) => `<div class="muto">${esc(x)}</div>`).join('')}</div>`;
   }
   function schedaMostro(cb, m, v, inc) {
-    const tiro = (espr, etich, testo, cambio = 0, perche = '') => `<button class="btn-piccolo comb-tiro${cambio ? (cambio < 0 ? ' cm-meno' : ' cm-piu') : ''}" data-azione="inc-tira" data-espr="${esc(espr)}" data-etich="${esc(`${cb.nome} · ${etich}`)}"${perche ? ` title="${esc(perche)}"` : ''}>${testo}</button>`;
+    const tiro = (espr, etich, testo, cambio = 0, perche = '', colpire = false) => `<button class="btn-piccolo comb-tiro${cambio ? (cambio < 0 ? ' cm-meno' : ' cm-piu') : ''}" data-azione="inc-tira"${colpire && cb.sistema === 'dnd' ? ' data-critico="20"' : ''} data-espr="${esc(espr)}" data-etich="${esc(`${cb.nome} · ${etich}`)}"${perche ? ` title="${esc(perche)}"` : ''}>${testo}</button>`;
     // Numero con le condizioni: evidenziato, con il valore di partenza e il perché al passaggio del mouse
     const num = (base, cambio, k, f = (x) => x) => (cambio && base !== '' && base != null ? `<span class="${cambio < 0 ? 'cm-meno' : 'cm-piu'}" title="${esc(`di base ${f(n(base))}: ${v.perche(k)}`)}">${f(n(base) + cambio)}</span>` : f === segno ? segno(base) : base);
     const versoDado = (d) => (!d ? 0 : d[0] === '-' ? -1 : 1);
@@ -568,7 +573,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const danni = a.danni && (v[kd] || dadoDanni) ? CMo.danni(a.danni, v[kd]) + dadoDanni : a.danni;
       const titolo = [cambio || dado ? `di base ${a.bonus}: ${v.perche(k)}` : '', md ? v.perche('modo.att') : ''].filter(Boolean).join(' · ');
       return { bonus: a.bonus.split('/').map((b) => Number(b) + cambio), cambio: cambio || versoDado(dado) || md, md, titolo, dado,
-        danni: a.danni ? tiro(danni, `danni ${a.nome}`, esc(danni === a.danni ? a.dettaglio : a.dettaglio.replace(/^\s*\d+d\d+(?:\s*[+-]\s*\d+)?/, danni)), v[kd] || versoDado(dadoDanni), v[kd] || dadoDanni ? `di base ${a.danni}: ${v.perche(kd)}` : '') : '' };
+        danni: a.danni ? tiro(danni, `danni ${a.nome}`, esc(danni === a.danni ? a.dettaglio : a.dettaglio.replace(/^\s*\d+d\d+(?:\s*[+-]\s*\d+)?/, danni)), v[kd] || versoDado(dadoDanni), v[kd] || dadoDanni ? `di base ${a.danni}: ${v.perche(kd)}` : '')
+          + (cb.sistema === 'dnd' && window.DndDanni && /d\d/.test(danni) ? tiro(window.DndDanni.critico(danni), `danni ${a.nome} (critico)`, '💥', 0, `Colpo critico: ${window.DndDanni.critico(danni)}`) : '') : '' };
     };
     const tutti = () => [...attacchiMostro(mischia).map((a) => [a, colpo(a, false)]), ...attacchiMostro(distanza).map((a) => [a, colpo(a, true)])];
     const [nome, gs, pe, tipo, taglia, , , perc, ca, contatto, impreparato, , dv, ts, difese, vel, mischia, distanza, , , bmc, dmc] = m;
@@ -592,7 +598,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // D&D: tiri salvezza su tutte e sei le caratteristiche
     const nomiTs = dnd ? ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'] : ['Tem', 'Rif', 'Vol'];
     const tsBtn = nomiTs.map(tsTasto).join('');
-    const att = tutti().map(([a, x]) => `${tiro(CMo.tiro(`1d20${fmtMod(x.bonus[0])}${x.dado}`, x.md).espr, `${a.nome}${x.md ? (x.md < 0 ? ' (svantaggio)' : ' (vantaggio)') : ''}`, `${esc(a.nome)} ${x.bonus.map(segno).join('/')}${x.dado}${freccia(x.md)}`, x.cambio, x.titolo)}${x.danni}`).join('');
+    const att = tutti().map(([a, x]) => `${tiro(CMo.tiro(`1d20${fmtMod(x.bonus[0])}${x.dado}`, x.md).espr, `${a.nome}${x.md ? (x.md < 0 ? ' (svantaggio)' : ' (vantaggio)') : ''}`, `${esc(a.nome)} ${x.bonus.map(segno).join('/')}${x.dado}${freccia(x.md)}`, x.cambio, x.titolo, true)}${x.danni}`).join('');
     // Starfinder: CAE/CAC e ruolo (nel campo "impreparato" dello schema PF1)
     const difesa = dnd
       ? `<span class="muto">CA</span> <b>${num(ca, v.ca, 'ca')}</b> <small class="muto">${perc !== '' ? `Percezione passiva ${num(n(perc) + 10, v.perc, 'perc')}` : ''}${vel ? ` · ${esc(vel)}` : ''}${dv ? ` · PF ${esc(dv)}` : ''}</small>`
@@ -1300,7 +1306,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // Maiusc = vantaggio, Ctrl = svantaggio (2d20, il più alto o il più basso)
     'inc-tira'(el, e) {
       const t = CMo.tiro(el.dataset.espr, e?.shiftKey ? 1 : e?.ctrlKey ? -1 : 0);
-      ctx.eseguiTiro(t.espr, el.dataset.etich.replace(/ \((?:s?vantaggio)\)$/, '') + (t.modo > 0 ? ' (vantaggio)' : t.modo < 0 ? ' (svantaggio)' : ''));
+      ctx.eseguiTiro(t.espr, el.dataset.etich.replace(/ \((?:s?vantaggio)\)$/, '') + (t.modo > 0 ? ' (vantaggio)' : t.modo < 0 ? ' (svantaggio)' : ''), el.dataset.critico ? { critico: Number(el.dataset.critico) } : {});
     },
     'inc-png'(el) {
       const c = ctx.campagna(el.dataset.camp);
@@ -1979,6 +1985,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (diario) bozzaDiario(c, ricompense);
     for (const cb of inc.combattenti) for (const x of cb.condizioni || []) scollegaCondizione(cb, x);
     for (const ef of inc.effetti || []) scollegaEffetto(inc, ef);
+    for (const cb of inc.combattenti) { const p = cb.pgId ? ctx.personaggio(cb.pgId) : null; if (p?.dnd?.ira) p.dnd.ira = false; } // l'ira dura un minuto
     c.incontro = { round: 0, attivo: null, combattenti: [] };
     preparaScontro = null;
     ctx.salva();

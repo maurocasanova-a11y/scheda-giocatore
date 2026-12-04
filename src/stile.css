@@ -321,6 +321,10 @@ mark { background: rgba(212, 173, 90, .35); color: inherit; border-radius: 2px; 
 .pf-arma:first-child { border-top: none; }
 .pf-arma-tiri { display: flex; gap: 24px; flex-wrap: wrap; font-size: 15px; padding-top: 2px; }
 .pf-arma-tiri b { color: var(--oro); }
+.dnd-attacco { align-items: center; gap: 10px 16px; margin-bottom: 8px; }
+.dnd-tiri-inc { margin-bottom: 10px; }
+.dnd-tiro-inc { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dnd-slot-scelta { flex-wrap: wrap; }
 .pf-griglia-abil { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 2px 18px; }
 .pf-abil { display: flex; align-items: center; gap: 6px; padding: 2px 0; border-bottom: 1px solid rgba(57, 51, 71, .5); }
 .pf-abil .abil-nome { flex: 1; font-size: 14px; }

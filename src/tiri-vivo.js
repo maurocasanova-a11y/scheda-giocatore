@@ -20,7 +20,7 @@
     if (m) etichetta = m[2];
     const d20 = (tiro.parti || []).filter((p) => p.tipo === 'dadi' && p.facce === 20).flatMap((p) => p.valori).filter((x) => !x.scartato);
     const nat = d20.length === 1 && [1, 20].includes(d20[0].v) ? d20[0].v : 0;
-    return { etichetta: etichetta.slice(0, 100), espr: testo(tiro.espr, 60), totale: Number(tiro.totale), dettaglio: dettaglio(tiro.parti).slice(0, 160), ...(nat ? { nat } : {}), ...(tiro.esito ? { esito: testo(tiro.esito, 40) } : {}) };
+    return { etichetta: etichetta.slice(0, 100), espr: testo(tiro.espr, 60), totale: Number(tiro.totale), dettaglio: dettaglio(tiro.parti).slice(0, 160), ...(nat ? { nat } : {}), ...(tiro.esito || tiro.nota ? { esito: testo(tiro.esito || tiro.nota, 40) } : {}) };
   }
   // Dal database al master: solo testi corti e numeri (chi scrive è il dispositivo di un giocatore); null se non è un tiro valido
   function leggi(t) {
