@@ -1,5 +1,5 @@
 'use strict';
-// D&D 5ª edizione: talenti e privilegi delle sottoclassi, ricontrollati sul Manuale del Giocatore (cap. 3 e 6).
+// D&D 5ª edizione: talenti, privilegi delle sottoclassi e scelte di classe (suppliche, metamagia, nemico prescelto), ricontrollati sul Manuale del Giocatore (cap. 3 e 6).
 // Solo i fatti di regola, riassunti in breve. I conti li fa src/dnd.js.
 //
 // Talento: { r: riassunto, car: caratteristiche tra cui scegliere il +1, pre: prerequisito ({ car: [...], min } | { inc: true } | { arm: tipo }),
@@ -425,6 +425,89 @@
     },
   };
 
+  // ---- Suppliche occulte del warlock (Manuale, p. 118): l = livello da warlock, patto = dono del patto richiesto, occulta = serve il
+  // trucchetto Deflagrazione Occulta, inc = incantesimo che dà, modo = 'volonta' (senza slot) o 'una' (uno slot del patto, una volta per riposo lungo)
+  const aVolonta = (inc, x = {}, dopo = '') => ({ r: `Lanci ${inc.toLowerCase()}${dopo} a volontà, senza slot: è tra gli incantesimi.`, inc, modo: 'volonta', ...x });
+  const unaVolta = (inc, l) => ({ r: `Lanci ${inc.toLowerCase()} con uno slot del patto, una volta per riposo lungo: è tra gli incantesimi.`, inc, modo: 'una', l });
+  const SUPPLICHE = {
+    'Armatura delle Ombre': aVolonta('Armatura Magica', {}, ' su te stesso'),
+    'Balzo Ultraterreno': aVolonta('Saltare', { l: 9 }, ' su te stesso'),
+    'Catene di Carceri': aVolonta('Blocca Mostri', { l: 15, patto: 'Patto della Catena' }, ' su un celestiale, un immondo o un elementale (la stessa creatura una volta per riposo lungo)'),
+    'Deflagrazione Agonizzante': { r: 'Deflagrazione occulta aggiunge il tuo Carisma ai danni di ogni raggio: già nei tiri.', occulta: 1 },
+    'Deflagrazione Respingente': { r: 'Chi colpisci con deflagrazione occulta può essere spinto via fino a 3 m in linea retta.', occulta: 1 },
+    'Fardello Mentale': unaVolta('Lentezza', 5),
+    'Influenza Seducente': { r: 'Competenza in Inganno e Persuasione: già nelle abilità.', abil: ['Inganno', 'Persuasione'] },
+    'Ladro dei Cinque Fati': unaVolta('Anatema'),
+    'Lama Assetata': { r: 'Con l\'azione di Attacco colpisci due volte con l\'arma del patto.', l: 5, patto: 'Patto della Lama' },
+    'Lancia Occulta': { r: 'Deflagrazione occulta ha gittata 90 m.', occulta: 1 },
+    'Libro degli Antichi Segreti': { r: 'Scrivi nel Libro delle Ombre due rituali di 1° di qualsiasi classe, e altri che trovi; lanci come rituali anche i tuoi incantesimi da warlock che lo permettono.', patto: 'Patto del Tomo' },
+    'Lingue delle Bestie': aVolonta('Parlare con gli Animali'),
+    'Maestro di Mille Forme': aVolonta('Alterare Se Stesso', { l: 15 }),
+    'Maschera dei Molti Volti': aVolonta('Camuffare Se Stesso'),
+    'Occhi del Custode delle Rune': { r: 'Leggi ogni forma di scrittura.' },
+    'Parola Temibile': unaVolta('Confusione', 7),
+    'Passo Ascendente': aVolonta('Levitazione', { l: 9 }, ' su te stesso'),
+    'Presagio di Sventura': unaVolta('Scagliare Maledizione', 5),
+    'Scultore della Carne': unaVolta('Metamorfosi', 7),
+    'Servitori del Caos': unaVolta('Evoca Elementale', 9),
+    'Sguardo delle Due Menti': { r: 'Azione: tocchi un umanoide consenziente e percepisci con i suoi sensi fino alla fine del tuo prossimo turno (lo prolunghi con un\'azione); intanto sei cieco e sordo a ciò che hai intorno.' },
+    Succhiavita: { r: (x) => `I colpi con l'arma del patto infliggono +${min1(x.m.CAR)} danni necrotici (Carisma, almeno 1): già nei tiri delle armi segnate «del patto».`, l: 12, patto: 'Patto della Lama' },
+    'Sussurri dalla Tomba': aVolonta('Parlare con i Morti', { l: 9 }),
+    'Sussurri Stregati': unaVolta('Compulsione', 7),
+    'Tutt\'Uno con le Ombre': { r: 'Azione, in luce fioca o oscurità: invisibile finché non ti muovi e non fai azioni o reazioni.', l: 5 },
+    'Vigore Immondo': aVolonta('Vita Falsata', {}, ' su te stesso, come incantesimo di 1°,'),
+    'Visione dei Reami Lontani': aVolonta('Occhio Arcano', { l: 15 }),
+    'Visioni Velate': aVolonta('Immagine Silenziosa'),
+    'Vista del Diavolo': { r: 'Vedi normalmente nell\'oscurità, anche magica, fino a 36 m.' },
+    'Vista dell\'Occulto': aVolonta('Individuazione del Magico'),
+    'Vista Stregata': { r: 'Vedi la vera forma di mutaforma e creature celate da illusioni o trasmutazioni entro 9 m.', l: 15 },
+    'Voce del Signore delle Catene': { r: 'Parli con la mente al famiglio, percepisci con i suoi sensi e parli con la tua voce attraverso di lui, sullo stesso piano.', patto: 'Patto della Catena' },
+  };
+  const PATTI = {
+    'Patto della Catena': { r: 'Conosci trova famiglio, anche come rituale e fuori dal conteggio; il famiglio può essere un imp, uno pseudodrago, un quasit o uno spiritello. Rinunciando a un tuo attacco, il famiglio attacca con la sua reazione.' },
+    'Patto della Lama': { r: 'Azione: crei nella mano vuota un\'arma da mischia magica, della forma che vuoi, in cui sei competente. Un rituale di 1 ora lega così un\'arma magica. Segna l\'arma «del patto» negli attacchi.' },
+    'Patto del Tomo': { r: 'Il Libro delle Ombre ti dà tre trucchetti di qualsiasi classe, fuori dal conteggio, finché lo porti con te.' },
+  };
+
+  // ---- Metamagia dello stregone (Manuale, p. 110): livelli = costa il livello dell'incantesimo (1 per un trucchetto) ----
+  const pt = (q, r, x = {}) => ({ r, usa: ['stregoneria', q], ...x });
+  const METAMAGIA = {
+    'Incantesimo Celato': pt(1, 'Lanci senza componenti verbali e somatiche.'),
+    'Incantesimo Distante': pt(1, 'Gittata doppia, oppure 9 m se è a contatto.'),
+    'Incantesimo Esteso': pt(1, 'Durata doppia (da almeno 1 minuto, fino a 24 ore).'),
+    'Incantesimo Intensificato': pt(3, 'Un bersaglio ha svantaggio al primo TS contro l\'incantesimo.'),
+    'Incantesimo Potenziato': pt(1, (x) => `Ripeti fino a ${min1(x.m.CAR)} dad${min1(x.m.CAR) === 1 ? 'o' : 'i'} dei danni e tieni i nuovi risultati; si può sommare a un'altra metamagia.`),
+    'Incantesimo Preciso': pt(1, (x) => `Fino a ${min1(x.m.CAR)} creatur${min1(x.m.CAR) === 1 ? 'a' : 'e'} a tua scelta riescono nel TS contro l'incantesimo.`),
+    'Incantesimo Raddoppiato': pt(1, 'Un incantesimo che può bersagliare una sola creatura ne bersaglia anche una seconda. Costa il livello dell\'incantesimo (1 per un trucchetto).', { livelli: true }),
+    'Incantesimo Rapido': pt(2, 'Da 1 azione a 1 azione bonus.'),
+  };
+  const CREA_SLOT = { 1: 2, 2: 3, 3: 5, 4: 6, 5: 7 }; // punti stregoneria per creare uno slot
+
+  // ---- Privilegi di classe con una scelta o un pulsante. se = condizione; x.patto e x.suppliche = scelte del warlock, x.scelte(k) = le altre ----
+  const PER_CLASSE = {
+    Ranger: [
+      { l: 1, n: 'Nemico Prescelto', r: 'Vantaggio alle prove di Sopravvivenza per seguirne le tracce e a quelle di Intelligenza per ricordare cose su di lui; per ogni nemico, un linguaggio che parla.', tiri: 'nemico', nota: 'razze di umanoidi e linguaggi',
+        scelta: { k: 'nemico', et: 'Nemici', quante: (x) => (x.L >= 14 ? 3 : x.L >= 6 ? 2 : 1), da: ['Aberrazioni', 'Bestie', 'Celestiali', 'Costrutti', 'Draghi', 'Elementali', 'Folletti', 'Giganti', 'Immondi', 'Melme', 'Mostruosità', 'Non morti', 'Umanoidi (due razze)', 'Vegetali'] } },
+      { l: 1, n: 'Esploratore Nato', r: 'Nel terreno prescelto la competenza è doppia nelle prove di Intelligenza e Saggezza; in viaggio il gruppo ignora il terreno difficile e non si perde, resti allerta, da solo vai furtivo a passo normale, trovi cibo doppio e dalle tracce capisci numero, taglia e tempo.', tiri: 'terreno',
+        scelta: { k: 'terreno', et: 'Terreni', quante: (x) => (x.L >= 10 ? 3 : x.L >= 6 ? 2 : 1), da: ['Artico', 'Costa', 'Deserto', 'Foresta', 'Montagna', 'Palude', 'Prateria', 'Underdark'] } },
+      { l: 20, n: 'Sterminatore di Nemici', r: (x) => `Una volta per turno sommi ${Math.max(0, x.m.SAG)} (Saggezza) al tiro per colpire o ai danni contro un nemico prescelto.` },
+    ],
+    Stregone: [
+      { l: 2, n: 'Fonte di Magia', r: 'Azione bonus: trasformi punti stregoneria in uno slot, fino al 5°, che svanisce con un riposo lungo, oppure uno slot in tanti punti quanto il suo livello.', fonte: true },
+      { l: 3, n: 'Metamagia', r: 'Una sola opzione per incantesimo, quando lo lanci.', scelta: { k: 'metamagia', et: 'Opzioni', quante: (x) => (x.L >= 17 ? 4 : x.L >= 10 ? 3 : 2), da: METAMAGIA } },
+      { l: 20, n: 'Ripristino Stregonesco', r: 'Con un riposo breve recuperi 4 punti stregoneria: lo fa il pulsante del riposo.' },
+    ],
+    Warlock: [
+      { l: 2, n: 'Suppliche Occulte', r: 'Nell\'elenco ci sono quelle di cui hai già i prerequisiti: livello, dono del patto, trucchetto deflagrazione occulta. A ogni livello puoi cambiarne una.',
+        scelta: { k: 'suppliche', et: 'Suppliche', quante: (x) => [0, 0, 2, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8][x.L], da: SUPPLICHE } },
+      { l: 3, n: 'Dono del Patto', r: '', scelta: { k: 'patto', et: 'Dono', quante: 1, da: PATTI } },
+      { l: 3, n: 'Libro delle Ombre', r: 'Trucchetti di qualsiasi classe: li trovi tra gli incantesimi.', se: (x) => x.patto === 'Patto del Tomo', scelta: { k: 'tomo', et: 'Trucchetti', quante: 3, da: 'trucchetti' } },
+      { l: 3, n: 'Rituali del Libro delle Ombre', r: 'Due rituali di 1° di qualsiasi classe: si lanciano solo come rituali.', se: (x) => x.suppliche.includes('Libro degli Antichi Segreti'), scelta: { k: 'rituali', et: 'Rituali', quante: 2, da: 'rituali1' } },
+      { l: 3, n: 'Rituali trascritti', r: (x) => `Rituali trovati e copiati nel libro, fino al ${Math.ceil(x.L / 2)}° livello: 2 ore e 50 mo per livello dell'incantesimo.`, se: (x) => x.suppliche.includes('Libro degli Antichi Segreti'), scelta: { k: 'trascritti', et: 'Rituali', facoltativa: true, quante: (x) => x.scelte('trascritti').length + 1, da: 'rituali' } },
+      { l: 20, n: 'Maestro dell\'Occulto', r: 'In 1 minuto recuperi tutti gli slot del patto.', ris: { k: 'maestro-occulto', max: 1, riposo: 'lungo' }, slotPatto: true },
+    ],
+  };
+
   // Trucchetti e incantesimi conosciuti di Cavaliere Mistico e Mistificatore Arcano, dal 3° al 20° livello
   const TERZO = { conosciuti: [3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13], trucchetti: { Guerriero: [2, 3], Ladro: [3, 4] } };
 
@@ -441,5 +524,5 @@
     const x = t.trim() && (l.find(([k]) => pulito(k) === pulito(t)) || l.find(([, v]) => v.re.test(t)));
     return x ? { nome: x[0], ...x[1] } : null;
   }
-  window.DndPrivilegi = { ABILITA, TALENTI, SOTTO, MANOVRE, DISCIPLINE, DRAGHI, TERZO, talento, sottoclasse };
+  window.DndPrivilegi = { ABILITA, TALENTI, SOTTO, MANOVRE, DISCIPLINE, DRAGHI, TERZO, SUPPLICHE, PATTI, METAMAGIA, CREA_SLOT, PER_CLASSE, talento, sottoclasse };
 })();

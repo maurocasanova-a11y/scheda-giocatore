@@ -119,7 +119,7 @@ label.in-linea { display: flex; align-items: center; gap: 8px; font-size: 13px; 
 .stato-in-pausa { color: var(--oro); }
 .stato-conclusa { color: var(--muto); }
 
-.schede { display: flex; gap: 4px; border-bottom: 1px solid var(--bordo); margin-bottom: 20px; }
+.schede { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--bordo); margin-bottom: 20px; }
 .schede a { padding: 9px 16px; color: var(--muto); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .schede a:hover { color: var(--testo); text-decoration: none; }
 .schede a.attiva { color: var(--oro); border-bottom-color: var(--oro); }

@@ -91,7 +91,21 @@ window.creaDND = function creaDND(ctx) {
   // Scelte fatte in un privilegio (animale totemico, manovre, territorio…)
   const scelteDi = (d, k) => (Array.isArray(d.scelte?.[k]) ? d.scelte[k] : []).filter(Boolean);
   const haSotto = (d, classe, nome, liv) => d.classi.some((cl) => classeDi(cl.nome)?.nome === classe && n(cl.livello) >= liv && sottoDiClasse(cl)?.nome === nome);
-  // Incantesimi sempre preparati (domini, giuramenti, Circolo della Terra) e trucchetti dati dalla sottoclasse: stanno tra gli
+  // Warlock: livello, dono del patto e suppliche valide (le altre non hanno effetto finché manca il prerequisito)
+  function warlockDi(d) {
+    const L = d.classi.filter((cl) => classeDi(cl.nome)?.nome === 'Warlock').reduce((a, cl) => a + n(cl.livello), 0);
+    const o = { L, patto: L >= 3 ? scelteDi(d, 'patto')[0] || '' : '', occulta: d.incantesimi.some((x) => norm(x.nome) === 'deflagrazione occulta'), suppliche: [] };
+    o.puo = (nome) => { const q = PRIV.SUPPLICHE?.[nome]; return !!q && L >= Math.max(2, n(q.l)) && (!q.patto || q.patto === o.patto) && (!q.occulta || o.occulta); };
+    const voce = PRIV.PER_CLASSE?.Warlock.find((v) => v.scelta?.k === 'suppliche');
+    if (voce && L >= 2) o.suppliche = scelteDi(d, 'suppliche').slice(0, voce.scelta.quante({ L: Math.min(20, L) })).filter(o.puo);
+    return o;
+  }
+  // Elenchi di incantesimi tra cui scegliere in un privilegio
+  const ELENCHI_INC = {
+    trucchetti: () => INCANTESIMI.filter((v) => v.livello === 0), rituali1: () => INCANTESIMI.filter((v) => v.rituale && v.livello === 1),
+    rituali: (L) => INCANTESIMI.filter((v) => v.rituale && v.livello >= 1 && v.livello <= Math.ceil(L / 2)),
+  };
+  // Incantesimi sempre preparati (domini, giuramenti, Circolo della Terra) e trucchetti dati dalla sottoclasse, suppliche e doni del warlock: stanno tra gli
   // incantesimi con «sempre» = da dove vengono; se il giocatore li aveva già, la voce resta sua e torna com'era quando non servono più
   function allineaSempre(d) {
     const vuole = new Map();
@@ -102,14 +116,21 @@ window.creaDND = function creaDND(ctx) {
       const nomi = [...Object.entries(q).filter(([l]) => L >= Number(l)).flatMap(([, v]) => v), ...(s.trucchetti || [])];
       for (const nome of nomi) { const v = incantesimoDi(nome); if (v) vuole.set(`${k}|${norm(nome)}`, { classe: k, nome: v.nome, livello: v.livello, sempre: s.nome, conta: !!s.contaTrucchetti }); }
     }
+    // modo: 'volonta' senza slot, 'una' con uno slot del patto una volta per riposo lungo, 'rituale' solo come rituale, 'famiglio' anche come rituale
+    const w = warlockDi(d);
+    const dona = (nome, sempre, modo) => { const v = incantesimoDi(nome); const ch = `Warlock|${norm(nome)}`; if (v && !vuole.has(ch)) vuole.set(ch, { classe: 'Warlock', nome: v.nome, livello: v.livello, sempre, conta: false, modo }); };
+    if (w.patto === 'Patto della Catena') dona('Trova Famiglio', w.patto, 'famiglio');
+    if (w.patto === 'Patto del Tomo') for (const x of scelteDi(d, 'tomo').slice(0, 3)) dona(x, 'Libro delle Ombre', '');
+    for (const x of w.suppliche) if (PRIV.SUPPLICHE[x].inc) dona(PRIV.SUPPLICHE[x].inc, x, PRIV.SUPPLICHE[x].modo);
+    if (w.suppliche.includes('Libro degli Antichi Segreti')) for (const x of [...scelteDi(d, 'rituali').slice(0, 2), ...scelteDi(d, 'trascritti')]) dona(x, 'Libro delle Ombre', 'rituale');
     if (!vuole.size && !d.incantesimi.some((x) => x.sempre)) return;
     d.incantesimi = d.incantesimi.filter((x) => {
       const ch = `${x.classe}|${norm(x.nome)}`;
       const v = vuole.get(ch);
-      if (v) { if (!x.sempre) x.mio = { preparato: !!x.preparato }; x.sempre = v.sempre; x.conta = v.conta; x.preparato = true; vuole.delete(ch); return true; }
+      if (v) { if (!x.sempre) x.mio = { preparato: !!x.preparato }; x.sempre = v.sempre; x.conta = v.conta; x.preparato = true; if (v.modo) x.modo = v.modo; else delete x.modo; vuole.delete(ch); return true; }
       if (!x.sempre) return true;
       if (!x.mio) return false;
-      x.preparato = x.mio.preparato; delete x.mio; delete x.sempre; delete x.conta;
+      x.preparato = x.mio.preparato; delete x.mio; delete x.sempre; delete x.conta; delete x.modo;
       return true;
     });
     for (const v of vuole.values()) d.incantesimi.push({ id: `sempre-${norm(v.classe)}-${norm(v.nome)}`.replace(/[^a-z0-9]+/g, '-'), ...v, preparato: true });
@@ -238,7 +259,7 @@ window.creaDND = function creaDND(ctx) {
     razza: { nome: '', sotto: '', scelte: [], inclusi: false }, background: '', classi: [],
     pf: { attuali: '', temp: '', metodo: 'media', varie: '' }, dadiUsati: {}, ispirazione: false, morte: { successi: 0, fallimenti: 0 }, indebolimento: 0,
     ts: {}, abil: {}, iniz: { varie: '' }, ca: { varie: '' }, armi: [], armature: [], capacita: [], oggetti: [], monete: { mp: '', mo: '', ma: '', mr: '' },
-    slotUsati: {}, pattoUsati: 0, incantesimi: [], condizioni: [], risorseUsate: {}, effetti: [], stili: [], ira: false, scelte: {}, portento: [], frenesia: false,
+    slotUsati: {}, pattoUsati: 0, incantesimi: [], condizioni: [], risorseUsate: {}, effetti: [], stili: [], ira: false, scelte: {}, noteScelte: {}, portento: [], frenesia: false,
   });
   function dati(p) {
     if (!p.dnd) {
@@ -349,6 +370,8 @@ window.creaDND = function creaDND(ctx) {
     const daPriv = {};
     for (const y of talentiDi(d)) if (y.nome === 'Abile') for (const a of y.x.scelte || []) if (ABIL_CAR[a]) daPriv[a] = Math.max(1, daPriv[a] || 0);
     for (const b of privilegi) for (const v of b.voci) if (v.scelta?.abil) for (const a of scelteDi(d, v.scelta.k).slice(0, v.scelta.quanteOra)) if (ABIL_CAR[a]) daPriv[a] = Math.max(v.scelta.abil, daPriv[a] || 0);
+    const occulto = warlockDi(d);
+    for (const x of occulto.suppliche) for (const a of PRIV.SUPPLICHE[x].abil || []) daPriv[a] = Math.max(1, daPriv[a] || 0);
     // Armatura indossata: competenza, Forza richiesta, svantaggio alla Furtività
     const competenze = competenzeDi(d);
     const arm = d.armature.filter((a) => a.indossata && a.tipo !== 'scudo')[0];
@@ -434,11 +457,14 @@ window.creaDND = function creaDND(ctx) {
     const secondaInUso = d.armi.some((a) => a.seconda);
     const armi = d.armi.map((a) => {
       const car = a.car === 'accurata' ? (m.DES > m.FOR ? 'DES' : 'FOR') : a.car || 'FOR';
-      const auto = competenteArma(competenze, a.nome);
-      const ok = a.compForzata === true || a.compForzata === false ? a.compForzata : auto ?? a.comp !== false;
       const prop = a.proprieta || '';
+      const auto = competenteArma(competenze, a.nome);
       const mischia = !(a.car === 'DES' || /munizioni/i.test(prop) || /distanza/.test(ARMI_BASE.find((x) => norm(x[0]) === norm(a.nome || ''))?.[1] || ''));
       const dove = ['colpire', mischia ? 'mischia' : 'distanza'];
+      // Arma del patto del warlock: sempre competente; con la supplica Succhiavita il Carisma ai danni (necrotici)
+      const patto = !!a.patto && mischia && occulto.patto === 'Patto della Lama';
+      const ok = a.compForzata === true || a.compForzata === false ? a.compForzata : patto || (auto ?? a.comp !== false);
+      const succhia = patto && occulto.suppliche.includes('Succhiavita') ? Math.max(1, m.CAR) : 0;
       // Maestro d'Armi Possenti (pesanti in mischia) e Tiratore Scelto (a distanza), con competenza: −5 a colpire e +10 ai danni a scelta
       const puoRischiare = ok && (mischia ? /pesante/i.test(prop) && ha("Maestro d'Armi Possenti") : ha('Tiratore Scelto'));
       const rischio = puoRischiare && !!a.rischio;
@@ -447,7 +473,7 @@ window.creaDND = function creaDND(ctx) {
       const dueMani = /due mani/i.test(prop);
       const modDanni = a.seconda && !stili.has('Due Armi') ? Math.min(0, m[car]) : m[car];
       const migliorata = mischia && livDi('Paladino') >= 11 ? '+1d8' : '';
-      const b0 = (rischio ? 10 : 0) + modDanni + n(a.magia) + n(a.bonusDanni) + (iraAttiva && mischia && car === 'FOR' ? danniIra : 0) + E.v('danni');
+      const b0 = (rischio ? 10 : 0) + modDanni + n(a.magia) + n(a.bonusDanni) + (iraAttiva && mischia && car === 'FOR' ? danniIra : 0) + succhia + E.v('danni');
       const duello = mischia && !dueMani && !secondaInUso && stili.has('Duellare') ? 2 : 0;
       const [, dadi, coda] = String(a.danni || '1d4').match(/^\s*((?:\d*d\d+|\d+)(?:\s*[+-]\s*(?:\d*d\d+|\d+))*)?(.*)$/);
       // due = impugnata a due mani (dado della proprietà versatile o arma a due mani)
@@ -462,7 +488,7 @@ window.creaDND = function creaDND(ctx) {
       const una = tiro(dadi, b0 + duello, dueMani);
       const versatile = mischia && prop.match(/versatile\s*\((\d*d\d+)\)/i)?.[1];
       const tipo = `${coda}${a.tipoDanno ? ' ' + a.tipoDanno : ''}`;
-      return { id: a.id, nome: a.nome, colpo, dado: E.dado(dove), comp: ok, auto, car, mischia, dueMani, puoRischiare, rischio, accurata: a.car === 'accurata' || !mischia, danni: `${una.espr}${tipo}${migliorata ? ' (1d8 radiosi)' : ''}`, espr: una.espr, critico: una.critico,
+      return { id: a.id, nome: a.nome, colpo, dado: E.dado(dove), comp: ok, auto, car, mischia, dueMani, puoRischiare, rischio, accurata: a.car === 'accurata' || !mischia, danni: `${una.espr}${tipo}${migliorata ? ' (1d8 radiosi)' : ''}${succhia ? ` (${succhia} necrotici)` : ''}`, patto, espr: una.espr, critico: una.critico,
         due: versatile ? tiro(versatile, b0, true) : null };
     });
     // Incantesimi: CD e attacco per classe; slot dalla tabella dell'incantatore multiclasse
@@ -513,7 +539,7 @@ window.creaDND = function creaDND(ctx) {
     };
     const berserker = haSotto(d, 'Barbaro', 'Cammino del Berserker', 3);
     const iraResiste = haSotto(d, 'Barbaro', 'Cammino del Combattente Totemico', 3) && scelteDi(d, 'totem3')[0] === 'Orso' ? 'dimezza tutti i danni tranne quelli psichici' : 'dimezza i danni contundenti, perforanti e taglienti';
-    return { privilegi, usabili, colpi, magia, berserker, iraResiste, tenace: ha('Tenace') ? Math.max(2, 2 * m.COS) : 0, concVantaggio: ha('Incantatore da Guerra'),
+    return { privilegi, usabili, colpi, magia, occulto, berserker, iraResiste, tenace: ha('Tenace') ? Math.max(2, 2 * m.COS) : 0, concVantaggio: ha('Incantatore da Guerra'),
       E, modi, condOra, base, punteggio, m, liv, comp, ts, abil, passiva, pfMax, pfAtt, ca, caFonte: migliore[1] + (dueArmi ? ', Combattente a Due Armi' : ''), iniz, vel, noteVel: note, armi, incantatori, slot, patto, dadi, factotum, atleta,
       competenze, nonCompetente, aura, animaAdamantina, stili, scelteStili: sceltaStili(d, livDi), critico, dadiCritico, inIra, iraAttiva, danniIra,
       furtivo: livDi('Ladro') ? `${Math.ceil(livDi('Ladro') / 2)}d6` : '', punizione: livDi('Paladino') >= 2, risorse: [...risorseDi(d, m, livDi), ...risorsePriv(d, privilegi)] };
@@ -528,35 +554,40 @@ window.creaDND = function creaDND(ctx) {
     const manovra = (nome) => { const q = PRIV.MANOVRE[nome]; if (q) usabili[`manovra:${nome}`] = { nome, r: q.r, manovra: true, piu: q.mod ? m[q.mod] : 0, et: `${q.et}${q.ts ? ` · CD ${cdManovre}` : ''}` }; return `manovra:${nome}`; };
     for (const cl of d.classi) {
       const k = classeDi(cl.nome), s = sottoDiClasse(cl), L = n(cl.livello);
-      if (!k || !s) continue;
+      const diClasse = PRIV.PER_CLASSE?.[k?.nome];
+      if (!k || (!s && !diClasse)) continue;
       const carInc = k.inc || (terzoDi(cl) ? 'INT' : 'SAG');
-      const x = { ...base, L, cdInc: 8 + comp + m[carInc] };
-      const lista = s.priv.filter((v) => L >= v.l).map((v) => {
-        const o = { l: v.l, nome: v.n, testo: val(v.r, x), azioni: [], ris: null, scelta: null, portento: val(v.portento, x) || 0 };
+      const w = k.nome === 'Warlock' ? warlockDi(d) : null;
+      const x = { ...base, L: Math.min(20, L), cdInc: 8 + comp + m[carInc], patto: w?.patto || '', suppliche: w?.suppliche || [], scelte: (y) => scelteDi(d, y) };
+      const elenca = (priv) => priv.filter((v) => L >= v.l && (!v.se || v.se(x))).map((v) => {
+        const o = { l: v.l, nome: v.n, testo: val(v.r, x), azioni: [], ris: null, scelta: null, portento: val(v.portento, x) || 0, tiri: v.tiri || '', nota: v.nota || '', fonte: !!v.fonte };
         if (v.ris) o.ris = { chiave: v.ris.k, nome: v.ris.nome || v.n, max: val(v.ris.max, x), riposo: v.ris.riposo, nota: val(v.ris.nota, x) || '', numero: !!v.ris.numero };
         const usa = v.usa || (v.ris && !v.ris.muto ? [v.ris.k, 1] : null);
         if (usa || v.dadi || v.cura || v.temp) {
           const chiave = `${k.nome}:${v.n}`;
-          usabili[chiave] = { nome: v.n, r: o.testo, usa, dadi: val(v.dadi, x) || '', et: v.et || '', cura: val(v.cura, x) || 0, temp: val(v.temp, x) || 0, seMeta: !!v.seMeta };
+          usabili[chiave] = { nome: v.n, r: o.testo, usa, dadi: val(v.dadi, x) || '', et: v.et || '', cura: val(v.cura, x) || 0, temp: val(v.temp, x) || 0, seMeta: !!v.seMeta, slotPatto: !!v.slotPatto };
           o.azioni.push(chiave);
         }
         if (v.colpo) colpi.push({ k: v.colpo.k, nome: v.n, dadi: val(v.colpo.dadi, x), tipo: v.colpo.tipo });
         if (v.scelta) {
           const quante = val(v.scelta.quante, x);
-          const da = Array.isArray(v.scelta.da) ? Object.fromEntries(v.scelta.da.map((y) => [y, {}])) : v.scelta.da;
-          o.scelta = { ...v.scelta, quanteOra: quante, da, L, opzioni: Object.entries(da).filter(([, y]) => L >= n(y.l)).map(([y]) => y) };
+          const nomi = ELENCHI_INC[v.scelta.da] ? ELENCHI_INC[v.scelta.da](x.L).map((y) => y.nome).sort((a, b) => a.localeCompare(b, 'it')) : v.scelta.da;
+          const da = Array.isArray(nomi) ? Object.fromEntries(nomi.map((y) => [y, {}])) : nomi;
+          o.scelta = { ...v.scelta, quanteOra: quante, da, L, opzioni: Object.entries(da).filter(([nome, y]) => (da === PRIV.SUPPLICHE ? w.puo(nome) : L >= n(y.l))).map(([y]) => y) };
           o.prese = scelteDi(d, v.scelta.k).slice(0, quante).filter((y) => o.scelta.opzioni.includes(y)).map((nome) => {
             const y = da[nome];
             if (y.colpo) colpi.push({ k: y.colpo.k, nome, dadi: val(y.colpo.dadi, x), tipo: y.colpo.tipo });
             let chiave = '';
             if (da === PRIV.MANOVRE) chiave = manovra(nome);
+            else if (da === PRIV.METAMAGIA) { chiave = `metamagia:${nome}`; usabili[chiave] = { nome, r: val(y.r, x), usa: y.usa, dadi: '', et: '', livelli: !!y.livelli, metamagia: true }; }
             else if (y.usa) { chiave = `${k.nome}:${nome}`; usabili[chiave] = { nome, r: y.r, usa: y.usa, dadi: y.dadi || '', et: `${y.et || ''}${y.et ? ` · CD ${8 + comp + m.SAG}` : ''}` }; }
-            return { nome, testo: y.r || '', chiave };
+            return { nome, testo: val(y.r, x) || '', chiave, ris: y.modo === 'una' ? { chiave: `supplica-${norm(nome)}`, nome, max: 1, riposo: 'lungo', nota: y.inc.toLowerCase() } : null };
           });
         }
         return o;
       });
-      voci.push({ cl: cl.id, classe: k.nome, nome: s.nome, voci: lista });
+      if (diClasse) voci.push({ cl: cl.id, classe: k.nome, nome: k.nome, base: true, voci: elenca(diClasse) });
+      if (s) voci.push({ cl: cl.id, classe: k.nome, nome: s.nome, voci: elenca(s.priv) });
     }
     for (const y of talentiDi(d)) {
       if (y.nome === 'Adepto Marziale') for (const nome of (y.x.scelte || []).slice(0, 2)) manovra(nome);
@@ -566,7 +597,7 @@ window.creaDND = function creaDND(ctx) {
   }
   // Risorse date da sottoclassi e talenti
   function risorsePriv(d, privilegi) {
-    const r = privilegi.flatMap((b) => b.voci.map((v) => v.ris).filter(Boolean));
+    const r = privilegi.flatMap((b) => b.voci.flatMap((v) => [v.ris, ...(v.prese || []).map((y) => y.ris)]).filter(Boolean));
     for (const y of talentiDi(d)) { const q = y.t.ris, chiave = `talento-${norm(y.nome)}`; if (q && !r.some((z) => z.chiave === chiave)) r.push({ chiave, nome: q.nome, max: q.max, riposo: q.riposo, nota: q.nota || '' }); }
     return r;
   }
@@ -773,7 +804,7 @@ window.creaDND = function creaDND(ctx) {
         ${togli('armi', a.id)}</div>
         <div class="pf-arma-tiri"><span>Colpire <b>${k(`arma:${a.id}:colpo`)}</b> ${dado('colpo:' + a.id, 'attacco')}</span><span>Danni <b>${k(`arma:${a.id}:danni`)}</b> ${dado('danni:' + a.id, 'danni')}${crit('critico:' + a.id, x?.critico)}</span>
           ${x?.due ? `<span>A due mani <b>${k(`arma:${a.id}:due`)}</b> ${dado('due:' + a.id, 'danni a due mani')}${crit('duecritico:' + a.id, x.due.critico)}</span>` : ''}
-          ${x?.mischia && !x.dueMani ? `<label class="pf-chk" title="Combattere con due armi: attacco con l'azione bonus, senza il modificatore ai danni (a meno dello stile Due Armi)">${chk(`armi#${a.id}|seconda`, a.seconda, 'data-ridisegna-dnd')} seconda arma</label>` : ''}${x?.puoRischiare ? `<label class="pf-chk" title="${x.mischia ? "Maestro d'Armi Possenti" : 'Tiratore Scelto'}: già nei tiri quando è spuntato">${chk(`armi#${a.id}|rischio`, a.rischio, 'data-ridisegna-dnd')} −5 a colpire, +10 ai danni</label>` : ''}</div></div>`;
+          ${x?.mischia && !x.dueMani ? `<label class="pf-chk" title="Combattere con due armi: attacco con l'azione bonus, senza il modificatore ai danni (a meno dello stile Due Armi)">${chk(`armi#${a.id}|seconda`, a.seconda, 'data-ridisegna-dnd')} seconda arma</label>` : ''}${x?.puoRischiare ? `<label class="pf-chk" title="${x.mischia ? "Maestro d'Armi Possenti" : 'Tiratore Scelto'}: già nei tiri quando è spuntato">${chk(`armi#${a.id}|rischio`, a.rischio, 'data-ridisegna-dnd')} −5 a colpire, +10 ai danni</label>` : ''}${x?.mischia && c.occulto.patto === 'Patto della Lama' ? `<label class="pf-chk" title="Patto della Lama: arma magica in cui sei sempre competente">${chk(`armi#${a.id}|patto`, a.patto, 'data-ridisegna-dnd')} arma del patto</label>` : ''}</div></div>`;
     }).join('');
     const gruppiArmi = [...new Set(ARMI_BASE.map((a) => a[1]))];
     const sceltaArma = `<span class="pf-dal-wiki">dal manuale: <select id="dnd-scelta-arma-${id}"><option value="">— scegli —</option>${gruppiArmi.map((g) => `<optgroup label="Armi ${esc(g)}">${ARMI_BASE.filter((a) => a[1] === g).map((a) => `<option value="${esc(a[0])}">${esc(a[0])} (${esc(a[2] || '—')})</option>`).join('')}</optgroup>`).join('')}</select>
@@ -805,7 +836,7 @@ window.creaDND = function creaDND(ctx) {
       const perLiv = [...new Set(noti.map((s) => s.livello))].map((L) => `<div class="pf-riga"><b>${L ? L + '°' : 'Trucchetti'}</b> ${noti.filter((s) => s.livello === L).map((s) => {
         const v = incantesimoDi(s.nome);
         return `<span class="chip${x.prep && L > 0 && !s.preparato && !s.sempre ? ' muto' : ''}" title="${esc(v ? [v.scuola, v.tempo, v.gittata, v.componenti, v.durata].filter(Boolean).join(' · ') : '')}">
-          ${s.sempre ? `<small title="${s.livello ? 'Sempre preparato' : 'Trucchetto'}: ${esc(s.sempre)}">◆</small> ` : x.prep && L > 0 ? `<input type="checkbox" data-azione="dnd-prepara" data-id="${id}" data-inc="${s.id}" ${s.preparato ? 'checked' : ''} title="Preparato">` : ''}${esc(s.nome)}${v?.conc ? ' <small title="Concentrazione">Ⓒ</small>' : ''}${v?.rituale ? ' <small title="Rituale">Ⓡ</small>' : ''}
+          ${s.sempre ? `<small title="${s.modo ? MODO_INC[s.modo] : s.livello ? 'Sempre preparato' : 'Trucchetto'}: ${esc(s.sempre)}">◆</small> ` : x.prep && L > 0 ? `<input type="checkbox" data-azione="dnd-prepara" data-id="${id}" data-inc="${s.id}" ${s.preparato ? 'checked' : ''} title="Preparato">` : ''}${esc(s.nome)}${v?.conc ? ' <small title="Concentrazione">Ⓒ</small>' : ''}${v?.rituale ? ' <small title="Rituale">Ⓡ</small>' : ''}
           ${infoInc(v, s.nome)}
           <button class="btn-mini" data-azione="dnd-lancia" data-id="${id}" data-inc="${s.id}" title="${L > 0 ? 'Lancia: scegli lo slot' : 'Lancia il trucchetto (a volontà)'}">✨</button>${DANNI.VOCI[s.nome] ? `<button class="btn-mini" data-azione="dnd-inc-apri" data-id="${id}" data-inc="${s.id}" title="Tiri: ${esc(tiriInc(c, d, s).map((r) => r.espr).join(', '))} (senza consumare slot)">🎲</button>` : ''}
           ${s.sempre ? '' : `<button class="chip-x" data-azione="dnd-rimuovi" data-id="${id}" data-lista="incantesimi" data-elem="${s.id}" title="Togli">×</button>`}</span>`;
@@ -815,6 +846,7 @@ window.creaDND = function creaDND(ctx) {
       const elenco = x.lista && Lv !== '' ? INCANTESIMI.filter((v) => (v.classi.includes(x.lista) || x.ampliati?.nomi.includes(v.nome) || (x.segreti && tutteClassi[x.classe])) && v.livello === Number(Lv) && (!q || norm(v.nome).includes(q))) : [];
       return `<h4>${esc(x.classe)} <small class="muto">${NOMI_CAR[x.car]} · CD ${x.cd} · attacco ${segno(x.attacco)}${x.dado}${conta ? ' · ' : ''}${conta}</small> ${dado('incatt:' + x.classe, `attacco con incantesimo (${x.classe})`)}</h4>
         ${noti.some((s) => s.sempre) ? `<p class="muto pf-aiuto">◆ ${esc([...new Set(noti.filter((s) => s.sempre).map((s) => s.sempre))].join(', '))}: li aggiunge la scheda${noti.some((s) => s.sempre && !s.conta) ? ', fuori dal conteggio' : ''}.</p>` : ''}${x.ampliati ? `<p class="muto pf-aiuto">${esc(x.ampliati.da)}: nell'elenco ci sono anche gli incantesimi della sua lista ampliata.</p>` : ''}
+        ${x.classe === 'Stregone' && puntiStreg(c, d) ? `<div class="pf-riga">${tastoFonte(p, d, c)} ${rigaMetamagia(p, d, c)}</div>` : ''}
         ${perLiv || '<p class="muto">Nessun incantesimo: aggiungili dall\'elenco qui sotto.</p>'}
         ${x.lista ? `<div class="pf-elenco-inc"><div class="pf-riga"><b>Incantesimi da ${esc(x.lista.toLowerCase())}</b>
           <label>Livello <select data-dnd-sfoglia="${esc(x.classe)}">${opz([['', '— chiuso —'], ...Array.from({ length: maxSlot + 1 }, (_, i) => [String(i), i ? `${i}°` : 'trucchetti'])], Lv)}</select></label>
@@ -952,13 +984,32 @@ window.creaDND = function creaDND(ctx) {
       ${manovre.map((m) => `<div class="priv-opzione"><b>${esc(m)}</b> ${esc(PRIV.MANOVRE[m].r)} ${tastoUsa(p, d, c, `manovra:${m}`)}</div>`).join('')}
       ${manca ? `<div class="oltre pf-mini">⚠ Prerequisito: ${esc(manca)}</div>` : ''}</div>`;
   }
+  const input = (percorso, v, attr, id) => `<input data-dnd="${esc(percorso)}" data-id="${id}" value="${esc(v)}" ${attr}>`;
+  // Ranger: prove con vantaggio sul nemico prescelto e con competenza doppia nel terreno prescelto
+  const doppia = (c, a) => c.abil[a].comp && !c.abil[a].maestria;
+  function tiriRanger(p, c, quali) {
+    const abil = quali === 'nemico' ? ['Sopravvivenza', 'Arcano', 'Natura', 'Religione', 'Storia'] : ABILITA.filter((a) => ['INT', 'SAG'].includes(ABIL_CAR[a]) && doppia(c, a));
+    if (!abil.length) return '<small class="muto">Nessuna abilità di Intelligenza o Saggezza con competenza.</small>';
+    return `<span class="muto">${quali === 'nemico' ? 'Con vantaggio' : 'Nel terreno'}</span> ${abil.map((a) => `<button class="btn-piccolo" data-azione="dnd-tira" data-id="${p.id}" data-tiro="${quali}:${esc(a)}" title="${quali === 'nemico' ? 'Contro un nemico prescelto: vantaggio' : 'Nel terreno prescelto: competenza doppia'}">🎲 ${esc(a)} ${segno(c.abil[a].tot + (quali === 'terreno' ? c.comp : 0))}</button>`).join(' ')}`;
+  }
+  // Stregone: punti rimasti e scambio tra punti e slot
+  const puntiStreg = (c, d) => { const r = c.risorse.find((x) => x.chiave === 'stregoneria'); return r ? { max: r.max, resto: Math.max(0, r.max - n(d.risorseUsate.stregoneria)) } : null; };
+  const tastoFonte = (p, d, c) => { const q = puntiStreg(c, d); return q ? `<button class="btn-piccolo" data-azione="dnd-fonte" data-id="${p.id}" title="Incantesimi Flessibili, azione bonus: punti in uno slot o uno slot in punti">⇄ Punti e slot</button> <small class="muto">${q.resto}/${q.max} punti</small>` : ''; };
+  // Metamagie scelte, accanto agli incantesimi e nel tracker
+  function rigaMetamagia(p, d, c) {
+    const q = puntiStreg(c, d), m = Object.entries(c.usabili).filter(([, u]) => u.metamagia);
+    if (!q || !m.length) return '';
+    return `<small class="muto" title="Punti stregoneria rimasti">metamagia (${q.resto})</small> ${m.map(([k, u]) => `<button class="btn-piccolo" data-azione="dnd-usa" data-id="${p.id}" data-voce="${esc(k)}" ${q.resto < u.usa[1] ? 'disabled' : ''} title="${esc(`${u.r}${u.livelli ? '' : ` · ${u.usa[1]} punt${u.usa[1] === 1 ? 'o' : 'i'}`}`)}">${esc(u.nome.replace(/^Incantesimo /, ''))} <small>${u.livelli ? 'liv.' : u.usa[1]}</small></button>`).join(' ')}`;
+  }
   // Privilegi della sottoclasse ottenuti finora, con scelte e pulsanti
   function boxSottoclasse(p, d, c, b) {
     const id = p.id;
     if (!b.voci.length) return '';
-    return `<h4>${esc(b.nome)} <small class="muto">${esc(b.classe.toLowerCase())}</small></h4>${b.voci.map((v) => `<div class="priv-voce"><b>${esc(v.nome)}</b> <small class="muto">${v.l}°</small> ${esc(v.testo)} ${v.azioni.map((k) => tastoUsa(p, d, c, k)).join(' ')}
+    return `<h4>${esc(b.nome)} <small class="muto">${b.base ? 'scelte di classe' : esc(b.classe.toLowerCase())}</small></h4>${b.voci.map((v) => `<div class="priv-voce"><b>${esc(v.nome)}</b> <small class="muto">${v.l}°</small> ${esc(v.testo)} ${v.azioni.map((k) => tastoUsa(p, d, c, k)).join(' ')}${v.fonte ? tastoFonte(p, d, c) : ''}
       ${v.scelta ? `<span class="priv-scelta"><span class="muto">${esc(v.scelta.et)}</span> ${menuScelte(v.scelta.opzioni, v.scelta.quanteOra, scelteDi(d, v.scelta.k), `data-dnd-scelta="sotto" data-id="${id}" data-k="${esc(v.scelta.k)}" data-i="{i}"`)}</span>` : ''}
       ${(v.prese || []).filter((y) => y.testo || y.chiave).map((y) => `<div class="priv-opzione">${v.prese.length > 1 || y.chiave ? `<b>${esc(y.nome)}</b> ` : ''}${esc(y.testo)} ${y.chiave ? tastoUsa(p, d, c, y.chiave) : ''}</div>`).join('')}
+      ${v.nota ? `<label class="priv-scelta"><span class="muto">Note</span> ${input(`noteScelte|${v.scelta.k}`, d.noteScelte[v.scelta.k] || '', `class="pf-largo" placeholder="${esc(v.nota)}"`, id)}</label>` : ''}
+      ${v.tiri && v.prese.length ? `<span class="priv-scelta">${tiriRanger(p, c, v.tiri)}</span>` : ''}
       ${v.portento ? `<span class="priv-scelta">${d.portento.length ? d.portento.map((y, i) => `<button class="btn-piccolo" data-azione="dnd-portento-usa" data-id="${id}" data-i="${i}" ${y.usato ? 'disabled' : ''} title="${y.usato ? 'Già usato' : 'Usa questo risultato al posto di un tiro'}">🔮 ${y.v}${y.usato ? ' ✔' : ''}</button>`).join(' ') : `<button class="btn-piccolo" data-azione="dnd-portento" data-id="${id}" title="Dopo un riposo lungo">🎲 Tira i portenti (${v.portento}d20)</button>`}</span>` : ''}</div>`).join('')}`;
   }
   function corpoRisorse(p, d, c) {
@@ -992,7 +1043,12 @@ window.creaDND = function creaDND(ctx) {
     // Privilegi della sottoclasse (quella già scelta o quella che si sta scegliendo)
     const st = dopo >= k.sotto ? PRIV.sottoclasse(k.nome, esistente?.sottoclasse || (dopo === k.sotto ? salita.sottoclasse : '')) : null;
     const nuovi = st ? st.priv.filter((v) => v.l === dopo).map((v) => v.n) : [];
-    return { st, nuovi, k, esistente, dopo, livTot, privilegi, asi, pf, compPrima: c.comp, compDopo: competenza(livTot), sotto: dopo === k.sotto };
+    // Scelte in più a questo livello (suppliche, metamagia, manovre, nemici…)
+    const w = warlockDi(d);
+    const xL = (L) => ({ L, liv: livTot, comp: c.comp, m: c.m, p: c.punteggio, patto: w.patto, suppliche: w.suppliche, scelte: (y) => scelteDi(d, y) });
+    const quante = (v, L) => (L >= v.l ? val(v.scelta.quante, xL(L)) : 0);
+    const inPiu = [...(PRIV.PER_CLASSE?.[k.nome] || []), ...(st?.priv || [])].filter((v) => v.scelta && !v.scelta.facoltativa && !v.se && quante(v, dopo) > quante(v, dopo - 1)).map((v) => `${v.n}: ${quante(v, dopo) - quante(v, dopo - 1)} da scegliere`);
+    return { inPiu, st, nuovi, k, esistente, dopo, livTot, privilegi, asi, pf, compPrima: c.comp, compDopo: competenza(livTot), sotto: dopo === k.sotto };
   }
   // Scheda del giocatore (kit): si sale di livello solo dopo aver completato quello attuale. Restituisce cosa manca.
   const GIOCATORE = !!window.MODALITA_GIOCATORE && !window.gdr;
@@ -1055,7 +1111,8 @@ window.creaDND = function creaDND(ctx) {
             <div class="pf-riga">${CARS.map((s) => `<label class="pf-chk"><input type="checkbox" data-azione="dnd-salita-car" data-car="${s}" ${sc.filter((x) => x === s).length ? 'checked' : c.punteggio[s] >= 20 ? 'disabled title="Già al massimo di 20"' : ''}> ${s} <small class="muto">${c.punteggio[s]}</small>${sc.filter((x) => x === s).length === 2 ? ' +2' : ''}</label>`).join('')}
             <button class="btn-mini" data-azione="dnd-salita-car-doppio" title="+2 alla stessa caratteristica: spunta una caratteristica e premi">+2</button> <span class="muto">${sc.length}/2 punti</span>
             <label class="pf-chk"><input type="checkbox" data-azione="dnd-salita-talento" ${salita.talento ? 'checked' : ''}> prendo un talento</label></div>${salita.talento ? sceltaTalento(d, c) : ''}</li>` : ''}
-          ${a.privilegi.length ? '<li>Le scelte dei nuovi privilegi si fanno in "Privilegi, talenti e capacità"</li>' : ''}
+          ${a.inPiu.length && a.dopo <= 20 ? `<li><b>${esc(a.inPiu.join(' · '))}</b></li>` : ''}
+          ${a.privilegi.length || a.inPiu.length ? '<li>Le scelte dei nuovi privilegi si fanno in "Privilegi, talenti e capacità"</li>' : ''}
         </ul></div></div>
       <div class="pf-piede"><button class="primario" data-azione="dnd-livello-conferma" data-id="${id}" ${a.asi && !salita.talento && sc.length !== 2 ? 'disabled title="Assegna i 2 punti o scegli un talento"' : ''}>Conferma il livello ${a.livTot}</button></div>`}
     </div>`;
@@ -1075,13 +1132,15 @@ window.creaDND = function creaDND(ctx) {
   const usaSlot = (d, x) => {
     if (x.v === 'patto') d.pattoUsati = n(d.pattoUsati) + 1;
     else if (x.v === 'arcanum') d.risorseUsate[`arcanum${x.liv}`] = 1;
-    else if (x.v !== 'rituale') d.slotUsati[x.v] = n(d.slotUsati[x.v]) + 1;
+    else if (x.v === 'supplica') { d.pattoUsati = n(d.pattoUsati) + 1; d.risorseUsate[x.unica] = 1; }
+    else if (!['rituale', 'volonta'].includes(x.v)) d.slotUsati[x.v] = n(d.slotUsati[x.v]) + 1;
   };
+  const MODO_INC = { volonta: 'A volontà, senza slot', una: 'Una volta per riposo lungo, con uno slot del patto', rituale: 'Solo come rituale', famiglio: 'Anche come rituale' };
   const RITUALI = ['Artefice', 'Bardo', 'Chierico', 'Druido', 'Mago']; // classi che lanciano i rituali
   // Finestra con i modi di pagare: ogni pulsante ripete l'azione con data-slot
   function chiediSlot(titolo, testo, azione, dataset, opzioni, extra = '') {
     document.getElementById('st-overlay')?.remove();
-    const attr = Object.entries(dataset).filter(([k]) => ['id', 'inc'].includes(k)).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
+    const attr = Object.entries(dataset).filter(([k]) => ['id', 'inc', 'voce'].includes(k)).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
     const ov = document.createElement('div');
     ov.id = 'st-overlay';
     ov.innerHTML = `<div class="info-box ia-box" role="dialog" aria-label="${esc(titolo)}">
@@ -1095,7 +1154,8 @@ window.creaDND = function creaDND(ctx) {
   // Danni e cure di un incantesimo con lo slot dell'ultimo lancio
   const tiriInc = (c, d, s, slot = n(s.slot)) => {
     const x = c.incantatori.find((y) => y.classe === s.classe);
-    const tiri = DANNI.tiri(s.nome, { base: s.livello, slot: Math.max(s.livello, slot), liv: c.liv, mod: x ? c.m[x.car] : 0, agonizzante: d.capacita.some((y) => /deflagrazione agonizzante/i.test(y.nome || '')) ? c.m.CAR : 0 });
+    const tiri = DANNI.tiri(s.nome, { base: s.livello, slot: Math.max(s.livello, slot), liv: c.liv, mod: x ? c.m[x.car] : 0, agonizzante: c.occulto.suppliche.includes('Deflagrazione Agonizzante') || d.capacita.some((y) => /deflagrazione agonizzante/i.test(y.nome || '')) ? c.m.CAR : 0 });
+    if (s.nome === 'Deflagrazione Occulta') { const q = [c.occulto.suppliche.includes('Deflagrazione Respingente') && 'spinge di 3 m', c.occulto.suppliche.includes('Lancia Occulta') && 'gittata 90 m'].filter(Boolean); if (q.length) for (const r of tiri) r.nota = [r.nota, ...q].filter(Boolean).join(' · '); }
     return potenzia(tiri, c, s, Math.max(s.livello, slot));
   };
   // Privilegi e talenti sui danni e sulle cure: il bonus va a un solo tiro (con più raggi o dardi lo ricorda la nota)
@@ -1170,6 +1230,8 @@ window.creaDND = function creaDND(ctx) {
     if (tipo === 'ts') return t(c.ts[arg].tot, `TS ${NOMI_CAR[arg]}`, c.ts[arg].dado, ['ts', 'ts' + arg], ['ts', arg]);
     if (tipo === 'iniz') return t(c.iniz, 'Iniziativa', '', ['iniz'], ['prova', 'DES']);
     if (tipo === 'abil') return t(c.abil[arg]?.tot ?? 0, arg, '', [], ['prova', ABIL_CAR[arg], arg]);
+    if (tipo === 'nemico' && c.abil[arg]) { const prima = modoTiro; if (!modoTiro) modoTiro = 'kh1'; const r = t(c.abil[arg].tot, `${arg}, nemico prescelto`, '', [], ['prova', ABIL_CAR[arg], arg]); modoTiro = prima; return r; }
+    if (tipo === 'terreno' && c.abil[arg]) return t(c.abil[arg].tot + (doppia(c, arg) ? c.comp : 0), `${arg}, terreno prescelto`, '', [], ['prova', ABIL_CAR[arg], arg]);
     if (tipo === 'incatt') { const x = c.incantatori.find((y) => y.classe === arg); return t(x?.attacco ?? 0, `attacco con incantesimo`, x?.dado, ['colpire'], ['att', x?.car], 20); }
     // Incantesimo: inc:<id>:att per colpire, inc:<id>:<n> danni o cure, inc:<id>:<n>c con un critico
     if (tipo === 'inc') {
@@ -1267,7 +1329,19 @@ window.creaDND = function creaDND(ctx) {
       const d = dati(p), c = calcola(p), u = c.usabili[el.dataset.voce];
       if (!u) return;
       if (u.seMeta && (c.pfAtt <= 0 || c.pfAtt > c.pfMax / 2)) { ctx.toast(`${esc(u.nome)}: vale solo con metà dei PF o meno, e almeno 1`, 'errore'); return; }
-      let dadi = u.dadi;
+      let dadi = u.dadi, quanti = u.usa?.[1];
+      // Incantesimo Raddoppiato: costa il livello dell'incantesimo
+      if (u.livelli) {
+        const q = puntiStreg(c, d);
+        if (!q?.resto) { ctx.toast('Nessun punto stregoneria rimasto', 'errore'); return; }
+        if (el.dataset.slot === undefined) {
+          const max = Math.min(q.resto, Math.max(1, c.slot.length, c.patto?.livello || 0));
+          chiediSlot(`✨ ${u.nome}`, `Livello dell'incantesimo lanciato (ti restano ${q.resto} punti stregoneria)`, 'dnd-usa', { id: p.id, voce: el.dataset.voce }, Array.from({ length: max + 1 }, (_, i) => ({ v: String(i), nome: i ? `${i}° livello · ${i} punt${i === 1 ? 'o' : 'i'}` : 'trucchetto · 1 punto' })));
+          return;
+        }
+        document.getElementById('st-overlay')?.remove();
+        quanti = Math.max(1, n(el.dataset.slot));
+      }
       if (u.manovra) {
         const r = pagaManovra(c, d);
         if (!r) { ctx.toast('Nessun dado di superiorità rimasto: tornano con un riposo breve', 'errore'); return; }
@@ -1277,15 +1351,35 @@ window.creaDND = function creaDND(ctx) {
         const r = c.risorse.find((x) => x.chiave === u.usa[0]);
         if (!r) { ctx.toast(`${esc(u.nome)}: manca la risorsa da spendere`, 'errore'); return; }
         if (r.max) {
-          if (r.max - n(d.risorseUsate[r.chiave]) < u.usa[1]) { ctx.toast(`${esc(r.nome)}: non ne restano abbastanza, tornano con un riposo ${r.riposo}`, 'errore'); return; }
-          d.risorseUsate[r.chiave] = n(d.risorseUsate[r.chiave]) + u.usa[1];
+          if (r.max - n(d.risorseUsate[r.chiave]) < quanti) { ctx.toast(`${esc(r.nome)}: non ne restano abbastanza, tornano con un riposo ${r.riposo}`, 'errore'); return; }
+          d.risorseUsate[r.chiave] = n(d.risorseUsate[r.chiave]) + quanti;
         }
       }
       if (u.cura) applicaDanno(p, u.cura, 1);
+      if (u.slotPatto) d.pattoUsati = 0;
       if (u.temp) d.pf.temp = Math.max(n(d.pf.temp), u.temp);
       ctx.salva(); ctx.render();
       if (dadi) ctx.eseguiTiro(dadi, `${p.nome} · ${u.nome}${u.et ? ` · ${u.et}` : ''}`);
       else ctx.toast(`✨ <b>${esc(u.nome)}</b>: ${u.cura ? `+${u.cura} PF` : u.temp ? `${d.pf.temp} PF temporanei` : esc(u.r)}`);
+    },
+    // Fonte di Magia dello stregone: punti in uno slot (svanisce col riposo lungo) o uno slot in punti
+    'dnd-fonte'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = dati(p), c = calcola(p), q = puntiStreg(c, d);
+      if (!q) return;
+      const crea = Object.entries(PRIV.CREA_SLOT).filter(([l, costo]) => c.slot[l - 1] && costo <= q.resto).map(([l, costo]) => ({ v: `crea${l}`, l, costo, nome: `crea uno slot di ${l}° · −${costo} punti` }));
+      const cedi = q.resto < q.max ? slotPer(c, d, 1).map((x) => ({ ...x, v: `cedi${x.v}`, da: x, piu: Math.min(x.liv, q.max - q.resto), nome: `cedi uno ${x.nome} · +${Math.min(x.liv, q.max - q.resto)} punt${Math.min(x.liv, q.max - q.resto) === 1 ? 'o' : 'i'}` })) : [];
+      if (el.dataset.slot === undefined) {
+        if (!crea.length && !cedi.length) { ctx.toast('Niente da scambiare: servono punti per creare uno slot, o uno slot libero e qualche punto già speso', 'errore'); return; }
+        chiediSlot('⇄ Incantesimi Flessibili', `Azione bonus. Punti stregoneria: ${q.resto}/${q.max}.`, 'dnd-fonte', { id: p.id }, [...crea, ...cedi]);
+        return;
+      }
+      document.getElementById('st-overlay')?.remove();
+      const x = [...crea, ...cedi].find((y) => y.v === el.dataset.slot);
+      if (!x) { ctx.toast('Questo scambio non è più possibile', 'errore'); return; }
+      if (x.da) { usaSlot(d, x.da); d.risorseUsate.stregoneria = n(d.risorseUsate.stregoneria) - x.piu; } else { d.slotUsati[x.l] = n(d.slotUsati[x.l]) - 1; d.risorseUsate.stregoneria = n(d.risorseUsate.stregoneria) + x.costo; }
+      ctx.salva(); ctx.render();
+      ctx.toast(x.da ? `⇄ +${x.piu} punti stregoneria` : `⇄ Uno slot di ${x.l}° in più, fino al prossimo riposo lungo`);
     },
     // Portento (Scuola di Divinazione): i d20 tirati dopo il riposo lungo
     'dnd-portento'(el) {
@@ -1385,6 +1479,9 @@ window.creaDND = function creaDND(ctx) {
       fineIra(d);
       const brevi = c.risorse.filter((x) => x.riposo === 'breve');
       for (const x of brevi) delete d.risorseUsate[x.chiave];
+      // Ripristino Stregonesco (stregone 20°)
+      const ripristino = d.classi.some((cl) => classeDi(cl.nome)?.nome === 'Stregone' && n(cl.livello) >= 20) ? Math.min(4, n(d.risorseUsate.stregoneria)) : 0;
+      if (ripristino) { d.risorseUsate.stregoneria = n(d.risorseUsate.stregoneria) - ripristino; brevi.push({ nome: `${ripristino} Punti Stregoneria` }); }
       ctx.salva(); ctx.render();
       ctx.toast(`☕ Riposo breve${c.patto ? ': slot del patto' : ''}${brevi.length ? `${c.patto ? ',' : ':'} ${esc(brevi.map((x) => x.nome).join(', '))}` : ''} recuperati. Spendi i dadi vita per curarti.`);
     },
@@ -1424,7 +1521,7 @@ window.creaDND = function creaDND(ctx) {
       const d = dati(p);
       const c = calcola(p);
       const L = el.dataset.l;
-      d.slotUsati[L] = Math.max(0, Math.min(c.slot[L - 1] || 0, n(d.slotUsati[L]) + Number(el.dataset.d)));
+      d.slotUsati[L] = Math.max(Math.min(0, n(d.slotUsati[L])), Math.min(c.slot[L - 1] || 0, n(d.slotUsati[L]) + Number(el.dataset.d)));
       ctx.salva(); ctx.render();
     },
     'dnd-patto'(el) {
@@ -1468,10 +1565,15 @@ window.creaDND = function creaDND(ctx) {
       let scelta = null;
       if (s.livello > 0) {
         const pronto = !x?.prep || s.preparato || !!s.sempre;
-        const rituale = v?.rituale && RITUALI.includes(s.classe) && (pronto || s.classe === 'Mago');
+        const rituale = v?.rituale && ((RITUALI.includes(s.classe) && (pronto || s.classe === 'Mago')) || ['rituale', 'famiglio'].includes(s.modo) || (s.classe === 'Warlock' && c.occulto.suppliche.includes('Libro degli Antichi Segreti')));
+        // Suppliche del warlock: senza slot, o una volta con uno slot del patto. Con gli altri slot solo se l'incantesimo è anche tra i suoi
+        const suo = !s.modo || s.modo === 'famiglio' || !!s.mio;
+        const unica = `supplica-${norm(s.sempre || '')}`;
+        const daSupplica = s.modo === 'volonta' ? [{ v: 'volonta', liv: s.livello, resto: 0, nome: `a volontà (${s.sempre})` }]
+          : s.modo === 'una' && c.patto && c.patto.slot > n(d.pattoUsati) && !n(d.risorseUsate[unica]) ? [{ v: 'supplica', liv: Math.max(s.livello, c.patto.livello), resto: 0, nome: `slot del patto (${s.sempre}, una volta per riposo lungo)`, unica }] : [];
         if (!pronto && !rituale) { ctx.toast(`${esc(s.nome)} non è tra gli incantesimi preparati: spuntalo per prepararlo`, 'errore'); return; }
-        const modi = [...(pronto ? slotPer(c, d, s.livello, s.classe) : []), ...(rituale ? [{ v: 'rituale', liv: s.livello, resto: 0, nome: 'come rituale (10 minuti in più, senza slot)' }] : [])];
-        if (!modi.length) { ctx.toast(s.classe === 'Warlock' && s.livello >= 6 ? `Arcanum Mistico di ${s.livello}° già usato: torna con un riposo lungo` : `Nessuno slot di ${s.livello}° livello o superiore rimasto`, 'errore'); return; }
+        const modi = [...daSupplica, ...(pronto && suo ? slotPer(c, d, s.livello, s.classe) : []), ...(rituale ? [{ v: 'rituale', liv: s.livello, resto: 0, nome: 'come rituale (10 minuti in più, senza slot)' }] : [])];
+        if (!modi.length) { ctx.toast(s.modo === 'una' && n(d.risorseUsate[unica]) ? `${esc(s.sempre)}: già usata, torna con un riposo lungo` : s.classe === 'Warlock' && s.livello >= 6 ? `Arcanum Mistico di ${s.livello}° già usato: torna con un riposo lungo` : `Nessuno slot di ${s.livello}° livello o superiore rimasto`, 'errore'); return; }
         if (el.dataset.slot) {
           scelta = modi.find((y) => y.v === el.dataset.slot);
           if (!scelta) { ctx.toast('Quello slot non è più disponibile', 'errore'); return; }
@@ -1495,7 +1597,7 @@ window.creaDND = function creaDND(ctx) {
       usaSlot(d, scelta);
       s.slot = scelta.liv;
       ctx.salva(); ctx.render();
-      const come = scelta.v === 'rituale' ? 'come rituale (10 minuti in più)' : scelta.v === 'arcanum' ? `con l'${scelta.nome}` : `con uno ${scelta.nome}${scelta.v !== 'patto' && scelta.liv > s.livello ? ' (livello superiore)' : ''}`;
+      const come = scelta.v === 'rituale' ? 'come rituale (10 minuti in più)' : scelta.v === 'arcanum' ? `con l'${scelta.nome}` : scelta.v === 'volonta' ? scelta.nome : `con uno ${scelta.nome}${scelta.v !== 'patto' && scelta.liv > s.livello ? ' (livello superiore)' : ''}`;
       ctx.toast(`✨ <b>${esc(s.nome)}</b>${l.su} ${come}${fine}`, '', l.extra);
     },
     // Ira del barbaro: entrare costa un uso (dal 20° livello sono illimitate)
@@ -1677,7 +1779,7 @@ window.creaDND = function creaDND(ctx) {
       const d = dati(p);
       return { modIniz: c.iniz, inizModo: Number(c.E.modi('iniz').piu) - Number(c.E.modi('iniz').meno || c.modi('prova', 'DES').meno.length > 0), morte: { ...d.morte }, modi: riassuntoModi(c), ca: c.ca, pfMax: c.pfMax, pfAtt: c.pfAtt, temp: n(d.pf.temp), ts: Object.fromEntries(CARS.map((s) => [s, c.ts[s].tot])), tsDadi: Object.fromEntries(CARS.map((s) => [s, c.ts[s].dado])),
         armi: d.armi.map((a) => { const x = c.armi.find((y) => y.id === a.id); return { id: a.id, nome: a.nome || 'Arma', colpo: x?.colpo ?? 0, dado: x?.dado || '', danni: x?.danni || '', critico: x?.critico || '', due: x?.due || null, rischio: !!x?.rischio }; }), condizioni: d.condizioni,
-        furtivo: c.furtivo, furtivoCritico: c.furtivo ? DANNI.critico(c.furtivo) : '', punizione: c.punizione, colpi: c.colpi.map((x) => ({ ...x, critico: DANNI.critico(x.dadi) })), manovre: Object.entries(c.usabili).filter(([, u]) => u.manovra).map(([k, u]) => ({ k, nome: u.nome, r: u.r, et: u.et })), dadoManovra: pagaManovra(c, d)?.dado || '', dadiManovra: dadiManovra(c).reduce((a, x) => a + Math.max(0, x.max - n(d.risorseUsate[x.chiave])), 0), iraResiste: c.iraResiste, berserker: c.berserker, concVantaggio: c.concVantaggio, inIra: c.inIra, ire: c.risorse.some((x) => x.chiave === 'ira'),
+        furtivo: c.furtivo, furtivoCritico: c.furtivo ? DANNI.critico(c.furtivo) : '', punizione: c.punizione, colpi: c.colpi.map((x) => ({ ...x, critico: DANNI.critico(x.dadi) })), manovre: Object.entries(c.usabili).filter(([, u]) => u.manovra).map(([k, u]) => ({ k, nome: u.nome, r: u.r, et: u.et })), dadoManovra: pagaManovra(c, d)?.dado || '', dadiManovra: dadiManovra(c).reduce((a, x) => a + Math.max(0, x.max - n(d.risorseUsate[x.chiave])), 0), iraResiste: c.iraResiste, metamagia: rigaMetamagia(p, d, c), fonte: puntiStreg(c, d) ? tastoFonte(p, d, c) : '', berserker: c.berserker, concVantaggio: c.concVantaggio, inIra: c.inIra, ire: c.risorse.some((x) => x.chiave === 'ira'),
         incantesimo: (() => { const s = d.incantesimi.find((y) => y.id === d.incAperto); return s && DANNI.VOCI[s.nome] ? { nome: s.nome, tiri: rigaTiriInc(p, c, d, s) } : null; })() };
     },
     migraRegolamento(r) { r.risorse = []; },
@@ -1691,10 +1793,10 @@ window.creaDND = function creaDND(ctx) {
           const d = dati(p);
           const voce = el.dataset.dndScelta === 'talento' ? d.capacita.find((x) => x.id === el.dataset.k) : null;
           if (el.dataset.dndScelta === 'talento' && !voce) return true;
-          const l = [...((voce ? voce.scelte : d.scelte[el.dataset.k]) || [])];
+          const l = [...((voce ? voce.scelte : scelteDi(d, el.dataset.k)) || [])];
           while (l.length < Number(el.dataset.i)) l.push('');
           l[Number(el.dataset.i)] = el.value;
-          if (voce) voce.scelte = l; else d.scelte[el.dataset.k] = l;
+          if (voce) voce.scelte = l; else d.scelte[el.dataset.k] = l.filter(Boolean);
           ctx.salva();
         }
         return true;
