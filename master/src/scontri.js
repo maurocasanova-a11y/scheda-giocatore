@@ -64,7 +64,7 @@ window.creaScontri = function creaScontri(ctx, t) {
         ${brani.length ? `<label>🎵 Musica <select ${campo('brano')}>${opz([['', '— nessuna —'], ...brani.map((b) => [b.id, b.nome])], s.brano)}</select></label>` : '<span class="muto">🎵 Per far partire una musica, aggiungi prima un file audio nella casella Musica.</span>'}</div>
       <label class="sc-note">Appunti per te <textarea rows="3" placeholder="Tattica, terreno, cosa succede se scappano…" ${campo('note')}>${esc(s.note)}</textarea></label>
       <label class="sc-note"><span>Bottino <small class="muto">(una cosa per riga: lo ritrovi già scritto a fine scontro)</small></span> <textarea rows="3" placeholder="${sis === 'sf' ? '450 crediti' : '150 mo, 30 ma'}&#10;Pozione di cura x2" ${campo('bottino')}>${esc(s.bottino || '')}</textarea></label>
-      <div class="pf-piede"><button class="primario" data-azione="sc-chiudi" ${a}>Fatto</button></div></div>`;
+      <div class="pf-piede"><button class="primario" data-azione="sc-chiudi" ${a}>Fatto</button><button class="pericolo" data-azione="sc-elimina" ${a} title="Butta via questo scontro preparato">🗑 Elimina scontro</button></div></div>`;
   }
 
   function sezione(c, inc, attr) {
@@ -80,7 +80,7 @@ window.creaScontri = function creaScontri(ctx, t) {
         <div class="sc-tasti"><button class="primario" data-azione="sc-gioca" ${a} ${chi ? '' : 'disabled'} title="Mette mostri e PNG nel tracker, con sfondo e musica">▶ Metti in campo</button>
           <button class="btn-piccolo" data-azione="sc-modifica" ${a}>✏ Modifica</button>
           <button class="btn-piccolo" data-azione="sc-duplica" ${a} title="Una copia da cambiare">⧉</button>
-          <button class="btn-x" data-azione="sc-elimina" ${a} title="Elimina lo scontro preparato">×</button></div></div>`;
+          <button class="btn-piccolo pericolo-lieve" data-azione="sc-elimina" ${a} title="Elimina lo scontro preparato">🗑 Elimina</button></div></div>`;
     }).join('');
     return `<div class="inc-musica inc-scontri">
       <div class="pf-riga"><button class="btn-mini" data-azione="sc-apri" ${attr} aria-expanded="${aperto}" title="${aperto ? 'Chiudi' : 'Apri'}">${aperto ? '▴' : '▾'}</button><b>📋 Scontri preparati</b> <span class="muto">${l.length ? l.length : 'nessuno'}</span>
@@ -99,7 +99,14 @@ window.creaScontri = function creaScontri(ctx, t) {
     'sc-modifica'(el) { modifica = el.dataset.scId; aperti.add(el.dataset.camp); concludi(el); },
     'sc-chiudi'(el) { const { s } = daEl(el); if (s && !s.nome.trim()) s.nome = riassunto(ctx.campagna(el.dataset.camp), s) ? `Scontro con ${riassunto(ctx.campagna(el.dataset.camp), s)}`.slice(0, 80) : ''; modifica = ''; fine(); },
     'sc-duplica'(el) { const { c, s } = daEl(el); if (!s) return; const k = JSON.parse(JSON.stringify(s)); k.id = uid(); k.nome = `${s.nome} (copia)`; k.giocato = ''; for (const m of k.mostri) m.id = uid(); elenco(c).splice(elenco(c).indexOf(s) + 1, 0, k); fine(); },
-    'sc-elimina'(el) { const { c, s } = daEl(el); if (!s || !confirm(`Eliminare lo scontro preparato «${s.nome || 'senza nome'}»?`)) return; c.scontri = elenco(c).filter((x) => x !== s); fine(); },
+    'sc-elimina'(el) { const { c, s } = daEl(el); if (!s) return;
+      // Uno scontro ancora vuoto si butta via senza chiedere
+      const pieno = s.mostri.length || s.png.length || s.sfondo || [s.nome, s.note, s.bottino].some((x) => String(x || '').trim());
+      if (pieno && !confirm(`Eliminare lo scontro preparato «${s.nome || 'senza nome'}»?`)) return;
+      c.scontri = elenco(c).filter((x) => x !== s);
+      if (modifica === s.id) modifica = '';
+      fine();
+    },
     'sc-mostro-x'(el) { const { s } = daEl(el); if (!s) return; s.mostri = s.mostri.filter((m) => m.id !== el.dataset.riga); fine(); },
     'sc-png'(el) { const { s } = daEl(el); if (!s) return; s.png = s.png.includes(el.dataset.pg) ? s.png.filter((x) => x !== el.dataset.pg) : [...s.png, el.dataset.pg]; fine(); },
     async 'sc-sfondo'(el) {
