@@ -330,7 +330,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const MOSTRI = [...(window.PF1_MOSTRI || []), ...(window.PF1_MOSTRI_EXTRA || [])];
   // Bestiario per regolamento: mostri PF1 o alieni di Starfinder (src/sf-alieni.js, stesso schema)
   const bestiario = (sistema) => (sistema === 'sf' ? window.SF_ALIENI || [] : sistema === 'dnd' ? window.DND_MOSTRI || [] : sistema === 'pf2' ? window.PF2_MOSTRI || [] : MOSTRI);
+  // D&D: i nomi cambiati nel bestiario si ritrovano con gli alias (scontri salvati prima)
   const mostroDi = (nome, sistema) => bestiario(sistema).find((m) => norm(m[0]) === norm(nome || ''))
+    || (sistema === 'dnd' ? bestiario(sistema).find((m) => m[0] === window.DND_MOSTRI_ALIAS?.get(String(nome || '').trim().toLowerCase())) : null)
     || ((sistema || 'pf1') === 'pf1' ? mostroPersonalizzato(nome) : null) || null;
   const sistemaDi = (c) => ({ pf1: 'pf1', sf: 'sf', dnd: 'dnd', pf2: 'pf2' }[ctx.regDi({ campagnaId: c.id }).scheda] || '');
   // Dove la scheda tiene gli effetti dello scontro: bonus attivabili (PF1, Starfinder) o elenco a parte (D&D, Pathfinder 2)
@@ -359,6 +361,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const cosaComporta = (sistema, nome) => (sistema === 'sf' ? condSf(nome)?.testo || '' : sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '' : window.CondizioniMostri.testo(sistema, nome));
   // Quanto le condizioni cambiano i numeri di chi non ha la scheda (src/condizioni-mostri.js); extra = altre condizioni da contare
   const CMo = window.CondizioniMostri;
+  const MD = window.MostriDnd; // D&D: capacità dei mostri (src/mostri-dnd.js)
   const variazioni = (inc, cb, extra = []) => CMo.calcola(inc.sistema || cb.sistema, [...(cb.condizioni || []), ...extra], cb.mostro ? mostroDi(cb.mostro, cb.sistema) : null, effettiSu(inc, cb));
   // Incantesimi ed effetti a durata che lo hanno tra i bersagli, con i numeri che cambiano (src/effetti-scontro.js)
   const ES = window.EffettiScontro;
@@ -478,10 +481,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     </div>`;
   }
   // "Spada Corta +2 (1d4/19-20), morso +1 (1d3)" -> attacchi tirabili
-  function attacchiMostro(testo) {
+  // D&D: tutti i dadi del colpo («1d8+2 perforanti più 2d6 da veleno») e, a parte, i danni alternativi (a due mani…)
+  function attacchiMostro(testo, sistema) {
     return [...String(testo || '').matchAll(/([^,;()]+?)\s+([+-]\d+(?:\/[+-]\d+)*)\s*\(([^)]*)\)/g)].map((m) => {
       const danni = (m[3].match(/^\s*(\d+d\d+(?:\s*[+-]\s*\d+)?)/) || [])[1]?.replace(/\s/g, '') || '';
-      return { nome: m[1].replace(/^(?:o|e)\s+/i, '').trim(), bonus: m[2], primo: Number(m[2].split('/')[0]), danni, dettaglio: m[3] };
+      const varianti = sistema === 'dnd' && MD ? MD.varianti(m[3]) : null;
+      return { nome: m[1].replace(/^(?:o|e)\s+/i, '').trim(), bonus: m[2], primo: Number(m[2].split('/')[0]), danni, dettaglio: m[3], varianti };
     });
   }
   // Immagini dei mostri: prese una volta dal wiki (prima illustrazione della pagina), rimpicciolite e salvate sul combattente
@@ -553,7 +558,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (!m) { v.modo.ts.forEach((x, i) => md(x, `modo.ts.${i}`, `TS ${['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'][i]}`)); if (v.fallisce.length) voci.push('TS FOR e DES: <b class="cm-meno">falliti</b>'); }
     return `<div class="cm-riepilogo">${voci.length ? `<div><span class="muto">${m ? 'Già contato nei tiri:' : 'Con condizioni ed effetti:'}</span> ${voci.join(' · ')}</div>` : ''}${v.note.map((x) => `<div class="muto">${esc(x)}</div>`).join('')}</div>`;
   }
-  function schedaMostro(cb, m, v, inc) {
+  function schedaMostro(cb, m, v, inc, attr) {
     const tiro = (espr, etich, testo, cambio = 0, perche = '', colpire = false) => `<button class="btn-piccolo comb-tiro${cambio ? (cambio < 0 ? ' cm-meno' : ' cm-piu') : ''}" data-azione="inc-tira"${colpire && cb.sistema === 'dnd' ? ' data-critico="20"' : ''} data-espr="${esc(espr)}" data-etich="${esc(`${cb.nome} · ${etich}`)}"${perche ? ` title="${esc(perche)}"` : ''}>${testo}</button>`;
     // Numero con le condizioni: evidenziato, con il valore di partenza e il perché al passaggio del mouse
     const num = (base, cambio, k, f = (x) => x) => (cambio && base !== '' && base != null ? `<span class="${cambio < 0 ? 'cm-meno' : 'cm-piu'}" title="${esc(`di base ${f(n(base))}: ${v.perche(k)}`)}">${f(n(base) + cambio)}</span>` : f === segno ? segno(base) : base);
@@ -572,11 +577,17 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const dado = v.dado(k), dadoDanni = v.dado(kd);
       const danni = a.danni && (v[kd] || dadoDanni) ? CMo.danni(a.danni, v[kd]) + dadoDanni : a.danni;
       const titolo = [cambio || dado ? `di base ${a.bonus}: ${v.perche(k)}` : '', md ? v.perche('modo.att') : ''].filter(Boolean).join(' · ');
+      const cambiaDanni = v[kd] || dadoDanni, percheDanni = (base) => (cambiaDanni ? `di base ${base}: ${v.perche(kd)}` : '');
+      const danniDnd = (a.varianti || []).map((x) => {
+        const primi = v[kd] && /d/.test(x.prima) ? CMo.danni(x.prima, v[kd]) : x.prima, espr = primi + (x.resto ? `+${x.resto}` : '') + dadoDanni;
+        return tiro(espr, `danni ${a.nome}`, esc(x.testo.replace(x.prima, primi) + dadoDanni), v[kd] || versoDado(dadoDanni), percheDanni(x.espr))
+          + (window.DndDanni && /d\d/.test(espr) ? tiro(window.DndDanni.critico(espr), `danni ${a.nome} (critico)`, '💥', 0, `Colpo critico: ${window.DndDanni.critico(espr)}`) : '');
+      }).join('');
       return { bonus: a.bonus.split('/').map((b) => Number(b) + cambio), cambio: cambio || versoDado(dado) || md, md, titolo, dado,
-        danni: a.danni ? tiro(danni, `danni ${a.nome}`, esc(danni === a.danni ? a.dettaglio : a.dettaglio.replace(/^\s*\d+d\d+(?:\s*[+-]\s*\d+)?/, danni)), v[kd] || versoDado(dadoDanni), v[kd] || dadoDanni ? `di base ${a.danni}: ${v.perche(kd)}` : '')
-          + (cb.sistema === 'dnd' && window.DndDanni && /d\d/.test(danni) ? tiro(window.DndDanni.critico(danni), `danni ${a.nome} (critico)`, '💥', 0, `Colpo critico: ${window.DndDanni.critico(danni)}`) : '') : '' };
+        danni: a.varianti ? danniDnd
+          : a.danni ? tiro(danni, `danni ${a.nome}`, esc(danni === a.danni ? a.dettaglio : a.dettaglio.replace(/^\s*\d+d\d+(?:\s*[+-]\s*\d+)?/, danni)), v[kd] || versoDado(dadoDanni), percheDanni(a.danni)) : '' };
     };
-    const tutti = () => [...attacchiMostro(mischia).map((a) => [a, colpo(a, false)]), ...attacchiMostro(distanza).map((a) => [a, colpo(a, true)])];
+    const tutti = () => [...attacchiMostro(mischia, cb.sistema).map((a) => [a, colpo(a, false)]), ...attacchiMostro(distanza, cb.sistema).map((a) => [a, colpo(a, true)])];
     const [nome, gs, pe, tipo, taglia, , , perc, ca, contatto, impreparato, , dv, ts, difese, vel, mischia, distanza, , , bmc, dmc] = m;
     const sf = cb.sistema === 'sf';
     // CA da impreparato: quanto le condizioni la cambiano rispetto a chi è solo impreparato
@@ -598,7 +609,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // D&D: tiri salvezza su tutte e sei le caratteristiche
     const nomiTs = dnd ? ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'] : ['Tem', 'Rif', 'Vol'];
     const tsBtn = nomiTs.map(tsTasto).join('');
-    const att = tutti().map(([a, x]) => `${tiro(CMo.tiro(`1d20${fmtMod(x.bonus[0])}${x.dado}`, x.md).espr, `${a.nome}${x.md ? (x.md < 0 ? ' (svantaggio)' : ' (vantaggio)') : ''}`, `${esc(a.nome)} ${x.bonus.map(segno).join('/')}${x.dado}${freccia(x.md)}`, x.cambio, x.titolo, true)}${x.danni}`).join('');
+    // D&D: ogni colpo con i suoi danni vicini, e la portata o la gittata al passaggio del mouse
+    const nMischia = attacchiMostro(mischia).length, inMischia = new Set(attacchiMostro(mischia).map((a) => a.nome));
+    const att = tutti().map(([a, x], i) => {
+      const lancio = dnd && i >= nMischia && inMischia.has(a.nome) ? ' (a distanza)' : '';
+      const b = `${tiro(CMo.tiro(`1d20${fmtMod(x.bonus[0])}${x.dado}`, x.md).espr, `${a.nome}${lancio}${x.md ? (x.md < 0 ? ' (svantaggio)' : ' (vantaggio)') : ''}`, `${esc(a.nome)}${lancio} ${x.bonus.map(segno).join('/')}${x.dado}${freccia(x.md)}`, x.cambio, [x.titolo, m[24]?.g?.[a.nome]?.p].filter(Boolean).join(' · '), true)}${x.danni}`;
+      return dnd ? `<span class="comb-colpi">${b}</span>` : b;
+    }).join('');
     // Starfinder: CAE/CAC e ruolo (nel campo "impreparato" dello schema PF1)
     const difesa = dnd
       ? `<span class="muto">CA</span> <b>${num(ca, v.ca, 'ca')}</b> <small class="muto">${perc !== '' ? `Percezione passiva ${num(n(perc) + 10, v.perc, 'perc')}` : ''}${vel ? ` · ${esc(vel)}` : ''}${dv ? ` · PF ${esc(dv)}` : ''}</small>`
@@ -611,7 +628,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       <span class="comb-gruppo">${tsBtn}</span>
       ${att ? `<span class="comb-gruppo">${att}</span>` : ''}
       ${difese ? `<small class="muto">${esc(difese)}</small>` : ''}
-      <button class="btn-mini" data-azione="inc-info-mostro" data-nome="${esc(nome)}" data-sistema="${esc(cb.sistema || 'pf1')}" title="Blocco statistiche dal wiki">i</button>
+      <button class="btn-mini" data-azione="inc-info-mostro" data-nome="${esc(nome)}" data-sistema="${esc(cb.sistema || 'pf1')}" title="${m[24] ? 'Tutta la scheda del mostro' : 'Blocco statistiche dal wiki'}">i</button>
+      ${dnd && MD ? MD.scheda(cb, m, { tiro: (espr, etich, testo, perche) => tiro(espr, etich, testo, 0, perche), attr }) : ''}
     </div>`;
   }
   // Riga compatta dei valori della scheda PF1 nel tracker: TS, CA completa, attacchi e bonus attivi, tutti tirabili
@@ -759,7 +777,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         ${inc.sistema === 'sf' ? riquadroFerito(i, cb, inc, attr) : ''}
         ${aperto ? `<div class="comb-dettagli">
           ${modificabile ? `<div class="comb-sotto">Mod. iniziativa <input type="number" class="mini" value="${esc(cb.modIniz ?? '')}" data-inc="combattenti#${cb.id}|modIniz" ${attr} data-tipo="numero"> · PF max <input type="number" class="mini" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero"></div>` : `<div class="comb-sotto">Mod. iniziativa <b>${segno(i.modIniz)}</b>${i.scheda === 'sf' ? ` · CAE <b>${i.ca}</b> / CAC <b>${i.cac}</b>` : ''}</div>`}
-          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'pf2' ? schedaPf2Combattimento(i) : cb.mostro && mo ? schedaMostro(cb, mo, v, inc) : ''}
+          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'pf2' ? schedaPf2Combattimento(i) : cb.mostro && mo ? schedaMostro(cb, mo, v, inc, attr) : ''}
           ${v?.cambia ? riepilogoCondizioni(v, mo, cb) : ''}
           ${inc.fase ? pulsantiAzioni(inc, cb, attr) : ''}
           ${voloTracker(cb, inc, attr)}
@@ -1059,13 +1077,16 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       } else if (inRound && ef.rimanenti === 1) { inScadenza.push(ef.nome); avvisaEffetto(inc, ef, 'ultimo'); }
     }
     const nome = esc(nomeCb(cb));
+    // D&D: il mostro riprende le azioni leggendarie e tira le ricariche dei soffi
+    const delMostro = inc.sistema === 'dnd' && MD && cb.mostro && !statoPf(info(cb), cb, inc) ? MD.inizioTurno(cb, mostroDi(cb.mostro, cb.sistema), () => Dadi.tira('1d6').totale) : [];
+    for (const x of delMostro) if (/ricarica 1d6/.test(x)) annota(inc, `${nomeCb(cb)} · ${x}`);
     // Starfinder: a inizio turno si ricorda cosa sta subendo chi è a 0 PF
     const chi = inc.sistema === 'sf' ? info(cb) : null;
     const fer = chi?.s?.ferito;
     const ferito = fer ? `<br><b>${esc(fer.nome)}</b>: ${esc(fer.stato === 'stabile' ? fer.rimedi[0] : fer.subisce[0])}` : chi && statoPf(chi, cb, inc) ? `<br><b>${esc(statoPf(chi, cb, inc))}</b>` : '';
     // Starfinder: cosa limita il turno e i danni da subire subito (sanguinante, in fiamme)
     const limiti = inc.sistema === 'sf' ? subisceSf(inc, cb).filter((x) => condSf(x.nome)?.turno).map((x) => `<br>${condSf(x.nome).danno !== undefined ? '🩸' : '⛔'} <b>${esc(x.nome)}</b>: ${esc(condSf(x.nome).turno)}${dannoCond(x.nome) ? ' (🎲 accanto alla condizione)' : condSf(x.nome).danno === '' ? ' (danni non scritti)' : ''}`).join('') : '';
-    ctx.toast(`⚔ ${inc.fase === 'sorpresa' ? 'Round di sorpresa · ' : `Round ${inc.round} · `}turno di <b>${nome}</b>${ferito}${limiti}${sorpresoDnd ? '<br>😲 Sorpreso: non può muoversi né agire in questo turno' : ''}${inc.fase === 'sorpresa' ? '<br>Solo un\'azione standard o di movimento' : ''}${perse ? `<br>⏳ ${perse} azion${perse > 1 ? 'i' : 'e'} in meno (Rallentato/Stordito)` : ''}${finite.length ? `<br>⏰ Scaduto: ${finite.map(esc).join(', ')}` : ''}${inScadenza.length ? `<br>⚠ Ultimo round: ${inScadenza.map(esc).join(', ')}` : ''}`);
+    ctx.toast(`⚔ ${inc.fase === 'sorpresa' ? 'Round di sorpresa · ' : `Round ${inc.round} · `}turno di <b>${nome}</b>${ferito}${limiti}${sorpresoDnd ? '<br>😲 Sorpreso: non può muoversi né agire in questo turno' : ''}${inc.fase === 'sorpresa' ? '<br>Solo un\'azione standard o di movimento' : ''}${perse ? `<br>⏳ ${perse} azion${perse > 1 ? 'i' : 'e'} in meno (Rallentato/Stordito)` : ''}${delMostro.map((x) => `<br>👹 ${esc(x)}`).join('')}${finite.length ? `<br>⏰ Scaduto: ${finite.map(esc).join(', ')}` : ''}${inScadenza.length ? `<br>⚠ Ultimo round: ${inScadenza.map(esc).join(', ')}` : ''}`);
   }
   // Avvisi di scadenza degli incantesimi in round: restano in cima al tracker finché il master non li chiude
   function avvisaEffetto(inc, ef, tipo) {
@@ -1308,6 +1329,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const t = CMo.tiro(el.dataset.espr, e?.shiftKey ? 1 : e?.ctrlKey ? -1 : 0);
       ctx.eseguiTiro(t.espr, el.dataset.etich.replace(/ \((?:s?vantaggio)\)$/, '') + (t.modo > 0 ? ' (vantaggio)' : t.modo < 0 ? ' (svantaggio)' : ''), el.dataset.critico ? { critico: Number(el.dataset.critico) } : {});
     },
+    // D&D: usi, ricariche, azioni leggendarie e rigenerazione del mostro (src/mostri-dnd.js)
+    'inc-md'(el) {
+      const { inc, cb } = cbDa(el);
+      if (!cb || !MD) return;
+      const riga = MD.usa(cb, el.dataset, () => Dadi.tira('1d6').totale);
+      if (riga) { if (inc.fase) annota(inc, `${nomeCb(cb)} · ${riga}`); if (/ricarica 1d6/.test(riga)) ctx.toast(`👹 ${esc(riga)}`); }
+      ctx.salva();
+      ctx.render();
+    },
     'inc-png'(el) {
       const c = ctx.campagna(el.dataset.camp);
       const inc = incontroDi(c);
@@ -1545,7 +1575,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       apriInfo(m[0], `<div class="info-fatti">${pf2 ? fatto('Livello', String(m[1])) : fatto('GS / PE', `${m[1]} / ${m[2]}`)}${fatto('Tipo', `${m[4]} ${m[3]} · ${m[5]}`)}${sf ? fatto('Ruolo', m[10]) : ''}
         ${fatto('CA', dnd || pf2 ? String(m[8]) : sf ? `CAE ${m[8]}, CAC ${m[9]}` : `${m[8]}, contatto ${m[9]}, impreparato ${m[10]}`)}
         ${pf2 ? fatto('Percezione', segno(m[7] || 0)) : ''}${fatto('PF', sf || pf2 ? String(m[11]) : `${m[11]} (${m[12]})`)}${fatto('TS', el.dataset.sistema === 'dnd' ? ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k, i) => `${k} ${segno(m[13][i] ?? 0)}`).join(', ') : `Tem ${segno(m[13][0] ?? 0)}, Rif ${segno(m[13][1] ?? 0)}, Vol ${segno(m[13][2] ?? 0)}`)}${fatto('Difese', m[14])}
-        ${fatto('Velocità', m[15])}${fatto('Mischia', m[16])}${fatto('Distanza', m[17])}${fatto(sf || dnd || pf2 ? 'Modificatori di caratteristica' : 'Caratteristiche', car)}${dnd && m[23] ? fatto('Fonte', `${m[23]} (descrizione e capacità sul manuale)`) : ''}${sf || dnd || pf2 ? '' : fatto('BAB / BMC / DMC', `${segno(m[19] || 0)} / ${segno(m[20] || 0)} / ${m[21]}`)}</div>`,
+        ${fatto('Velocità', m[15])}${fatto('Mischia', m[16])}${fatto('Distanza', m[17])}${fatto(sf || dnd || pf2 ? 'Modificatori di caratteristica' : 'Caratteristiche', car)}${dnd && m[23] ? fatto('Fonte', `${m[23]} (descrizione sul manuale)`) : ''}${sf || dnd || pf2 ? '' : fatto('BAB / BMC / DMC', `${segno(m[19] || 0)} / ${segno(m[20] || 0)} / ${m[21]}`)}</div>${dnd && MD ? MD.testo(m) : ''}`,
         m.personalizzato ? '' : paginaWiki(m[22] || m[0]), (doc) => {
           // Descrizione del mostro: i paragrafi di testo della pagina, senza il blocco statistiche
           const righe = blocchiTesto(doc).filter((r) => r.length > 60 && !/^(PE|Iniziativa|CA|PF|Tiri Salvezza|Velocità|Mischia|Caratteristiche|Talenti|Abilità)\b/.test(r));

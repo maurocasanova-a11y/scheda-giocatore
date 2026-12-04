@@ -970,7 +970,7 @@
           ${voce(sis === 'pf2' ? 'Livello' : 'GS', m[1])}${sis === 'pf2' ? '' : voce('PE', m[2])}${voce('Tipo', `${m[4] || ''} ${m[3] || ''}`.trim())}
           ${voce('CA', m[8])}${voce('PF', m[11])}${voce('Iniziativa', typeof m[6] === 'number' ? (m[6] >= 0 ? '+' : '') + m[6] : m[6])}
           ${ts ? voce('Tiri salvezza', ts.map((v) => (v == null ? '—' : (v >= 0 ? '+' : '') + v)).join(' / ')) : ''}${voce('Velocità', m[15])}
-        </div>` : `<p class="muto pf-aiuto">${p.mostro ? 'Non trovato nel bestiario: controlla il nome.' : 'Collega un mostro del bestiario per vederne le statistiche e mandarlo nello scontro già pronto; altrimenti scrivi le sue caratteristiche nelle note.'}</p>`}
+        </div>${sis === 'dnd' && m[24] && window.MostriDnd ? `<details class="md-dettagli"><summary>Attacchi, azioni e capacità</summary><p><b>Attacchi</b>: ${esc([m[16], m[17]].filter(Boolean).join(', ') || '—')}</p>${window.MostriDnd.testo(m)}</details>` : ''}` : `<p class="muto pf-aiuto">${p.mostro ? 'Non trovato nel bestiario: controlla il nome.' : 'Collega un mostro del bestiario per vederne le statistiche e mandarlo nello scontro già pronto; altrimenti scrivi le sue caratteristiche nelle note.'}</p>`}
     </section>`;
   }
 
