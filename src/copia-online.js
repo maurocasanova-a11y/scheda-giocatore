@@ -58,5 +58,61 @@
     } catch { throw new Error('codice sbagliato o copia rovinata'); }
     return JSON.parse(new TextDecoder().decode(await trasforma(new Uint8Array(chiaro), DecompressionStream)));
   }
-  window.CopiaOnline = { nuovoCodice, normCodice, idDa, cifra, decifra };
+
+  // ---- Allegati del diario ----
+  // Ogni file va online una volta sola, cifrato, in backup/<id>/allegati/<chiave> = { sale, iv, pezzi/<n> }: la chiave dipende dal contenuto
+  // e dal codice, e sta nell'allegato stesso (x.online). allegati-indice/<chiave> = byte (c'è solo a caricamento finito);
+  // allegati-usati/<copia> = chiavi usate da quella copia: quelle che non usa più nessuna copia si cancellano.
+  const MASSIMO_FILE = 10 * 1048576, MASSIMO_TUTTI = 400 * 1048576; // il database gratuito ha 1 GB, e il testo cifrato pesa un terzo in più
+  const chiaveAllegato = async (codice, sha) => esadecimale(await cr().subtle.digest('SHA-256', enc.encode(`cronache-del-master:allegato:${normCodice(codice)}:${sha}`))).slice(0, 40);
+  const conFile = (dati) => (dati.sessioni || []).flatMap((s) => s.allegati || []).filter((x) => x.file);
+  const usate = (dati) => [...new Set(conFile(dati).map((x) => x.online).filter(Boolean))];
+  // impronte(file) → { file: { dim, sha } } (senza sha = troppo grande); byte(file) → Uint8Array. Segna x.online negli allegati.
+  // Restituisce { cambiati, online, byte, fuori (rimasti solo sul PC), errore }
+  async function caricaAllegati({ DV, id, codice, dati, impronte, byte }) {
+    const indice = (await DV.leggi(`backup/${id}/allegati-indice`)) || {}, tutti = conFile(dati), file = [...new Set(tutti.map((x) => x.file))];
+    const qui = impronte ? await impronte(file, MASSIMO_FILE) : {}, esito = { cambiati: false, online: 0, byte: 0, fuori: 0, errore: '' };
+    let totale = Object.values(indice).reduce((a, b) => a + Number(b), 0);
+    for (const f of file) {
+      const miei = tutti.filter((x) => x.file === f);
+      let k = miei[0].online || ''; // il file non è su questo dispositivo: resta quello già online
+      if (qui[f]) {
+        k = qui[f].sha ? await chiaveAllegato(codice, qui[f].sha) : '';
+        if (k && !indice[k]) {
+          try {
+            if (totale + qui[f].dim > MASSIMO_TUTTI) k = '';
+            else {
+              const sale = cr().getRandomValues(new Uint8Array(16)), iv = cr().getRandomValues(new Uint8Array(12));
+              const testo = base64(new Uint8Array(await cr().subtle.encrypt({ name: 'AES-GCM', iv }, await chiave(codice, sale), await byte(f))));
+              await DV.scrivi(`backup/${id}/allegati/${k}`, { sale: base64(sale), iv: base64(iv) });
+              for (let i = 0; i * PEZZO < testo.length; i++) await DV.scrivi(`backup/${id}/allegati/${k}/pezzi/${i}`, testo.slice(i * PEZZO, (i + 1) * PEZZO));
+              await DV.scrivi(`backup/${id}/allegati-indice/${k}`, qui[f].dim);
+              indice[k] = qui[f].dim;
+              totale += qui[f].dim;
+            }
+          } catch (e) { esito.errore = String(e.message || e); k = ''; }
+        }
+      }
+      if (k && indice[k]) { esito.online++; esito.byte += Number(indice[k]); } else { esito.fuori++; k = ''; }
+      for (const x of miei) if ((x.online || '') !== k) { if (k) x.online = k; else delete x.online; esito.cambiati = true; }
+    }
+    return esito;
+  }
+  async function scaricaAllegato({ DV, id, codice, k }) {
+    const p = /^[0-9a-f]{40}$/.test(k || '') ? await DV.leggi(`backup/${id}/allegati/${k}`) : null;
+    if (!p?.pezzi) throw new Error('allegato non trovato online');
+    const testo = Object.keys(p.pezzi).sort((a, b) => a - b).map((i) => p.pezzi[i]).join('');
+    try { return new Uint8Array(await cr().subtle.decrypt({ name: 'AES-GCM', iv: daBase64(p.iv) }, await chiave(codice, daBase64(p.sale)), daBase64(testo))); } catch { throw new Error('allegato rovinato'); }
+  }
+  // Quali allegati usa una copia («ultima» o un giorno)
+  const segnaUsati = (DV, id, copia, dati) => DV.scrivi(`backup/${id}/allegati-usati/${copia}`, usate(dati));
+  async function pulisciAllegati(DV, id) {
+    const usati = new Set(Object.values((await DV.leggi(`backup/${id}/allegati-usati`)) || {}).flatMap((l) => Object.values(l || {})));
+    for (const k of Object.keys((await DV.leggi(`backup/${id}/allegati-indice`)) || {})) {
+      if (usati.has(k)) continue;
+      await DV.cancella(`backup/${id}/allegati-indice/${k}`);
+      await DV.cancella(`backup/${id}/allegati/${k}`);
+    }
+  }
+  window.CopiaOnline = { nuovoCodice, normCodice, idDa, cifra, decifra, chiaveAllegato, conFile, caricaAllegati, scaricaAllegato, segnaUsati, pulisciAllegati };
 })();

@@ -1416,7 +1416,7 @@
   // Nel database: backup/<impronta del codice>/ultima (aggiornata 1 minuto dopo ogni modifica), giorni/<aaaa-mm-gg>
   // (una al giorno, si tengono le ultime 7) e indice (le date presenti).
   const CO = window.CopiaOnline;
-  const co = { timer: null, inCorso: false, ultima: 0, errore: '', giornoFatto: '', mostra: false, trovate: null, codiceCercato: '' };
+  const co = { allegati: null, daRifare: false, timer: null, inCorso: false, ultima: 0, errore: '', giornoFatto: '', mostra: false, trovate: null, codiceCercato: '' };
   const GIORNI_TENUTI = 7;
   const oggi = () => new Date().toISOString().slice(0, 10);
   function programmaCopiaOnline(subito = false) {
@@ -1425,19 +1425,29 @@
     co.timer = setTimeout(caricaCopiaOnline, subito ? 0 : 60000);
   }
   async function caricaCopiaOnline() {
-    if (co.inCorso || !S.copiaOnline?.codice) return;
+    if (co.inCorso) { co.daRifare = true; return; } // modifiche arrivate mentre si caricava: si riparte alla fine
+    if (!S.copiaOnline?.codice) return;
     co.inCorso = true;
     try {
       const codice = S.copiaOnline.codice;
       const id = await CO.idDa(codice);
-      const pacchetto = { ...(await CO.cifra(S, codice)), quando: DV.ORA, pc: String(statoDati?.pc || '').slice(0, 80) };
-      await DV.scrivi(`backup/${id}/ultima`, pacchetto);
+      const impacchetta = async () => ({ ...(await CO.cifra(S, codice)), quando: DV.ORA, pc: String(statoDati?.pc || '').slice(0, 80) });
+      let pacchetto = await impacchetta();
+      await DV.scrivi(`backup/${id}/ultima`, pacchetto); // prima i dati: gli allegati possono volerci minuti
+      try {
+        co.allegati = await CO.caricaAllegati({ DV, id, codice, dati: S, impronte: window.gdr?.allegatiImpronte, byte: window.gdr?.allegatoByte });
+        await CO.segnaUsati(DV, id, 'ultima', S);
+        if (co.allegati.cambiati) { pacchetto = await impacchetta(); await DV.scrivi(`backup/${id}/ultima`, pacchetto); }
+      } catch (e) { co.allegati = { errore: String(e.message || e) }; }
+      if (co.allegati.errore) registra(`copia online, allegati: ${co.allegati.errore}`);
       const g = oggi();
       if (co.giornoFatto !== g) {
         await DV.scrivi(`backup/${id}/giorni/${g}`, pacchetto);
+        await CO.segnaUsati(DV, id, g, S);
         const indice = [...new Set([...((await DV.leggi(`backup/${id}/indice`)) || []), g])].sort();
-        for (const vecchio of indice.slice(0, Math.max(0, indice.length - GIORNI_TENUTI))) await DV.cancella(`backup/${id}/giorni/${vecchio}`);
+        for (const vecchio of indice.slice(0, Math.max(0, indice.length - GIORNI_TENUTI))) { await DV.cancella(`backup/${id}/giorni/${vecchio}`); await DV.cancella(`backup/${id}/allegati-usati/${vecchio}`); }
         await DV.scrivi(`backup/${id}/indice`, indice.slice(-GIORNI_TENUTI));
+        await CO.pulisciAllegati(DV, id);
         co.giornoFatto = g;
       }
       co.ultima = Date.now();
@@ -1448,8 +1458,30 @@
       registra(`copia online non riuscita: ${co.errore}`);
     } finally {
       co.inCorso = false;
+      if (co.daRifare) { co.daRifare = false; programmaCopiaOnline(); }
       if (location.hash.startsWith('#/impostazioni')) render();
     }
+  }
+  // Ripristino: scarica gli allegati che su questo dispositivo mancano. Restituisce quanti ne restano fuori
+  async function allegatiDaOnline(id, codice, d) {
+    const tutti = CO.conFile(d);
+    if (!tutti.length) return 0;
+    toast('📎 Scarico le immagini e i documenti del diario…');
+    const scarica = (k) => CO.scaricaAllegato({ DV, id, codice, k });
+    if (!window.gdr?.allegatoDeposita) return allegati.incorpora(d, { estrai: (nome) => scarica(tutti.find((x) => `allegati/${x.file}` === nome)?.online) });
+    const file = [...new Set(tutti.map((x) => x.file))], qui = await window.gdr.allegatiImpronte(file, 100 * 1048576), nomi = {};
+    let persi = 0;
+    for (const f of file) {
+      const miei = tutti.filter((y) => y.file === f), k = miei[0].online;
+      let presente = !!qui[f];
+      if (!presente || (k && await CO.chiaveAllegato(codice, qui[f].sha) !== k)) {
+        try { const n = await window.gdr.allegatoDeposita(f, await scarica(k)); if (n !== f) nomi[f] = n; presente = true; } catch (e) { registra(`allegato non ripristinato (${f}): ${e.message || e}`); }
+      }
+      if (presente) for (const x of miei) delete x.dati; // la copia arrivata da un tablet non serve più
+      else if (!miei[0].dati) persi++;
+    }
+    window.Backup.rinomina(d, { allegati: nomi });
+    return persi;
   }
   function sezioneCopiaOnline() {
     if (!CO) return '';
@@ -1458,9 +1490,13 @@
     const ora = (t) => new Date(t).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
     const trovate = co.trovate ? `<div class="co-trovate">${co.trovate.length ? co.trovate.map((x) => `<div class="pf-riga"><b>${esc(x.nome)}</b> <span class="muto">${[x.quando ? ora(x.quando) : '', x.pc ? `da ${esc(x.pc)}` : '', x.dimensione ? `${Math.max(1, Math.round(x.dimensione / 1024))} KB di dati` : ''].filter(Boolean).join(' · ')}</span>
         <button data-azione="co-ripristina" data-quale="${esc(x.chiave)}">↩ Ripristina questa</button></div>`).join('') : '<p class="oltre">Nessuna copia trovata con questo codice.</p>'}</div>` : '';
+    const al = co.allegati, mb = (b) => `${(b / 1048576).toFixed(1).replace('.', ',')} MB`;
+    const notaAllegati = !cod || !al ? '' : al.errore ? `<p class="oltre">⚠ Allegati non caricati tutti: ${esc(al.errore)}. Si riprova alla prossima modifica o con «Salva adesso».</p>`
+      : al.online || al.fuori ? `<p>📎 Allegati online: <b>${al.online}</b> (${mb(al.byte)})${al.fuori ? ` · <b>${al.fuori}</b> non online (oltre 10 MB, spazio finito o file mancante)` : ''}</p>` : '';
     return `<section class="pannello imp-dati">
         <h3>☁ Copia di sicurezza online</h3>
-        <p class="muto">Una copia di tutti i dati (campagne, diario, personaggi, astronavi, regolamenti) sul tuo database Firebase, <b>cifrata</b> con un codice di ripristino che hai solo tu: senza il codice nessuno può leggerla, nemmeno dalla console di Firebase. Si aggiorna da sola un minuto dopo ogni modifica, e ogni giorno ne resta una copia (le ultime ${GIORNI_TENUTI}).</p>
+        <p class="muto">Una copia di tutti i dati (campagne, diario, personaggi, astronavi, regolamenti) sul tuo database Firebase, <b>cifrata</b> con un codice di ripristino che hai solo tu: senza il codice nessuno può leggerla, nemmeno dalla console di Firebase. Si aggiorna da sola un minuto dopo ogni modifica, e ogni giorno ne resta una copia (le ultime ${GIORNI_TENUTI}). Ci vanno anche le immagini e i documenti del diario fino a 10 MB l'uno; la musica e i file più grandi no: per quelli c'è «Esporta backup».</p>
+        ${notaAllegati}
         ${cod ? `<p>Codice di ripristino: <b class="co-codice">${co.mostra ? esc(cod) : esc(cod.slice(0, 4)) + '-••••-••••-••••-••••-••••'}</b>
             <button class="btn-mini" data-azione="co-mostra">${co.mostra ? 'Nascondi' : 'Mostra'}</button>${co.mostra ? ' <button class="btn-mini" data-azione="co-copia">📋 Copia</button>' : ''}</p>
           <p>${co.inCorso ? '⏳ Salvataggio in corso…' : co.errore ? `<span class="oltre">⚠ Ultimo tentativo non riuscito: ${esc(co.errore)}</span>` : co.ultima ? `✅ Ultima copia alle ${new Date(co.ultima).toLocaleTimeString('it-IT')}` : 'In attesa della prossima modifica (o premi «Salva adesso»).'}</p>
@@ -2356,13 +2392,14 @@
         const d = await CO.decifra(pacchetto, codice);
         if (!Array.isArray(d.campagne) || !Array.isArray(d.regolamenti)) throw new Error('la copia non contiene dati di Cronache del Master');
         if (!confirm(`Sostituire TUTTI i dati di questo PC con la copia online (${d.campagne.length} ${d.campagne.length === 1 ? 'campagna' : 'campagne'})? Conviene esportare prima un backup dei dati attuali.`)) return;
+        const persi = await allegatiDaOnline(id, codice, d);
         S = normalizza(d);
         S.copiaOnline = { ...(S.copiaOnline || {}), codice };
         co.trovate = null;
         salva();
         location.hash = '#/campagne';
         render();
-        toast(`↩ Dati ripristinati dalla copia online (${d.campagne.length} ${d.campagne.length === 1 ? 'campagna' : 'campagne'})`);
+        toast(`↩ Dati ripristinati dalla copia online (${d.campagne.length} ${d.campagne.length === 1 ? 'campagna' : 'campagne'})${persi ? `<br>⚠ ${persi === 1 ? 'Un allegato non c\'è' : `${persi} allegati non ci sono`} su questo dispositivo: era troppo grande, o non si è scaricato` : ''}`, persi ? 'errore' : '');
       } catch (e) { toast(`Ripristino non riuscito: ${esc(e.message || e)}`, 'errore'); }
     },
     'pg-esporta'(el) {
