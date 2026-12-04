@@ -755,7 +755,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <div class="comb-nome">
           ${i.pg ? `<div class="comb-nome-riga">${i.p?.immagine && ctx.ritratto ? `<span class="ritratto ritratto-mini">${ctx.ritratto(i.p)}</span>` : ''}<a href="#/personaggio/${cb.pgId}${i.scheda === 'pf1' ? '/tavolo' : ''}">${esc(i.nome)}</a> <span class="badge ${i.tipo === 'PG' ? 'badge-pg' : ''}">${i.tipo}</span>${(inc.collegati || []).includes(cb.pgId) ? '<span class="badge-remoto" title="Collegato dal vivo dalla sua scheda (tablet o telefono)">📡</span>' : ''}</div>`
             : `<div class="comb-nome-riga">${cb.mostro ? `<span class="ritratto ritratto-mostro" data-img-mostro="${esc(cb.mostro)}">${cb.immagine && /^data:image\//.test(cb.immagine) ? `<img src="${cb.immagine}" alt="">` : '<span class="ritratto-iniziali">👹</span>'}</span>` : ''}<input value="${esc(cb.nome)}" data-inc="combattenti#${cb.id}|nome" ${attr} class="comb-nome-in"> <span class="badge badge-mostro">${cb.mostro ? 'Mostro' : 'PNG'}</span></div>`}
-          <div class="comb-sotto">${stati}
+          <div class="comb-sotto">${cb.tag ? `<span class="badge badge-tag" title="Tag sulla mappa">${esc(cb.tag)}</span>` : ''}${stati}
             <span class="comb-schermo">
               <button class="btn-mini${cb.nascosto ? ' acceso' : ''}" data-azione="inc-nascondi" ${attr} data-cb="${cb.id}" title="${cb.nascosto ? 'Nascosto: non compare sullo schermo dei giocatori. Clicca per rivelarlo' : 'Nascondilo dallo schermo dei giocatori (imboscata, invisibile)'}">${cb.nascosto ? '🙈 nascosto' : '👁'}</button>
               ${i.pg ? '' : `<button class="btn-mini${cb.ignoto ? ' acceso' : ''}" data-azione="inc-ignoto" ${attr} data-cb="${cb.id}" title="${cb.ignoto ? 'Sullo schermo compare come «Creatura misteriosa». Clicca quando i personaggi lo identificano' : 'Mostralo come «Creatura misteriosa» finché non viene identificato'}">${cb.ignoto ? '❓ sconosciuto' : '❓'}</button>`}
@@ -823,6 +823,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       </div>
       ${ctx.pannelloDalVivo ? ctx.pannelloDalVivo(c) : ''}
       ${scontri.sezione(c, inc, attr)}
+      ${scontri.mappaInCampo(c, inc)}
       ${sezioneMusica(c, attr)}
       ${sezioneScontro(c, inc, attr)}
       ${pngDa(c).length ? `<div class="inc-pg"><span class="muto">PNG della campagna:</span>
@@ -2127,7 +2128,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   };
 
   // ---- Scontri preparati prima della partita (src/scontri.js) ----
-  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, ordina, annota, suona });
+  // Dal segnalino sulla mappa alla riga del combattente, con i dettagli aperti
+  function vaiA(id) {
+    dettagliAperti.add(id);
+    dettagliChiusi.delete(id);
+    ctx.render();
+    [...document.querySelectorAll('.comb[data-cb]')].find((x) => x.dataset.cb === id)?.scrollIntoView({ block: 'start' });
+  }
+  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, ordina, annota, suona, info, vaiA });
   Object.assign(azioni, scontri.azioni);
   Object.assign(moduli, scontri.moduli);
   // ---- Fine dello scontro: PE, bottino e diario (src/fine-scontro.js) ----

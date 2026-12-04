@@ -1,15 +1,16 @@
 'use strict';
 // Scontri preparati: il master li compone prima della partita (mostri, PNG, sfondo, musica, appunti) e li mette in campo con un clic.
 // Stanno nella campagna, in c.scontri = [{ id, nome, note, mostri: [{ id, nome, qta, modIniz, ca, pf, scheda }], png: [id],
-// conPg, nascosti, tira, sfondo, brano, bottino, giocato }]. Creato da src/tracker.js, che passa le sue funzioni in «t».
+// conPg, nascosti, tira, sfondo, brano, bottino, giocato, mappa, segni }] (mappa e segni: src/scontri-mappa.js). Creato da src/tracker.js, che passa le sue funzioni in «t».
 window.creaScontri = function creaScontri(ctx, t) {
   const { esc, uid, norm } = ctx;
   const { n, opz } = t;
+  const mappa = window.creaMappaScontro(ctx, t);
   const aperti = new Set(); // campagne con il pannello aperto
   let modifica = ''; // scontro aperto in modifica
   const elenco = (c) => (Array.isArray(c.scontri) ? c.scontri : (c.scontri = []));
   const trova = (c, id) => (c.scontri || []).find((x) => x.id === id);
-  const nuovo = (nome = '') => ({ id: uid(), nome, note: '', mostri: [], png: [], conPg: true, nascosti: false, tira: false, sfondo: '', brano: '', bottino: '', giocato: '' });
+  const nuovo = (nome = '') => ({ id: uid(), nome, note: '', mostri: [], png: [], conPg: true, nascosti: false, tira: false, sfondo: '', brano: '', bottino: '', giocato: '', mappa: '', segni: [] });
   const immagineOk = (x) => (x && t.RE_IMMAGINE.test(x) ? x : '');
   const mostriCampagna = (c) => ctx.personaggiDi(c.id).filter((p) => p.tipo === 'Mostro');
   const pngCampagna = (c) => ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PNG').sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
@@ -54,6 +55,7 @@ window.creaScontri = function creaScontri(ctx, t) {
       <datalist id="sc-bestiario">${mostriCampagna(c).map((p) => `<option value="${esc(p.nome)}">mostro della campagna</option>`).join('')}${sis ? t.bestiario(sis).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}${sis === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('') : ''}</datalist>
       ${peso(c, s)}
       ${png.length ? `<div class="sc-png"><span class="muto">PNG che partecipano:</span> ${png.map((p) => `<label class="riv"><input type="checkbox" data-azione="sc-png" ${a} data-pg="${p.id}" ${s.png.includes(p.id) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('')}</div>` : ''}
+      ${mappa.editor(c, s, a)}
       <div class="pf-riga">
         <label class="pf-chk"><input type="checkbox" ${campo('conPg')} ${s.conPg !== false ? 'checked' : ''}> aggiungi anche tutti i PG</label>
         <label class="pf-chk" title="I mostri non compaiono sullo schermo dei giocatori finché non li riveli con 👁"><input type="checkbox" ${campo('nascosti')} ${s.nascosti ? 'checked' : ''}> mostri nascosti ai giocatori (imboscata)</label>
@@ -75,7 +77,7 @@ window.creaScontri = function creaScontri(ctx, t) {
       const a = `${attr} data-sc-id="${s.id}"`;
       if (modifica === s.id) return editor(c, s, attr);
       const chi = riassunto(c, s);
-      return `<div class="sc-riga"><div class="sc-testo"><b>${esc(s.nome || 'Scontro senza nome')}</b>${immagineOk(s.sfondo) ? ' <span title="Con immagine di sfondo">🌄</span>' : ''}${s.brano ? ' <span title="Con musica">🎵</span>' : ''}${String(s.bottino || '').trim() ? ` <span title="Bottino: ${esc(s.bottino.trim())}">💰</span>` : ''}${s.nascosti ? ' <span title="Mostri nascosti ai giocatori">🙈</span>' : ''}${s.giocato ? ` <small class="muto">giocato il ${esc(s.giocato)}</small>` : ''}
+      return `<div class="sc-riga"><div class="sc-testo"><b>${esc(s.nome || 'Scontro senza nome')}</b>${immagineOk(s.sfondo) ? ' <span title="Con immagine di sfondo">🌄</span>' : ''}${immagineOk(s.mappa) ? ` <span title="Con la mappa${s.segni?.length ? ` e ${s.segni.length} segnalini` : ''}">🗺</span>` : ''}${s.brano ? ' <span title="Con musica">🎵</span>' : ''}${String(s.bottino || '').trim() ? ` <span title="Bottino: ${esc(s.bottino.trim())}">💰</span>` : ''}${s.nascosti ? ' <span title="Mostri nascosti ai giocatori">🙈</span>' : ''}${s.giocato ? ` <small class="muto">giocato il ${esc(s.giocato)}</small>` : ''}
           <div class="muto">${esc(chi || 'ancora vuoto')}</div>${s.note ? `<div class="sc-appunti">${esc(s.note)}</div>` : ''}${peso(c, s)}</div>
         <div class="sc-tasti"><button class="primario" data-azione="sc-gioca" ${a} ${chi ? '' : 'disabled'} title="Mette mostri e PNG nel tracker, con sfondo e musica">▶ Metti in campo</button>
           <button class="btn-piccolo" data-azione="sc-modifica" ${a}>✏ Modifica</button>
@@ -98,17 +100,17 @@ window.creaScontri = function creaScontri(ctx, t) {
     'sc-nuovo'(el) { const c = ctx.campagna(el.dataset.camp); const s = nuovo(); elenco(c).push(s); aperti.add(c.id); modifica = s.id; concludi(el); },
     'sc-modifica'(el) { modifica = el.dataset.scId; aperti.add(el.dataset.camp); concludi(el); },
     'sc-chiudi'(el) { const { s } = daEl(el); if (s && !s.nome.trim()) s.nome = riassunto(ctx.campagna(el.dataset.camp), s) ? `Scontro con ${riassunto(ctx.campagna(el.dataset.camp), s)}`.slice(0, 80) : ''; modifica = ''; fine(); },
-    'sc-duplica'(el) { const { c, s } = daEl(el); if (!s) return; const k = JSON.parse(JSON.stringify(s)); k.id = uid(); k.nome = `${s.nome} (copia)`; k.giocato = ''; for (const m of k.mostri) m.id = uid(); elenco(c).splice(elenco(c).indexOf(s) + 1, 0, k); fine(); },
+    'sc-duplica'(el) { const { c, s } = daEl(el); if (!s) return; const k = JSON.parse(JSON.stringify(s)); k.id = uid(); k.nome = `${s.nome} (copia)`; k.giocato = ''; for (const m of k.mostri) { const era = m.id; m.id = uid(); for (const g of k.segni || []) if (g.chi === era) g.chi = m.id; } for (const g of k.segni || []) g.id = uid(); elenco(c).splice(elenco(c).indexOf(s) + 1, 0, k); fine(); },
     'sc-elimina'(el) { const { c, s } = daEl(el); if (!s) return;
       // Uno scontro ancora vuoto si butta via senza chiedere
-      const pieno = s.mostri.length || s.png.length || s.sfondo || [s.nome, s.note, s.bottino].some((x) => String(x || '').trim());
+      const pieno = s.mostri.length || s.png.length || s.sfondo || s.mappa || [s.nome, s.note, s.bottino].some((x) => String(x || '').trim());
       if (pieno && !confirm(`Eliminare lo scontro preparato «${s.nome || 'senza nome'}»?`)) return;
       c.scontri = elenco(c).filter((x) => x !== s);
       if (modifica === s.id) modifica = '';
       fine();
     },
-    'sc-mostro-x'(el) { const { s } = daEl(el); if (!s) return; s.mostri = s.mostri.filter((m) => m.id !== el.dataset.riga); fine(); },
-    'sc-png'(el) { const { s } = daEl(el); if (!s) return; s.png = s.png.includes(el.dataset.pg) ? s.png.filter((x) => x !== el.dataset.pg) : [...s.png, el.dataset.pg]; fine(); },
+    'sc-mostro-x'(el) { const { s } = daEl(el); if (!s) return; s.mostri = s.mostri.filter((m) => m.id !== el.dataset.riga); mappa.pulisci(ctx.campagna(el.dataset.camp), s); fine(); },
+    'sc-png'(el) { const { s } = daEl(el); if (!s) return; s.png = s.png.includes(el.dataset.pg) ? s.png.filter((x) => x !== el.dataset.pg) : [...s.png, el.dataset.pg]; mappa.pulisci(ctx.campagna(el.dataset.camp), s); fine(); },
     async 'sc-sfondo'(el) {
       const { s } = daEl(el);
       try { const url = s && await ctx.scegliImmagine(1600); if (url) { s.sfondo = url; fine(); } } catch (e) { ctx.toast(esc(e.message), 'errore'); }
@@ -118,10 +120,10 @@ window.creaScontri = function creaScontri(ctx, t) {
     'sc-salva'(el) {
       const c = ctx.campagna(el.dataset.camp);
       const inc = t.incontroDi(c);
-      const s = nuovo(inc.nome || '');
+      const s = nuovo(inc.nome || ''), righe = {};
       for (const cb of inc.combattenti) {
         if (cb.compagnoId) continue;
-        if (cb.pgId) { const p = ctx.personaggio(cb.pgId); if (p?.tipo === 'PNG') s.png.push(p.id); continue; }
+        if (cb.pgId) { const p = ctx.personaggio(cb.pgId); if (p?.tipo === 'PNG') { s.png.push(p.id); righe[cb.id] = p.id; } continue; }
         const nome = String(cb.nome || '?').replace(/\s+\d+$/, '');
         // Del bestiario si tengono vuoti i valori automatici, degli altri quelli scritti
         const m = cb.mostro ? t.mostroDi(cb.mostro, cb.sistema) : null;
@@ -129,8 +131,10 @@ window.creaScontri = function creaScontri(ctx, t) {
         const riga = { id: uid(), nome: m && norm(nome) !== norm(m[0]) && !cb.schedaMostro ? m[0] : nome, qta: 1, modIniz: v(cb.modIniz, n(m?.[6])), ca: v(cb.ca, m?.[8]), pf: m ? '' : v(cb.pfMax), scheda: cb.schedaMostro || '' };
         const gia = s.mostri.find((x) => x.nome === riga.nome && x.scheda === riga.scheda && String(x.ca) === String(riga.ca) && String(x.pf) === String(riga.pf));
         if (gia) gia.qta++; else s.mostri.push(riga);
+        righe[cb.id] = (gia || riga).id;
       }
       s.sfondo = immagineOk(inc.sfondo);
+      mappa.salva(s, inc, righe);
       elenco(c).push(s); aperti.add(c.id); modifica = s.id;
       fine();
     },
@@ -141,14 +145,16 @@ window.creaScontri = function creaScontri(ctx, t) {
       const altri = inc.combattenti.filter((cb) => !cb.pgId && !cb.compagnoId).length;
       if (inc.fase ? !confirm(`Lo scontro è già iniziato: «${s.nome}» entra come rinforzo?`) : altri && !confirm(`Nel tracker ci sono già ${altri} mostri. Aggiungere anche quelli di «${s.nome}»?`)) return;
       // Prima si creano tutti (un'espressione dei PF sbagliata ferma tutto senza lasciare lo scontro a metà)
-      const arrivi = [];
+      const arrivi = [], perRiga = {};
       try {
-        for (const m of s.mostri) arrivi.push(...t.creaMostri(c, { ...m, nome: nomeBestiario(m), comeNome: m.scheda ? ctx.personaggio(m.scheda)?.nome || m.nome : '', tira: s.tira, gia: [...inc.combattenti, ...arrivi] }));
+        for (const m of s.mostri) arrivi.push(...perRiga[m.id] = t.creaMostri(c, { ...m, nome: nomeBestiario(m), comeNome: m.scheda ? ctx.personaggio(m.scheda)?.nome || m.nome : '', tira: s.tira, gia: [...inc.combattenti, ...arrivi] }));
       } catch (e) { ctx.toast(`PF non validi in «${esc(s.nome)}»: ${esc(e.message)}`, 'errore'); return; }
       if (s.nascosti) for (const cb of arrivi) cb.nascosto = true;
       const presenti = new Set(inc.combattenti.map((x) => x.pgId).filter(Boolean));
       const pers = ctx.personaggiDi(c.id).filter((p) => !presenti.has(p.id) && ((p.tipo === 'PG' && s.conPg !== false) || s.png.includes(p.id)));
-      for (const p of pers) arrivi.push({ id: uid(), pgId: p.id, iniz: '', modIniz: 0, ca: '', pfMax: '', pf: '', condizioni: [] });
+      for (const p of pers) { arrivi.push({ id: uid(), pgId: p.id, iniz: '', modIniz: 0, ca: '', pfMax: '', pf: '', condizioni: [] }); perRiga[p.id] = [arrivi.at(-1)]; }
+      for (const cb of inc.combattenti) if (s.png.includes(cb.pgId) && !perRiga[cb.pgId]) perRiga[cb.pgId] = [cb]; // PNG già nel tracker
+      mappa.metti(c, s, inc, perRiga);
       inc.combattenti.push(...arrivi);
       if (inc.fase) t.annota(inc, `Rinforzi: ${riassunto(c, s)}`); else inc.nome = s.nome;
       if (immagineOk(s.sfondo)) inc.sfondo = s.sfondo;
@@ -193,9 +199,11 @@ window.creaScontri = function creaScontri(ctx, t) {
     ctx.salva();
   }
   return {
-    sezione, azioni, moduli,
+    sezione, moduli,
+    azioni: { ...azioni, ...mappa.azioni },
+    mappaInCampo: mappa.campo,
     preparati: (c) => (c.scontri || []).map((s) => ({ s, chi: riassunto(c, s), peso: peso(c, s) })),
-    input(el) { if (!el.dataset.sc) return false; scrivi(el); return true; },
-    change(el) { if (!el.dataset.sc) return false; scrivi(el); if (el.dataset.scRidisegna !== undefined) ctx.render(); return true; },
+    input(el) { if (mappa.input(el)) return true; if (!el.dataset.sc) return false; scrivi(el); return true; },
+    change(el) { if (mappa.change(el)) return true; if (!el.dataset.sc) return false; scrivi(el); if (/\|qta$/.test(el.dataset.sc)) { const { c, s } = daEl(el); if (s) mappa.pulisci(c, s); } if (el.dataset.scRidisegna !== undefined) ctx.render(); return true; },
   };
 };
