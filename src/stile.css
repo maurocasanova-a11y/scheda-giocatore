@@ -1067,6 +1067,18 @@ body.modo-schermo #contenuto { max-width: none; padding: 18px 24px; height: 100v
 .sm-segno span { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; padding: 0 5px; border-radius: 3px; background: rgba(0, 0, 0, .78); color: #fff; font-size: 12px; }
 .sm-png b { background: #2d5f9e; }
 .sm-pg b { background: #2f7a4b; }
+/* Trappole, oggetti, porte segrete, appunti: quadrati, ognuno col suo colore */
+.sm-trappola b, .sm-magica b, .sm-oggetto b, .sm-porta b, .sm-appunto b { border-radius: 7px; font-size: 17px; line-height: 1; padding: 0; }
+.sm-trappola b { background: #d9701a; color: #fff; font-size: 20px; }
+.sm-magica b { background: #7a35c4; }
+.sm-oggetto b { background: #d8b021; }
+.sm-porta b { background: #12868a; }
+.sm-appunto b { background: #f1ead6; border-color: #6b5c3a; }
+.sm-bollo { display: inline-flex; font-style: normal; flex: none; }
+.sm-bollo b { width: 30px; height: 30px; box-sizing: border-box; display: grid; place-items: center; border: 2px solid #fff; }
+.sm-tipo { display: inline-flex; align-items: center; gap: 6px; }
+.sm-tipo .sm-bollo b { width: 24px; height: 24px; font-size: 14px; border-width: 1px; }
+.sm-elenco .sm-testo { flex: 1 1 260px; min-height: 0; box-sizing: border-box; }
 .sm-scelto b, .sm-turno b { border-color: #ffd257; box-shadow: 0 0 0 3px rgba(255, 210, 87, .55); }
 .sm-nascosto b { border-style: dashed; }
 .sm-terra { opacity: .55; }

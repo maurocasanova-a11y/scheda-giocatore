@@ -2,12 +2,16 @@
 // Mappa con i segnalini: negli scontri preparati (src/scontri.js) e, messi in campo, nel tracker. La vede solo il master.
 // Scontro preparato: s.mappa = immagine, s.segni = [{ id, chi (id della riga di mostri o del PNG), tag, nome, x, y }] (x e y da 0 a 1).
 // In campo: inc.mappe = [{ id, nome, img, segni: [{ id, chi (id del combattente), x, y }] }]; il tag sta nel combattente (cb.tag).
+// Oltre a mostri e PNG ci sono i segnalini di TIPI (trappole, oggetti…): al posto di «chi» hanno { tipo, nome, testo } e restano uguali in campo.
 window.creaMappaScontro = function creaMappaScontro(ctx, t) {
   const { esc, uid } = ctx;
   const { n } = t;
   const immagineOk = (x) => (x && t.RE_IMMAGINE.test(x) ? x : '');
   const vista = new Map(); // per ogni mappa, solo in memoria: { zoom, scelto, segno, su, sx, rapporto, chiusa }
   const statoDi = (k) => { if (!vista.has(k)) vista.set(k, { zoom: 100, scelto: '', segno: '' }); return vista.get(k); };
+  const TIPI = { trappola: ['☠︎', 'Trappola', 'es. CD 15 per trovarla, 2d10 perforanti'], magica: ['⚡', 'Trappola magica', 'es. glifo: CD 16, 5d8 da tuono'], oggetto: ['💎', 'Oggetto', 'cosa contiene, quanto vale'],
+    porta: ['🚪', 'Porta segreta', 'es. CD 18 per trovarla, dove porta'], appunto: ['📝', 'Appunto', 'cosa succede qui'] };
+  const voceTipo = (k) => (Object.hasOwn(TIPI, k || '') ? { chi: `tipo:${k}`, tipo: k, icona: TIPI[k][0], nome: TIPI[k][1], aiuto: TIPI[k][2], max: Infinity } : null);
   const dentro = (v) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
 
   // ---- Le due mappe, viste nello stesso modo ----
@@ -24,7 +28,7 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
       return { chi: cb.id, cb, nome: i.nome, max: 1, tipo: i.pg ? (i.tipo === 'PG' ? 'pg' : 'png') : 'mostro', classi: `${cb.id === inc.attivo ? ' sm-turno' : ''}${i.pfMax > 0 && i.pf <= 0 ? ' sm-terra' : ''}${cb.nascosto ? ' sm-nascosto' : ''}` };
     });
     const cbDi = (g) => inc.combattenti.find((x) => x.id === g.chi);
-    return { c, mp, inc, k: `c:${mp.id}`, img: immagineOk(mp.img), lista: mp.segni, voci, tagDi: (g) => cbDi(g)?.tag || '', nomeDi: (g, v) => v.nome, tagUsati: () => inc.combattenti.filter((x) => x.tag).map((x) => ({ chi: x.mostro || x.id, tag: x.tag })) };
+    return { c, mp, inc, k: `c:${mp.id}`, img: immagineOk(mp.img), lista: mp.segni, voci, tagDi: (g) => cbDi(g)?.tag || '', nomeDi: (g, v) => (v.icona && String(g.nome || '').trim()) || v.nome, tagUsati: () => inc.combattenti.filter((x) => x.tag).map((x) => ({ chi: x.mostro || x.id, tag: x.tag })) };
   }
   function trova(el) {
     const c = ctx.campagna(el.dataset.camp);
@@ -37,11 +41,13 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
   // Segnalini ancora validi (la riga o il combattente esiste), al massimo quanti sono i mostri della riga
   function segniDi(q) {
     const conta = {};
-    return q.lista.map((g) => ({ g, v: q.voci.find((v) => v.chi === g.chi) })).filter(({ g, v }) => v && (conta[g.chi] = (conta[g.chi] || 0) + 1) <= v.max);
+    return q.lista.map((g) => ({ g, v: g.tipo ? voceTipo(g.tipo) : q.voci.find((v) => v.chi === g.chi) })).filter(({ g, v }) => v?.icona || (v && (conta[g.chi] = (conta[g.chi] || 0) + 1) <= v.max));
   }
   const mancano = (q) => { const l = segniDi(q); return q.voci.map((v) => ({ v, messi: l.filter((x) => x.g.chi === v.chi).length })); };
   // Chi si mette col prossimo clic: quello scelto, o il primo che manca
   function prossimo(q) {
+    const tipo = voceTipo(String(statoDi(q.k).scelto).replace(/^tipo:/, ''));
+    if (tipo) return tipo;
     const l = mancano(q).filter((x) => x.messi < x.v.max);
     return (l.find((x) => x.v.chi === statoDi(q.k).scelto) || (q.mp ? null : l[0]))?.v || null;
   }
@@ -61,27 +67,33 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
   const attr = (q) => `data-camp="${q.c.id}" data-sm="${q.k}"`;
   function disegnaSegni(q) {
     const st = statoDi(q.k);
-    return segniDi(q).map(({ g, v }) => `<button type="button" class="sm-segno sm-${v.tipo}${v.classi || ''}${st.segno === g.id ? ' sm-scelto' : ''}" style="left:${g.x * 100}%;top:${g.y * 100}%" data-azione="sm-segno" ${attr(q)} data-segno="${g.id}" title="${esc(`${q.tagDi(g)} ${q.nomeDi(g, v)}`.trim())}: trascinalo per spostarlo"><b>${esc(q.tagDi(g) || '•')}</b><span>${esc(q.nomeDi(g, v))}</span></button>`).join('');
+    return segniDi(q).map(({ g, v }) => `<button type="button" class="sm-segno sm-${v.tipo}${v.classi || ''}${st.segno === g.id ? ' sm-scelto' : ''}" style="left:${g.x * 100}%;top:${g.y * 100}%" data-azione="sm-segno" ${attr(q)} data-segno="${g.id}" title="${esc([`${v.icona ? v.nome : q.tagDi(g) || ''} ${v.icona ? g.nome || '' : q.nomeDi(g, v)}`.trim(), g.testo].filter(Boolean).join(': '))} (trascinalo per spostarlo)"><b>${v.icona || esc(q.tagDi(g) || '•')}</b><span>${esc(q.nomeDi(g, v))}</span></button>`).join('');
   }
   function disegnaBarra(q) {
     const l = mancano(q), p = prossimo(q);
     const tasti = l.filter((x) => !q.mp || x.messi < x.v.max).map(({ v, messi }) => `<button type="button" class="btn-piccolo sm-voce${p?.chi === v.chi ? ' acceso' : ''}" data-azione="sm-scegli" ${attr(q)} data-chi="${v.chi}" ${messi >= v.max ? 'disabled' : ''}>${esc(v.nome)}${v.max > 1 || messi ? ` <small>${messi}/${v.max}</small>` : ''}</button>`).join('');
-    const aiuto = !q.voci.length ? 'Aggiungi i mostri qui sopra, poi mettili sulla mappa.' : p ? `Clicca sulla mappa dove sta <b>${esc(p.nome)}</b>.` : tasti && q.mp ? 'Per mettere qualcun altro sulla mappa, sceglilo qui e clicca il punto.' : 'Tutti al loro posto. Trascina un segnalino per spostarlo.';
-    return `${tasti ? `<div class="sm-voci">${tasti}</div>` : ''}<div class="muto">${aiuto}</div>`;
+    const altri = Object.keys(TIPI).map(voceTipo).map((v) => `<button type="button" class="btn-piccolo sm-voce sm-tipo${p?.chi === v.chi ? ' acceso' : ''}" data-azione="sm-scegli" ${attr(q)} data-chi="${v.chi}"><i class="sm-bollo sm-${v.tipo}"><b>${v.icona}</b></i>${v.nome}</button>`).join('');
+    const aiuto = p?.icona ? `Clicca sulla mappa dove mettere: <b>${p.nome}</b>. Ripremi il suo tasto per smettere.` : !q.voci.length ? 'Aggiungi i mostri qui sopra e mettili sulla mappa, oppure scegli un altro segnalino.' : p ? `Clicca sulla mappa dove sta <b>${esc(p.nome)}</b>.` : tasti && q.mp ? 'Per mettere qualcun altro sulla mappa, sceglilo qui e clicca il punto.' : 'Tutti al loro posto. Trascina un segnalino per spostarlo.';
+    return `${tasti ? `<div class="sm-voci">${tasti}</div>` : ''}<div class="sm-voci">${altri}</div><div class="muto">${aiuto}</div>`;
   }
   // Sotto la mappa: nello scontro preparato l'elenco con tag e nome da scrivere, in campo solo il segnalino scelto
+  const campiTipo = (q, g, v) => `<i class="sm-bollo sm-${v.tipo}" title="${v.nome}"><b>${v.icona}</b></i>
+      <input class="sm-nome" maxlength="60" value="${esc(g.nome)}" placeholder="${v.nome}" aria-label="Nome" data-sm-campo="nome" ${attr(q)} data-segno="${g.id}">
+      <button type="button" class="btn-x" data-azione="sm-via" ${attr(q)} data-segno="${g.id}" title="Togli dalla mappa">×</button>
+      <textarea class="sm-testo" rows="2" placeholder="${v.aiuto}" aria-label="Appunto" data-sm-campo="testo" ${attr(q)} data-segno="${g.id}">${esc(g.testo)}</textarea>`;
   function disegnaElenco(q) {
     const l = segniDi(q), st = statoDi(q.k);
     if (q.mp) {
       const x = l.find(({ g }) => g.id === st.segno);
+      if (x?.v.icona) return `<div class="sm-riga">${campiTipo(q, x.g, x.v)}</div>`;
       return x ? `<div class="pf-riga"><label>Tag <input class="sm-tag" maxlength="4" value="${esc(q.tagDi(x.g))}" data-sm-campo="tag" ${attr(q)} data-segno="${x.g.id}"></label><b>${esc(x.v.nome)}</b>
         <button type="button" class="btn-piccolo" data-azione="sm-vai" ${attr(q)} data-cb="${x.v.chi}">Vai alla sua riga ↓</button>
         <button type="button" class="btn-piccolo" data-azione="sm-via" ${attr(q)} data-segno="${x.g.id}">× Togli dalla mappa</button></div>` : '';
     }
-    return l.map(({ g, v }) => `<div class="sm-riga${st.segno === g.id ? ' sm-scelta' : ''}" data-sm-riga="${g.id}">
+    return l.map(({ g, v }) => `<div class="sm-riga${st.segno === g.id ? ' sm-scelta' : ''}" data-sm-riga="${g.id}">${v.icona ? campiTipo(q, g, v) : `
       <input class="sm-tag" maxlength="4" value="${esc(g.tag)}" placeholder="tag" aria-label="Tag" data-sm-campo="tag" ${attr(q)} data-segno="${g.id}">
       <input class="sm-nome" maxlength="60" value="${esc(g.nome)}" placeholder="${esc(v.nome)}" aria-label="Nome" data-sm-campo="nome" ${attr(q)} data-segno="${g.id}">
-      <small class="muto">${esc(v.nome)}</small><button type="button" class="btn-x" data-azione="sm-via" ${attr(q)} data-segno="${g.id}" title="Togli dalla mappa">×</button></div>`).join('');
+      <small class="muto">${esc(v.nome)}</small><button type="button" class="btn-x" data-azione="sm-via" ${attr(q)} data-segno="${g.id}" title="Togli dalla mappa">×</button>`}</div>`).join('');
   }
   function disegna(q) {
     const st = statoDi(q.k), a = attr(q);
@@ -152,15 +164,15 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
       vista.delete(`p:${s.id}`);
       ctx.salva(); ctx.render();
     },
-    'sm-scegli'(el) { const q = trova(el); if (!q) return; const st = statoDi(q.k); st.scelto = q.mp && st.scelto === el.dataset.chi ? '' : el.dataset.chi; aggiorna(q); },
+    'sm-scegli'(el) { const q = trova(el); if (!q) return; const st = statoDi(q.k); st.scelto = (q.mp || el.dataset.chi.startsWith('tipo:')) && st.scelto === el.dataset.chi ? '' : el.dataset.chi; aggiorna(q); },
     'sm-metti'(el, e) {
       const q = trova(el);
       if (!q || spostato) return;
       const st = statoDi(q.k), v = prossimo(q);
       if (!v) { if (st.segno) { st.segno = ''; aggiorna(q); } return; }
       const r = el.getBoundingClientRect();
-      const g = { id: uid(), chi: v.chi, x: dentro((e.clientX - r.left) / r.width), y: dentro((e.clientY - r.top) / r.height) };
-      if (q.mp) { if (!v.cb.tag) v.cb.tag = tagLibero(q.tagUsati(), v.cb.mostro || v.chi, v.nome); } else Object.assign(g, { tag: tagLibero(q.tagUsati(), v.chi, v.nome), nome: '' });
+      const g = { id: uid(), ...(v.icona ? { tipo: v.tipo, nome: '', testo: '' } : { chi: v.chi }), x: dentro((e.clientX - r.left) / r.width), y: dentro((e.clientY - r.top) / r.height) };
+      if (v.icona) { /* senza tag */ } else if (q.mp) { if (!v.cb.tag) v.cb.tag = tagLibero(q.tagUsati(), v.cb.mostro || v.chi, v.nome); } else Object.assign(g, { tag: tagLibero(q.tagUsati(), v.chi, v.nome), nome: '' });
       q.lista.push(g);
       st.segno = g.id;
       st.scelto = v.chi;
@@ -211,7 +223,7 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
     const q = trova(el);
     const g = q?.lista.find((x) => x.id === el.dataset.segno);
     if (!g) return;
-    if (q.mp) { const cb = q.inc.combattenti.find((x) => x.id === g.chi); if (cb) cb.tag = el.value.trim(); } else if (el.dataset.smCampo === 'tag') g.tag = el.value.trim(); else if (el.dataset.smCampo === 'nome') g.nome = el.value;
+    if (g.tipo) { if (['nome', 'testo'].includes(el.dataset.smCampo)) g[el.dataset.smCampo] = el.value; } else if (q.mp) { const cb = q.inc.combattenti.find((x) => x.id === g.chi); if (cb) cb.tag = el.value.trim(); } else if (el.dataset.smCampo === 'tag') g.tag = el.value.trim(); else if (el.dataset.smCampo === 'nome') g.nome = el.value;
     ctx.salva();
     if (box(q.k)) aggiorna(q, true);
   }
@@ -222,7 +234,7 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
     editor(c, s, a) {
       const q = preparata(c, s);
       return `<div class="sm-sezione"><div class="pf-riga"><b>🗺 Mappa</b><button type="button" class="btn-piccolo" data-azione="sm-immagine" ${a}>${q.img ? 'Cambia immagine' : '+ Inserisci una mappa o un\'immagine'}</button>${q.img ? `<button type="button" class="btn-piccolo" data-azione="sm-immagine-x" ${a}>× mappa</button>` : ''}
-        <span class="muto">${q.img ? 'La vedi solo tu.' : 'Ci metti sopra i mostri, ognuno con il suo tag e il suo nome.'}</span></div>${q.img ? disegna(q) : ''}</div>`;
+        <span class="muto">${q.img ? 'La vedi solo tu.' : 'Ci metti sopra i mostri con tag e nome, le trappole, gli oggetti, le porte segrete e i tuoi appunti.'}</span></div>${q.img ? disegna(q) : ''}</div>`;
     },
     // Nel tracker, quando lo scontro è in campo
     campo(c, inc) {
@@ -236,8 +248,14 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
     metti(c, s, inc, arrivi) {
       if (!immagineOk(s.mappa)) return;
       const q = preparata(c, s), conta = {}, segni = [];
+      if (!Array.isArray(inc.mappe)) inc.mappe = [];
+      const gia = inc.mappe.find((m) => m.img === s.mappa);
       const usati = [...inc.combattenti, ...Object.values(arrivi).flat()];
       for (const { g, v } of segniDi(q)) {
+        if (v.icona) { // trappole, oggetti… (con i rinforzi sulla stessa mappa ci sono già)
+          if (!gia) segni.push({ ...g, id: uid() });
+          continue;
+        }
         const i = (conta[g.chi] = (conta[g.chi] || 0) + 1) - 1;
         const cb = arrivi[g.chi]?.[i];
         if (!cb) continue;
@@ -248,8 +266,6 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
         if (!cb.pgId && String(g.nome || '').trim()) cb.nome = g.nome.trim();
         segni.push({ id: uid(), chi: cb.id, x: g.x, y: g.y });
       }
-      if (!Array.isArray(inc.mappe)) inc.mappe = [];
-      const gia = inc.mappe.find((m) => m.img === s.mappa);
       if (gia) gia.segni.push(...segni); else inc.mappe.push({ id: uid(), nome: s.nome || '', img: s.mappa, segni });
     },
     // Dal tracker allo scontro preparato: «righe» = { id del combattente: id della riga o del PNG }
@@ -257,7 +273,8 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
       const mp = (inc.mappe || []).find((m) => immagineOk(m.img));
       if (!mp) return;
       s.mappa = mp.img;
-      s.segni = mp.segni.filter((g) => righe[g.chi]).map((g) => {
+      s.segni = mp.segni.filter((g) => g.tipo || righe[g.chi]).map((g) => {
+        if (g.tipo) return { ...g, id: uid() };
         const cb = inc.combattenti.find((x) => x.id === g.chi);
         const riga = s.mostri.find((m) => m.id === righe[g.chi]);
         const base = String(cb.nome || '').replace(/\s+\d+$/, '');
