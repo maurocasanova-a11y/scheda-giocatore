@@ -78,7 +78,7 @@
     Benedizione: [V('colpire', 1, 'stato')], Anatema: [V('colpire', -1, 'stato')],
     'Ispirare Coraggio': [V('colpire', 1, 'stato'), V('danni', 1, 'stato'), { nota: '+1 anche ai tiri salvezza contro la paura' }],
     'Ispirare Difesa': [V('ca', 1, 'stato'), V('ts', 1, 'stato')],
-    Eroismo: [V('colpire', 1, 'stato'), V('ts', 1, 'stato'), V('perc', 1, 'stato'), { nota: '+2 se lanciato al 6° livello, +3 al 9°: cambia i numeri con ✎' }],
+    Eroismo: [V('colpire', 1, 'stato'), V('ts', 1, 'stato'), V('perc', 1, 'stato'), V('abilita', 1, 'stato'), { nota: '+2 se lanciato al 6° livello, +3 al 9°: cambia i numeri con ✎' }],
     Scudo: [V('ca', 1, 'circostanza')],
   };
   const TAB = { pf1: PF1, sf: SF, dnd: DND, pf2: PF2 };
@@ -141,5 +141,43 @@
     return l.flatMap((x) => (x.cond ? effCondizione(x.cond) : x.k && x.v !== undefined && k(x) ? [{ bersaglio: k(x), valore: x.v, tipo: x.tipo || 'senza tipo' }] : []));
   }
 
-  window.EffettiScontro = { voci, noti, leggi, testo, perScheda, effCondizione, TAB };
+  // Schede di D&D e Pathfinder 2: gli effetti dello scontro stanno in effetti: [{ id, nome, voci }] e si sommano qui.
+  // v(chiavi, extra) = numero; dado(chiavi) = «+1d4»; modi(chiavi) = { piu, meno } (vantaggio, svantaggio).
+  // Lo stesso effetto due volte conta una volta. Pathfinder 2: di ogni tipo il bonus migliore e la penalità peggiore.
+  function somma(effetti, sistema) {
+    const visti = new Set(), tutte = [];
+    for (const ef of Array.isArray(effetti) ? effetti : []) {
+      const nome = norm(ef?.nome);
+      if (!Array.isArray(ef?.voci) || visti.has(nome)) continue;
+      visti.add(nome);
+      tutte.push(...ef.voci.filter((x) => x?.k));
+    }
+    const di = (chiavi) => tutte.filter((x) => [].concat(chiavi).includes(x.k));
+    return {
+      v(chiavi, extra = []) {
+        const tipi = new Map();
+        let tot = 0;
+        for (const x of [...di(chiavi), ...extra]) {
+          const v = Number(x.v) || 0, tipo = x.tipo || 'senza tipo';
+          if (sistema !== 'pf2' || tipo === 'senza tipo') { tot += v; continue; }
+          const g = tipo + (v < 0 ? '-' : '+');
+          if (Math.abs(v) > Math.abs(tipi.get(g) || 0)) tipi.set(g, v);
+        }
+        return [...tipi.values()].reduce((a, b) => a + b, tot);
+      },
+      dado: (chiavi) => di(chiavi).filter((x) => /^\d{1,2}d\d{1,3}$/.test(x.dado || '')).map((x) => (x.s < 0 ? '-' : '+') + x.dado).join(''),
+      modi: (chiavi) => ({ piu: di(chiavi).some((x) => x.modo > 0), meno: di(chiavi).some((x) => x.modo < 0) }),
+    };
+  }
+  // Riquadro in cima alla scheda: quali effetti sono già contati; × toglie quelli rimasti per sbaglio
+  function riquadro(effetti, sistema, esc, azione, id) {
+    const l = (Array.isArray(effetti) ? effetti : []).filter((x) => Array.isArray(x?.voci));
+    if (!l.length) return '';
+    return `<div class="ef-scheda"><span class="muto">Effetti dello scontro, già contati:</span> ${l.map((x) => {
+      const note = x.voci.map((y) => y.nota).filter(Boolean).join('; ');
+      return `<span class="chip chip-effetto" title="${esc(note)}">✨ <b>${esc(x.nome)}</b> <small class="ef-numeri">${esc(testo(x.voci, sistema) || note)}</small> <button class="chip-x" data-azione="${azione}" data-id="${esc(id)}" data-ef="${esc(x.id)}" title="Togli dalla scheda">×</button></span>`;
+    }).join(' ')}</div>`;
+  }
+
+  window.EffettiScontro = { somma, riquadro, voci, noti, leggi, testo, perScheda, effCondizione, TAB };
 })();

@@ -46,7 +46,7 @@ window.creaPF2 = function creaPF2(ctx) {
     abil: {}, sapienze: [], gradiExtra: {}, varie: {},
     pf: { attuali: '', temp: '', varie: '' }, morente: 0, ferito: 0, eroici: 1,
     ca: { categoria: 'nessuna', nome: '', bonus: '', limiteDes: '', penalita: '', velocita: '', forza: '', varie: '' },
-    scudo: { nome: '', bonus: '', durezza: '', pf: '', danni: '', alzato: false },
+    scudo: { nome: '', bonus: '', durezza: '', pf: '', danni: '', alzato: false }, effetti: [],
     armi: [], capacita: [], oggetti: [], monete: { mp: '', mo: '', ma: '', mr: '' }, condizioni: [],
     incantesimi: [], slot: { auto: true, max: {}, extra: {}, usati: {} }, focus: { max: '', usati: 0 },
   });
@@ -97,6 +97,7 @@ window.creaPF2 = function creaPF2(ctx) {
   // ---- Calcoli ----
   function calcola(p) {
     const d = dati(p);
+    const E = window.EffettiScontro.somma(d.effetti, 'pf2'); // incantesimi ed effetti dello scontro in corso
     const k = classeDi(d);
     const st = stirpeDi(d);
     const liv = Math.max(1, Math.min(20, n(d.livello) || 1));
@@ -129,43 +130,50 @@ window.creaPF2 = function creaPF2(ctx) {
     const forzaOk = a.forza === '' || a.forza == null || punteggio.FOR >= n(a.forza);
     const penalitaProve = cat !== 'nessuna' && !forzaOk ? -Math.abs(n(a.penalita)) : 0;
     const penVel = cat !== 'nessuna' ? Math.abs(n(a.velocita)) - (forzaOk ? 1.5 : 0) : 0;
-    const ca = 10 + desCa + P(g[cat]) + n(a.bonus) + n(a.varie) + (d.scudo.alzato ? n(d.scudo.bonus) : 0);
+    const ca = 10 + desCa + P(g[cat]) + n(a.bonus) + n(a.varie) + E.v('ca', d.scudo.alzato ? [{ v: n(d.scudo.bonus), tipo: 'circostanza' }] : []); // lo scudo alzato è un bonus di circostanza
     const vel = Math.max(1.5, (st?.vel || 7.5) - Math.max(0, penVel) + n(d.varie.vel));
-    const perc = m.SAG + P(g.perc) + n(d.varie.perc);
-    const ts = {};
-    for (const [key, [, s]] of Object.entries(TS)) ts[key] = m[s] + P(g[key]) + n(d.varie[key]);
+    const perc = m.SAG + P(g.perc) + n(d.varie.perc) + E.v('perc');
+    const iniz = m.SAG + P(g.perc) + n(d.varie.perc) + E.v(['perc', 'iniz']);
+    const ts = {}, tsDadi = {};
+    for (const [key, [, s]] of Object.entries(TS)) {
+      const dove = ['ts', { tem: 'tempra', rif: 'riflessi', vol: 'volonta' }[key]];
+      ts[key] = m[s] + P(g[key]) + n(d.varie[key]) + E.v(dove);
+      tsDadi[key] = E.dado(dove);
+    }
     // Abilità: grado scelto (minimo quello di classe e background), penalità dell'armatura su FOR e DES
     const fisse = new Set([...(k?.abil.fisse || []), ...(bgDi(d)?.abil || []).filter((x) => D.abilita[x])]);
     const abil = {};
     for (const nome of ABILITA) {
       const s = D.abilita[nome];
       const gr = Math.max(n(d.abil[nome]), fisse.has(nome) && !bgDi(d)?.sceltaAbil ? 1 : 0);
-      abil[nome] = { grado: gr, car: s, tot: m[s] + P(gr) + (s === 'FOR' || s === 'DES' ? penalitaProve : 0) + n(d.varie['abil:' + nome]) };
+      abil[nome] = { grado: gr, car: s, tot: m[s] + P(gr) + (s === 'FOR' || s === 'DES' ? penalitaProve : 0) + n(d.varie['abil:' + nome]) + E.v('abilita') };
     }
-    const sapienze = d.sapienze.map((x) => ({ id: x.id, tot: m.INT + P(n(x.grado)) + n(x.varie) }));
+    const sapienze = d.sapienze.map((x) => ({ id: x.id, tot: m.INT + P(n(x.grado)) + n(x.varie) + E.v('abilita') }));
     // Punti ferita: stirpe + (classe + COS) per livello
     const pfMax = Math.max(1, (st?.pf || 0) + ((k?.pf || 8) + m.COS) * liv + n(d.pf.varie));
     const pfAtt = d.pf.attuali === '' ? pfMax : n(d.pf.attuali);
     const cdClasse = 10 + (chiave ? m[chiave] : 0) + P(g.classe);
     const carInc = d.carInc || chiave || 'CAR';
-    const incAtt = m[carInc] + P(g.inc);
+    const incAtt = m[carInc] + P(g.inc); // la CD è 10 + questo: gli effetti sui tiri per colpire contano solo in incTiro
+    const incTiro = incAtt + E.v('colpire'), incDado = E.dado('colpire');
     // Specializzazione con le Armi (danni extra per grado) dai privilegi di classe
     const privilegiFino = k ? Object.entries(k.livelli).filter(([L]) => Number(L) <= liv).flatMap(([, x]) => x) : [];
     const spec = privilegiFino.some((x) => /Specializzazione con le Armi Superiore/i.test(x)) ? 2 : privilegiFino.some((x) => /^Specializzazione con le Armi$/i.test(x)) ? 1 : 0;
     const armi = d.armi.map((w) => {
       const gr = w.categoria === 'classe' ? g.classeArmi : n(g[w.categoria]);
       const carA = w.car === 'finezza' ? (m.DES > m.FOR ? 'DES' : 'FOR') : w.car || 'FOR';
-      const colpo = m[carA] + P(gr) + n(w.potenziamento) + n(w.varie);
+      const dove = ['colpire', w.distanza ? 'distanza' : 'mischia'];
+      const colpo = m[carA] + P(gr) + n(w.potenziamento) + n(w.varie) + E.v(dove);
       const map = w.agile ? [0, -4, -8] : [0, -5, -10];
       const dadi = 1 + Math.max(0, Math.min(3, n(w.colpitore)));
-      const bonusD = (w.distanza ? (w.lancio ? m.FOR : 0) : m.FOR) + (spec && gr >= 2 ? [0, 0, 2, 3, 4][gr] * spec : 0) + n(w.danniVarie);
-      return { id: w.id, grado: gr, colpo, colpi: map.map((x) => colpo + x), danni: `${dadi}${w.dado || 'd6'}${bonusD ? segno(bonusD) : ''}${w.tipo ? ' ' + w.tipo : ''}` };
+      const bonusD = (w.distanza ? (w.lancio ? m.FOR : 0) : m.FOR) + (spec && gr >= 2 ? [0, 0, 2, 3, 4][gr] * spec : 0) + n(w.danniVarie) + E.v('danni');
+      return { id: w.id, grado: gr, dado: E.dado(dove), colpo, colpi: map.map((x) => colpo + x), danni: `${dadi}${w.dado || 'd6'}${bonusD ? segno(bonusD) : ''}${E.dado('danni')}${w.tipo ? ' ' + w.tipo : ''}` };
     });
     // Conteggi per le scelte: abilità addestrate attese al 1° livello e incrementi di abilità fino al livello
     const addestrate = Object.values(abil).filter((x) => x.grado >= 1).length + d.sapienze.filter((x) => n(x.grado) >= 1).length;
     const attese = k ? k.abil.fisse.length + (k.abil.scelta.length ? 1 : 0) + k.abil.extra + Math.max(0, m.INT) + (bgDi(d) ? 2 : 0) : 0;
     const incrementi = k ? Object.entries(k.livelli).filter(([L]) => Number(L) <= liv).flatMap(([, x]) => x).filter((x) => /Incremento di Abilità/i.test(x)).length : 0;
-    return { liv, punteggio, m, g, P, chiave, ca, desCa, forzaOk, penalitaProve, vel, perc, ts, abil, sapienze, pfMax, pfAtt, cdClasse, carInc, incAtt, armi, addestrate, attese, incrementi, spec };
+    return { liv, punteggio, m, g, P, chiave, ca, desCa, forzaOk, penalitaProve, vel, perc, iniz, ts, tsDadi, abil, sapienze, pfMax, pfAtt, cdClasse, carInc, incAtt, incTiro, incDado, armi, addestrate, attese, incrementi, spec };
   }
   // Slot incantesimo per livello d'incantesimo (1-10): tabella standard dei manuali o valori a mano, più gli extra (specialista, Fonte Divina…)
   function slotDi(d, c) {
@@ -234,12 +242,12 @@ window.creaPF2 = function creaPF2(ctx) {
   const filtroInc = { trad: '', rango: '', tipo: '', testo: '' };
 
   function mappa(c) {
-    const o = { liv: String(c.liv), ca: String(c.ca), perc: segno(c.perc), pfmax: String(c.pfMax), cdclasse: String(c.cdClasse), incatt: segno(c.incAtt), inccd: String(10 + c.incAtt) };
+    const o = { liv: String(c.liv), ca: String(c.ca), perc: segno(c.perc), iniz: segno(c.iniz), pfmax: String(c.pfMax), cdclasse: String(c.cdClasse), incatt: segno(c.incTiro) + c.incDado, inccd: String(10 + c.incAtt) };
     for (const s of CARS) { o['pun:' + s] = String(c.punteggio[s]); o['mod:' + s] = segno(c.m[s]); }
-    for (const k of Object.keys(TS)) o['ts:' + k] = segno(c.ts[k]);
+    for (const k of Object.keys(TS)) o['ts:' + k] = segno(c.ts[k]) + c.tsDadi[k];
     for (const [k, v] of Object.entries(c.abil)) o['abil:' + k] = segno(v.tot);
     for (const x of c.sapienze) o['sap:' + x.id] = segno(x.tot);
-    for (const a of c.armi) { o[`arma:${a.id}:colpi`] = a.colpi.map(segno).join(' / '); o[`arma:${a.id}:danni`] = a.danni; }
+    for (const a of c.armi) { o[`arma:${a.id}:colpi`] = a.colpi.map((x) => segno(x) + a.dado).join(' / '); o[`arma:${a.id}:danni`] = a.danni; }
     return o;
   }
   function aggiorna(p) {
@@ -377,7 +385,7 @@ window.creaPF2 = function creaPF2(ctx) {
         <div class="pf-mini muto">10 + DES ${segno(c.desCa)} + competenza ${c.P(c.g[d.ca.categoria || 'nessuna'])}${n(d.ca.bonus) ? ` + armatura ${n(d.ca.bonus)}` : ''}${d.scudo.alzato && n(d.scudo.bonus) ? ` + scudo ${n(d.scudo.bonus)}` : ''}</div></div>
       <div class="pf-box"><div class="pf-etich">Percezione ${badge(c.g.perc)} ${dado('perc', 'Percezione')}</div><div class="pf-valore">${kc('perc')}</div>
         <div class="pf-mini"><label>Varie ${num('varie|perc', d.varie.perc, 'class="pf-corto"')}</label></div></div>
-      <div class="pf-box"><div class="pf-etich">Iniziativa ${dado('iniz', 'Iniziativa (Percezione)')}</div><div class="pf-valore">${kc('perc')}</div>
+      <div class="pf-box"><div class="pf-etich">Iniziativa ${dado('iniz', 'Iniziativa (Percezione)')}</div><div class="pf-valore">${kc('iniz')}</div>
         <div class="pf-mini muto">di norma si tira con la Percezione (o con un'abilità, es. Furtività per chi tende un'imboscata)</div></div>
       ${tsBox}
       <div class="pf-box"><div class="pf-etich">Velocità</div><div class="pf-valore">${String(c.vel).replace('.', ',')} m</div><div class="pf-mini"><label>Varie ${num('varie|vel', d.varie.vel, 'class="pf-corto" step="1.5"')}</label></div></div>
@@ -613,6 +621,7 @@ window.creaPF2 = function creaPF2(ctx) {
       </tbody></table></div><p class="muto pf-aiuto">Tabella e gradi di competenza dal wiki Golarion Insider PF2.</p>` : '<p class="muto">Scegli una classe.</p>';
 
     return `<div class="pf1-scheda" data-pf2-scheda="${id}">
+      ${window.EffettiScontro.riquadro(d.effetti, 'pf2', esc, 'pf2-effetto-x', id)}
       ${salita?.pgId === id ? sezioneSalita(p, d, c) : ''}
       ${sezione('origine', 'Stirpe e background', corpoOrigine)}
       ${sezione('classe', 'Classe e livello', corpoClasse, k ? `<span class="ts-sommario">${esc(d.classe)} ${c.liv}°</span>` : '')}
@@ -694,18 +703,18 @@ window.creaPF2 = function creaPF2(ctx) {
     const c = calcola(p);
     const d = dati(p);
     const [tipo, arg, terzo] = chiave.split(':');
-    const t = (b, et) => ctx.eseguiTiro(`1d20${b ? segno(b) : ''}`, `${p.nome} · ${et}`);
+    const t = (b, et, dado = '') => ctx.eseguiTiro(`1d20${b ? segno(b) : ''}${dado}`, `${p.nome} · ${et}`);
     if (tipo === 'car') return t(c.m[arg], NOMI_CAR[arg]);
     if (tipo === 'perc') return t(c.perc, 'Percezione');
-    if (tipo === 'iniz') return t(c.perc, 'Iniziativa');
-    if (tipo === 'ts') return t(c.ts[arg], `TS ${TS[arg][0]}`);
+    if (tipo === 'iniz') return t(c.iniz, 'Iniziativa');
+    if (tipo === 'ts') return t(c.ts[arg], `TS ${TS[arg][0]}`, c.tsDadi[arg]);
     if (tipo === 'abil') return t(c.abil[arg]?.tot ?? 0, arg);
     if (tipo === 'sap') { const x = c.sapienze.find((y) => y.id === arg); return t(x?.tot ?? 0, d.sapienze.find((y) => y.id === arg)?.nome || 'Sapienza'); }
-    if (tipo === 'incatt') return t(c.incAtt, 'attacco con incantesimo');
+    if (tipo === 'incatt') return t(c.incTiro, 'attacco con incantesimo', c.incDado);
     const a = c.armi.find((x) => x.id === arg);
     const nome = d.armi.find((x) => x.id === arg)?.nome || 'arma';
-    if (tipo === 'colpo' && a) { const i = n(terzo); return t(a.colpi[i], `${nome}${i ? ` (${i + 1}° attacco)` : ''}`); }
-    if (tipo === 'danni' && a) { const m = a.danni.match(/^\s*(\d+d\d+(?:[+-]\d+)?)/); if (m) return ctx.eseguiTiro(m[1], `${p.nome} · danni ${nome}`); }
+    if (tipo === 'colpo' && a) { const i = n(terzo); return t(a.colpi[i], `${nome}${i ? ` (${i + 1}° attacco)` : ''}`, a.dado); }
+    if (tipo === 'danni' && a) { const m = a.danni.match(/^\s*(\d+d\d+(?:[+-]\d+(?:d\d+)?)*)/); if (m) return ctx.eseguiTiro(m[1], `${p.nome} · danni ${nome}`); }
     return null;
   }
   // Danno: prima i PF temporanei; a 0 PF si diventa Morente 1 + Ferito. Cura fino al massimo
@@ -749,6 +758,7 @@ window.creaPF2 = function creaPF2(ctx) {
       if (i >= 0) arr.splice(i, 1);
       ctx.salva(); ctx.render();
     },
+    'pf2-effetto-x'(el) { const p = ctx.personaggio(el.dataset.id); if (p) { const d = dati(p); d.effetti = d.effetti.filter((x) => x.id !== el.dataset.ef); ctx.salva(); ctx.render(); } },
     'pf2-tira'(el) { const p = ctx.personaggio(el.dataset.id); if (p) tira(p, el.dataset.tiro); },
     'pf2-aumento'(el, e) {
       e?.preventDefault?.();
@@ -846,7 +856,7 @@ window.creaPF2 = function creaPF2(ctx) {
       const s = d.incantesimi.find((x) => x.id === el.dataset.inc);
       if (!s) return;
       const v = incantesimoDi(s.nome);
-      const dati2 = `CD ${10 + c.incAtt} · attacco ${segno(c.incAtt)}${v?.ts ? ` · TS ${esc(v.ts)}` : ''}`;
+      const dati2 = `CD ${10 + c.incAtt} · attacco ${segno(c.incTiro)}${c.incDado}${v?.ts ? ` · TS ${esc(v.ts)}` : ''}`;
       if (s.tipo === 'R') { ctx.toast(`📜 <b>${esc(s.nome)}</b> è un rituale: richiede le prove del rituale`); return; }
       // Prima si controlla di poterlo lanciare, poi (dal vivo) si scelgono i bersagli, infine si usa lo slot
       const preparati = (LANCIO[d.classe] || 'prep') === 'prep';
@@ -952,13 +962,14 @@ window.creaPF2 = function creaPF2(ctx) {
     azioni,
     moduli: {},
     calcola: (p) => calcola(p),
+    bonusDi: (p) => dati(p).effetti,
     tira: (p, k) => tira(p, k),
     danno: (p, q, modo) => applicaDanno(p, q, modo),
     infoCombattimento(p) {
       const c = calcola(p);
       const d = dati(p);
-      return { modIniz: c.perc, ca: c.ca, pfMax: c.pfMax, pfAtt: c.pfAtt, temp: n(d.pf.temp), ts: { Tempra: c.ts.tem, Riflessi: c.ts.rif, Volontà: c.ts.vol },
-        armi: d.armi.map((a) => { const x = c.armi.find((y) => y.id === a.id); return { id: a.id, nome: a.nome || 'Arma', colpo: x?.colpo ?? 0, colpi: x?.colpi || [], danni: x?.danni || '' }; }),
+      return { modIniz: c.iniz, perc: c.perc, ca: c.ca, pfMax: c.pfMax, pfAtt: c.pfAtt, temp: n(d.pf.temp), ts: { Tempra: c.ts.tem, Riflessi: c.ts.rif, Volontà: c.ts.vol }, tsDadi: c.tsDadi,
+        armi: d.armi.map((a) => { const x = c.armi.find((y) => y.id === a.id); return { id: a.id, nome: a.nome || 'Arma', colpo: x?.colpo ?? 0, dado: x?.dado || '', colpi: x?.colpi || [], danni: x?.danni || '' }; }),
         morente: n(d.morente), ferito: n(d.ferito), condizioni: d.condizioni };
     },
     migraRegolamento(r) { r.risorse = []; },

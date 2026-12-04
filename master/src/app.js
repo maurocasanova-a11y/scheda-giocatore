@@ -927,7 +927,7 @@
       if (r.scheda === 'pf1') { valore = `<span data-calc="init">${esc(sg(pf1.iniziativa(p)))}</span>`; tasto = dado('pf1-tira', 'init'); }
       else if (r.scheda === 'sf') { valore = `<span data-sfcalc="iniz">${esc(sg(sf.calcola(p).iniz))}</span>`; tasto = dado('sf-tira', 'iniz'); }
       else if (r.scheda === 'dnd') { valore = `<span data-dndcalc="iniz">${esc(sg(dnd.infoCombattimento(p).modIniz))}</span>`; tasto = dado('dnd-tira', 'iniz'); }
-      else if (r.scheda === 'pf2') { valore = `<span data-pf2calc="perc">${esc(sg(pf2.infoCombattimento(p).modIniz))}</span>`; tasto = dado('pf2-tira', 'iniz'); nota = 'con la Percezione'; }
+      else if (r.scheda === 'pf2') { valore = `<span data-pf2calc="iniz">${esc(sg(pf2.infoCombattimento(p).modIniz))}</span>`; tasto = dado('pf2-tira', 'iniz'); nota = 'con la Percezione'; }
     } catch { valore = null; }
     if (valore == null) {
       valore = `<input type="number" class="intest-iniz-in" value="${esc(p.iniziativa ?? '')}" placeholder="+0" ${bind('personaggio', p.id, 'iniziativa', 'data-tipo="numero"')} aria-label="Bonus di iniziativa">`;
@@ -1887,7 +1887,7 @@
     identita: (p) => identita(p, regDi(p)),
     info: (p) => pf1.infoPersonaggio(p),
     scontri: (c) => pf1.scontriPreparati(c),
-    percezione: (p, i) => (i.scheda === 'pf1' ? i.c.abil?.Percezione : i.scheda === 'pf2' ? i.modIniz : i.scheda === 'sf' ? sf.calcola(p).abil?.Percezione?.tot : i.scheda === 'dnd' ? dnd.calcola(p).passiva : null),
+    percezione: (p, i) => (i.scheda === 'pf1' ? i.c.abil?.Percezione : i.scheda === 'pf2' ? i.s.perc : i.scheda === 'sf' ? sf.calcola(p).abil?.Percezione?.tot : i.scheda === 'dnd' ? dnd.calcola(p).passiva : null),
   });
 
   const moduli = {

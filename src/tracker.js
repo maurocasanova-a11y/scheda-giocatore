@@ -333,11 +333,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const mostroDi = (nome, sistema) => bestiario(sistema).find((m) => norm(m[0]) === norm(nome || ''))
     || ((sistema || 'pf1') === 'pf1' ? mostroPersonalizzato(nome) : null) || null;
   const sistemaDi = (c) => ({ pf1: 'pf1', sf: 'sf', dnd: 'dnd', pf2: 'pf2' }[ctx.regDi({ campagnaId: c.id }).scheda] || '');
-  // Bonus attivabili di un personaggio con scheda (PF1 o Starfinder): servono a condizioni ed effetti dello scontro
+  // Dove la scheda tiene gli effetti dello scontro: bonus attivabili (PF1, Starfinder) o elenco a parte (D&D, Pathfinder 2)
   function bonusDi(p) {
     const sc = ctx.regDi(p).scheda;
     if (sc === 'pf1') return dati(p).bonus;
     if (sc === 'sf' && ctx.sf) return ctx.sf().bonusDi(p);
+    if (sc === 'dnd' && ctx.dnd && p.dnd) return ctx.dnd().bonusDi(p);
+    if (sc === 'pf2' && ctx.pf2 && p.pf2) return ctx.pf2().bonusDi(p);
     return null;
   }
   function togliBonus(p, id) {
@@ -372,7 +374,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Iniziativa: modificatore e, in D&D, vantaggio o svantaggio
   function tiraIniz(inc, cb, i) {
     const v = i.scheda ? null : variazioni(inc, cb);
-    return Dadi.tira(CMo.tiro('1d20', v?.modo.iniz || 0).espr).totale + i.modIniz + (v?.iniz || 0);
+    return Dadi.tira(CMo.tiro('1d20', v?.modo.iniz || i.s?.inizModo || 0).espr).totale + i.modIniz + (v?.iniz || 0);
   }
   // Danni a ogni turno di una condizione (sanguinante, in fiamme): dado o numero, '' se non ne fa o non sono scritti
   const dannoCond = (nome) => { const c = condSf(nome); return c && c.danno !== undefined ? (String(nome).match(RE_DANNO_COND) || [])[1]?.replace(/\s/g, '') || c.danno : ''; };
@@ -434,11 +436,11 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   function schedaPf2Combattimento(i) {
     const { p, s } = i;
     const tasto = (tiro, testo, titolo) => `<button class="btn-piccolo comb-tiro" data-azione="pf2-tira" data-id="${p.id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)}">${testo}</button>`;
-    const ts = [['tem', 'Tem', 'Tempra'], ['rif', 'Rif', 'Riflessi'], ['vol', 'Vol', 'Volontà']].map(([k, b, nome]) => tasto('ts:' + k, `${b} ${segno(s.ts[nome])}`, nome)).join('');
-    const armi = s.armi.map((a) => `<span class="comb-colpi">${esc(a.nome)} ${(a.colpi.length ? a.colpi : [a.colpo]).map((x, k) => tasto(`colpo:${a.id}:${k}`, segno(x), `${a.nome}, ${k + 1}° attacco`)).join('')}${a.danni ? tasto('danni:' + a.id, esc(a.danni), `danni ${a.nome}`) : ''}</span>`).join('');
+    const ts = [['tem', 'Tem', 'Tempra'], ['rif', 'Rif', 'Riflessi'], ['vol', 'Vol', 'Volontà']].map(([k, b, nome]) => tasto('ts:' + k, `${b} ${segno(s.ts[nome])}${s.tsDadi[k]}`, nome)).join('');
+    const armi = s.armi.map((a) => `<span class="comb-colpi">${esc(a.nome)} ${(a.colpi.length ? a.colpi : [a.colpo]).map((x, k) => tasto(`colpo:${a.id}:${k}`, segno(x) + a.dado, `${a.nome}, ${k + 1}° attacco`)).join('')}${a.danni ? tasto('danni:' + a.id, esc(a.danni), `danni ${a.nome}`) : ''}</span>`).join('');
     const morte = s.morente ? `<span class="oltre">Morente ${s.morente}</span> <button class="btn-piccolo comb-tiro" data-azione="pf2-recupero" data-id="${p.id}" title="Prova di recupero: CD 10 + Morente">🎲 recupero</button>` : '';
     return `<div class="comb-scheda">
-      <span class="muto">CA</span> <b>${s.ca}</b> <small class="muto">Percezione ${segno(s.modIniz)}</small>${s.temp ? ` <small class="muto">PF temporanei ${s.temp}</small>` : ''} ${morte}${s.ferito ? ` <small class="oltre">Ferito ${s.ferito}</small>` : ''}
+      <span class="muto">CA</span> <b>${s.ca}</b> <small class="muto">Percezione ${segno(s.perc)}</small>${s.temp ? ` <small class="muto">PF temporanei ${s.temp}</small>` : ''} ${morte}${s.ferito ? ` <small class="oltre">Ferito ${s.ferito}</small>` : ''}
       <span class="comb-gruppo">${ts}</span>
       ${armi ? `<span class="comb-gruppo">${armi}</span>` : ''}
       ${s.condizioni.length ? `<small class="muto">Condizioni: ${esc(s.condizioni.join(', '))}</small>` : ''}
@@ -447,8 +449,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   function schedaDndCombattimento(i) {
     const { p, s } = i;
     const tasto = (tiro, testo, titolo) => `<button class="btn-piccolo comb-tiro" data-azione="dnd-tira" data-id="${p.id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)} (Maiusc = vantaggio, Ctrl = svantaggio)">${testo}</button>`;
-    const ts = ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k) => tasto('ts:' + k, `${k} ${segno(s.ts[k])}`, `TS ${k}`)).join('');
-    const armi = s.armi.map((a) => `${tasto('colpo:' + a.id, `${esc(a.nome)} ${segno(a.colpo)}`, `attacco con ${a.nome}`)}${a.danni ? tasto('danni:' + a.id, esc(a.danni), `danni ${a.nome}`) : ''}`).join('');
+    const ts = ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k) => tasto('ts:' + k, `${k} ${segno(s.ts[k])}${s.tsDadi[k]}`, `TS ${k}`)).join('');
+    const armi = s.armi.map((a) => `${tasto('colpo:' + a.id, `${esc(a.nome)} ${segno(a.colpo)}${a.dado}`, `attacco con ${a.nome}`)}${a.danni ? tasto('danni:' + a.id, esc(a.danni), `danni ${a.nome}`) : ''}`).join('');
     const morte = s.pfAtt <= 0 ? `<span class="oltre">a terra · tiri contro la morte</span> <button class="btn-piccolo comb-tiro" data-azione="dnd-tira-morte" data-id="${p.id}">🎲 morte</button>` : '';
     return `<div class="comb-scheda">
       <span class="muto">CA</span> <b>${s.ca}</b>${s.temp ? ` <small class="muto">PF temporanei ${s.temp}</small>` : ''} ${morte}
@@ -895,7 +897,17 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     for (const id of ef.bersagli) {
       const cb = inc.combattenti.find((x) => x.id === id);
       const p = cb?.pgId ? ctx.personaggio(cb.pgId) : null;
-      // Le schede con i bonus attivabili sono quelle di Pathfinder 1 e Starfinder; gli altri (mostri, PNG) li conta il tracker da sé
+      // Mostri e PNG senza scheda li conta il tracker da sé
+      if (p && ['dnd', 'pf2'].includes(inc.sistema)) {
+        const voci = info(cb).scheda === inc.sistema ? vociEffetto(inc, ef, cb) : [];
+        const l = voci.length ? bonusDi(p) : null;
+        if (!l) continue;
+        const x = { id: uid(), nome: ef.nome, voci: voci.map((y) => ({ ...y })) };
+        l.push(x);
+        ef.bonus[id] = x.id;
+        quanti++;
+        continue;
+      }
       const lista = p ? bonusDi(p) : null;
       const effetti = lista ? ES.perScheda(vociEffetto(inc, ef, cb), inc.sistema) : [];
       if (!effetti.length) continue;

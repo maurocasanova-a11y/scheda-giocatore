@@ -1085,6 +1085,7 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
 .comb-fallito { font-size: 12px; padding: 2px 8px; color: var(--rosso); text-decoration: line-through; }
 .comb-ca-ora { font-size: 15px; white-space: nowrap; }
 .ef-numeri { color: var(--oro); }
+.ef-scheda { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .ef-campo { flex: 1 1 260px; }
 .ef-campo input { flex: 1; min-width: 160px; }
 .ef-editor { padding: 8px 10px; border: 1px solid var(--oro); border-radius: 6px; }
