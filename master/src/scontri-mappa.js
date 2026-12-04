@@ -230,6 +230,7 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
 
   return {
     azioni,
+    segniDi: (c, s) => (immagineOk(s.mappa) ? segniDi(preparata(c, s)).map((x) => x.g) : []),
     // Dentro lo scontro preparato
     editor(c, s, a) {
       const q = preparata(c, s);
@@ -250,7 +251,7 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
       const q = preparata(c, s), conta = {}, segni = [];
       if (!Array.isArray(inc.mappe)) inc.mappe = [];
       const gia = inc.mappe.find((m) => m.img === s.mappa);
-      const usati = [...inc.combattenti, ...Object.values(arrivi).flat()];
+      const usati = [...inc.combattenti, ...Object.values(arrivi).flat().filter(Boolean)];
       for (const { g, v } of segniDi(q)) {
         if (v.icona) { // trappole, oggetti… (con i rinforzi sulla stessa mappa ci sono già)
           if (!gia) segni.push({ ...g, id: uid() });
@@ -258,7 +259,7 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
         }
         const i = (conta[g.chi] = (conta[g.chi] || 0) + 1) - 1;
         const cb = arrivi[g.chi]?.[i];
-        if (!cb) continue;
+        if (!cb || gia?.segni.some((x) => x.chi === cb.id)) continue; // non schierato, o già al suo posto
         const tag = String(g.tag || '').trim();
         // Rinforzi: se quel tag è già in campo, il primo libero
         const preso = tag && usati.some((x) => x !== cb && String(x.tag || '').toUpperCase() === tag.toUpperCase());

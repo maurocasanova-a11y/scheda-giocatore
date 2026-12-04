@@ -8,6 +8,7 @@ window.creaScontri = function creaScontri(ctx, t) {
   const mappa = window.creaMappaScontro(ctx, t);
   const aperti = new Set(); // campagne con il pannello aperto
   let modifica = ''; // scontro aperto in modifica
+  let scelta = null; // scelta di chi schierare: { id dello scontro, chi: Set di chiavi (vedi unita) e di id dei PG }
   const elenco = (c) => (Array.isArray(c.scontri) ? c.scontri : (c.scontri = []));
   const trova = (c, id) => (c.scontri || []).find((x) => x.id === id);
   const nuovo = (nome = '') => ({ id: uid(), nome, note: '', mostri: [], png: [], conPg: true, nascosti: false, tira: false, sfondo: '', brano: '', bottino: '', giocato: '', mappa: '', segni: [] });
@@ -26,6 +27,27 @@ window.creaScontri = function creaScontri(ctx, t) {
   function peso(c, s) {
     const nomi = s.mostri.flatMap((m) => Array(Math.max(1, n(m.qta))).fill(nomeBestiario(m)));
     return t.testoPe(t.sistemaDi(c), nomi, ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PG'), 'PE totali');
+  }
+
+  // Ogni nemico dello scontro, uno per uno: { k: chiave, riga, i, nome, tag, messo (già nel tracker) }
+  function unita(c, s) {
+    const l = c.incontro?.combattenti || [], segni = mappa.segniDi(c, s);
+    return [...s.mostri.flatMap((m) => Array.from({ length: Math.max(1, n(m.qta)) }, (_, i) => {
+      const g = segni.filter((x) => x.chi === m.id)[i], k = `${m.id}:${i}`;
+      return { k, riga: m.id, i, nome: String(g?.nome || '').trim() || (n(m.qta) > 1 ? `${m.nome} ${i + 1}` : m.nome), tag: g?.tag || '', messo: l.some((cb) => cb.prep === k) };
+    })), ...s.png.map((id) => ctx.personaggio(id)).filter(Boolean).map((p) => ({ k: p.id, riga: 'png', i: 0, nome: p.nome, tag: segni.find((x) => x.chi === p.id)?.tag || '', messo: l.some((cb) => cb.pgId === p.id) }))];
+  }
+  // Pannello «chi metti in campo?»
+  function schiera(c, s, inc, a) {
+    const l = unita(c, s), casella = (k, nome, tag = '', messo = false, fermo = false) => `<label class="riv${messo ? ' sc-messo' : ''}"><input type="checkbox" data-azione="sc-scegli" ${a} data-chi="${k}" ${scelta.chi.has(k) ? 'checked' : ''} ${fermo ? 'disabled' : ''}> ${tag ? `<span class="badge badge-tag">${esc(tag)}</span> ` : ''}${esc(nome)}${messo ? ' <small class="muto">già in campo</small>' : ''}</label>`;
+    const gruppi = s.mostri.map((m) => { const g = l.filter((u) => u.riga === m.id); return `<div class="sc-gruppo">${g.length > 1 ? `<button class="btn-piccolo" data-azione="sc-tutti" ${a} data-riga="${m.id}" title="Tutti o nessuno di questi">${esc(m.nome)} ×${g.length}</button>` : ''}${g.map((u) => casella(u.k, u.nome, u.tag, u.messo)).join('')}</div>`; }).join('');
+    const png = l.filter((u) => u.riga === 'png'), pg = ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PG' && !inc.combattenti.some((cb) => cb.pgId === p.id));
+    const quanti = l.filter((u) => scelta.chi.has(u.k) && !(u.riga === 'png' && u.messo)).length + pg.filter((p) => scelta.chi.has(p.id)).length;
+    return `<div class="sc-schiera"><div class="pf-riga"><b>Chi metti in campo?</b><button class="btn-piccolo" data-azione="sc-tutti" ${a} title="Ripremilo per toglierli tutti">Tutti i nemici</button></div>
+      ${gruppi}${png.length ? `<div class="sc-gruppo"><span class="muto">PNG</span>${png.map((u) => casella(u.k, u.nome, u.tag, u.messo, u.messo)).join('')}</div>` : ''}
+      ${pg.length ? `<div class="sc-gruppo"><span class="muto">PG</span>${pg.map((p) => casella(p.id, p.nome)).join('')}</div>` : ''}
+      <div class="muto">${inc.fase ? 'Lo scontro è già iniziato: entrano come rinforzi. ' : ''}Gli altri restano qui, pronti per quando ti servono.</div>
+      <div class="pf-piede"><button class="primario" data-azione="sc-schiera" ${a} ${quanti ? '' : 'disabled'}>▶ Schiera${quanti ? ` (${quanti})` : ''}</button><button data-azione="sc-lascia" ${a}>Annulla</button></div></div>`;
   }
 
   function editor(c, s, attr) {
@@ -79,15 +101,18 @@ window.creaScontri = function creaScontri(ctx, t) {
       const chi = riassunto(c, s);
       return `<div class="sc-riga"><div class="sc-testo"><b>${esc(s.nome || 'Scontro senza nome')}</b>${immagineOk(s.sfondo) ? ' <span title="Con immagine di sfondo">🌄</span>' : ''}${immagineOk(s.mappa) ? ` <span title="Con la mappa${s.segni?.length ? ` e ${s.segni.length} segnalini` : ''}">🗺</span>` : ''}${s.brano ? ' <span title="Con musica">🎵</span>' : ''}${String(s.bottino || '').trim() ? ` <span title="Bottino: ${esc(s.bottino.trim())}">💰</span>` : ''}${s.nascosti ? ' <span title="Mostri nascosti ai giocatori">🙈</span>' : ''}${s.giocato ? ` <small class="muto">giocato il ${esc(s.giocato)}</small>` : ''}
           <div class="muto">${esc(chi || 'ancora vuoto')}</div>${s.note ? `<div class="sc-appunti">${esc(s.note)}</div>` : ''}${peso(c, s)}</div>
-        <div class="sc-tasti"><button class="primario" data-azione="sc-gioca" ${a} ${chi ? '' : 'disabled'} title="Mette mostri e PNG nel tracker, con sfondo e musica">▶ Metti in campo</button>
+        <div class="sc-tasti"><button class="primario" data-azione="sc-gioca" ${a} ${chi ? '' : 'disabled'} title="Scegli chi mettere nel tracker, con sfondo e musica">▶ Metti in campo</button>
           <button class="btn-piccolo" data-azione="sc-modifica" ${a}>✏ Modifica</button>
           <button class="btn-piccolo" data-azione="sc-duplica" ${a} title="Una copia da cambiare">⧉</button>
-          <button class="btn-piccolo pericolo-lieve" data-azione="sc-elimina" ${a} title="Elimina lo scontro preparato">🗑 Elimina</button></div></div>`;
+          <button class="btn-piccolo pericolo-lieve" data-azione="sc-elimina" ${a} title="Elimina lo scontro preparato">🗑 Elimina</button></div>${scelta?.id === s.id ? schiera(c, s, inc, a) : ''}</div>`;
     }).join('');
+    // Scontri in campo solo in parte: il resto si schiera da qui, senza aprire l'elenco
+    const inParte = l.filter((s) => inc.messi?.[s.id] && scelta?.id !== s.id).map((s) => ({ s, resto: unita(c, s).filter((u) => !u.messo).length })).filter((x) => x.resto);
     return `<div class="inc-musica inc-scontri">
       <div class="pf-riga"><button class="btn-mini" data-azione="sc-apri" ${attr} aria-expanded="${aperto}" title="${aperto ? 'Chiudi' : 'Apri'}">${aperto ? '▴' : '▾'}</button><b>📋 Scontri preparati</b> <span class="muto">${l.length ? l.length : 'nessuno'}</span>
         <button class="btn-piccolo" data-azione="sc-nuovo" ${attr}>+ Prepara uno scontro</button>
-        ${mostriInCampo ? `<button class="btn-piccolo" data-azione="sc-salva" ${attr} title="Salva i mostri e i PNG che sono ora nel tracker come scontro preparato">💾 Salva quello in campo</button>` : ''}</div>
+        ${mostriInCampo ? `<button class="btn-piccolo" data-azione="sc-salva" ${attr} title="Salva i mostri e i PNG che sono ora nel tracker come scontro preparato">💾 Salva quello in campo</button>` : ''}
+        ${inParte.map(({ s, resto }) => `<button class="btn-piccolo acceso" data-azione="sc-gioca" ${attr} data-sc-id="${s.id}" title="Scegli chi far entrare adesso">▶ ${esc(s.nome || 'Scontro')}: ${resto === 1 ? 'ne resta 1' : `ne restano ${resto}`} da schierare</button>`).join('')}</div>
       ${righe}${aperto && !l.length ? '<p class="muto">Componi qui gli scontri prima della partita: mostri, PNG, sfondo, musica e appunti. Al tavolo li metti in campo con un clic.</p>' : ''}</div>`;
   }
 
@@ -98,7 +123,7 @@ window.creaScontri = function creaScontri(ctx, t) {
   const azioni = {
     'sc-apri'(el) { const id = el.dataset.camp; if (aperti.has(id)) aperti.delete(id); else aperti.add(id); ctx.render(); },
     'sc-nuovo'(el) { const c = ctx.campagna(el.dataset.camp); const s = nuovo(); elenco(c).push(s); aperti.add(c.id); modifica = s.id; concludi(el); },
-    'sc-modifica'(el) { modifica = el.dataset.scId; aperti.add(el.dataset.camp); concludi(el); },
+    'sc-modifica'(el) { scelta = null; modifica = el.dataset.scId; aperti.add(el.dataset.camp); concludi(el); },
     'sc-chiudi'(el) { const { s } = daEl(el); if (s && !s.nome.trim()) s.nome = riassunto(ctx.campagna(el.dataset.camp), s) ? `Scontro con ${riassunto(ctx.campagna(el.dataset.camp), s)}`.slice(0, 80) : ''; modifica = ''; fine(); },
     'sc-duplica'(el) { const { c, s } = daEl(el); if (!s) return; const k = JSON.parse(JSON.stringify(s)); k.id = uid(); k.nome = `${s.nome} (copia)`; k.giocato = ''; for (const m of k.mostri) { const era = m.id; m.id = uid(); for (const g of k.segni || []) if (g.chi === era) g.chi = m.id; } for (const g of k.segni || []) g.id = uid(); elenco(c).splice(elenco(c).indexOf(s) + 1, 0, k); fine(); },
     'sc-elimina'(el) { const { c, s } = daEl(el); if (!s) return;
@@ -138,36 +163,76 @@ window.creaScontri = function creaScontri(ctx, t) {
       elenco(c).push(s); aperti.add(c.id); modifica = s.id;
       fine();
     },
+    // «Metti in campo» apre la scelta; «Schiera» mette nel tracker solo chi è stato scelto. Gli altri si schierano quando serve
     'sc-gioca'(el) {
       const { c, s } = daEl(el);
       if (!s) return;
+      const inc = t.incontroDi(c), inCampo = new Set(inc.combattenti.map((x) => x.pgId));
+      scelta = { id: s.id, chi: new Set(s.conPg === false || inc.messi?.[s.id] ? [] : ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PG' && !inCampo.has(p.id)).map((p) => p.id)) };
+      aperti.add(c.id);
+      modifica = '';
+      concludi(el);
+      if (typeof document !== 'undefined') setTimeout(() => document.querySelector?.('.sc-schiera')?.scrollIntoView({ block: 'nearest' }), 150);
+    },
+    'sc-scegli'(el) { const k = el.dataset.chi; if (!scelta) return; if (scelta.chi.has(k)) scelta.chi.delete(k); else scelta.chi.add(k); ctx.render(); },
+    // Tutti i nemici (o quelli di una riga): chi non è ancora in campo, o proprio tutti se ci sono già tutti. Ripremuto, nessuno
+    'sc-tutti'(el) {
+      const { c, s } = daEl(el);
+      if (!s || scelta?.id !== s.id) return;
+      const l = unita(c, s).filter((u) => !el.dataset.riga || u.riga === el.dataset.riga), fuori = l.filter((u) => !u.messo);
+      const k = (fuori.length ? fuori : l).map((u) => u.k), pieni = k.every((x) => scelta.chi.has(x));
+      for (const x of k) if (pieni) scelta.chi.delete(x); else scelta.chi.add(x);
+      ctx.render();
+    },
+    'sc-lascia'() { scelta = null; ctx.render(); },
+    'sc-schiera'(el) {
+      const { c, s } = daEl(el);
+      if (!s || scelta?.id !== s.id) return;
       const inc = t.incontroDi(c);
-      const altri = inc.combattenti.filter((cb) => !cb.pgId && !cb.compagnoId).length;
-      if (inc.fase ? !confirm(`Lo scontro è già iniziato: «${s.nome}» entra come rinforzo?`) : altri && !confirm(`Nel tracker ci sono già ${altri} mostri. Aggiungere anche quelli di «${s.nome}»?`)) return;
+      const scelti = unita(c, s).filter((u) => scelta.chi.has(u.k));
       // Prima si creano tutti (un'espressione dei PF sbagliata ferma tutto senza lasciare lo scontro a metà)
       const arrivi = [], perRiga = {};
       try {
-        for (const m of s.mostri) arrivi.push(...perRiga[m.id] = t.creaMostri(c, { ...m, nome: nomeBestiario(m), comeNome: m.scheda ? ctx.personaggio(m.scheda)?.nome || m.nome : '', tira: s.tira, gia: [...inc.combattenti, ...arrivi] }));
+        for (const m of s.mostri) {
+          const suoi = scelti.filter((u) => u.riga === m.id);
+          if (!suoi.length) continue;
+          // I compagni di riga già in campo non spostano i numeri: il Goblin 3 resta il 3 anche se arriva dopo
+          const gia = suoi.some((u) => u.messo) ? inc.combattenti : inc.combattenti.filter((cb) => !String(cb.prep || '').startsWith(`${m.id}:`));
+          const l = t.creaMostri(c, { ...m, nome: nomeBestiario(m), comeNome: m.scheda ? ctx.personaggio(m.scheda)?.nome || m.nome : '', tira: s.tira, gia: [...gia, ...arrivi] });
+          perRiga[m.id] = l.map((cb, i) => (suoi.some((u) => u.i === i) ? Object.assign(cb, { prep: `${m.id}:${i}` }) : null));
+          arrivi.push(...perRiga[m.id].filter(Boolean));
+        }
       } catch (e) { ctx.toast(`PF non validi in «${esc(s.nome)}»: ${esc(e.message)}`, 'errore'); return; }
       if (s.nascosti) for (const cb of arrivi) cb.nascosto = true;
       const presenti = new Set(inc.combattenti.map((x) => x.pgId).filter(Boolean));
-      const pers = ctx.personaggiDi(c.id).filter((p) => !presenti.has(p.id) && ((p.tipo === 'PG' && s.conPg !== false) || s.png.includes(p.id)));
-      for (const p of pers) { arrivi.push({ id: uid(), pgId: p.id, iniz: '', modIniz: 0, ca: '', pfMax: '', pf: '', condizioni: [] }); perRiga[p.id] = [arrivi.at(-1)]; }
+      for (const p of ctx.personaggiDi(c.id).filter((x) => !presenti.has(x.id) && scelta.chi.has(x.id) && (x.tipo === 'PG' || s.png.includes(x.id)))) {
+        arrivi.push({ id: uid(), pgId: p.id, iniz: '', modIniz: 0, ca: '', pfMax: '', pf: '', condizioni: [] });
+        perRiga[p.id] = [arrivi.at(-1)];
+      }
+      if (!arrivi.length) { ctx.toast('Scegli prima chi mettere in campo', 'errore'); return; }
       for (const cb of inc.combattenti) if (s.png.includes(cb.pgId) && !perRiga[cb.pgId]) perRiga[cb.pgId] = [cb]; // PNG già nel tracker
       mappa.metti(c, s, inc, perRiga);
       inc.combattenti.push(...arrivi);
-      if (inc.fase) t.annota(inc, `Rinforzi: ${riassunto(c, s)}`); else inc.nome = s.nome;
-      if (immagineOk(s.sfondo)) inc.sfondo = s.sfondo;
-      if (String(s.bottino || '').trim()) inc.bottino = [inc.bottino, s.bottino.trim()].filter(Boolean).join('\n');
+      if (inc.fase) t.annota(inc, `Rinforzi: ${arrivi.map((cb) => (cb.pgId ? ctx.personaggio(cb.pgId)?.nome : cb.nome)).join(', ')}`);
+      // Nome, sfondo, musica e bottino una volta sola, anche se si schiera a più riprese
+      const prima = !inc.messi?.[s.id];
+      if (prima) {
+        inc.messi = { ...inc.messi, [s.id]: true };
+        if (!inc.fase) inc.nome = s.nome;
+        if (immagineOk(s.sfondo)) inc.sfondo = s.sfondo;
+        if (String(s.bottino || '').trim()) inc.bottino = [inc.bottino, s.bottino.trim()].filter(Boolean).join('\n');
+      }
       t.ordina(inc);
       const d = new Date();
       s.giocato = d.toLocaleDateString('it-IT');
       aperti.delete(c.id);
       modifica = '';
+      scelta = null;
       concludi(el);
-      const brano = s.brano && (c.musica?.brani || []).find((b) => b.id === s.brano);
+      const brano = prima && s.brano && (c.musica?.brani || []).find((b) => b.id === s.brano);
       if (brano) t.suona(c, brano);
-      ctx.toast(`📋 <b>${esc(s.nome)}</b> è in campo${inc.fase ? ': tira l\'iniziativa di chi è arrivato' : ': premi «⚔ Inizia lo scontro»'}`);
+      const restano = unita(c, s).filter((u) => !u.messo).length;
+      ctx.toast(`📋 <b>${esc(s.nome)}</b>: in campo ${arrivi.length}${restano ? `, ne restano ${restano} da schierare` : ''}${inc.fase ? '. Tira l\'iniziativa di chi è arrivato' : '. Premi «⚔ Inizia lo scontro»'}`);
     },
   };
   const moduli = {

@@ -95,7 +95,7 @@ window.creaPrima = function creaPrima(ctx) {
     const righe = daGiocare.map(({ s: x, chi, peso }) => {
       const a = `data-camp="${c.id}" data-sc-id="${x.id}" data-vai="1"`;
       return `<div class="sc-riga"><div class="sc-testo"><b>${esc(x.nome || 'Scontro senza nome')}</b><div class="muto">${esc(chi || 'ancora vuoto')}</div>${x.note ? `<div class="sc-appunti">${esc(x.note)}</div>` : ''}${peso}</div>
-        <div class="sc-tasti"><button class="btn-piccolo" data-azione="sc-gioca" ${a} ${chi ? '' : 'disabled'} title="Mette mostri e PNG nel tracker e apre il combattimento">▶ Metti in campo</button><button class="btn-piccolo" data-azione="sc-modifica" ${a}>✏ Modifica</button></div></div>`;
+        <div class="sc-tasti"><button class="btn-piccolo" data-azione="sc-gioca" ${a} ${chi ? '' : 'disabled'} title="Apre il combattimento e ti fa scegliere chi schierare">▶ Metti in campo</button><button class="btn-piccolo" data-azione="sc-modifica" ${a}>✏ Modifica</button></div></div>`;
     }).join('');
 
     const png = pngDaRicordare(c, recenti);

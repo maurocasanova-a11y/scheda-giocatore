@@ -1046,6 +1046,11 @@ body.modo-schermo #contenuto { max-width: none; padding: 18px 24px; height: 100v
 .sc-testo .inc-pe { margin: 2px 0 0; }
 .sc-appunti { white-space: pre-line; font-size: 13px; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--oro); }
 .sc-tasti { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* Chi mettere in campo */
+.sc-schiera { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--oro); border-radius: 6px; background: var(--pannello); }
+.sc-gruppo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.sc-schiera .riv { padding: 6px 0; }
+.sc-messo { opacity: .65; }
 .sc-editor { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--oro); border-radius: 6px; }
 .sc-editor .pf-riga { flex-wrap: wrap; }
 .sc-nome-campo { flex: 1 1 260px; }
