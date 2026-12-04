@@ -78,7 +78,7 @@ window.creaAllegati = function creaAllegati(ctx) {
     o.innerHTML = `<img src="${immagineOk(x.dati) || immagineOk(x.mini)}" alt="${esc(x.nome)}"><div class="al-visore-barra">${l.length > 1 ? `<button data-azione="al-vedi" data-id="${esc(s.id)}" data-al="${gira(-1)}" data-verso="-1" title="Precedente">←</button>` : ''}<b>${esc(x.nome)}</b>${l.length > 1 ? `<button data-azione="al-vedi" data-id="${esc(s.id)}" data-al="${gira(1)}" data-verso="1" title="Successiva">→</button>` : ''}<button data-azione="al-chiudi">Chiudi</button></div>`;
     o.addEventListener('click', (e) => { if (e.target === o) chiudi(); });
     document.body.appendChild(o);
-    if (!x.file) return;
+    if (!x.file || (!ponte() && x.dati)) return;
     try {
       if (!ponte()) throw new Error('l\'originale è sul PC: qui c\'è solo la miniatura');
       const intera = immagineOk(await ponte().allegatoImmagine(x.file));
@@ -86,11 +86,9 @@ window.creaAllegati = function creaAllegati(ctx) {
     } catch (e) { ctx.toast(`⚠ ${esc(x.nome)}: ${motivo(e)}`, 'errore'); }
   }
   async function apri(x) {
-    if (x.file) {
-      if (!ponte()) throw new Error('il documento è sul PC: aprilo da lì');
-      await ponte().allegatoApri(x.file);
-      return;
-    }
+    if (x.file && ponte()) {
+      try { await ponte().allegatoApri(x.file); return; } catch (e) { if (!x.dati) throw e; }
+    } else if (!x.dati) throw new Error('il documento è sul PC: aprilo da lì');
     // Tablet e browser: il documento si salva tra i file scaricati, o si condivide
     const b = atob(String(x.dati).split(',')[1] || '');
     const f = new File([Uint8Array.from(b, (c) => c.charCodeAt(0))], `${x.nome}.${x.est}`, { type: TIPI[x.est]?.[2] || 'application/octet-stream' });
@@ -100,6 +98,25 @@ window.creaAllegati = function creaAllegati(ctx) {
     a.download = f.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  // Backup del PC aperto su tablet o nel browser: gli allegati entrano nei dati, finché ci stanno. Restituisce quanti restano fuori
+  async function incorpora(d, zip, occupati = 0) {
+    let spazio = (window.gdr?.tablet && !window.gdr.web ? 60e6 : 4.2e6) - occupati - JSON.stringify(d).length, fuori = 0;
+    for (const s of d.sessioni || []) {
+      for (const x of s.allegati || []) {
+        if (!x.file || x.dati) continue;
+        try {
+          const b = await zip.estrai(`allegati/${x.file}`);
+          if (x.tipo !== 'immagine' && b.length > limite()) throw new Error('troppo grande');
+          const f = new File([b], x.file), dati = x.tipo === 'immagine' ? await ctx.riduciImmagine(f, limite() > 1048576 ? 1600 : 1200) : await leggi(f);
+          if (dati.length > spazio) throw new Error('non c\'è posto');
+          x.dati = dati;
+          spazio -= dati.length;
+        } catch { fuori++; }
+      }
+    }
+    return fuori;
   }
 
   const daEl = (el) => { const s = ctx.sessione(el.dataset.id); return { s, x: (s?.allegati || []).find((y) => y.id === el.dataset.al) }; };
@@ -148,7 +165,7 @@ window.creaAllegati = function creaAllegati(ctx) {
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') o.querySelector(`[data-verso="${e.key === 'ArrowLeft' ? -1 : 1}"]`)?.click();
   });
   return {
-    sezione, azioni, aggiungi,
+    sezione, azioni, aggiungi, incorpora,
     input(el) {
       if (el.dataset.alNome === undefined) return false;
       const { x } = daEl(el);

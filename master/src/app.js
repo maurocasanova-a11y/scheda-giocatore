@@ -14,7 +14,6 @@
       a.click();
       return 'cartella Download';
     },
-    importa: async () => { throw new Error("Importazione disponibile solo nell'app"); },
     apriCartella: async () => {},
   };
 
@@ -804,6 +803,14 @@
       if (file.size > 30 * 1024 * 1024) { ko(new Error('Immagine troppo grande (massimo 30 MB)')); return; }
       riduciImmagine(file, lato).then(ok, ko);
     });
+    scelta.click();
+  });
+  // Tablet e browser: backup scelto tra i file del dispositivo (zip del PC, o JSON); null se annullato
+  const scegliBackup = () => new Promise((ok, ko) => {
+    const scelta = document.createElement('input');
+    scelta.type = 'file';
+    scelta.accept = '.zip,.json,application/zip,application/json';
+    scelta.addEventListener('change', () => { const f = scelta.files?.[0]; if (f) window.Backup.leggi(window.Backup.daBlob(f)).then(ok, ko); else ok(null); });
     scelta.click();
   });
   function riduciImmagine(file, lato = 256) {
@@ -2280,21 +2287,43 @@
       location.hash = '#/regolamenti';
     },
     async esporta() {
-      try { const dove = await archivio.esporta(S); if (dove) toast(`Backup salvato in <b>${esc(dove)}</b>`); }
-      catch (e) { toast(esc(e.message), 'errore'); }
+      try {
+        const ids = await window.Backup.chiediCampagne(esc, S);
+        if (!ids) return;
+        const tutte = ids.length === S.campagne.length, scelte = S.campagne.filter((c) => ids.includes(c.id));
+        const r = await archivio.esporta(tutte ? S : window.Backup.soloCampagne(S, ids), ids.length === 1 ? scelte[0].nome : '');
+        if (!r) return;
+        const mancanti = r.mancanti || [];
+        toast(`Backup salvato in <b>${esc(r.dove || r)}</b>${r.file ? ` con ${r.file} file tra immagini, documenti e musica` : ''}${mancanti.length ? `<br>⚠ Non trovati sul disco, quindi non inclusi: ${esc(mancanti.join(', '))}` : ''}`, mancanti.length ? 'errore' : '');
+      } catch (e) { toast(esc(e.message), 'errore'); }
     },
     async importa() {
       try {
-        const d = await archivio.importa();
+        const pc = !!window.gdr?.importaFile;
+        const b = pc ? { dati: await archivio.importa() } : await scegliBackup();
+        const d = b?.dati;
         if (!d) return;
         if (!Array.isArray(d.campagne) || !Array.isArray(d.regolamenti)) throw new Error('Il file non sembra un backup di Cronache del Master');
-        if (!confirm(`Sostituire TUTTI i dati attuali con il backup (${d.campagne.length} campagne)? Conviene esportare prima un backup dei dati attuali.`)) return;
-        S = normalizza(d);
+        const come = await window.Backup.chiediImporta(esc, S, d);
+        if (!come) return;
+        // Immagini, documenti e musica: sul PC nella cartella dei dati; su tablet e browser dentro i dati, finché c'è posto
+        let nota = '';
+        if (pc) {
+          const esito = await window.gdr.importaFile();
+          window.Backup.rinomina(d, esito);
+          if (esito.errori.length) nota = `<br>⚠ File non copiati: ${esc(esito.errori.join(', '))}`;
+        } else if (b.zip) {
+          const restano = await allegati.incorpora(d, b.zip, come === 'unisci' ? JSON.stringify(S).length : 0);
+          if (restano) nota = `<br>${restano === 1 ? 'Un allegato è troppo grande per questo dispositivo: resta' : `${restano} allegati sono troppo grandi per questo dispositivo: restano`} sul PC`;
+        }
+        normalizza(d);
+        S = come === 'unisci' ? window.Backup.unisci(S, d) : d;
+        delete S.parziale;
         salva();
         location.hash = '#/campagne';
         render();
-        toast('Backup importato');
-      } catch (e) { toast(esc(e.message), 'errore'); }
+        toast(`Backup importato${nota}`, /⚠/.test(nota) ? 'errore' : '');
+      } catch (e) { toast(esc(String(e.message || e).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/i, '')), 'errore'); }
     },
     'apri-cartella'() { archivio.apriCartella(); },
     'co-attiva'() {
