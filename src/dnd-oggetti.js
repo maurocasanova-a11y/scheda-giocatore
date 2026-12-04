@@ -1,0 +1,188 @@
+'use strict';
+// D&D 5ª edizione: oggetti magici che cambiano i numeri o hanno cariche, ricontrollati sulla Guida del Dungeon Master (cap. 7).
+// Solo i fatti di regola, riassunti in breve. I conti li fa src/dnd.js.
+//
+// Oggetto: { r: riassunto, punt: { COS: 19 } punteggio minimo, piu: { COS: 2 } con max (20 se manca), libro: sempre valido una volta letto,
+//   ca, caSola (senza armatura né scudo), caBase (senza armatura: base + Destrezza), ts, prove, comp, incAtt, incCd (solo per le classi di incClasse, se c'è),
+//   abil: { Abilità: bonus }, vant: { Abilità o Iniziativa: 'condizione' ('' = sempre) }, vel: 'doppia' | velocità minima, archi: danni con gli archi,
+//   acceso: testo della casella che lo attiva, scelta: { et, da: { nome: effetti } }, car: cariche, ric: cariche che tornano all'alba ('' = nessuna),
+//   bevi: { cura | temp }: pozione }
+// Arma speciale: { r, sint: 1, base: arma consigliata, m: bonus magico, dadi e tipo: danni in più (sempre, o solo con la casella «quando» spuntata),
+//   mSe: bonus magico con la casella, fisso: danni in più con un 20 (fissoSe con la casella), vantSe: vantaggio con la casella, difesa: il bonus può passare alla CA,
+//   pfLiv: PF massimi per livello, con: oggetti che servono attivi insieme per «piu», compSe: competente se lo è in una di queste armi,
+//   accurata, danno: tipo di danno della lama, più i campi degli oggetti (ts, ca, incAtt, vant, piu, car…) }
+// Armatura speciale: { r, sint: 1, base, m, leggera: niente svantaggio né requisito di Forza, comp: competenza data, vant }
+(function () {
+  const giganti = (colline = {}) => Object.fromEntries([['colline', 21], ['pietre o gelo', 23], ['fuoco', 25], ['nuvole', 27], ['tempeste', 29]].map(([k, v]) => [k, { punt: { FOR: v }, r: `Forza ${v}.`, ...colline }]));
+  const bonus = (campi) => Object.fromEntries([1, 2, 3].map((v) => [`+${v}`, Object.fromEntries(campi.map((k) => [k, v]))]));
+  const libro = (car, nome) => ({ r: `Dopo 48 ore di studio: +2 permanente a ${nome}, anche oltre il massimo.`, piu: { [car]: 2 }, max: 30, libro: true, acceso: 'letto' });
+  const cariche = (car, ric, r) => ({ car, ric, r });
+  const OGGETTI = {
+    // ---- Punteggi di caratteristica ----
+    'Amuleto della Salute': { r: 'Costituzione 19, se è più bassa.', punt: { COS: 19 } },
+    'Fascia dell\'Intelletto': { r: 'Intelligenza 19, se è più bassa.', punt: { INT: 19 } },
+    'Guanti del Potere Orchesco': { r: 'Forza 19, se è più bassa.', punt: { FOR: 19 } },
+    'Cintura della Forza dei Giganti': { r: 'La Forza diventa quella del gigante, se è più bassa.', scelta: { et: 'Giganti', da: giganti() } },
+    'Pozione della Forza dei Giganti': { r: 'Per 1 ora la Forza diventa quella del gigante, se è più bassa.', acceso: 'bevuta (1 ora)', scelta: { et: 'Giganti', da: giganti() } },
+    'Cintura Nanica': { r: '+2 a Costituzione (massimo 20); vantaggio a Persuasione con i nani. Se non sei un nano: vantaggio ai TS contro il veleno e resistenza, scurovisione 18 m, Nanico.', piu: { COS: 2 } },
+    'Manuale della Salute': libro('COS', 'Costituzione'),
+    'Manuale dell\'Esercizio Fisico': libro('FOR', 'Forza'),
+    'Manuale della Velocità di Azione': libro('DES', 'Destrezza'),
+    'Tomo del Nitido Pensiero': libro('INT', 'Intelligenza'),
+    'Tomo della Comprensione': libro('SAG', 'Saggezza'),
+    'Tomo del Comando e dell\'Influenza': libro('CAR', 'Carisma'),
+    'Pietra di Ioun': { r: 'Orbita intorno alla testa.', scelta: { et: 'Tipo', da: {
+      Agilità: { piu: { DES: 2 }, r: '+2 a Destrezza (massimo 20).' }, Assorbimento: { r: 'Reazione: annulla un incantesimo fino al 4° che bersaglia solo te; 20 livelli in tutto.' },
+      'Assorbimento Superiore': { r: 'Reazione: annulla un incantesimo fino all\'8° che bersaglia solo te; 50 livelli in tutto.' }, Autorità: { piu: { CAR: 2 }, r: '+2 a Carisma (massimo 20).' },
+      Consapevolezza: { r: 'Non puoi essere sorpreso.' }, Forza: { piu: { FOR: 2 }, r: '+2 a Forza (massimo 20).' }, Intelletto: { piu: { INT: 2 }, r: '+2 a Intelligenza (massimo 20).' },
+      Intuizione: { piu: { SAG: 2 }, r: '+2 a Saggezza (massimo 20).' }, Maestria: { comp: 1, r: '+1 al bonus di competenza.' }, Protezione: { ca: 1, r: '+1 alla CA.' },
+      Rigenerazione: { r: '15 PF alla fine di ogni ora, se hai almeno 1 PF.' }, Riserva: { r: 'Accumula fino a 3 livelli di incantesimi.' }, Sostentamento: { r: 'Non devi mangiare né bere.' },
+      Tempra: { piu: { COS: 2 }, r: '+2 a Costituzione (massimo 20).' },
+    } } },
+    // ---- Difesa ----
+    'Anello di Protezione': { r: '+1 alla CA e ai TS.', ca: 1, ts: 1 },
+    'Mantello della Protezione': { r: '+1 alla CA e ai TS.', ca: 1, ts: 1 },
+    'Bracciali della Difesa': { r: '+2 alla CA senza armatura né scudo.', caSola: 2 },
+    'Tunica dell\'Arcimago': { r: 'Senza armatura CA 15 + Destrezza; +2 a CD e attacco degli incantesimi; vantaggio ai TS contro la magia.', caBase: 15, incAtt: 2, incCd: 2 },
+    'Tunica delle Stelle': { r: '+1 ai TS; sei stelle: ognuna lancia dardo incantato di 5°, ne tornano 1d6 al tramonto.', ts: 1, car: 6, ric: '1d6' },
+    'Pietra della Buona Fortuna': { r: '+1 alle prove di caratteristica e ai TS.', prove: 1, ts: 1 },
+    'Mantello Distorcente': { r: 'Chi ti attacca ha svantaggio; se subisci danni smette fino al tuo prossimo turno.' },
+    'Manto della Resistenza agli Incantesimi': { r: 'Vantaggio ai TS contro gli incantesimi.' },
+    'Scarabeo di Protezione': { r: 'Vantaggio ai TS contro gli incantesimi. Una carica: un TS fallito contro necromanzia o non morti riesce; finite le cariche si distrugge.', car: 12, ric: '' },
+    // ---- Abilità, iniziativa, movimento ----
+    'Guanti Ladreschi': { r: '+5 a Rapidità di Mano e a scassinare.', abil: { 'Rapidità di Mano': 5 } },
+    'Guanti del Nuotare e Scalare': { r: 'Scalare e nuotare non costano movimento in più; +5 ad Atletica per farlo (aggiungilo al tiro).' },
+    'Mantello Elfico': { r: 'Col cappuccio alzato: vantaggio a Furtività per nasconderti, svantaggio a Percezione per chi ti cerca con la vista.', vant: { Furtività: 'nascondersi' } },
+    'Stivali Elfici': { r: 'Passi silenziosi: vantaggio a Furtività per muoverti senza rumore.', vant: { Furtività: 'muoversi in silenzio' } },
+    'Mantello del Pipistrello': { r: 'Vantaggio a Furtività; nella penombra voli a 12 m tenendone i lembi, o diventi un pipistrello.', vant: { Furtività: '' } },
+    'Lenti dell\'Aquila': { r: 'Vantaggio a Percezione basata sulla vista.', vant: { Percezione: 'vista' } },
+    'Lenti della Visione Dettagliata': { r: 'Vantaggio a Indagare con la vista entro 30 cm.', vant: { Indagare: 'vista da vicino' } },
+    'Tunica degli Occhi': { r: 'Vantaggio a Percezione basata sulla vista; vedi in ogni direzione, scurovisione e creature invisibili fino a 36 m.', vant: { Percezione: 'vista' } },
+    'Verga dell\'Allerta': { r: 'Vantaggio a iniziativa e Percezione; incantesimi di individuazione e aura protettiva.', vant: { Iniziativa: '', Percezione: '' } },
+    'Stivali della Velocità': { r: 'Azione bonus: velocità doppia, e svantaggio agli attacchi di opportunità contro di te; 10 minuti in tutto per riposo lungo.', vel: 'doppia', acceso: 'attivi' },
+    'Stivali Molleggiati': { r: 'Velocità almeno 9 m, non ridotta da ingombro e armatura pesante; salti tre volte più lunghi.', vel: 9 },
+    'Stivali Alati': { r: 'Voli alla tua velocità, fino a 4 ore.' },
+    'Bracciali dell\'Arciere': { r: 'Competenza negli archi e +2 ai danni con l\'arco lungo e corto.', archi: 2 },
+    // ---- Incantesimi ----
+    'Bacchetta del Mago da Guerra': { r: 'Bonus ad attaccare con gli incantesimi; ignori metà copertura.', scelta: { et: 'Bonus', da: bonus(['incAtt']) } },
+    'Verga del Patto Rispettato': { r: 'Bonus a CD e attacco degli incantesimi da warlock; azione: recuperi uno slot del patto, una volta per riposo lungo.', incClasse: ['Warlock'], scelta: { et: 'Bonus', da: bonus(['incAtt', 'incCd']) }, car: 1, ric: 'tutte', slotPatto: true },
+    'Talismano del Bene Puro': { r: 'Simbolo sacro: +2 ad attaccare con gli incantesimi. Una carica: un malvagio a terra entro 36 m, TS Destrezza CD 20 o è distrutto.', incAtt: 2, incClasse: ['Chierico', 'Paladino'], car: 7, ric: '' },
+    'Talismano del Male Estremo': { r: 'Simbolo sacro: +2 ad attaccare con gli incantesimi. Una carica: un buono a terra entro 36 m, TS Destrezza CD 20 o è distrutto.', incAtt: 2, incClasse: ['Chierico', 'Paladino'], car: 6, ric: '' },
+    // ---- Pozioni ----
+    'Pozione di Guarigione': { r: 'Bevila con un\'azione.', scelta: { et: 'Tipo', da: { guarigione: { bevi: { cura: '2d4+2' } }, maggiore: { bevi: { cura: '4d4+4' } }, superiore: { bevi: { cura: '8d4+8' } }, suprema: { bevi: { cura: '10d4+20' } } } } },
+    'Pozione di Eroismo': { r: '10 PF temporanei per 1 ora e l\'effetto di benedizione (+1d4 a colpire e TS).', bevi: { temp: 10 } },
+    // ---- Cariche ----
+    'Anello dei Tre Desideri': cariche(3, '', 'Una carica: desiderio.'),
+    'Anello del Comando degli Elementali': cariche(5, '1d4+1', 'Incantesimi del piano collegato, CD 17.'),
+    'Anello dell\'Ariete': cariche(3, '1d3', 'Da 1 a 3 cariche: attacco +7 entro 18 m, 2d10 da forza e 1,5 m di spinta per carica.'),
+    'Anello delle Stelle Cadenti': cariche(6, '1d6', 'Luminescenza (1), sfere di fulmini (2), stelle cadenti (da 1 a 3).'),
+    'Anello di Eludere': cariche(3, '1d3', 'Reazione, una carica: un TS Destrezza fallito riesce.'),
+    'Anello di Influenza sugli Animali': cariche(3, '1d3', 'Amicizia con gli animali, parlare con gli animali o paura sulle bestie, CD 13.'),
+    'Bacchetta dei Dardi Incantati': cariche(7, '1d6+1', 'Dardo incantato di 1° con una carica, +1 livello per ogni altra.'),
+    'Bacchetta dei Fulmini': cariche(7, '1d6+1', 'Fulmine di 3° con una carica, +1 livello per ogni altra; CD 15.'),
+    'Bacchetta delle Palle di Fuoco': cariche(7, '1d6+1', 'Palla di fuoco di 3° con una carica, +1 livello per ogni altra; CD 15.'),
+    'Bacchetta dei Segreti': cariche(3, '1d3', 'Indica la porta segreta o la trappola più vicina entro 9 m.'),
+    'Bacchetta del Legame': cariche(7, '1d6+1', 'Blocca mostri (5) o blocca persone (2), CD 17; una carica per liberarti.'),
+    'Bacchetta della Metamorfosi': cariche(7, '1d6+1', 'Metamorfosi, CD 15.'),
+    'Bacchetta della Paralisi': cariche(7, '1d6+1', 'Raggio entro 18 m: TS Costituzione CD 15 o paralizzato per 1 minuto.'),
+    'Bacchetta della Paura': cariche(7, '1d6+1', 'Comando (1) o cono di paura (2), CD 15.'),
+    'Bacchetta della Ragnatela': cariche(7, '1d6+1', 'Ragnatela, CD 15.'),
+    'Bacchetta delle Meraviglie': cariche(7, '1d6+1', 'Effetto a caso, CD 15.'),
+    'Bacchetta di Individuazione dei Nemici': cariche(7, '1d6+1', 'Per 1 minuto sai dov\'è la creatura ostile più vicina entro 18 m.'),
+    'Bacchetta di Individuazione del Magico': cariche(3, '1d3', 'Individuazione del magico.'),
+    'Bastone del Deperimento': cariche(3, '1d3', 'Colpendo: 2d10 necrotici in più e TS Costituzione CD 15.'),
+    'Bastone del Fuoco': cariche(10, '1d6+4', 'Resistenza al fuoco. Mani brucianti (1), palla di fuoco (3), muro di fuoco (4).'),
+    'Bastone del Gelo': cariche(10, '1d6+4', 'Resistenza al freddo. Nube di nebbia (1), muro di ghiaccio o tempesta di ghiaccio (4), cono di freddo (5).'),
+    'Bastone della Guarigione': cariche(10, '1d6+4', 'Cura ferite (1 per livello, fino al 4°), ristorare inferiore (2), cura ferite di massa (5).'),
+    'Bastone dello Charme': cariche(10, '1d8+2', 'Charme su persone, comando o comprensione dei linguaggi (1).'),
+    'Bastone dello Sciame di Insetti': cariche(10, '1d6+4', 'Insetto gigante (4) o piaga degli insetti (5).'),
+    'Cubo dei Portali': cariche(3, '1d3', 'Portale o spostamento planare verso uno dei sei piani.'),
+    'Cubo di Forza': cariche(36, '1d20', 'Barriera di forza: il costo dipende dalla faccia.'),
+    'Elmo del Teletrasporto': cariche(3, '1d3', 'Teletrasporto.'),
+    'Flauto dei Topi': cariche(3, '1d3', 'Uno sciame di topi per carica.'),
+    'Flauto Incantatore': cariche(3, '1d3', 'Entro 9 m: TS Saggezza CD 15 o spaventati per 1 minuto.'),
+    'Gemma della Luminosità': cariche(50, '', 'Raggio accecante (1) o cono (5), TS Costituzione CD 15.'),
+    'Gemma della Visione': cariche(3, '1d3', 'Vista pura fino a 36 m per 10 minuti.'),
+    'Lenti dello Charme': cariche(3, 'tutte', 'Charme su persone entro 9 m, CD 13.'),
+    'Medaglione dei Pensieri': cariche(3, '1d3', 'Individuazione dei pensieri, CD 13.'),
+    'Tunica dei Colori Scintillanti': cariche(3, '1d3', 'Per un round: svantaggio a chi ti attacca, e chi ti vede TS Saggezza CD 15 o è stordito.'),
+  };
+  const ARMI = {
+    Ammazzadraghi: { r: 'Contro i draghi 3d6 danni in più.', base: 'Spada Lunga', m: 1, dadi: '3d6', quando: 'contro un drago' },
+    Ammazzagiganti: { r: 'Contro i giganti 2d6 danni in più, e TS Forza CD 15 o cade prono.', base: 'Spada Lunga', m: 1, dadi: '2d6', quando: 'contro un gigante' },
+    'Arco del Giuramento': { r: 'Contro il nemico giurato: vantaggio, 3d6 perforanti in più, niente copertura parziale né svantaggio per la distanza; con le altre armi hai svantaggio.', sint: 1, base: 'Arco Lungo', dadi: '3d6', tipo: 'perforanti', quando: 'nemico giurato', vantSe: true },
+    'Arma dell\'Avvertimento': { r: 'Vantaggio all\'iniziativa; tu e i compagni entro 9 m non siete sorpresi.', sint: 1, vant: { Iniziativa: '' } },
+    'Arma Spietata': { r: 'Con un 20 a colpire, 7 danni in più.', fisso: 7 },
+    'Ascia del Berserker': { r: '+1 PF per livello. Maledetta: svantaggio con le altre armi, e quando sei ferito TS Saggezza CD 15 o vai in furia.', sint: 1, base: 'Ascia Bipenne', m: 1, pfLiv: 1 },
+    'Bastone dei Boschi': { r: '+2 ad attaccare con gli incantesimi. Cariche per amicizia con gli animali, pelle coriacea e altri; passo senza tracce a volontà.', sint: 1, base: 'Bastone Ferrato', m: 2, incAtt: 2, car: 10, ric: '1d6+4' },
+    'Bastone dei Magi': { r: '+2 ad attaccare con gli incantesimi; vantaggio ai TS contro gli incantesimi e assorbimento. Cariche per molti incantesimi.', sint: 1, base: 'Bastone Ferrato', m: 2, incAtt: 2, car: 50, ric: '4d6+2' },
+    'Bastone dei Tuoni e Fulmini': { r: 'Una volta al giorno ciascuno: fulmine (2d6 in più colpendo), tuono (TS Costituzione CD 17 o stordito), linea di fulmine, rombo, tuono e fulmine.', sint: 1, base: 'Bastone Ferrato', m: 2, dadi: '2d6', tipo: 'fulmine', quando: 'fulmine (1 al giorno)' },
+    'Bastone del Colpo Possente': { r: 'Colpendo, fino a 3 cariche: 1d6 da forza in più per carica.', sint: 1, base: 'Bastone Ferrato', m: 3, car: 10, ric: '1d6+4' },
+    'Bastone del Potere': { r: '+2 a CA, TS e attacchi con incantesimo. Una carica: 1d6 da forza colpendo; altre per gli incantesimi.', sint: 1, base: 'Bastone Ferrato', m: 2, ca: 2, ts: 2, incAtt: 2, car: 20, ric: '2d8+4' },
+    'Giavellotto del Fulmine': { r: 'Una volta al giorno, lanciandolo: linea di fulmine fino al bersaglio, 4d6 da fulmine (TS Destrezza CD 13 per metà); chi è colpito subisce il danno del giavellotto più 4d6 da fulmine.', base: 'Giavellotto', dadi: '4d6', tipo: 'fulmine', quando: 'fulmine (1 al giorno)', car: 1, ric: 'tutte' },
+    'Lama del Sole': { r: 'Lama di luce solare: accurata, danni radiosi; contro i non morti 1d8 radiosi in più.', sint: 1, base: 'Spada Lunga', m: 2, dadi: '1d8', tipo: 'radiosi', quando: 'contro un non morto', accurata: true, compSe: ['Spada Corta', 'Spada Lunga'], danno: 'radiosi' },
+    'Lama della Fortuna': { r: '+1 ai TS; una volta al giorno ripeti un tiro per colpire, una prova o un TS. Può avere cariche di desiderio.', sint: 1, base: 'Spada Lunga', m: 1, ts: 1, car: 1, ric: 'tutte' },
+    'Lingua di Fiamme': { r: 'Azione bonus: si accende, 2d6 danni da fuoco in più.', sint: 1, base: 'Spada Lunga', dadi: '2d6', tipo: 'fuoco', quando: 'in fiamme' },
+    'Martello dei Fulmini': { r: 'Con cintura dei giganti e guanti del potere orchesco: Forza +4 fino a 30; con un 20 contro un gigante, TS Costituzione CD 17 o muore. Una carica: lancio con fulmine.', sint: 'facoltativa', base: 'Maglio', m: 1, piu: { FOR: 4 }, max: 30, con: ['Cintura della Forza dei Giganti', 'Guanti del Potere Orchesco'], car: 5, ric: '1d4+1' },
+    'Martello Nanico da Lancio': { r: 'Solo per i nani: lancio 6/18 m e torna in mano; lanciato fa 1d8 in più (2d8 contro un gigante).', sint: 1, base: 'Martello da Guerra', m: 3, dadi: '1d8', quando: 'lanciato' },
+    'Mazza del Terrore': { r: 'Una carica: entro 9 m, TS Saggezza CD 15 o spaventati per 1 minuto.', sint: 1, base: 'Mazza', car: 3, ric: '1d3' },
+    'Mazza della Distruzione': { r: 'Contro immondi e non morti 2d6 radiosi in più; a 25 PF o meno, TS Saggezza CD 15 o è distrutto.', sint: 1, base: 'Mazza', dadi: '2d6', tipo: 'radiosi', quando: 'contro un immondo o un non morto' },
+    'Mazza della Punizione': { r: 'Con un 20, 7 danni in più; contro i costrutti bonus +3 e 14 danni.', base: 'Mazza', m: 1, fisso: 7, quando: 'contro un costrutto', mSe: 3, fissoSe: 14 },
+    'Pugnale Avvelenato': { r: 'Una volta al giorno: chi colpisci entro 1 minuto, TS Costituzione CD 15 o 2d10 da veleno e avvelenato.', base: 'Pugnale', m: 1, car: 1, ric: 'tutte' },
+    'Sacro Vendicatore': { r: 'Paladino. Contro immondi e non morti 2d10 radiosi in più; entro 3 m (9 m dal 17°) vantaggio ai TS contro la magia.', sint: 1, base: 'Spada Lunga', m: 3, dadi: '2d10', tipo: 'radiosi', quando: 'contro un immondo o un non morto' },
+    'Scimitarra della Velocità': { r: 'Un attacco in più come azione bonus a ogni turno.', sint: 1, base: 'Scimitarra', m: 2 },
+    'Spada Affilata': { r: 'Con un 20, 14 danni taglienti in più; danni massimi contro gli oggetti.', sint: 1, base: 'Spada Lunga', fisso: 14 },
+    'Spada Danzante': { r: 'Azione bonus: vola e attacca da sola per quattro turni.', sint: 1, base: 'Spada Lunga' },
+    'Spada del Ferimento': { r: 'I PF persi tornano solo con un riposo. Una volta per turno una ferita: 1d4 necrotici a ogni turno, TS Costituzione CD 15 per finire.', sint: 1, base: 'Spada Lunga' },
+    'Spada del Furto Vitale': { r: 'Con un 20, 10 danni necrotici in più (non a costrutti e non morti) e 10 PF temporanei per te.', sint: 1, base: 'Spada Lunga', fisso: 10 },
+    'Spada della Vendetta': { r: 'Maledetta: svantaggio con le altre armi; se ti feriscono, TS Saggezza CD 15 o devi attaccare chi l\'ha fatto.', sint: 1, base: 'Spada Lunga', m: 1 },
+    'Spada Difensiva': { r: 'A ogni turno puoi spostare il bonus, tutto o in parte, sulla CA.', sint: 1, base: 'Spada Lunga', m: 3, difesa: true },
+    'Spada Ruba Nove Vite': { r: 'Critico su chi ha meno di 100 PF: TS Costituzione CD 15 o muore (1d8 + 1 cariche in tutto).', sint: 1, base: 'Spada Lunga', m: 2 },
+    'Spada Vorpal': { r: 'Ignora la resistenza ai danni taglienti; con un 20 taglia la testa. Se il bersaglio è immune, 6d8 taglienti in più.', sint: 1, base: 'Spada Lunga', m: 3 },
+    'Tridente del Comando dei Pesci': { r: 'Una carica: dominare bestie (CD 15) su una bestia che nuota.', sint: 1, base: 'Tridente', car: 3, ric: '1d3' },
+    'Spadone del Gelo': { r: '1d6 da freddo in più; resistenza al fuoco.', sint: 1, base: 'Spadone', dadi: '1d6', tipo: 'freddo' },
+  };
+  const ARMATURE = {
+    'Armatura Adamantina': { r: 'I critici contro di te diventano colpi normali.' },
+    'Armatura Completa della Forma Eterea': { r: 'Azione: forma eterea per 10 minuti, una volta al giorno.', sint: 1, base: 'Armatura Completa' },
+    'Armatura Completa Nanica': { r: 'Reazione: se qualcosa ti sposta, 3 m in meno.', base: 'Armatura Completa', m: 2 },
+    'Armatura del Marinaio': { r: 'Nuoti alla tua velocità; a 0 PF sott\'acqua ti riporta a galla.' },
+    'Armatura dell\'Invulnerabilità': { r: 'Resistenza ai danni non magici; una volta al giorno immunità per 10 minuti.', sint: 1, base: 'Armatura Completa' },
+    'Armatura della Resistenza': { r: 'Resistenza a un tipo di danno: scrivilo nel nome.', sint: 1 },
+    'Armatura della Vulnerabilità': { r: 'Resistenza a contundenti, perforanti o taglienti; maledetta: vulnerabile agli altri due.', sint: 1, base: 'Armatura Completa' },
+    'Armatura Demoniaca': { r: 'Parli Abissale; colpi senz\'armi +1 da 1d8 taglienti. Maledetta: non la togli, e svantaggio contro i demoni.', sint: 1, base: 'Armatura Completa', m: 1 },
+    'Armatura di Cuoio Borchiato Incantata': { r: 'Prende l\'aspetto di qualsiasi abito o armatura.', base: 'Cuoio Borchiato', m: 1 },
+    'Armatura in Mithral': { r: 'Niente svantaggio a Furtività e nessun requisito di Forza.', leggera: true },
+    'Corazza di Scaglie di Drago': { r: 'Resistenza al danno del drago e vantaggio ai TS contro il soffio e la presenza terrificante dei draghi.', sint: 1, base: 'Corazza di Scaglie', m: 1 },
+    'Cotta di Maglia dell\'Efreeti': { r: 'Immune al fuoco, parli Primordiale, cammini sulla roccia fusa.', sint: 1, base: 'Cotta di Maglia', m: 3 },
+    'Giaco di Maglia Elfico': { r: 'Sei competente anche senza le armature medie.', base: 'Giaco di Maglia', m: 1, comp: true },
+    'Scudo Animato': { r: 'Azione bonus: ti protegge da solo per 1 minuto, a mani libere.', sint: 1, base: 'Scudo' },
+    'Scudo Anti-Incantesimi': { r: 'Vantaggio ai TS contro la magia; svantaggio agli attacchi con incantesimo contro di te.', sint: 1, base: 'Scudo' },
+    'Scudo Attiraproiettili': { r: 'Resistenza ai danni delle armi a distanza; maledetto: i colpi a distanza entro 3 m cambiano bersaglio e vengono su di te.', sint: 1, base: 'Scudo' },
+    'Scudo Catturafrecce': { r: '+2 alla CA contro gli attacchi a distanza (non contato); reazione: diventi tu il bersaglio.', sint: 1, base: 'Scudo' },
+    'Scudo Sentinella': { r: 'Vantaggio a iniziativa e Percezione.', base: 'Scudo', vant: { Iniziativa: '', Percezione: '' } },
+  };
+  // Altri nomi degli stessi oggetti nell'elenco del wiki
+  const ALIAS = {
+    'Fascetta dell\'Intelletto': 'Fascia dell\'Intelletto', 'Guanti d\'Arme del Potere Ogre': 'Guanti del Potere Orchesco', 'Cinta dei Giganti': 'Cintura della Forza dei Giganti', 'Cinta dei Nani': 'Cintura Nanica',
+    'Manuale della Salute Fisica': 'Manuale della Salute', 'Manuale degli Esercizi Pratici': 'Manuale dell\'Esercizio Fisico', 'Manuale della Rapidità d\'Azione': 'Manuale della Velocità di Azione',
+    'Cappa di Protezione': 'Mantello della Protezione', 'Pietra della Buona Fortuna (Pietrafortuna)': 'Pietra della Buona Fortuna', 'Cappa di Distorsione': 'Mantello Distorcente',
+    'Guanti del Nuoto e della Scalata': 'Guanti del Nuotare e Scalare', 'Guanti del Nuotare e del Scalare': 'Guanti del Nuotare e Scalare', 'Cappa degli Elfi': 'Mantello Elfico', 'Cappa del Pipistrello': 'Mantello del Pipistrello',
+    'Vestaglia degli Occhi': 'Tunica degli Occhi', 'Vestaglia delle Stelle': 'Tunica delle Stelle', 'Vestaglia dei Colori Scintillanti': 'Tunica dei Colori Scintillanti',
+    'Bacchetta del Mago da Guerra, +1, +2 o +3': 'Bacchetta del Mago da Guerra', 'Anello del Comando degli Elementali dell\'Acqua': 'Anello del Comando degli Elementali', 'Anello del Comando degli Elementali dell\'Aria': 'Anello del Comando degli Elementali',
+    'Anello di Elusione': 'Anello di Eludere', 'Bacchetta del Vincolo': 'Bacchetta del Legame', 'Bastone di Avvizzimento': 'Bastone del Deperimento', 'Bastone di Guarigione': 'Bastone della Guarigione',
+    'Bastone degli Insetti Sciamanti': 'Bastone dello Sciame di Insetti', 'Gemma della Vista': 'Gemma della Visione',
+    'Giavellotto dei Fulmini': 'Giavellotto del Fulmine', 'Ammazza Draghi': 'Ammazzadraghi', 'Ammazza Giganti': 'Ammazzagiganti', 'Arma Perfida': 'Arma Spietata', 'Brando del Gelo': 'Spadone del Gelo', Difensore: 'Spada Difensiva', 'Ladra delle Nove Vite': 'Spada Ruba Nove Vite',
+    'Lingua di Fuoco': 'Lingua di Fiamme', 'Bastone del Colpire': 'Bastone del Colpo Possente', 'Lanciatore Nanico': 'Martello Nanico da Lancio',
+    'Armatura di Adamantio': 'Armatura Adamantina', 'Armatura di Mithral': 'Armatura in Mithral', 'Armatura di Resistenza': 'Armatura della Resistenza', 'Armatura di Vulnerabilità': 'Armatura della Vulnerabilità',
+    'Armatura di Piastre dell\'Eterealità': 'Armatura Completa della Forma Eterea', 'Armatura di Piastre dell\'Invulnerabilità': 'Armatura dell\'Invulnerabilità', 'Armatura di Piastre Nanica': 'Armatura Completa Nanica',
+    'Armatura di Cuoio Borchiato Elegante': 'Armatura di Cuoio Borchiato Incantata', 'Armatura di Maglia Elfica': 'Giaco di Maglia Elfico', 'Armatura di Scaglie di Drago': 'Corazza di Scaglie di Drago',
+  };
+  const pulito = (s) => String(s || '').trim().toLowerCase().replace(/[’`]/g, '\'').replace(/\s+/g, ' ');
+  const indice = new Map();
+  for (const [tipo, L] of [['oggetto', OGGETTI], ['arma', ARMI], ['armatura', ARMATURE]]) for (const [nome, x] of Object.entries(L)) indice.set(pulito(nome), { tipo, nome, x });
+  for (const [a, k] of Object.entries(ALIAS)) indice.set(pulito(a), indice.get(pulito(k)));
+  // Dati di un oggetto magico dal nome scritto nella scheda: { tipo: 'oggetto' | 'arma' | 'armatura', nome ufficiale, x } o null
+  const di = (nome) => indice.get(pulito(nome)) || null;
+  window.DndOggetti = { OGGETTI, ARMI, ARMATURE, ALIAS, di };
+})();

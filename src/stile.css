@@ -1783,3 +1783,8 @@ body .con-sfondo.con-sfondo :is(.comb, .sch-carta).attivo { background: rgba(48,
 .lb-voce:has(input:checked) { border-color: var(--oro); background: rgba(212, 175, 55, .1); }
 /* PG collegato dal vivo dalla sua scheda */
 .badge-remoto { display: inline-flex; align-items: center; justify-content: center; margin-left: 4px; font-size: .8em; padding: 1px 5px; border-radius: 10px; background: rgba(90, 200, 140, .16); border: 1px solid rgba(90, 200, 140, .55); line-height: 1.3; }
+/* D&D: cosa fa un oggetto magico, sotto la sua riga */
+.ogg-magico { padding-left: 12px; border-left: 2px solid var(--bordo); margin: 2px 0 8px; }
+.ogg-magico.attivo { border-left-color: var(--oro); }
+.ogg-magico > small { flex: 1 1 240px; }
+.abil-vant { color: var(--oro); }
