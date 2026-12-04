@@ -376,13 +376,19 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   // Danni a ogni turno di una condizione (sanguinante, in fiamme): dado o numero, '' se non ne fa o non sono scritti
   const dannoCond = (nome) => { const c = condSf(nome); return c && c.danno !== undefined ? (String(nome).match(RE_DANNO_COND) || [])[1]?.replace(/\s/g, '') || c.danno : ''; };
-  const impreparatoSf = (cb) => (cb.condizioni || []).some((x) => (condSf(x.nome)?.eff || []).some((e) => e[2] === 'impreparato'));
+  // Condizioni di Starfinder che subisce: quelle segnate e quelle degli effetti a durata (Lentezza → Barcollante)
+  const subisceSf = (inc, cb) => {
+    const l = [...(cb.condizioni || [])];
+    if (inc?.sistema === 'sf') for (const ef of effettiSu(inc, cb)) for (const { cond } of ef.voci) if (cond && !l.some((x) => condSf(x.nome)?.nome === cond)) l.push({ nome: cond });
+    return l;
+  };
+  const impreparatoSf = (inc, cb) => subisceSf(inc, cb).some((x) => (condSf(x.nome)?.eff || []).some((e) => e[2] === 'impreparato'));
   // Perché non può usare la reazione ('' = può)
   const senzaReazione = (inc, cb) => {
     if (impreparato(inc, cb)) return 'Non ha ancora agito: niente reazioni';
     const i = info(cb);
     if (statoPf(i, cb, inc)) return 'È a 0 PF';
-    const x = (cb.condizioni || []).find((y) => condSf(y.nome)?.noReazione);
+    const x = subisceSf(inc, cb).find((y) => condSf(y.nome)?.noReazione);
     return x ? `${x.nome}: niente reazioni` : '';
   };
   // Descrizione di una condizione dalla pagina «Condizioni» del wiki: dal suo titolo a quello successivo
@@ -645,7 +651,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (!lista) return false;
     // Starfinder: penalità della sua tabella (quelle dello stesso gruppo non si sommano)
     const sf = p.sf && ctx.regDi(p).scheda === 'sf';
-    const eff = sf ? condSf(cond.nome)?.eff?.map(([bersaglio, valore, gruppo]) => ({ bersaglio, valore, tipo: 'senza tipo', ...(gruppo ? { gruppo } : {}) })) : CONDIZIONI_EFFETTI[norm(cond.nome)]?.();
+    const eff = sf ? (condSf(cond.nome)?.eff ? ES.effCondizione(condSf(cond.nome).nome) : null) : CONDIZIONI_EFFETTI[norm(cond.nome)]?.();
     if (!eff) return false;
     const b = { id: uid(), nome: `${cond.nome} (combattimento)`, attivo: true, effetti: eff.map((e) => ({ id: uid(), ...e })) };
     lista.push(b);
@@ -692,7 +698,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       // In Starfinder l'impreparato ha −2 alla CA invece di perdere la DES
       const v = modificabile ? variazioni(inc, cb) : null;
       const haCa = modificabile && cb.ca !== '' && cb.ca != null;
-      const caImpr = impr ? (modificabile ? (haCa && (mo || inc.sistema === 'sf') ? n(cb.ca) + variazioni(inc, cb, ['Impreparato']).ca : '') : i.scheda === 'pf1' ? i.c.sorpresa : i.scheda === 'sf' ? (impreparatoSf(cb) ? `${i.ca}/${i.cac}` : `${i.ca - 2}/${i.cac - 2}`) : '') : '';
+      const caImpr = impr ? (modificabile ? (haCa && (mo || inc.sistema === 'sf') ? n(cb.ca) + variazioni(inc, cb, ['Impreparato']).ca : '') : i.scheda === 'pf1' ? i.c.sorpresa : i.scheda === 'sf' ? (impreparatoSf(inc, cb) ? `${i.ca}/${i.cac}` : `${i.ca - 2}/${i.cac - 2}`) : '') : '';
       const caOra = haCa && v.ca ? n(cb.ca) + v.ca : '';
       const stati = `${sorpreso ? '<span class="badge badge-sorpreso" title="Non agisce nel round di sorpresa">sorpreso</span>' : ''}${impr ? `<span class="badge badge-impreparato" title="Non ha ancora agito: ${inc.sistema === 'sf' ? '−2 alla CA e niente reazioni' : 'niente bonus di DES alla CA'}${caImpr !== '' ? ` (CA ${caImpr})` : ''}">impreparato${caImpr !== '' ? ` · CA ${caImpr}` : ''}</span>` : ''}`;
       const attivoOra = cb.id === inc.attivo;
@@ -1031,7 +1037,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const fer = chi?.s?.ferito;
     const ferito = fer ? `<br><b>${esc(fer.nome)}</b>: ${esc(fer.stato === 'stabile' ? fer.rimedi[0] : fer.subisce[0])}` : chi && statoPf(chi, cb, inc) ? `<br><b>${esc(statoPf(chi, cb, inc))}</b>` : '';
     // Starfinder: cosa limita il turno e i danni da subire subito (sanguinante, in fiamme)
-    const limiti = inc.sistema === 'sf' ? (cb.condizioni || []).filter((x) => condSf(x.nome)?.turno).map((x) => `<br>${condSf(x.nome).danno !== undefined ? '🩸' : '⛔'} <b>${esc(x.nome)}</b>: ${esc(condSf(x.nome).turno)}${dannoCond(x.nome) ? ' (🎲 accanto alla condizione)' : condSf(x.nome).danno === '' ? ' (danni non scritti)' : ''}`).join('') : '';
+    const limiti = inc.sistema === 'sf' ? subisceSf(inc, cb).filter((x) => condSf(x.nome)?.turno).map((x) => `<br>${condSf(x.nome).danno !== undefined ? '🩸' : '⛔'} <b>${esc(x.nome)}</b>: ${esc(condSf(x.nome).turno)}${dannoCond(x.nome) ? ' (🎲 accanto alla condizione)' : condSf(x.nome).danno === '' ? ' (danni non scritti)' : ''}`).join('') : '';
     ctx.toast(`⚔ ${inc.fase === 'sorpresa' ? 'Round di sorpresa · ' : `Round ${inc.round} · `}turno di <b>${nome}</b>${ferito}${limiti}${sorpresoDnd ? '<br>😲 Sorpreso: non può muoversi né agire in questo turno' : ''}${inc.fase === 'sorpresa' ? '<br>Solo un\'azione standard o di movimento' : ''}${perse ? `<br>⏳ ${perse} azion${perse > 1 ? 'i' : 'e'} in meno (Rallentato/Stordito)` : ''}${finite.length ? `<br>⏰ Scaduto: ${finite.map(esc).join(', ')}` : ''}${inScadenza.length ? `<br>⚠ Ultimo round: ${inScadenza.map(esc).join(', ')}` : ''}`);
   }
   // Avvisi di scadenza degli incantesimi in round: restano in cima al tracker finché il master non li chiude
@@ -1183,7 +1189,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   // Numeri di un effetto, per il chip: quelli del primo bersaglio (o quelli automatici, se non ne ha ancora)
   const testoNumeri = (inc, ef) => ES.testo(vociEffetto(inc, ef, inc.combattenti.find((x) => ef.bersagli.includes(x.id))), inc.sistema);
-  const AIUTO_NUMERI = 'Scrivili separati da virgole: CA +2, colpire −1, danni +1d4, TS +1, Riflessi −1, Percezione −2, iniziativa +4. In D&amp;D anche «colpire svantaggio» o «TS DES vantaggio». Vuoto = automatici; 0 = nessuno';
+  const AIUTO_NUMERI = 'Scrivili separati da virgole: CA +2, colpire −1, danni +1d4, TS +1, Riflessi −1, Percezione −2, iniziativa +4. In D&amp;D anche «colpire svantaggio» o «TS DES vantaggio»; in Starfinder anche una condizione, per esempio «Infermo». Vuoto = automatici; 0 = nessuno';
   let numeriDi = ''; // effetto con bersagli e numeri aperti
   function editorNumeri(c, inc) {
     const ef = (inc.effetti || []).find((x) => x.id === numeriDi);
@@ -1987,7 +1993,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     ctx.salva();
     ctx.render();
     const altri = ef.bersagli.map((id) => inc.combattenti.find((x) => x.id === id)).filter((x) => x && !info(x).scheda && vociEffetto(inc, ef, x).length).length;
-    if (collegati || altri) ctx.toast(`✨ <b>${esc(ef.nome)}</b>: ${[collegati ? `bonus attivo sulla scheda di ${collegati} PG` : '', altri ? `numeri cambiati a ${altri} tra mostri e PNG` : ''].filter(Boolean).join(', ')}. Finisce da solo alla scadenza`);
+    if (collegati || altri) ctx.toast(`✨ <b>${esc(ef.nome)}</b>: ${[collegati ? `bonus attivo sulla scheda di ${collegati} PG` : '', altri ? `attivo su ${altri} tra mostri e PNG` : ''].filter(Boolean).join(', ')}. Finisce da solo alla scadenza`);
     else if (ef.bersagli.some((id) => { const x = inc.combattenti.find((y) => y.id === id); return x && !info(x).scheda; })) ctx.toast(`✨ <b>${esc(ef.nome)}</b> è nel tracker. Se cambia dei numeri, scrivili con ✎ accanto al suo nome`);
   };
   // Bersagli e numeri cambiati dopo (anche per gli incantesimi arrivati dal vivo)

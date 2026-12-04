@@ -2,6 +2,7 @@
 // Che numeri cambiano gli incantesimi e gli effetti a durata del tracker (Benedizione, Lentezza…), e i numeri scritti a mano dal master.
 // Un effetto diventa un elenco di voci:
 //   { k, v, tipo }  valore da sommare, con il tipo di bonus · { k, dado: '1d4', s: 1 | -1 }  dado da sommare al tiro
+//   { cond: 'Infermo' }  Starfinder: vale come quella condizione, e non si somma alla stessa condizione già segnata
 //   { k, modo: 1 | -1 }  D&D: vantaggio o svantaggio · { nota }  promemoria, senza numeri
 // Chiavi (k): quelle dei bonus delle schede (FOR DES COS SAG ca colpire danni ts tempra riflessi volonta abilita iniz bmc dmc),
 // più mischia, distanza, perc e, in D&D, tsFOR … tsCAR. Li applicano src/tracker.js (schede) e src/condizioni-mostri.js (mostri).
@@ -22,7 +23,43 @@
     'Eroismo Superiore': [V('colpire', 4, 'morale'), V('ts', 4, 'morale'), V('abilita', 4, 'morale')],
     'Buone Speranze': [V('colpire', 2, 'morale'), V('danni', 2, 'morale'), V('ts', 2, 'morale'), V('abilita', 2, 'morale')],
   };
+  const C = (cond) => ({ cond });
+  const DOLORE = [V('colpire', -2), V('abilita', -2), { nota: 'con Volontà superata dura 1 round' }];
+  const RICABLARE = [C('Impreparato'), { nota: 'metà velocità, 3d6 danni a ogni suo turno (Tempra dimezza), −2 a Intuizione e alle prove di Carisma e Destrezza' }];
+  // Incantesimi di Starfinder: numeri dalle pagine del wiki Absalom Outsider
   const SF = {
+    Affaticamento: [C('Affaticato')],
+    'Banco di Smog': [C('Infermo'), { nota: 'finché resta nella nube e per 1d4+1 round dopo' }],
+    'Blocca Mostri': [C('Paralizzato'), { nota: 'a ogni suo turno, con un\'azione completa, può ritentare il tiro salvezza' }],
+    'Blocca Persone': [C('Paralizzato'), { nota: 'a ogni suo turno, con un\'azione completa, può ritentare il tiro salvezza' }],
+    'Canzone del Cosmo': [C('Affascinato')],
+    'Canzone del Cosmo Superiore': [C('Abbagliato'), C('Affascinato')],
+    'Combattente Infestato': [V('colpire', -1), { nota: 'non vale per le armi naturali' }],
+    Confusione: [C('Confuso')], 'Confusione Inferiore': [C('Confuso')],
+    Distorsione: [{ nota: '50% di probabilità che chi lo attacca lo manchi' }],
+    Frastornare: [C('Frastornato')], 'Frastornare Mostri': [C('Frastornato')],
+    'Impulso Sinaptico': [C('Stordito')],
+    'Impulso Sinaptico Superiore': [C('Stordito'), { nota: 'con Volontà superata è solo Infermo per 1 round' }],
+    'Infettare il Sangue': [C('Infermo'), { nota: '3d8 danni a ogni round (Tempra dimezza)' }],
+    Infiammare: [C('Scosso'), { nota: 'se subisce danni contundenti, perforanti o taglienti le bolle esplodono: 4d6 da acido a lui e agli adiacenti' }],
+    'Infliggere Dolore': DOLORE, 'Infliggere Dolore di Massa': DOLORE,
+    'Iniettare Nanorobot': [C('Confuso'), { nota: 'Volontà all\'inizio di ogni suo turno per liberarsi' }],
+    'Laccio di Rottami': [C('Intralciato')],
+    Lentezza: [C('Barcollante'), { nota: 'metà velocità' }],
+    'Luci Affascinanti': [V('perc', -2)],
+    Miasma: [C('Nauseato'), { nota: 'finché è nell\'area; chi lo attacca lì dentro ha il 20% di mancare. Se ha fallito Tempra, uscendo diventa Infermo' }],
+    Paranoia: [{ nota: 'tratta tutti come nemici; è Scosso se ha accanto più di una creatura' }],
+    Paura: [C('Spaventato'), { nota: 'Volontà superata: solo Scosso per 1 round. Al 3° livello è In Preda al Panico: cambialo con ✎' }],
+    'Polimorfismo Malevolo': [V('ca', -1), V('colpire', -1), V('danniMischia', -1), V('riflessi', -1), { nota: '−1 anche alle prove di Forza e Destrezza; dal 2° livello le penalità sono maggiori: cambiale con ✎' }],
+    'Raggio di Esaurimento': [C('Esausto'), { nota: 'con Tempra superata è solo Affaticato: cambialo con ✎' }],
+    'Ricablare la Carne': RICABLARE, 'Ricablare la Carne di Massa': RICABLARE,
+    'Rigettare Impianti': [C('Infermo')],
+    'Scagliare Maledizione': [V('colpire', -4), V('ts', -4), V('abilita', -4), { nota: 'se hai scelto l\'altra maledizione (50% di non agire) scrivi 0 con ✎' }],
+    'Sensi Acuti': [V('perc', 2, 'cognitivo')],
+    'Sonno Profondo': [C('Addormentato'), { nota: 'i rumori normali non lo svegliano' }],
+    'Strangolamento Psicocinetico': [C('Immobilizzato'), { nota: '3d8 danni a round; può comunque attaccare e lanciare incantesimi. Tempra: metà danni e non è immobilizzato' }],
+    'Tentacoli d\'Ombra': [C('Intralciato'), { nota: '4d6 danni a ogni round nell\'area' }],
+    'Velocità': [{ nota: '+9 m di movimento (al massimo il doppio); con un attacco completo può anche muoversi' }],
     Fiancheggiare: [V('colpire', 2)], Carica: [V('colpire', 2), V('ca', -2)],
     'Combattere sulla difensiva': [V('colpire', -4), V('ca', 2)], 'Difesa totale': [V('ca', 4)],
   };
@@ -56,21 +93,24 @@
   const noti = (sistema, preset = {}) => [...(sistema === 'pf1' ? Object.keys(preset) : []), ...Object.keys(TAB[sistema] || {})];
 
   // ---- Numeri scritti a mano: «CA +2 deviazione, colpire −1, TS +1d4, TS DES vantaggio» ----
-  const NOMI = { ca: 'CA', colpire: 'colpire', mischia: 'mischia', distanza: 'distanza', danni: 'danni', ts: 'TS', tempra: 'Tempra', riflessi: 'Riflessi', volonta: 'Volontà', perc: 'Percezione', abilita: 'abilità', iniz: 'iniziativa', bmc: 'BMC', dmc: 'DMC',
+  const NOMI = { ca: 'CA', colpire: 'colpire', mischia: 'mischia', distanza: 'distanza', danni: 'danni', danniMischia: 'danni in mischia', ts: 'TS', tempra: 'Tempra', riflessi: 'Riflessi', volonta: 'Volontà', perc: 'Percezione', abilita: 'abilità', iniz: 'iniziativa', bmc: 'BMC', dmc: 'DMC',
     FOR: 'FOR', DES: 'DES', COS: 'COS', SAG: 'SAG', INT: 'INT', CAR: 'CAR', tsFOR: 'TS FOR', tsDES: 'TS DES', tsCOS: 'TS COS', tsINT: 'TS INT', tsSAG: 'TS SAG', tsCAR: 'TS CAR',
     attaccoPoderoso: 'Attacco Poderoso', tiroMortale: 'Mira Letale', maestria: 'Maestria in Combattimento' };
   const SPECIALI = new Set(['attaccoPoderoso', 'tiroMortale', 'maestria']);
   const ALTRI = { attacco: 'colpire', attacchi: 'colpire', 'tiri per colpire': 'colpire', 'colpire in mischia': 'mischia', 'colpire a distanza': 'distanza', danno: 'danni', 'tiri salvezza': 'ts', tem: 'tempra', rif: 'riflessi', vol: 'volonta',
     'classe armatura': 'ca', forza: 'FOR', destrezza: 'DES', costituzione: 'COS', saggezza: 'SAG', 'ts forza': 'tsFOR', 'ts destrezza': 'tsDES', 'ts costituzione': 'tsCOS', 'ts intelligenza': 'tsINT', 'ts saggezza': 'tsSAG', 'ts carisma': 'tsCAR' };
   const CHIAVI = new Map([...Object.entries(NOMI).map(([k, t]) => [norm(t), k]), ...Object.entries(ALTRI)]);
-  const AMMESSE = { pf1: (k) => !/^ts[A-Z]/.test(k), sf: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$/.test(k) && !SPECIALI.has(k), pf2: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$/.test(k) && !SPECIALI.has(k),
-    dnd: (k) => !/^[A-Z]{3}$|^[bd]mc$|^(tempra|riflessi|volonta)$/.test(k) && !SPECIALI.has(k) };
+  const AMMESSE = { pf1: (k) => !/^ts[A-Z]|^danniMischia$/.test(k), sf: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$/.test(k) && !SPECIALI.has(k), pf2: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$|^danniMischia$/.test(k) && !SPECIALI.has(k),
+    dnd: (k) => !/^[A-Z]{3}$|^[bd]mc$|^(tempra|riflessi|volonta|danniMischia)$/.test(k) && !SPECIALI.has(k) };
+  const condizione = (nome) => (window.SF_CONDIZIONI || []).find((x) => norm(x.nome) === norm(nome));
   // Restituisce { voci, errori: [pezzi non capiti] }; «0» o «nessuno» = nessun numero
   function leggi(testo, sistema) {
     const out = { voci: [], errori: [] };
     const t = String(testo || '').trim();
     if (!t || /^(0|no|niente|nessuno)$/i.test(t)) return out;
     for (const pezzo of t.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)) {
+      const cond = sistema === 'sf' && condizione(pezzo);
+      if (cond) { out.voci.push(C(cond.nome)); continue; }
       const m = pezzo.replace(/[−–]/g, '-').match(/^(.+?)\s*(?:([+-])\s*(\d*d\d+|\d+)\s*(.*)|\s(s?vantaggio))$/i);
       const speciale = CHIAVI.get(norm(pezzo));
       const k = m ? CHIAVI.get(norm(m[1])) : SPECIALI.has(speciale) ? speciale : '';
@@ -90,14 +130,16 @@
     }
     return out;
   }
-  const testo = (l, sistema) => l.filter((x) => x.k && NOMI[x.k]).map((x) => (SPECIALI.has(x.k) ? NOMI[x.k] : `${NOMI[x.k]} ${x.dado ? (x.s < 0 ? '−' : '+') + x.dado : x.modo ? (x.modo > 0 ? 'vantaggio' : 'svantaggio')
+  const testo = (l, sistema) => l.filter((x) => x.cond || (x.k && NOMI[x.k])).map((x) => (x.cond ? x.cond : SPECIALI.has(x.k) ? NOMI[x.k] : `${NOMI[x.k]} ${x.dado ? (x.s < 0 ? '−' : '+') + x.dado : x.modo ? (x.modo > 0 ? 'vantaggio' : 'svantaggio')
     : (x.v < 0 ? '−' + Math.abs(x.v) : '+' + x.v) + (x.tipo && x.tipo !== 'senza tipo' && !(sistema === 'pf2' && x.tipo === 'stato') ? ' ' + x.tipo : '')}`)).join(', ');
 
+  // Penalità di una condizione di Starfinder per la scheda: la stessa condizione da due parti conta una volta sola (gruppo)
+  const effCondizione = (nome) => { const c = condizione(nome); return (c?.eff || []).map(([bersaglio, valore, gruppo]) => ({ bersaglio, valore, tipo: 'senza tipo', gruppo: gruppo || c.nome })); };
   // Per le schede con i bonus attivabili (Pathfinder 1 e Starfinder): solo ciò che la scheda sa calcolare
   function perScheda(l, sistema) {
     const k = (x) => (x.k === 'perc' ? 'abil:Percezione' : x.k === 'mischia' ? (sistema === 'sf' ? 'colpireMischia' : '') : x.k === 'distanza' ? '' : x.k);
-    return l.filter((x) => x.k && x.v !== undefined && k(x)).map((x) => ({ bersaglio: k(x), valore: x.v, tipo: x.tipo || 'senza tipo' }));
+    return l.flatMap((x) => (x.cond ? effCondizione(x.cond) : x.k && x.v !== undefined && k(x) ? [{ bersaglio: k(x), valore: x.v, tipo: x.tipo || 'senza tipo' }] : []));
   }
 
-  window.EffettiScontro = { voci, noti, leggi, testo, perScheda, TAB };
+  window.EffettiScontro = { voci, noti, leggi, testo, perScheda, effCondizione, TAB };
 })();

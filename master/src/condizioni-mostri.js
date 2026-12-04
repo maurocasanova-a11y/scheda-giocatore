@@ -98,6 +98,14 @@
       const [k, v] = leggi(typeof c === 'string' ? c : c.nome);
       if (!viste.has(k) || viste.get(k)[0] < v) viste.set(k, [v, typeof c === 'string' ? c : c.nome]);
     }
+    // Starfinder: gli effetti che valgono come una condizione (Lentezza → Barcollante)
+    for (const ef of effetti) for (const { cond } of ef.voci || []) {
+      if (!cond) continue;
+      const [k, v] = leggi(cond);
+      if (!viste.has(k)) viste.set(k, [v, `${cond} (${ef.nome})`]);
+      const t = (window.SF_CONDIZIONI || []).find((x) => norm(x.nome) === k)?.testo;
+      if (t) note.add(`${cond} (${ef.nome}): ${t}`);
+    }
     const ha = (...l) => l.filter((k) => viste.has(k));
     const nomeDi = (k) => viste.get(k)[1];
     const TS = sistema === 'dnd' ? ['ts0', 'ts1', 'ts2', 'ts3', 'ts4', 'ts5'] : ['ts0', 'ts1', 'ts2'], COLPIRE = ['mischia', 'mischiaDes', 'distanza'], DANNI = ['danniMischia', 'danniDistanza'];
@@ -106,7 +114,7 @@
     // ---- Incantesimi ed effetti a durata: lo stesso due volte conta una volta sola ----
     const dadi = {}; // chiave → [{ dado, s, nome }]
     const indifesa = ha('accecato', 'accovacciato', 'stordito', 'immobilizzato', 'impreparato', 'indifeso', 'paralizzato', 'privo di sensi', 'pietrificato', 'morente', 'stabilizzato').length > 0;
-    const DOVE_EF = { colpire: [...COLPIRE, ...(sistema === 'pf1' ? ['bmc'] : [])], mischia: ['mischia', 'mischiaDes'], distanza: 'distanza', danni: DANNI, ts: TS, tempra: 'ts0', riflessi: 'ts1', volonta: 'ts2', abilita: 'perc',
+    const DOVE_EF = { colpire: [...COLPIRE, ...(sistema === 'pf1' ? ['bmc'] : [])], mischia: ['mischia', 'mischiaDes'], distanza: 'distanza', danni: DANNI, danniMischia: 'danniMischia', ts: TS, tempra: 'ts0', riflessi: 'ts1', volonta: 'ts2', abilita: 'perc',
       perc: sistema === 'pf2' ? ['perc', 'iniz'] : 'perc', iniz: 'iniz', ca: 'ca', bmc: 'bmc', dmc: 'dmc', FOR: 'FOR', DES: 'DES', COS: 'COS', SAG: 'SAG', tsFOR: 'ts0', tsDES: 'ts1', tsCOS: 'ts2', tsINT: 'ts3', tsSAG: 'ts4', tsCAR: 'ts5' };
     const bab = num(m?.[19]);
     const visti = new Set();
