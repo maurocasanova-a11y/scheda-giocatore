@@ -215,6 +215,28 @@ window.creaDND = function creaDND(ctx) {
   const competenza = (liv) => 2 + Math.floor((Math.max(1, liv) - 1) / 4);
   const rigaClasse = (cl) => { const k = classeDi(cl.nome); return k?.righe?.[Math.min(20, n(cl.livello)) - 1] || null; };
 
+  // ---- Vantaggi e svantaggi da condizioni, indebolimento e armatura (Manuale, appendice A e cap. 5) ----
+  // att = tiri per colpire, prove = prove di caratteristica (iniziativa e abilità comprese)
+  const EFF_COND = { Accecato: { att: -1 }, Avvelenato: { att: -1, prove: -1 }, Invisibile: { att: 1 }, Prono: { att: -1 }, Spaventato: { att: -1, prove: -1 }, Trattenuto: { att: -1, tsDes: -1 } };
+  const FALLISCE_TS = ['Paralizzato', 'Pietrificato', 'Privo di sensi', 'Stordito']; // falliscono i TS di Forza e Destrezza
+  const FERMO = ['Afferrato', 'Trattenuto', ...FALLISCE_TS]; // velocità 0
+  // cond: condizioni in corso; arm: { nonCompetente, furtivita }. Restituisce (tipo, caratteristica, abilità) → { piu, meno, fallisce } con i motivi
+  function modificatori(cond, indebolimento, arm) {
+    return (tipo, car, abilita = '') => {
+      const piu = [], meno = [], fallisce = [];
+      for (const x of cond) {
+        const e = EFF_COND[x] || {};
+        const v = tipo === 'att' ? e.att : tipo === 'prova' ? e.prove : tipo === 'ts' && car === 'DES' ? e.tsDes : 0;
+        if (v) (v > 0 ? piu : meno).push(x);
+        if (tipo === 'ts' && (car === 'FOR' || car === 'DES') && FALLISCE_TS.includes(x)) fallisce.push(x);
+      }
+      if (indebolimento >= (tipo === 'prova' ? 1 : 3)) meno.push(`Indebolimento ${indebolimento}`);
+      if (arm.nonCompetente && (car === 'FOR' || car === 'DES')) meno.push('armatura senza competenza');
+      if (abilita === 'Furtività' && arm.furtivita) meno.push('armatura');
+      return { piu, meno, fallisce };
+    };
+  }
+
   // ---- Calcoli ----
   function calcola(p) {
     const d = dati(p);
@@ -257,6 +279,7 @@ window.creaDND = function creaDND(ctx) {
     const scudiIndossati = d.armature.filter((a) => a.indossata && a.tipo === 'scudo');
     const nonCompetente = [arm, ...scudiIndossati].filter((a) => a && d.classi.length && !competenze.armature.has(a.tipo)).map((a) => a.nome || a.tipo);
     const svantaggioFurtivita = [arm, ...scudiIndossati].some((a) => a?.furtivita);
+    const modi = (...x) => modificatori(condOra, esaurimento, { nonCompetente: nonCompetente.length > 0, furtivita: svantaggioFurtivita })(...x);
     const abil = {};
     for (const a of ABILITA) {
       const s = d.abil[a] || {};
@@ -264,9 +287,8 @@ window.creaDND = function creaDND(ctx) {
       const molt = s.maestria ? 2 : s.comp || razziale ? 1 : 0;
       const fisico = ['FOR', 'DES', 'COS'].includes(ABIL_CAR[a]);
       const meta = !molt ? (atleta && fisico ? Math.ceil(comp / 2) : factotum ? Math.floor(comp / 2) : 0) : 0;
-      abil[a] = { comp: !!s.comp || razziale, razziale, maestria: !!s.maestria, tot: m[ABIL_CAR[a]] + molt * comp + meta + n(s.varie) + E.v(a === 'Percezione' ? ['abilita', 'perc'] : 'abilita'), svantaggio: a === 'Furtività' && svantaggioFurtivita };
+      abil[a] = { comp: !!s.comp || razziale, razziale, maestria: !!s.maestria, tot: m[ABIL_CAR[a]] + molt * comp + meta + n(s.varie) + E.v(a === 'Percezione' ? ['abilita', 'perc'] : 'abilita'), svantaggio: false };
     }
-    const passiva = 10 + abil.Percezione.tot + (haTalento(/^osservatore\b/i) ? 5 : 0);
     // Punti ferita: massimo del dado al 1° livello, poi media (dado/2 + 1) o massimo per livello, + COS per livello;
     // Robustezza Nanica (+1/livello), Resilienza Draconica dello stregone (+1 per livello da stregone), talento Robusto (+2/livello)
     let pfMax = 0;
@@ -283,6 +305,11 @@ window.creaDND = function creaDND(ctx) {
     pfMax = Math.max(liv ? 1 : 0, pfMax);
     if (esaurimento >= 4) pfMax = Math.floor(pfMax / 2); // indebolimento 4: PF massimi dimezzati
     const pfAtt = d.pf.attuali === '' ? pfMax : Math.min(pfMax, n(d.pf.attuali));
+    // Condizioni in corso: a 0 PF è anche privo di sensi
+    const condOra = [...d.condizioni.filter((x) => CONDIZIONI.includes(x)), ...(pfMax > 0 && pfAtt <= 0 && !d.condizioni.includes('Privo di sensi') ? ['Privo di sensi'] : [])];
+    for (const a of ABILITA) { const x = modi('prova', ABIL_CAR[a], a); abil[a].motivi = x.meno; abil[a].svantaggio = x.meno.length > 0; }
+    // Percezione passiva: −5 con svantaggio alle prove
+    const passiva = 10 + abil.Percezione.tot + (haTalento(/^osservatore\b/i) ? 5 : 0) - (abil.Percezione.svantaggio ? 5 : 0);
     // Classe armatura: armatura indossata (leggera + DES, media + DES max 2, pesante), scudo, difese senza armatura
     const scudo = scudiIndossati.reduce((a, x) => a + n(x.ca) + n(x.magia), 0);
     const opzioni = [];
@@ -308,6 +335,8 @@ window.creaDND = function creaDND(ctx) {
     if (lm >= 2 && !arm && !scudo) { const extra = lm >= 18 ? 9 : lm >= 14 ? 7.5 : lm >= 10 ? 6 : lm >= 6 ? 4.5 : 3; vel += extra; note.push(`Movimento Senza Armatura +${String(extra).replace('.', ',')} m`); }
     if (haTalento(/^mobile\b/i)) { vel += 3; note.push('talento Mobile +3 m'); }
     if (esaurimento >= 5) { vel = 0; note.push('indebolimento 5: velocità 0'); } else if (esaurimento >= 2) { vel = vel / 2; note.push('indebolimento: velocità dimezzata'); }
+    const fermo = condOra.filter((x) => FERMO.includes(x));
+    if (fermo.length) { vel = 0; note.push(`${fermo.join(', ')}: velocità 0`); } else if (condOra.includes('Prono')) note.push('Prono: alzarsi costa metà velocità');
     // Attacchi: FOR (o DES per armi a distanza/accurate), + competenza se competente, + bonus magico.
     // Le armi del manuale sono competenti o no in base a classe e razza (si può forzare a mano)
     const armi = d.armi.map((a) => {
@@ -347,7 +376,7 @@ window.creaDND = function creaDND(ctx) {
     // Dadi vita per tipo
     const dadi = {};
     for (const cl of d.classi) { const k = classeDi(cl.nome); if (k) dadi[k.dado] = (dadi[k.dado] || 0) + n(cl.livello); }
-    return { E, base, punteggio, m, liv, comp, ts, abil, passiva, pfMax, pfAtt, ca, caFonte: migliore[1], iniz, vel, noteVel: note, armi, incantatori, slot, patto, dadi, factotum, atleta,
+    return { E, modi, condOra, base, punteggio, m, liv, comp, ts, abil, passiva, pfMax, pfAtt, ca, caFonte: migliore[1], iniz, vel, noteVel: note, armi, incantatori, slot, patto, dadi, factotum, atleta,
       competenze, nonCompetente, aura, animaAdamantina, risorse: risorseDi(d, m, livDi) };
   }
   // Risorse di classe da segnare (Manuale, cap. 3): usi, dado o riserva; si recuperano con un riposo breve o lungo
@@ -415,6 +444,18 @@ window.creaDND = function creaDND(ctx) {
   }, true);
   let salita = null;
 
+  // Cosa cambiano condizioni, indebolimento e armatura: già nei tiri
+  function riassuntoModi(c) {
+    const m = (tipo, car) => c.modi(tipo, car);
+    const voci = [];
+    const agg = (nome, x) => { if (x.piu.length) voci.push(`vantaggio ${nome} (${x.piu.join(', ')})`); if (x.meno.length) voci.push(`svantaggio ${nome} (${x.meno.join(', ')})`); };
+    agg('a colpire', m('att', 'INT')); agg('alle prove', m('prova', 'INT')); agg('a tutti i TS', m('ts', 'INT'));
+    const des = m('ts', 'DES');
+    if (des.meno.includes('Trattenuto')) voci.push('svantaggio ai TS di Destrezza (Trattenuto)');
+    if (des.meno.includes('armatura senza competenza')) voci.push('svantaggio a colpire, prove e TS di Forza e Destrezza (armatura senza competenza)');
+    if (des.fallisce.length) voci.push(`fallisce i TS di Forza e Destrezza (${des.fallisce.join(', ')})`);
+    return voci.length ? `<div class="oltre pf-mini">Già contato nei tiri: ${esc(voci.join(' · '))}. <span class="muto">Maiusc annulla uno svantaggio che non vale in quel momento.</span></div>` : '';
+  }
   function vistaScheda(p) {
     const d = dati(p);
     const c = calcola(p);
@@ -502,7 +543,7 @@ window.creaDND = function creaDND(ctx) {
         <label class="pf-chk">${chk('ispirazione', d.ispirazione, 'data-ridisegna-dnd')} Ispirazione</label>
         <label>Indebolimento ${sel('indebolimento', [0, 1, 2, 3, 4, 5, 6].map((x) => [x, x ? `livello ${x}` : 'nessuno']), d.indebolimento, 'data-tipo="numero" data-ridisegna-dnd')}</label>
         ${n(d.indebolimento) ? `<div class="muto pf-mini">${['', 'svantaggio alle prove di caratteristica', '+ velocità dimezzata', '+ svantaggio a tiri per colpire e tiri salvezza', '+ PF massimi dimezzati', '+ velocità ridotta a 0', 'morte'][n(d.indebolimento)]}</div>` : ''}
-        <div class="pf-riga">${CONDIZIONI.map((x) => `<label class="pf-chk"><input type="checkbox" data-azione="dnd-condizione" data-id="${id}" data-nome="${x}" ${d.condizioni.includes(x) ? 'checked' : ''}> ${x}</label>`).join(' ')}</div></div>
+        <div class="pf-riga">${CONDIZIONI.map((x) => `<label class="pf-chk"><input type="checkbox" data-azione="dnd-condizione" data-id="${id}" data-nome="${x}" ${d.condizioni.includes(x) ? 'checked' : ''}> ${x}</label>`).join(' ')}</div>${riassuntoModi(c)}</div>
     </div>`;
 
     // Difese
@@ -520,7 +561,7 @@ window.creaDND = function creaDND(ctx) {
       <div class="pf-griglia-abil">${ABILITA.map((a) => `<div class="pf-abil${c.abil[a].comp ? ' di-classe' : ''}">
         <label class="pf-chk" title="${c.abil[a].razziale ? 'Competenza della razza' : 'Competenza'}">${chk(`abil|${a}|comp`, c.abil[a].comp, `${c.abil[a].razziale ? 'disabled' : ''} data-ridisegna-dnd`)}</label>
         <label class="pf-chk" title="Maestria">${chk(`abil|${a}|maestria`, c.abil[a].maestria, 'data-ridisegna-dnd')}★</label>
-        <span class="pf-abil-nome">${esc(a)} <small class="muto">${ABIL_CAR[a]}</small>${c.abil[a].svantaggio ? ' <small class="oltre" title="Svantaggio per l&#39;armatura indossata">svantaggio</small>' : ''}</span>
+        <span class="pf-abil-nome">${esc(a)} <small class="muto">${ABIL_CAR[a]}</small>${c.abil[a].svantaggio ? ` <small class="oltre" title="Già contato nel tiro: ${esc(c.abil[a].motivi.join(', '))}">svantaggio</small>` : ''}</span>
         <label title="Varie">${num(`abil|${a}|varie`, d.abil[a]?.varie, 'class="pf-corto"')}</label>
         <b class="pf-tot">${k('abil:' + a)}</b>${dado('abil:' + a, a)}</div>`).join('')}</div>`;
 
@@ -732,7 +773,7 @@ window.creaDND = function creaDND(ctx) {
         <div><h4>Scelte da fare</h4><ul>
           ${!a.esistente && d.classi.length ? '<li>Multiclasse: serve almeno 13 nella caratteristica principale della nuova classe e di quella attuale</li>' : ''}
           ${a.asi ? `<li><b>Aumento dei punteggi di caratteristica</b>: +2 a una o +1 a due (oppure un talento al posto dell'aumento)
-            <div class="pf-riga">${CARS.map((s) => `<label class="pf-chk"><input type="checkbox" data-azione="dnd-salita-car" data-car="${s}" ${sc.filter((x) => x === s).length ? 'checked' : ''}> ${s}${sc.filter((x) => x === s).length === 2 ? ' +2' : ''}</label>`).join('')}
+            <div class="pf-riga">${CARS.map((s) => `<label class="pf-chk"><input type="checkbox" data-azione="dnd-salita-car" data-car="${s}" ${sc.filter((x) => x === s).length ? 'checked' : c.punteggio[s] >= 20 ? 'disabled title="Già al massimo di 20"' : ''}> ${s} <small class="muto">${c.punteggio[s]}</small>${sc.filter((x) => x === s).length === 2 ? ' +2' : ''}</label>`).join('')}
             <button class="btn-mini" data-azione="dnd-salita-car-doppio" title="+2 alla stessa caratteristica: spunta una caratteristica e premi">+2</button> <span class="muto">${sc.length}/2 punti</span>
             <label class="pf-chk"><input type="checkbox" data-azione="dnd-salita-talento" ${salita.talento ? 'checked' : ''}> prendo un talento</label></div></li>` : ''}
           ${a.privilegi.length ? '<li>Leggi i nuovi privilegi sul wiki e annota le scelte in "Privilegi, talenti e capacità"</li>' : ''}
@@ -750,23 +791,28 @@ window.creaDND = function creaDND(ctx) {
     const d = dati(p);
     const [tipo, arg] = chiave.split(/:(.*)/s);
     // Vantaggio e svantaggio (tasti ed effetti dello scontro) si annullano; dado: «+1d4» di Benedizione
-    const t = (b, et, dado = '', chiavi = []) => {
+    // regola = [tipo, caratteristica, abilità] per condizioni, indebolimento e armatura
+    const t = (b, et, dado = '', chiavi = [], regola = null) => {
       const { piu, meno } = c.E.modi(chiavi);
-      const modo = (modoTiro === 'kh1' || piu ? 1 : 0) - (modoTiro === 'kl1' || meno ? 1 : 0);
-      return ctx.eseguiTiro(`${modo ? `2d20${modo > 0 ? 'kh1' : 'kl1'}` : '1d20'}${b ? (b > 0 ? '+' : '') + b : ''}${dado}`, `${p.nome} · ${et}${modo ? (modo > 0 ? ' (vantaggio)' : ' (svantaggio)') : ''}`);
+      const r = regola ? c.modi(...regola) : { piu: [], meno: [], fallisce: [] };
+      const modo = (modoTiro === 'kh1' || piu || r.piu.length ? 1 : 0) - (modoTiro === 'kl1' || meno || r.meno.length ? 1 : 0);
+      const perche = modo > 0 ? r.piu : modo < 0 ? r.meno : [];
+      if (r.fallisce.length) et += ` · fallisce comunque: ${r.fallisce.join(', ')}`;
+      return ctx.eseguiTiro(`${modo ? `2d20${modo > 0 ? 'kh1' : 'kl1'}` : '1d20'}${b ? (b > 0 ? '+' : '') + b : ''}${dado}`, `${p.nome} · ${et}${modo ? ` (${modo > 0 ? 'vantaggio' : 'svantaggio'}${perche.length ? `: ${perche.join(', ')}` : ''})` : ''}`);
     };
-    if (tipo === 'car') return t(c.m[arg], NOMI_CAR[arg]);
-    if (tipo === 'ts') return t(c.ts[arg].tot, `TS ${NOMI_CAR[arg]}`, c.ts[arg].dado, ['ts', 'ts' + arg]);
-    if (tipo === 'iniz') return t(c.iniz, 'Iniziativa', '', ['iniz']);
-    if (tipo === 'abil') return t(c.abil[arg]?.tot ?? 0, arg);
-    if (tipo === 'incatt') { const x = c.incantatori.find((y) => y.classe === arg); return t(x?.attacco ?? 0, `attacco con incantesimo`, x?.dado, ['colpire']); }
+    if (tipo === 'car') return t(c.m[arg], NOMI_CAR[arg], '', [], ['prova', arg]);
+    if (tipo === 'ts') return t(c.ts[arg].tot, `TS ${NOMI_CAR[arg]}`, c.ts[arg].dado, ['ts', 'ts' + arg], ['ts', arg]);
+    if (tipo === 'iniz') return t(c.iniz, 'Iniziativa', '', ['iniz'], ['prova', 'DES']);
+    if (tipo === 'abil') return t(c.abil[arg]?.tot ?? 0, arg, '', [], ['prova', ABIL_CAR[arg], arg]);
+    if (tipo === 'incatt') { const x = c.incantatori.find((y) => y.classe === arg); return t(x?.attacco ?? 0, `attacco con incantesimo`, x?.dado, ['colpire'], ['att', x?.car]); }
     const a = c.armi.find((x) => x.id === arg);
     const nome = d.armi.find((x) => x.id === arg)?.nome || 'arma';
-    if (tipo === 'colpo' && a) return t(a.colpo, nome, a.dado, ['colpire']);
+    if (tipo === 'colpo' && a) return t(a.colpo, nome, a.dado, ['colpire'], ['att', a.car]);
     if (tipo === 'danni' && a) { const m = a.danni.match(/^\s*(\d+d\d+(?:\s*[+-]\s*\d+(?:d\d+)?)*)/); if (m) return ctx.eseguiTiro(m[1].replace(/\s/g, ''), `${p.nome} · danni ${nome}`); }
     return null;
   }
-  // Danno: prima i PF temporanei; cura fino al massimo
+  // Danno: prima i PF temporanei; cura fino al massimo. Restituisce cosa succede a chi è a terra ('' = niente di particolare):
+  // danni a 0 PF = un fallimento contro la morte (due se è un critico); danni in eccesso pari ai PF massimi = morte sul colpo
   function applicaDanno(p, q, modo) {
     const d = dati(p);
     const c = calcola(p);
@@ -775,11 +821,21 @@ window.creaDND = function creaDND(ctx) {
       const t = n(d.pf.temp);
       if (t) { const via = Math.min(t, resto); d.pf.temp = t - via || ''; resto -= via; }
       d.pf.attuali = Math.max(0, c.pfAtt - resto);
+      if (resto > 0 && c.pfMax > 0 && resto >= c.pfAtt && !(c.pfAtt <= 0 && n(d.morte.fallimenti) >= 3)) {
+        if (resto - c.pfAtt >= c.pfMax) { d.morte = { successi: 0, fallimenti: 3 }; return `☠ ${p.nome} muore sul colpo: i danni in eccesso (${resto - c.pfAtt}) arrivano ai suoi PF massimi`; }
+        if (c.pfAtt > 0) d.morte = { successi: 0, fallimenti: 0 };
+        else {
+          const f = Math.min(3, n(d.morte.fallimenti) + 1);
+          d.morte = { successi: n(d.morte.successi) >= 3 ? 0 : n(d.morte.successi), fallimenti: f }; // chi era stabile non lo è più
+          return f >= 3 ? `☠ ${p.nome} è a 0 PF e subisce danni: terzo fallimento, muore` : `🩸 ${p.nome} è a 0 PF e subisce danni: un fallimento contro la morte (${f}/3). Se era un critico, o un colpo da 1,5 m, segnane un altro`;
+        }
+      }
     } else {
       d.pf.attuali = Math.min(c.pfMax, c.pfAtt + q);
       if (c.pfAtt <= 0 && q > 0) d.morte = { successi: 0, fallimenti: 0 };
     }
     if (d.pf.attuali === c.pfMax) d.pf.attuali = '';
+    return '';
   }
 
   // ---- Azioni ----
@@ -826,8 +882,9 @@ window.creaDND = function creaDND(ctx) {
       const p = ctx.personaggio(el.dataset.id);
       const q = n(el.closest('.pf-box').querySelector('.dnd-quanti').value);
       if (!q) return;
-      applicaDanno(p, q, Number(el.dataset.segno));
+      const esito = applicaDanno(p, q, Number(el.dataset.segno));
       ctx.salva(); ctx.render();
+      if (esito) ctx.toast(esc(esito), 'errore');
     },
     'dnd-dado-vita'(el) {
       const p = ctx.personaggio(el.dataset.id);
@@ -888,7 +945,8 @@ window.creaDND = function creaDND(ctx) {
       const p = ctx.personaggio(el.dataset.id);
       const d = dati(p);
       // È un tiro salvezza: contano anche gli effetti su tutti i TS (Benedizione, Anatema); 1 e 20 sono quelli del d20
-      const E = calcola(p).E, b = E.v('ts'), { piu, meno } = E.modi('ts');
+      const c = calcola(p), E = c.E, b = E.v('ts'), m = E.modi('ts');
+      const piu = m.piu, meno = m.meno || c.modi('ts', '').meno.length > 0;
       const r = ctx.eseguiTiro(`${piu === meno ? '1d20' : piu ? '2d20kh1' : '2d20kl1'}${b ? segno(b) : ''}${E.dado('ts')}`, `${p.nome} · tiro contro la morte`);
       const v = r?.totale ?? 10;
       const nat = r?.parti?.[0]?.sub ?? v;
@@ -1013,7 +1071,9 @@ window.creaDND = function creaDND(ctx) {
     },
     'dnd-salita-car-doppio'() {
       if (!salita?.car.length) return;
-      salita.car = [salita.car[0], salita.car[0]];
+      const s = salita.car[0], p = ctx.personaggio(salita.pgId);
+      if (p && calcola(p).punteggio[s] >= 19) { ctx.toast(`${NOMI_CAR[s]} arriverebbe oltre 20: dai +1 a due caratteristiche`, 'errore'); return; }
+      salita.car = [s, s];
       ctx.render();
     },
     'dnd-salita-talento'() { if (salita) { salita.talento = !salita.talento; if (salita.talento) salita.car = []; } ctx.render(); },
@@ -1028,7 +1088,11 @@ window.creaDND = function creaDND(ctx) {
       else d.classi.push({ ...NUOVI.classi(), nome: a.k.nome });
       if (a.asi && !salita.talento) {
         p.caratteristiche = p.caratteristiche || {};
-        for (const s of salita.car) p.caratteristiche[s] = Math.min(20, (p.caratteristiche[s] === '' || p.caratteristiche[s] == null ? 10 : n(p.caratteristiche[s])) + 1);
+        // Il massimo è 20 contando anche l'aumento della razza
+        for (const s of salita.car) {
+          const ora = p.caratteristiche[s] === '' || p.caratteristiche[s] == null ? 10 : n(p.caratteristiche[s]);
+          if (ora + (c.punteggio[s] - c.base[s]) < 20) p.caratteristiche[s] = ora + 1;
+        }
       }
       if (a.asi && salita.talento) d.capacita.push({ ...NUOVI.capacita(), nome: 'Talento (livello ' + a.livTot + ')' });
       p.campi = p.campi || {};
@@ -1084,7 +1148,7 @@ window.creaDND = function creaDND(ctx) {
     infoCombattimento(p) {
       const c = calcola(p);
       const d = dati(p);
-      return { modIniz: c.iniz, inizModo: Number(c.E.modi('iniz').piu) - Number(c.E.modi('iniz').meno), ca: c.ca, pfMax: c.pfMax, pfAtt: c.pfAtt, temp: n(d.pf.temp), ts: Object.fromEntries(CARS.map((s) => [s, c.ts[s].tot])), tsDadi: Object.fromEntries(CARS.map((s) => [s, c.ts[s].dado])),
+      return { modIniz: c.iniz, inizModo: Number(c.E.modi('iniz').piu) - Number(c.E.modi('iniz').meno || c.modi('prova', 'DES').meno.length > 0), morte: { ...d.morte }, modi: riassuntoModi(c), ca: c.ca, pfMax: c.pfMax, pfAtt: c.pfAtt, temp: n(d.pf.temp), ts: Object.fromEntries(CARS.map((s) => [s, c.ts[s].tot])), tsDadi: Object.fromEntries(CARS.map((s) => [s, c.ts[s].dado])),
         armi: d.armi.map((a) => { const x = c.armi.find((y) => y.id === a.id); return { id: a.id, nome: a.nome || 'Arma', colpo: x?.colpo ?? 0, dado: x?.dado || '', danni: x?.danni || '' }; }), condizioni: d.condizioni };
     },
     migraRegolamento(r) { r.risorse = []; },

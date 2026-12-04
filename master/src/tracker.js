@@ -451,12 +451,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const tasto = (tiro, testo, titolo) => `<button class="btn-piccolo comb-tiro" data-azione="dnd-tira" data-id="${p.id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)} (Maiusc = vantaggio, Ctrl = svantaggio)">${testo}</button>`;
     const ts = ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k) => tasto('ts:' + k, `${k} ${segno(s.ts[k])}${s.tsDadi[k]}`, `TS ${k}`)).join('');
     const armi = s.armi.map((a) => `${tasto('colpo:' + a.id, `${esc(a.nome)} ${segno(a.colpo)}${a.dado}`, `attacco con ${a.nome}`)}${a.danni ? tasto('danni:' + a.id, esc(a.danni), `danni ${a.nome}`) : ''}`).join('');
-    const morte = s.pfAtt <= 0 ? `<span class="oltre">a terra · tiri contro la morte</span> <button class="btn-piccolo comb-tiro" data-azione="dnd-tira-morte" data-id="${p.id}">🎲 morte</button>` : '';
+    const morte = s.pfAtt <= 0 ? n(s.morte?.fallimenti) >= 3 ? '<span class="oltre">☠ morto</span>' : n(s.morte?.successi) >= 3 ? '<span class="muto">a terra, stabile</span>' : `<span class="oltre">a terra · contro la morte ✔ ${n(s.morte?.successi)} ✖ ${n(s.morte?.fallimenti)}</span> <button class="btn-piccolo comb-tiro" data-azione="dnd-tira-morte" data-id="${p.id}">🎲 morte</button>` : '';
     return `<div class="comb-scheda">
       <span class="muto">CA</span> <b>${s.ca}</b>${s.temp ? ` <small class="muto">PF temporanei ${s.temp}</small>` : ''} ${morte}
       <span class="comb-gruppo">${ts}</span>
       ${armi ? `<span class="comb-gruppo">${armi}</span>` : ''}
-      ${s.condizioni.length ? `<small class="muto">Condizioni: ${esc(s.condizioni.join(', '))}</small>` : ''}
+      ${s.condizioni.length ? `<small class="muto">Condizioni: ${esc(s.condizioni.join(', '))}</small>` : ''}${s.modi || ''}
     </div>`;
   }
   // Starfinder nel tracker: CAE/CAC, PS/PF/PR, TS e armi della scheda, tirabili
@@ -643,9 +643,18 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       return true;
     }
     if (p?.dnd && ctx.regDi(p).scheda === 'dnd') {
-      const nome = CONDIZIONI_DND.find((x) => norm(x) === norm(cond.nome));
-      if (!nome || nome === 'Indebolimento') return false;
       const d = p.dnd; d.condizioni = d.condizioni || [];
+      // Indebolimento: il livello va sulla scheda e ci resta anche a scontro finito («Indebolimento» da solo = un livello in più)
+      const ind = String(cond.nome).trim().match(/^indebolimento(?:\s+(\d+))?$/i);
+      if (ind) {
+        const prima = n(d.indebolimento);
+        d.indebolimento = Math.min(6, Math.max(prima, ind[1] ? n(ind[1]) : prima + 1));
+        cond.nome = `Indebolimento ${d.indebolimento}`;
+        cond.dndIndeb = d.indebolimento - prima;
+        return true;
+      }
+      const nome = CONDIZIONI_DND.find((x) => norm(x) === norm(cond.nome));
+      if (!nome) return false;
       if (!d.condizioni.includes(nome)) { d.condizioni.push(nome); cond.dndNome = nome; }
       return true;
     }
@@ -1803,7 +1812,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       if (i.scheda === 'pf1') modificaPf(i.p, delta);
       // Starfinder: il danno toglie prima i Punti Stamina, poi i Punti Ferita; la cura va ai PF
       else if (i.scheda === 'sf') ferita = ctx.sf().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1, { nonLetale });
-      else if (i.scheda === 'dnd') ctx.dnd().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
+      else if (i.scheda === 'dnd') ferita = ctx.dnd().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
       else if (i.scheda === 'pf2') ctx.pf2().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
       else if (inc.sistema === 'sf') ferita = dannoMostroSf(cb, i, inc, delta, nonLetale);
       else {
@@ -1846,6 +1855,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const collegata = collegaCondizione(cb, cond);
       cb.condizioni.push(cond);
       const { inc } = cbDa(el);
+      // D&D: chi non può agire perde la concentrazione
+      if (inc.sistema === 'dnd' && /^(incapacitato|paralizzato|pietrificato|privo di sensi|stordito)$/.test(norm(nome))) finisceConcentrazione(inc, cb, `${nomeCb(cb)} è ${nome.toLowerCase()}: la concentrazione finisce`);
       if (inc.fase) annota(inc, `${info(cb).nome}: ${nome}${cond.durata ? ` (${cond.durata} round)` : ''}`);
       ctx.salva();
       ctx.render();
@@ -1912,7 +1923,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     'inc-cond-x'(el) {
       const { cb } = cbDa(el);
       if (!cb) return;
-      for (const x of (cb.condizioni || []).filter((y) => y.id === el.dataset.cond)) scollegaCondizione(cb, x);
+      for (const x of (cb.condizioni || []).filter((y) => y.id === el.dataset.cond)) {
+        scollegaCondizione(cb, x);
+        // Tolto a mano: i livelli di indebolimento dati qui lasciano la scheda
+        const d = x.dndIndeb && cb.pgId ? ctx.personaggio(cb.pgId)?.dnd : null;
+        if (d) d.indebolimento = Math.max(0, n(d.indebolimento) - x.dndIndeb);
+      }
       cb.condizioni = (cb.condizioni || []).filter((x) => x.id !== el.dataset.cond);
       ctx.salva();
       ctx.render();
