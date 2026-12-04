@@ -834,6 +834,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       <form class="riga-form inc-mostro" data-form="inc-mostro" autocomplete="off">
         <input type="hidden" name="camp" value="${c.id}">
         <input name="nome" list="pf1-bestiario" placeholder="Mostro o PNG (es. Goblin): scrivi per cercare nel bestiario" required>
+        ${window.MostriDnd?.scelta(sistemaDi(c)) || ''}
         <label>Quanti <input name="qta" type="number" min="1" max="30" value="1"></label>
         <label title="Per i mostri del bestiario si riempiono da soli: lascia vuoto">Iniz <input name="modIniz" type="number" placeholder="auto"></label>
         <label title="Per i mostri del bestiario si riempiono da soli: lascia vuoto">CA <input name="ca" type="number" placeholder="auto"></label>
@@ -842,7 +843,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <button>Aggiungi</button>
       </form>
       ${testoPe(inc.sistema, inc.combattenti.filter((cb) => cb.mostro).map((cb) => cb.mostro), inc.combattenti.filter((cb) => cb.pgId).map((cb) => ctx.personaggio(cb.pgId)))}
-      ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
+      ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}${sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
       <div class="lista-comb">${righe ? `<div class="comb-testa" aria-hidden="true"><span>Iniz</span><span>Nome</span><span>CA</span><span>Punti ferita</span><span>Condizioni ed effetti</span><span>Danno / cura</span><span></span><span></span></div>` : ''}${righe ||'<p class="vuoto">Nessuno in combattimento. Aggiungi i PG e i mostri, poi tira l\'iniziativa.</p>'}</div>
       <datalist id="pf1-condizioni">${condizioniDi(inc.sistema).map((x) => `<option value="${x}">`).join('')}</datalist>`;
   }

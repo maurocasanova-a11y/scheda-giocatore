@@ -49,8 +49,9 @@ window.creaScontri = function creaScontri(ctx, t) {
       <form class="riga-form inc-mostro" data-form="sc-mostro" autocomplete="off">
         <input type="hidden" name="camp" value="${c.id}"><input type="hidden" name="sc" value="${s.id}">
         <input name="nome" list="sc-bestiario" placeholder="Mostro: scrivi per cercare nel bestiario" required>
+        ${window.MostriDnd?.scelta(sis) || ''}
         <label>Quanti <input name="qta" type="number" min="1" max="30" value="1"></label><button>+ Mostro</button></form>
-      <datalist id="sc-bestiario">${mostriCampagna(c).map((p) => `<option value="${esc(p.nome)}">mostro della campagna</option>`).join('')}${sis ? t.bestiario(sis).map((m) => `<option value="${esc(m[0])}">${sis === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('') : ''}</datalist>
+      <datalist id="sc-bestiario">${mostriCampagna(c).map((p) => `<option value="${esc(p.nome)}">mostro della campagna</option>`).join('')}${sis ? t.bestiario(sis).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}${sis === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('') : ''}</datalist>
       ${peso(c, s)}
       ${png.length ? `<div class="sc-png"><span class="muto">PNG che partecipano:</span> ${png.map((p) => `<label class="riv"><input type="checkbox" data-azione="sc-png" ${a} data-pg="${p.id}" ${s.png.includes(p.id) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('')}</div>` : ''}
       <div class="pf-riga">

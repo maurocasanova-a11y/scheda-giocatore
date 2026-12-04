@@ -157,5 +157,24 @@
     return note;
   }
 
-  window.MostriDnd = { extra, varianti, regola, testo, scheda, usa, inizioTurno };
+  // ---- Sottocategorie del bestiario: i mostri di un'avventura si scelgono da un menù accanto al campo del nome ----
+  const SOTTO = ['Vecna'];
+  const sotto = (m) => SOTTO.find((s) => String(m?.[23] || '').startsWith(`${s}, p.`)) || '';
+  function scelta(sistema) {
+    if (sistema !== 'dnd') return '';
+    return SOTTO.map((s) => {
+      const l = (window.DND_MOSTRI || []).filter((m) => sotto(m) === s);
+      return l.length ? `<select class="md-sotto" aria-label="Mostri di ${esc(s)}" title="Sottocategoria «${esc(s)}»: scegli un mostro e il suo nome va nel campo accanto"><option value="">📕 ${esc(s)} (${l.length})</option><optgroup label="${esc(s)}">${l.map((m) => `<option value="${esc(m[0])}">${esc(m[0])} · GS ${esc(m[1])}</option>`).join('')}</optgroup></select>` : '';
+    }).join('');
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('change', (e) => {
+    const sel = e.target?.closest?.('select.md-sotto');
+    const campo = sel?.value && sel.closest('form, .pf-riga')?.querySelector('input[data-elenco], input[list]'); // elenchi.js toglie «list»
+    if (!campo) return;
+    campo.value = sel.value;
+    sel.value = '';
+    for (const t of ['input', 'change']) campo.dispatchEvent(new Event(t, { bubbles: true }));
+  });
+
+  window.MostriDnd = { sotto, scelta, extra, varianti, regola, testo, scheda, usa, inizioTurno };
 })();

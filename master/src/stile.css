@@ -1436,6 +1436,7 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
 .inc-mostro input[type=number] { width: 70px; }
 .inc-mostro label input:not([type=number]) { width: 130px; }
 .inc-mostro > input[name=nome] { flex: 1 1 200px; }
+.md-sotto { width: auto; max-width: 150px; }
 .lista-comb { display: flex; flex-direction: column; gap: 8px; }
 .comb { display: grid; align-items: center; background: var(--pannello); border: 1px solid var(--bordo); border-radius: var(--raggio); padding: 10px 12px; }
 .comb.attivo { border-color: var(--oro); box-shadow: 0 0 0 1px var(--oro), 0 0 18px rgba(212, 173, 90, .2); }

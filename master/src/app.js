@@ -426,10 +426,11 @@
         <form class="riga-form" data-form="nuovo-personaggio" autocomplete="off">
           <input type="hidden" name="campagnaId" value="${c.id}"><input type="hidden" name="tipo" value="Mostro">
           <input name="nome" placeholder="${bestiario.length ? `Mostro dal bestiario (${bestiario.length}) o nome inventato` : 'Nome del mostro'}" list="bestiario-campagna" required>
+          ${window.MostriDnd?.scelta(pf1.sistemaDi(c)) || ''}
           <button class="primario">Aggiungi mostro</button>
           ${pf1.sistemaDi(c) === 'pf1' ? `<button type="button" data-azione="mostro-personalizzato" data-campagna="${c.id}" title="Un mostro nuovo con le regole di Creazione Mostri: GS, tipo, taglia, DV, statistiche confrontate con le medie">🛠 Crea mostro personalizzato</button>` : ''}
         </form>
-        ${bestiario.length ? `<datalist id="bestiario-campagna">${bestiario.map((m) => `<option value="${esc(m[0])}">${pf1.sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
+        ${bestiario.length ? `<datalist id="bestiario-campagna">${bestiario.map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}${pf1.sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
         <p class="muto pf-aiuto">I mostri ricorrenti della campagna (il drago della montagna, la banda di goblin…): con il nome di un mostro del bestiario prendono le sue statistiche; con un nome inventato puoi collegarli al bestiario dalla loro scheda.</p>
         ${mostri.length ? `<input id="filtro-png" type="search" class="filtro" placeholder="Filtra mostri per nome o tipo…"><div class="lista-mostri">${mostri.map((p) => rigaMostro(c, p, idx)).join('')}</div>` : '<p class="muto">Nessun mostro.</p>'}`;
     }
@@ -961,11 +962,12 @@
       ${sis === 'pf1' ? `<div class="pf-riga"><button class="btn-piccolo" data-azione="mc-crea" data-id="${p.id}" title="Statistiche costruite con le regole di Creazione Mostri del wiki">🛠 Crea le statistiche con le regole di Creazione Mostri</button></div>` : ''}
       <div class="pf-riga">
         <label>Mostro del bestiario <input value="${esc(p.mostro || '')}" ${bind('personaggio', p.id, 'mostro', 'data-ridisegna list="bestiario-mostro"')} placeholder="${bestiario.length ? `scegli tra ${bestiario.length} (es. Goblin)` : 'nessun bestiario per questo regolamento'}"></label>
+        ${window.MostriDnd?.scelta(sis) || ''}
         ${m ? `<button class="btn-mini" data-azione="inc-info-mostro" data-nome="${esc(m[0])}" data-sistema="${esc(sis)}" title="Blocco statistiche dal wiki">i</button>` : ''}
         <input type="number" class="mini mostro-qta" min="1" max="30" value="1" aria-label="Quanti">
         <button class="btn-piccolo" data-azione="mostro-scontro" data-id="${p.id}">⚔ Allo scontro</button>
       </div>
-      ${bestiario.length ? `<datalist id="bestiario-mostro">${bestiario.map((x) => `<option value="${esc(x[0])}">`).join('')}</datalist>` : ''}
+      ${bestiario.length ? `<datalist id="bestiario-mostro">${bestiario.map((x) => `<option value="${esc(x[0])}">${window.MostriDnd?.sotto(x) || ''}</option>`).join('')}</datalist>` : ''}
       ${m ? `<div class="mostro-griglia">
           ${voce(sis === 'pf2' ? 'Livello' : 'GS', m[1])}${sis === 'pf2' ? '' : voce('PE', m[2])}${voce('Tipo', `${m[4] || ''} ${m[3] || ''}`.trim())}
           ${voce('CA', m[8])}${voce('PF', m[11])}${voce('Iniziativa', typeof m[6] === 'number' ? (m[6] >= 0 ? '+' : '') + m[6] : m[6])}
