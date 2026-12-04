@@ -73,7 +73,7 @@
     Ladro: {
       dado: 8, ts: ['DES', 'INT'], quante: 4, abil: ['Acrobazia', 'Atletica', 'Furtività', 'Indagare', 'Inganno', 'Intimidire', 'Intrattenere', 'Intuizione', 'Percezione', 'Persuasione', 'Rapidità di Mano'],
       armature: 'Armature leggere', armi: 'Armi semplici, balestre a mano, spade corte, spade lunghe, stocchi', attrezzi: 'Arnesi da scasso', sotto: 3,
-      sottoclassi: ['Ladro', 'Assassino', 'Mistificatore Arcano'],
+      sottoclassi: ['Furfante', 'Assassino', 'Mistificatore Arcano'],
       ...tabella(['Bonus di Competenza', 'Attacco Furtivo', 'Privilegi'], [
         'Maestria, Attacco Furtivo, Gergo Ladresco', 'Azione Scaltra', 'Archetipo Ladresco', ASI, 'Schivata Prodigiosa', 'Maestria', 'Elusione', ASI,
         "Privilegio dell'Archetipo Ladresco", ASI, 'Dote Affidabile', ASI, "Privilegio dell'Archetipo Ladresco", 'Percezione Cieca', 'Mente Sfuggente', ASI,

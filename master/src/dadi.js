@@ -3,6 +3,7 @@
 //   d20, d%    un dado (d% = d100)
 //   4d6kh3     tieni i 3 più alti (kl = più bassi)
 //   2d6r2      ripeti una volta i dadi con risultato fino a 2 (vale il nuovo)
+//   2d6m2      i dadi con risultato sotto 2 contano 2
 //   6d10>=6    riserva: conta i dadi con risultato >= 6
 (function () {
   function casuale(facce) {
@@ -28,7 +29,7 @@
     for (const t of termini) {
       const segno = t[0] === '-' ? -1 : 1;
       const corpo = t.slice(1);
-      const m = corpo.match(/^(\d*)d(\d+)(?:(kh|kl)(\d+)|>=(\d+)|r(\d+))?$/);
+      const m = corpo.match(/^(\d*)d(\d+)(?:(kh|kl)(\d+)|>=(\d+)|r(\d+)|m(\d+))?$/);
       if (m) {
         const n = m[1] === '' ? 1 : parseInt(m[1], 10);
         const facce = parseInt(m[2], 10);
@@ -52,6 +53,7 @@
           riserva = true;
         } else {
           if (m[6]) { mod = 'r' + m[6]; for (const x of valori) if (x.v <= parseInt(m[6], 10)) { x.prima = x.v; x.v = casuale(facce); } }
+          if (m[7]) { mod = 'm' + m[7]; for (const x of valori) x.v = Math.max(x.v, Math.min(facce, parseInt(m[7], 10))); }
           sub = valori.reduce((a, x) => a + x.v, 0);
         }
         valori.forEach((x) => { x.max = x.v === facce; x.min = x.v === 1; });

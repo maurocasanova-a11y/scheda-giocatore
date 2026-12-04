@@ -205,7 +205,7 @@ a.chip:hover { text-decoration: none; border-color: var(--viola); }
 .png-ruolo, .png-ultima { color: var(--muto); font-size: 14px; }
 
 .layout-scheda { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
-.colonna-scheda { display: flex; flex-direction: column; gap: 16px; }
+.colonna-scheda { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .colonna-app { position: sticky; top: 0; max-height: calc(100vh - 60px); overflow-y: auto; }
 .griglia-car { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
 .car { background: var(--pannello-2); border: 1px solid var(--bordo); border-radius: var(--raggio); padding: 10px; text-align: center; position: relative; }
@@ -337,6 +337,11 @@ mark { background: rgba(212, 173, 90, .35); color: inherit; border-radius: 2px; 
 .pf-scheda .pf-abil input[type=number] { width: 50px; }
 .pf-cap { border-top: 1px solid var(--bordo); padding: 6px 0; }
 .pf-cap textarea { font-size: 14px; }
+.priv-voce { font-size: 14px; line-height: 1.55; padding: 5px 0; border-top: 1px solid var(--bordo); }
+.pf-cap .priv-voce { border-top: 0; }
+.priv-scelta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
+.priv-voce select { width: auto; max-width: 100%; }
+.priv-opzione { margin: 3px 0 3px 14px; }
 .pf-form { margin: 12px 0 0; }
 .pf-form input[type=number] { width: 70px; flex: 0 0 auto !important; }
 .pf-inc { border: 1px solid var(--bordo); border-radius: var(--raggio); padding: 10px 12px; margin-bottom: 12px; background: var(--pannello-2); }
