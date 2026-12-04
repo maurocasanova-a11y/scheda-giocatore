@@ -221,7 +221,7 @@
         { l: 2, n: 'Forma Selvatica da Combattimento', r: 'Forma Selvatica come azione bonus; trasformato, azione bonus e uno slot per recuperare 1d8 PF per livello dello slot.' },
         { l: 2, n: 'Forme del Circolo', r: (x) => `Bestie fino a grado di sfida ${x.L >= 6 ? Math.floor(x.L / 3) : 1}.` },
         { l: 6, n: 'Colpo Primordiale', r: 'In forma bestiale i tuoi attacchi contano come magici.' },
-        { l: 10, n: 'Forma Selvatica Elementale', r: 'Con due usi diventi un elementale di acqua, aria, fuoco o terra.', usa: ['forma', 2] },
+        { l: 10, n: 'Forma Selvatica Elementale', r: 'Con due usi diventi un elementale di acqua, aria, fuoco o terra: lo scegli in «Forma Selvatica».' },
         { l: 14, n: 'Mille Forme', r: 'Lanci alterare se stesso a volontà.' },
       ] },
     },

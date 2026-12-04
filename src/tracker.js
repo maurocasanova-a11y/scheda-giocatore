@@ -454,7 +454,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const tasto = (tiro, testo, titolo) => `<button class="btn-piccolo comb-tiro" data-azione="dnd-tira" data-id="${p.id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)} (Maiusc = vantaggio, Ctrl = svantaggio)">${testo}</button>`;
     const ts = ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k) => tasto('ts:' + k, `${k} ${segno(s.ts[k])}${s.tsDadi[k]}`, `TS ${k}`)).join('');
     const armi = s.armi.map((a) => `${tasto('colpo:' + a.id, `${esc(a.nome)} ${segno(a.colpo)}${a.dado}${a.rischio ? ' <small>−5/+10</small>' : ''}`, `attacco con ${a.nome}`)}${a.danni ? tasto('danni:' + a.id, esc(a.danni), `danni ${a.nome}`) : ''}${a.critico ? tasto('critico:' + a.id, '💥', `danni di un colpo critico, ${a.critico}`) : ''}${a.due ? `${tasto('due:' + a.id, `2 mani ${esc(a.due.espr)}`, `danni ${a.nome} a due mani`)}${tasto('duecritico:' + a.id, '💥', `critico a due mani, ${a.due.critico}`)}` : ''}`).join('');
-    const priv = [s.ire ? `<button class="btn-piccolo${s.inIra ? ' attivo' : ''}" data-azione="dnd-ira" data-id="${p.id}" title="${s.inIra ? 'Termina l\'ira' : 'Entra in ira: azione bonus, consuma un uso'}">😡 ${s.inIra ? `in ira: ${esc(s.iraResiste || 'dimezza i danni contundenti, perforanti e taglienti')}` : 'ira'}</button>` : '',
+    const priv = [s.forma || '', s.ire ? `<button class="btn-piccolo${s.inIra ? ' attivo' : ''}" data-azione="dnd-ira" data-id="${p.id}" title="${s.inIra ? 'Termina l\'ira' : 'Entra in ira: azione bonus, consuma un uso'}">😡 ${s.inIra ? `in ira: ${esc(s.iraResiste || 'dimezza i danni contundenti, perforanti e taglienti')}` : 'ira'}</button>` : '',
       s.berserker && !s.inIra ? `<button class="btn-piccolo" data-azione="dnd-ira" data-id="${p.id}" data-frenesia="1" title="Ira con la frenesia: attacco bonus in mischia a ogni turno, un livello di indebolimento alla fine">🔥 frenesia</button>` : '',
       ...(s.colpi || []).map((x) => `${tasto(`extra:${x.k}`, `${esc(x.nome)} ${esc(x.dadi)}`, `${esc(x.nome)}, danni ${esc(x.tipo)}, una volta per turno`)}${tasto(`extra:${x.k}:c`, '💥', `${esc(x.nome)} con un critico, ${x.critico}`)}`),
       s.manovre?.length ? `<small class="muto" title="Dadi di superiorità rimasti">manovre (${s.dadiManovra})</small>${s.manovre.map((x) => `<button class="btn-piccolo" data-azione="dnd-usa" data-id="${p.id}" data-voce="${esc(x.k)}" ${s.dadoManovra ? '' : 'disabled'} title="${esc(`${x.r} (${x.et})`)}">${esc(x.nome)}</button>`).join('')}` : '',
@@ -465,7 +465,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return `<div class="comb-scheda">
       <span class="muto">CA</span> <b>${s.ca}</b>${s.temp ? ` <small class="muto">PF temporanei ${s.temp}</small>` : ''} ${morte}
       <span class="comb-gruppo">${ts}</span>
-      ${armi ? `<span class="comb-gruppo">${armi}</span>` : ''}
+      ${armi ? `<span class="comb-gruppo">${armi}</span>` : ''}${s.multi ? `<small class="muto">multiattacco: ${esc(s.multi)}</small>` : ''}${s.formaEffetti?.length ? `<small class="muto">${esc(s.formaEffetti.join(' — '))}</small>` : ''}
       ${priv ? `<span class="comb-gruppo">${priv}</span>` : ''}
       ${s.incantesimo ? `<span class="comb-gruppo"><small class="muto">✨ ${esc(s.incantesimo.nome)}</small>${s.incantesimo.tiri}</span>` : ''}
       ${s.condizioni.length ? `<small class="muto">Condizioni: ${esc(s.condizioni.join(', '))}</small>` : ''}${s.modi || ''}
