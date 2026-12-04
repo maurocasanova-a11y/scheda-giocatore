@@ -380,7 +380,7 @@
         <div class="voce-num">#${esc(s.numero)}</div>
         <div class="voce-corpo">
           <div class="voce-titolo">${esc(titoloSessione(s))}</div>
-          <div class="voce-data">${esc(fmtData(s.data))}</div>
+          <div class="voce-data">${esc(fmtData(s.data))}${s.allegati?.length ? ` · 📎 ${s.allegati.length}` : ''}</div>
           ${testo ? `<div class="voce-anteprima">${esc(testo.slice(0, 260))}${testo.length > 260 ? '…' : ''}</div>` : '<div class="voce-anteprima muto">Nessun testo ancora.</div>'}
           ${chip ? `<div class="chips">${chip}</div>` : ''}
         </div>
@@ -751,6 +751,7 @@
         <textarea id="testo-sessione" class="editor" ${b('testo')} placeholder="Racconta cosa è successo…  Scrivi @ per citare un PNG (o crearne uno nuovo).">${esc(s.testo || '')}</textarea>
         <div class="aiuto">Scrivi <kbd>@</kbd> per citare un personaggio: compare la lista dei PNG, oppure puoi crearne uno nuovo. I nomi e gli alias dei PNG esistenti vengono riconosciuti anche senza @. Formattazione: **grassetto**, *corsivo*.</div>
         <div class="riconosciuti"><span class="muto">Personaggi riconosciuti:</span> <span id="png-riconosciuti">${chipCitati(s.testo, pers) || '<span class="muto">nessuno</span>'}</span></div>
+        ${allegati.sezione(s, true)}
         <div class="barra-azioni">
           <a class="bottone primario" href="#/sessione/${s.id}">Fine</a>
           <button class="pericolo" data-azione="elimina-sessione" data-id="${s.id}">Elimina sessione</button>
@@ -771,6 +772,7 @@
           ${ignote.length ? `<h3>Citati ma non creati</h3><div class="chips colonna">${ignote.map((n) => `<button class="chip chip-ignoto" data-azione="crea-png-da-citazione" data-campagna="${c.id}" data-nome="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>` : ''}
         </aside>
       </div>
+      ${allegati.sezione(s, false)}
       <nav class="prec-succ">
         ${prec ? `<a href="#/sessione/${prec.id}">← #${esc(prec.numero)} ${esc(titoloSessione(prec))}</a>` : '<span></span>'}
         ${succ ? `<a href="#/sessione/${succ.id}">#${esc(succ.numero)} ${esc(titoloSessione(succ))} →</a>` : '<span></span>'}
@@ -1886,6 +1888,8 @@
     personaggio: (id) => personaggio(id),
   });
 
+  // Immagini e documenti delle sessioni del diario (src/allegati.js)
+  const allegati = window.creaAllegati({ esc, uid, sessione, riduciImmagine, salva: () => salva(), toast: (h, t) => toast(h, t) });
   // Pagina «Prima della sessione» (src/prima.js)
   const prima = window.creaPrima({
     esc, uid, salva: () => salva(), render: () => render(), campagna, personaggiDi, sessioniDi, titoloSessione, fmtData, renderTesto, contaCitazioni, citazioniIgnote, ritratto,
@@ -3172,7 +3176,7 @@
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);
   Object.assign(azioni, nv.azioni);
-  Object.assign(azioni, mp.azioni, prima.azioni);
+  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni);
   Object.assign(azioni, dnd.azioni);
   Object.assign(azioni, pf2.azioni);
   Object.assign(azioni, window.Lancio.azioni(azioni, (h, t) => toast(h, t)));
@@ -3264,6 +3268,7 @@
     if (sg.input(el)) return;
     if (nv.input(el)) return;
     if (prima.input(el)) return;
+    if (allegati.input(el)) return;
     if (pf1.input(el)) return;
     if (sf.input(el)) return;
     if (dnd.input(el)) return;

@@ -184,6 +184,25 @@ a.chip:hover { text-decoration: none; border-color: var(--viola); }
 .riconosciuti .chip { font-size: 12px; }
 #png-riconosciuti { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 
+/* Immagini e documenti della sessione */
+.allegati { margin: 16px 0; display: flex; flex-direction: column; gap: 10px; }
+.allegati h3 { margin: 0; }
+.allegati.al-sopra { outline: 2px dashed var(--oro); outline-offset: -6px; }
+.al-aiuto { font-size: 14px; }
+.al-immagini { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.al-immagine { margin: 0; min-width: 0; }
+.al-immagine .al-apri { display: block; width: 100%; height: 150px; padding: 0; overflow: hidden; cursor: zoom-in; }
+.al-immagine img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.al-immagine figcaption { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14px; }
+.al-immagine input, .al-dati input { flex: 1; min-width: 0; width: 100%; box-sizing: border-box; padding: 4px 8px; font-size: 14px; }
+.al-nome { overflow-wrap: anywhere; }
+.al-documenti { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.al-documento { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--bordo); border-radius: 6px; background: var(--pannello-2); }
+.al-icona { font-size: 24px; }
+.al-dati { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#al-visore { position: fixed; inset: 0; z-index: 95; background: rgba(0, 0, 0, .9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
+#al-visore img { max-width: 100%; max-height: calc(100vh - 100px); min-height: 0; object-fit: contain; }
+.al-visore-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; color: #fff; }
 .layout-sessione { display: grid; grid-template-columns: 1fr 240px; gap: 20px; align-items: start; }
 .testo-sessione { background: var(--pannello); border: 1px solid var(--bordo); border-radius: var(--raggio); padding: 22px 26px; white-space: pre-wrap; font-size: 16px; line-height: 1.75; overflow-wrap: break-word; }
 .cit { color: #c6b8ef; background: rgba(157, 134, 214, .13); border-radius: 4px; padding: 0 3px; border: none; font: inherit; }
