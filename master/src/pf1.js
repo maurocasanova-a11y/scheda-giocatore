@@ -2832,7 +2832,7 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   // Un'arma della scheda sta in un gruppo?
   function armaNelGruppo(a, gruppo) {
-    const nome = norm(armaBase(a.nome || ''));
+    const nome = norm(tipoArma(a));
     const v = EQUIP.armi.find((x) => norm(x[0]) === nome);
     return (GRUPPI_ARMI[gruppo] || []).some((voce) => (voce === '*fuoco' ? v?.[1] === 'Armi da Fuoco'
       : voce === '*naturali' ? v?.[1] === 'Attacchi Naturali' || /^(morso|artigli?|corna|corno|coda|ali|schianto|zoccoli?|tentacol[oi]|pungiglione|incornata)\b/.test(nome)
@@ -2859,7 +2859,7 @@ window.creaPF1 = function creaPF1(ctx) {
       </div>`;
   }
   function talentiArma(d, a) {
-    const nomeArma = norm(armaBase(a.nome || ''));
+    const nomeArma = norm(tipoArma(a));
     const eQuella = (scelta) => armaCombacia(nomeArma, scelta);
     const per = (talento) => d.capacita.some((x) => baseTalento(x.nome || '') === norm(talento) && eQuella(sceltaTalento(x.nome)));
     return {
@@ -3051,7 +3051,7 @@ window.creaPF1 = function creaPF1(ctx) {
     };
   }
   // Addestramento nelle Armi da Fuoco: l'arma è di uno dei tipi scelti («Pistola +1» sì, «Pistola a Doppia Canna» no)
-  const armaAddestrata = (ps, a) => (ps?.armi || []).some((t) => t && norm(armaBase(a.nome)) === norm(t)); // nome esatto, senza «+1» o «perfetta»
+  const armaAddestrata = (ps, a) => (ps?.armi || []).some((t) => t && norm(tipoArma(a)) === norm(t)); // nome esatto (o arma base), senza «+1» o «perfetta»
   function sezionePistolero(p, d, c) {
     const id = p.id;
     const pi = pistoleroDi(d, c.m);
@@ -3606,6 +3606,7 @@ window.creaPF1 = function creaPF1(ctx) {
       voce.perfetta = x.rarita !== 'normale';
       if (mat) voce.materiale = mat;
       voce.tipo = x.distanza ? 'distanza' : voce.tipo || 'mischia';
+      if (x.base && voce.base !== x.base) datiArmaBase(voce, x.base, d.taglia); // arma base cambiata nell'oggetto creato
     } else if (lista === 'armature') {
       voce.tipo = x.categoria === 'scudo' ? 'scudo' : 'armatura';
       if (x.bonusBase !== '' && x.bonusBase != null) voce.bonus = n(x.bonusBase);
@@ -4016,7 +4017,8 @@ window.creaPF1 = function creaPF1(ctx) {
       const capHtml = armaArmatura ? `<h4>Potenziamento e capacità speciali</h4>
         <div class="pf-riga">
           <label title="${cv.artefatto ? 'Gli artefatti possono arrivare a +6' : 'Massimo +5 (+6 solo per gli artefatti)'}">Potenziamento ${sel(P('potenziamento'), cv.artefatto || n(x.potenziamento) > 5 ? OPZ_MAGIA_ART : OPZ_MAGIA, x.potenziamento ?? '', 'data-ridisegna-pf1')}</label>
-          ${x.categoria === 'arma' ? `<label class="pf-chk">${chk(P('distanza'), x.distanza, 'data-ridisegna-pf1')} arma a distanza</label>` : ''}
+          ${x.categoria === 'arma' ? `<label title="Che arma è: danni, critico, talenti e gruppi di armi vengono da qui">Arma base ${sel(P('base'), opzioniArmaBase(), x.base || '', 'data-ridisegna-pf1')}</label>` : ''}
+          ${x.categoria === 'arma' && !x.base ? `<label class="pf-chk">${chk(P('distanza'), x.distanza, 'data-ridisegna-pf1')} arma a distanza</label>` : ''}
           ${x.categoria === 'armatura' ? `<label title="Bonus di armatura dell'armatura normale (es. cotta di maglia 6)">Bonus armatura base ${num(P('bonusBase'), x.bonusBase, 'min="0" data-ridisegna-pf1')}</label>` : ''}
           ${x.categoria === 'scudo' ? `<label title="Bonus di scudo normale (es. scudo pesante 2)">Bonus scudo base ${num(P('bonusBase'), x.bonusBase, 'min="0" data-ridisegna-pf1')}</label>` : ''}
           <span class="muto">bonus totale <b class="${cv.bonusTot > 10 ? 'oltre' : ''}">+${cv.bonusTot}</b> / +10</span>
@@ -4332,6 +4334,9 @@ window.creaPF1 = function creaPF1(ctx) {
         p.campi['Velocità'] = `${String(r.velocita).replace('.', ',')} m`;
       }
     }
+    // Arma base scelta: danni, critico e tipo dalla tabella del wiki
+    const baseM = el.dataset.pf1.match(/^armi#([^|]+)\|base$/);
+    if (baseM && t[0].base) datiArmaBase(t[0], t[0].base, dati(p).taglia);
     // Famiglio: il bonus che dà al padrone diventa un bonus attivo della scheda
     const famM = el.dataset.pf1.match(/^compagni#([^|]+)\|specie$/);
     if (famM) {
@@ -4519,6 +4524,25 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   // Nome base di un'arma della scheda: senza potenziamento né «perfetta» («Spada lunga +1» → «Spada lunga»)
   const armaBase = (nome) => String(nome || '').replace(/\s*\+\d+\s*$/, '').replace(/\s+perfett[oa]\s*$/i, '').trim();
+  // Che arma è, per talenti e gruppi: l'«arma base» scelta (es. un'arma magica col suo nome proprio) o il nome senza «+N»
+  const tipoArma = (a) => (a?.base && EQUIP.armi.some((v) => v[0] === a.base) ? a.base : armaBase(a?.nome || ''));
+  // Danni, critico, tipo e FOR ai danni presi dalla tabella del wiki per l'arma base (il nome resta)
+  function datiArmaBase(voce, base, taglia) {
+    const v = EQUIP.armi.find((x) => x[0] === base);
+    if (!v) return;
+    const t = daTabellaArma(v, taglia);
+    voce.base = base;
+    voce.danni = t.danni || voce.danni;
+    voce.critico = t.critico;
+    voce.carDanni = t.carDanni;
+    voce.tipo = t.tipo;
+    if (t.gittata) voce.gittata = t.gittata;
+    if ((voce.peso === '' || voce.peso == null) && t.peso !== '') voce.peso = t.peso;
+  }
+  // Opzioni del menu «Arma base»: tutte le armi del wiki in ordine alfabetico
+  let opzArmiBase = null;
+  const opzioniArmaBase = () => (opzArmiBase ||= [['', '— dal nome —'], ...EQUIP.armi.filter((v) => v[1] !== 'Attacchi Naturali').map((v) => v[0])
+    .sort((a, b) => a.localeCompare(b, 'it')).map((x) => [x, x])]);
   // Gruppi di scelte del talento: [[titolo, [valori]]]
   function scelteTalento(p, t) {
     const d = dati(p);
@@ -4533,7 +4557,7 @@ window.creaPF1 = function creaPF1(ctx) {
     if (spec.tipo === 'abilita') return [['Abilità', abilitaPerTalento(p).filter(libera)]].filter(([, l]) => l.length);
     if (spec.tipo === 'scuola') return [['Scuole', SCUOLE_INC.filter((x) => x !== 'Universale').filter(libera)]].filter(([, l]) => l.length);
     const esotica = (x) => EQUIP.armi.some((v) => v[1] === 'Armi Esotiche' && norm(v[0]) === norm(x));
-    const mie = [...new Set(d.armi.map((a) => armaBase(a.nome)).filter(Boolean))].filter((x) => !spec.soloEsotiche || esotica(x));
+    const mie = [...new Set(d.armi.map((a) => tipoArma(a)).filter(Boolean))].filter((x) => !spec.soloEsotiche || esotica(x));
     const gruppi = [['Le armi del personaggio', mie.filter(libera)]];
     for (const cat of spec.soloEsotiche ? ['Armi Esotiche'] : ['Armi Semplici', 'Armi da Guerra', 'Armi Esotiche', 'Armi da Fuoco']) {
       gruppi.push([cat, EQUIP.armi.filter((v) => v[1] === cat && !mie.some((m) => norm(m) === norm(v[0]))).map((v) => v[0]).filter(libera)]);
@@ -5153,6 +5177,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const armi = d.armi.map((a) => `<div class="pf-arma">
         <div class="pf-riga">
           <input class="pf-largo" data-pf1="armi#${a.id}|nome" data-id="${id}" value="${esc(a.nome)}" placeholder="Arma">
+          <label title="Che arma è (per Arma Focalizzata, Arma Specializzata, Addestramento nelle Armi…): serve se il nome è un nome proprio, es. «Spada Anatema»">Arma base ${sel(`armi#${a.id}|base`, opzioniArmaBase(), a.base || '', 'data-ridisegna-pf1')}</label>
           <label>${sel(`armi#${a.id}|tipo`, [['mischia', 'Mischia'], ['distanza', 'Distanza']], a.tipo)}</label>
           ${a.tipo === 'mischia' ? `<label class="pf-chk" title="Usa DES per colpire (Arma Accurata)">${chk(`armi#${a.id}|accurata`, a.accurata)} Accurata</label>` : ''}
           <label>Bonus colpire ${num(`armi#${a.id}|bonus`, a.bonus)}</label>
