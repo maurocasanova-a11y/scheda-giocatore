@@ -1433,6 +1433,8 @@ window.creaPF1 = function creaPF1(ctx) {
       base, punteggio, m, liv, bab, ca, contatto, sorpresa, desMax, penalita, fallimento, ts, init, bmc, dmc,
       abil, diClasse, daClasse, gradiSpesi, gradiDisp, armi, peso, leggero, medio, pesante, livelloCarico, valoreMonete,
       mitico, pfMax, pfAtt, pfDett, incantatori, cumuli, bonusColpire, bonusDanni, bonusAttivi: d.bonus.filter((b) => b.attivo).map((b) => b.nome),
+      // Armature e scudi indossati, con il bonus effettivo (per la riga «Bonus attivi» in cima alla scheda)
+      difeseIndossate: indossate.map((a) => `${a.nome || (a.tipo === 'scudo' ? 'Scudo' : 'Armatura')} (${a.tipo === 'scudo' ? 'scudo' : 'armatura'} ${segno(n(a.bonus))})`),
       proveCar: cumula(per('proveCar')), // bonus alle prove di caratteristica (es. Forza per sfondare una porta)
     };
   }
@@ -1454,7 +1456,7 @@ window.creaPF1 = function creaPF1(ctx) {
       monete: `${kg(c.valoreMonete)} mo`,
       'mitico:max': String(c.mitico.max), 'mitico:impeto': c.mitico.impeto,
       pfmax: String(c.pfMax), pfdett: c.pfDett, pfatt: String(c.pfAtt),
-      bonusAttivi: c.bonusAttivi.length ? c.bonusAttivi.join(', ') : 'nessuno',
+      bonusAttivi: [...c.difeseIndossate, ...c.bonusAttivi].join(', ') || 'nessuno',
     });
     for (const [k] of TS) {
       const t = c.ts[k];
