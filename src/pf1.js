@@ -546,9 +546,28 @@ window.creaPF1 = function creaPF1(ctx) {
     [/^Fascia della Seduzione \+(\d)/, (v) => [E('CAR', v, 'potenziamento')]],
     [/^Fascia della Prodezza Mentale \+(\d)/, (v) => [E('INT', v, 'potenziamento'), E('SAG', v, 'potenziamento')], 'due caratteristiche mentali a scelta: cambia quelle sbagliate'],
     [/^Fascia della Superiorità Mentale \+(\d)/, (v) => [E('INT', v, 'potenziamento'), E('SAG', v, 'potenziamento'), E('CAR', v, 'potenziamento')]],
+    // Mantelli e spallacci: resistenza a tutti i TS e di più a uno (si cumula da solo: vale il più alto)
+    [/^Mantello dei Riflessi Rapidi \+(\d)\/Riflessi \+(\d)/, (v, r) => [E('ts', v, 'resistenza'), E('riflessi', r, 'resistenza')]],
+    [/^Mantello della Libera Volontà \+(\d)\/Volontà \+(\d)/, (v, r) => [E('ts', v, 'resistenza'), E('volonta', r, 'resistenza')]],
+    [/^Spallacci della Tempra Incrollabile \+(\d)\/Tempra \+(\d)/, (v, r) => [E('ts', v, 'resistenza'), E('tempra', r, 'resistenza')]],
+    // Manuali e tomi: bonus intrinseco, per sempre dopo averli letti (anche se poi il libro finisce nello zaino)
+    [/^Manuale dell'Esercizio Fisico \+(\d)/, (v) => [E('FOR', v, 'intrinseco')], 'dopo la lettura, per sempre', true],
+    [/^Manuale della Velocità di Azione \+(\d)/, (v) => [E('DES', v, 'intrinseco')], 'dopo la lettura, per sempre', true],
+    [/^Manuale della Salute \+(\d)/, (v) => [E('COS', v, 'intrinseco')], 'dopo la lettura, per sempre', true],
+    [/^Tomo del Chiaro Pensiero \+(\d)/, (v) => [E('INT', v, 'intrinseco')], 'dopo la lettura, per sempre', true],
+    [/^Tomo della Comprensione \+(\d)/, (v) => [E('SAG', v, 'intrinseco')], 'dopo la lettura, per sempre', true],
+    [/^Tomo del Comando e dell'Influenza \+(\d)/, (v) => [E('CAR', v, 'intrinseco')], 'dopo la lettura, per sempre', true],
+    // Oggetti del Manuale di Gioco con un bonus fisso
+    [/^Pietra della Buona Fortuna$/, () => [E('ts', 1, 'fortuna'), E('abilita', 1, 'fortuna'), E('proveCar', 1, 'fortuna')]],
+    [/^(Stivali Elfici|Mantello Elfico)$/, () => [E('abil:Furtività', 5, 'competenza')]],
+    [/^Lenti dell'Aquila$/, () => [E('abil:Percezione', 5, 'competenza')]],
+    [/^Guanti del Nuotare e Scalare$/, () => [E('abil:Nuotare', 5, 'competenza'), E('abil:Scalare', 5, 'competenza')]],
   ];
   const effettiOggetto = (nome) => {
-    for (const [re, f, nota] of EFFETTI_OGGETTI) { const m = nome.match(re); if (m) return { effetti: f(Number(m[1])), nota: nota || '' }; }
+    for (const [re, f, nota, permanente] of EFFETTI_OGGETTI) {
+      const m = nome.match(re);
+      if (m) return { effetti: f(...m.slice(1).map(Number)), nota: nota || '', permanente: !!permanente };
+    }
     return null;
   };
   const oggettoDi = (nome) => OGGETTI.find((o) => norm(o[0]) === norm(nome)) || null;
@@ -4217,7 +4236,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const d = dati(p);
       const o = d.oggetti.find((y) => y.id === doveM[1]);
       const b = o?.bonusId ? d.bonus.find((x) => x.id === o.bonusId) : null;
-      if (b) b.attivo = (window.Luoghi ? window.Luoghi.tipoDi(o.dove, d).k : o.dove) === 'indossato';
+      if (b && !b.permanente) b.attivo = (window.Luoghi ? window.Luoghi.tipoDi(o.dove, d).k : o.dove) === 'indossato';
     }
     // Oggetto creato nell'officina: la voce collegata della scheda segue le modifiche
     const crM = el.dataset.pf1.match(/^creazioni#([^|]+)\|/);
@@ -6791,10 +6810,10 @@ window.creaPF1 = function creaPF1(ctx) {
       const voce = { ...NUOVI.oggetti(), nome, peso: numeroDa(peso), note: [slot && slot !== 'Nessuno' ? `slot ${slot}` : '', prezzo].filter(Boolean).join(' · ') };
       const eff = effettiOggetto(nome);
       if (eff) {
-        const b = { id: uid(), nome, attivo: true, effetti: eff.effetti.map((e) => ({ id: uid(), ...e })) };
+        const b = { id: uid(), nome, attivo: true, effetti: eff.effetti.map((e) => ({ id: uid(), ...e })), ...(eff.permanente ? { permanente: true } : {}) };
         d.bonus.push(b);
         voce.bonusId = b.id;
-        voce.dove = 'indossato'; // un oggetto magico con bonus si considera indossato
+        if (!eff.permanente) voce.dove = 'indossato'; // un oggetto magico con bonus si considera indossato (non i manuali: una volta letti, valgono sempre)
       }
       d.oggetti.push(voce);
       ctx.salva();
