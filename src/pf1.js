@@ -1225,6 +1225,7 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const k of Object.keys(def)) if (d[k] === undefined) d[k] = def[k];
     // Schede vecchie: scudi rimasti con il tipo «Armatura» (il bonus non si sommava a quello dell'armatura). Una volta sola,
     // così chi poi rimette «Armatura» a mano non viene corretto di nuovo
+    if (!d.guerriero || !Array.isArray(d.guerriero.gruppi)) d.guerriero = { gruppi: [] }; // gruppi di Addestramento nelle Armi (1°…4°)
     if (!d.scudiSistemati) {
       for (const a of d.armature) if (a && a.tipo !== 'scudo' && pareScudo(a.nome)) a.tipo = 'scudo';
       d.scudiSistemati = true;
@@ -1312,9 +1313,10 @@ window.creaPF1 = function creaPF1(ctx) {
     // Classe armatura: ogni fonte ha un tipo, così i bonus si cumulano secondo le regole
     // Armature e scudi indossati, con potenziamento magico, qualità perfetta e materiale speciale già applicati
     // Scudo Focalizzato (e Superiore): +1 ciascuno al bonus di scudo dello scudo imbracciato
+    const gu = guerrieroDi(d); // Addestramento nelle Armature e nelle Armi
     const focusScudo = (haTalento(d, 'Scudo Focalizzato') ? 1 : 0) + (haTalento(d, 'Scudo Focalizzato Superiore') ? 1 : 0);
     const indossate = d.armature.filter((a) => a.indossata).map((a) => { const e = armaturaEffettiva(a); return { ...a, ...e, bonus: e.bonus + (a.tipo === 'scudo' ? focusScudo : 0) }; })
-      .map((a) => armaturaMitica(d, a));
+      .map((a) => armaturaMitica(d, a)).map((a) => armaturaGuerriero(gu, a));
     const limiti = indossate.map((a) => a.desMax).filter((v) => v !== '' && v != null).map(Number);
     const desMax = limiti.length ? Math.min(...limiti) : null;
     const desCA = desMax === null ? m.DES : Math.min(m.DES, desMax);
@@ -1402,13 +1404,14 @@ window.creaPF1 = function creaPF1(ctx) {
       const colpire = me.colpire ? cumula([...per('colpire'), { valore: me.colpire, tipo: 'potenziamento', fonte: a.nome || 'arma' }]) : bonusColpire;
       const danni = me.danni ? cumula([...per('danni'), { valore: me.danni, tipo: 'potenziamento', fonte: a.nome || 'arma' }]) : bonusDanni;
       const ta = talentiArma(d, a); // Arma Focalizzata / Specializzata sull'arma
-      let colpo = bab + (usaDes ? m.DES : m.FOR) + t[1] + n(a.bonus) + colpire + ta.colpo;
+      const ag = bonusAddestramentoArma(gu, a); // Addestramento nelle Armi (guerriero): colpo e danni
+      let colpo = bab + (usaDes ? m.DES : m.FOR) + t[1] + n(a.bonus) + colpire + ta.colpo + ag;
       const bonusFor = a.carDanni === 'FOR15' ? (m.FOR > 0 ? Math.floor(m.FOR * 1.5) : m.FOR)
         : a.carDanni === 'FOR05' ? (m.FOR > 0 ? Math.floor(m.FOR / 2) : m.FOR)
           : a.carDanni === 'nessuno' ? 0 : m.FOR;
       // Addestramento nelle Armi da Fuoco (Pistolero): +DES ai danni con i tipi scelti
       const addestrata = pist && armaAddestrata(d.pistolero, a) ? m.DES : 0;
-      let danniBonus = bonusFor + n(a.bonusDanni) + danni + me.malus + ta.danni + addestrata;
+      let danniBonus = bonusFor + n(a.bonusDanni) + danni + me.malus + ta.danni + addestrata + ag;
       if (mischia && speciale('attaccoPoderoso')) { colpo -= pen; danniBonus += a.carDanni === 'FOR15' ? 3 * pen : a.carDanni === 'FOR05' ? pen : 2 * pen; }
       if (!mischia && speciale('tiroMortale')) { colpo -= pen; danniBonus += 2 * pen; }
       if (mischia && speciale('maestria')) colpo -= pen;
@@ -2781,16 +2784,83 @@ window.creaPF1 = function creaPF1(ctx) {
     const basso = 21 - 2 * (21 - Number(m[1]));
     return `${basso < 20 ? `${basso}-20` : '20'}/${m[2].replace(/x/g, '×')}`;
   }
+  // L'arma (nome già normalizzato, senza potenziamento) è quella indicata se il nome la contiene, ma non se contiene
+  // un'altra arma più lunga del wiki (es. «Arco lungo» non vale per «Arco lungo composito», che è un'arma diversa)
+  function armaCombacia(nomeArma, voce) {
+    const s = norm(voce);
+    if (!s || !nomeArma.includes(s)) return false;
+    if (nomeArma === s) return true;
+    return !EQUIP.armi.some((v) => { const w = norm(v[0]); return w !== s && w.length > s.length && w.includes(s) && nomeArma.includes(w); });
+  }
+
+  // ---- Guerriero: Addestramento nelle Armature e Addestramento nelle Armi (pagina «Guerriero» di Golarion Insider) ----
+  // Gruppi di armi dell'Addestramento nelle Armi; «*fuoco» = tutte le armi da fuoco, «*naturali» = attacchi naturali
+  const GRUPPI_ARMI = {"Archi": ["Arco Corto", "Arco Corto Composito", "Arco Lungo", "Arco Lungo Composito"], "Armi a Lama Leggera": ["Affettacani", "Astrum", "Baionetta", "Bastone Animato", "Falcetto", "Gladio", "Hunga Munga", "Kama", "Kerambit", "Kukri", "Madu", "Pata", "Pugnale", "Pugnale Spaccaspada", "Quadrens", "Sciabola Dentata", "Scissor", "Sica", "Spada Corta", "Spada Farfalla", "Stocco", "Wakizashi"], "Armi a Lama Pesante": ["Bastone Animato a Doppia Katana", "Chakram", "Dao a Nove Anelli", "Falcata", "Falce", "Falchion", "Ji Dao Lian Doppio", "Katana", "Khopesh", "Klar", "Nodachi", "Sciabola Dentata", "Sciabola Elfica", "Scimitarra", "Shotel", "Spada a Due Lame", "Spada a Sette Rami", "Spada Aldori", "Spada Bastarda", "Spada del Tempio", "Spada Lunga", "Spada Rhoka", "Spadone", "Terbutje", "Terbutje Pesante"], "Armi ad Asta": ["Alabarda", "Alabarda Tridente", "Bec de Corbin", "Berdica", "Corsesca", "Falcione", "Falcione-Giusarma", "Forca da Prigionieri", "Giusarma", "Lancia Uncinata", "Mazzapicchio", "Naginata", "Nodachi", "Rhomphaia", "Roncone", "Squartacavalli", "Tepoztopilli", "Uncino Ogre", "Yueyachan"], "Armi d'Assedio": ["Ariete", "Balista", "Bombarda", "Catapulta", "Corvo", "Drago di Fuoco", "Dragone di Fuoco", "Mantelletto", "Ronfea", "Torre da Assiedo", "Trabucco"], "Armi da Combattimento Ravvicinato": ["Armatura Chiodata", "Baionetta", "Cestus", "Colpo Senz'Armi", "Dan Bong", "Dardo Wushu", "Emeici", "Guanto d'Arme", "Guanto d'Arme Chiodato", "Klar", "Madu", "Manganello", "Paletto di Legno", "Pennello di Ferro", "Pugnale da Mischia", "Randello Mere", "Scissor", "Scudo Chiodato Leggero", "Scudo Chiodato Pesante", "Scudo Leggero", "Scudo Pesante", "Tekko-Kagi", "Tirapugni", "Tonfa", "Ventaglio da Guerra"], "Armi da Fuoco": ["*fuoco"], "Armi da Lancio": ["Aklys", "Amentum", "Arpione", "Ascia da Lancio", "Astrum", "Bastone Fionda Halfling", "Bolas", "Boomerang", "Cerbottana", "Chakram", "Dardo", "Dardo Wushu", "Fionda", "Giavellotto", "Hunga Munga", "Kestros", "Lancia", "Lancia Corta", "Lazo", "Martello Leggero", "Pilum", "Propulsore", "Pugnale", "Randello", "Rete", "Rete da Cattura", "Scudo da Lancio", "Sheng Biao", "Shuriken", "Sibat", "Tridente", "Tubo della Polvere Velenosa"], "Armi da Monaco": ["Alabarda Tridente", "Bastone Bo", "Bastone Ferrato", "Cestus", "Colpo Senz'Armi", "Dan Bong", "Dao a Nove Anelli", "Dardo Wushu", "Doppio Kama Incatenato", "Emeici", "Frusta a Nove Sezioni", "Ji Dao Lian Doppio", "Jutte", "Kama", "Kusarigama", "Kyoketsu Shoge", "Lungchuan Tamo", "Nunchaku", "Sai", "Sansetsukon", "Shang Gou", "Sheng Biao", "Shuriken", "Siangham", "Spada a Sette Rami", "Spada a Doppia Lama a Tre Punte", "Spada del Tempio", "Spada Farfalla", "Tirapugni", "Tonfa", "Urumi", "Ventaglio da Guerra", "Yueyachan"], "Armi Doppie": ["Bastone Animato a Doppia Katana", "Bastone Bo", "Bastone Ferrato", "Doppia Ascia Orchesca", "Doppio Kama Incatenato", "Kusarigama", "Lancia con Catena", "Martello-Picco Gnomesco", "Mazzafrusto Doppio", "Spada a Due Lame", "Taiaha", "Urgrosh Nanico", "Yueyachan"], "Armi Naturali": ["Colpo Senz'Armi", "*naturali"], "Asce": ["Ascia", "Ascia Bipenne", "Ascia da Battaglia", "Ascia da Guerra Nanica", "Ascia da Lancio", "Ascia Uncinata", "Berdica", "Doppia Ascia Orchesca", "Gravina", "Noccoliera ad Ascia", "Pata", "Piccone Leggero", "Piccone Pesante"], "Balestre": ["Balestra a Mano", "Balestra a Ripetizione a Mano", "Balestra a Ripetizione Leggera", "Balestra a Ripetizione Pesante", "Balestra Doppia", "Balestra Leggera", "Balestra Pesante", "Balestra Subacquea Leggera", "Balestra Subacquea Pesante", "Tubo Lancia Frecce"], "Lance": ["Alabarda Tridente", "Amentum", "Arpione", "Giavellotto", "Lancia", "Lancia con Catena", "Lancia Corta", "Lancia da Cavaliere", "Lancia da Cinghiale", "Lancia Lunga", "Pilum", "Sibat", "Tridente"], "Martelli": ["Aklys", "Aspersorio da Battaglia", "Martello da Guerra", "Martello Leggero", "Mazza Leggera", "Mazza Pesante", "Randello", "Randello Mere", "Randello Pesante", "Spaccaterra", "Taiaha", "Tetsubo", "Wahaika"], "Mazzafrusti": ["Catena Chiodata", "Doppio Kama Incatenato", "Frusta", "Frusta a Nove Sezioni", "Frusta Scorpione", "Kusarigama", "Kyoketsu Shoge", "Lama Volante", "Lancia con Catena", "Liuxing Chui", "Mazzafrusto Doppio", "Mazzafrusto Leggero", "Mazzafrusto Pesante", "Morning Star", "Nunchaku", "Sansetsukon", "Urumi"]};
+  // Gradini attivi (non sostituiti da un archetipo) dalla tabella di progressione: armature 1-4 (3°, 7°, 11°, 15°), armi 1-4 (5°, 9°, 13°, 17°)
+  function guerrieroDi(d) {
+    // Ogni gradino dalla tabella del Guerriero, saltando quelli che un archetipo scelto sostituisce
+    const attivi = [];
+    const t = (window.PF1_PROGRESSIONE || {}).Guerriero;
+    for (const cl of d.classi) {
+      if (nomeClasse(cl.nome) !== 'Guerriero' || !t) continue;
+      const via = sceltiClasse(cl).flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
+      const j = 4 + colonnaPrivilegi(t);
+      t.righe.slice(0, Math.min(20, n(cl.livello))).forEach((r) => {
+        for (const f of pezziPrivilegi(r[j])) {
+          const voce = vociPrivilegi(f)[0];
+          if (!voce || !via.some((x) => sovrapposte(voce, x))) attivi.push(f);
+        }
+      });
+    }
+    const passi = (re) => [...new Set(attivi.map((x) => String(x).trim().match(re)?.[1]).filter(Boolean).map(Number))].sort((a, b) => a - b);
+    const arm = passi(/^Addestramento nelle Armature (\d)$/i);
+    const armi = passi(/^Addestramento nelle Armi (\d)$/i);
+    const scelti = d.guerriero?.gruppi || [];
+    return {
+      armature: Math.min(4, arm.length), // −1 penalità e +1 DES massimo per gradino
+      movMedia: arm.includes(1), movPesante: arm.includes(2), // velocità normale con armatura media (dal 3°) e pesante (dal 7°)
+      // Ogni gruppo: +1 quando lo si sceglie, +1 a ogni gradino successivo
+      gruppi: armi.map((k) => ({ passo: k, gruppo: GRUPPI_ARMI[scelti[k - 1]] ? scelti[k - 1] : '', bonus: armi.filter((j) => j >= k).length })),
+    };
+  }
+  // Armatura (non lo scudo): penalità alla prova ridotta e bonus di Destrezza massimo aumentato
+  function armaturaGuerriero(gu, a) {
+    if (!gu.armature || a.tipo === 'scudo') return a;
+    const out = { ...a, penalita: Math.max(0, Math.abs(n(a.penalita)) - gu.armature) };
+    if (a.desMax !== '' && a.desMax != null) out.desMax = n(a.desMax) + gu.armature;
+    return out;
+  }
+  // Un'arma della scheda sta in un gruppo?
+  function armaNelGruppo(a, gruppo) {
+    const nome = norm(armaBase(a.nome || ''));
+    const v = EQUIP.armi.find((x) => norm(x[0]) === nome);
+    return (GRUPPI_ARMI[gruppo] || []).some((voce) => (voce === '*fuoco' ? v?.[1] === 'Armi da Fuoco'
+      : voce === '*naturali' ? v?.[1] === 'Attacchi Naturali' || /^(morso|artigli?|corna|corno|coda|ali|schianto|zoccoli?|tentacol[oi]|pungiglione|incornata)\b/.test(nome)
+        : armaCombacia(nome, voce)));
+  }
+  // Bonus dell'Addestramento nelle Armi per un'arma: il più alto tra i gruppi che la contengono (non si sommano)
+  const bonusAddestramentoArma = (gu, a) => Math.max(0, ...gu.gruppi.filter((g) => g.gruppo && armaNelGruppo(a, g.gruppo)).map((g) => g.bonus));
+  function sezioneGuerriero(p, d, c) {
+    const id = p.id;
+    const gu = guerrieroDi(d);
+    const usati = (k) => gu.gruppi.filter((g) => g.passo !== k && g.gruppo).map((g) => g.gruppo);
+    const righeArmi = gu.gruppi.map((g) => {
+      const armi = d.armi.filter((a) => g.gruppo && armaNelGruppo(a, g.gruppo)).map((a) => a.nome);
+      return `<div class="pf-riga"><span class="muto">${['5°', '9°', '13°', '17°'][g.passo - 1]} livello</span>
+        <select data-pf1="guerriero|gruppi|${g.passo - 1}" data-id="${id}" data-ridisegna-pf1><option value="">— gruppo di armi —</option>${opz(Object.keys(GRUPPI_ARMI).filter((x) => !usati(g.passo).includes(x)).map((x) => [x, x]), g.gruppo)}</select>
+        <b>+${g.bonus}</b> <small class="muto">${g.gruppo ? (armi.length ? `colpo e danni con ${esc(armi.join(', '))} (già negli attacchi)` : 'nessuna arma della scheda in questo gruppo') : 'scegli il gruppo'}</small></div>`;
+    }).join('');
+    return `<div class="fede-righe">
+        ${gu.armature ? `<div><span class="muto">Addestramento nelle Armature</span> <b>−${gu.armature}</b> penalità di armatura alla prova, <b>+${gu.armature}</b> DES massimo
+          <small class="muto">(solo l'armatura, non lo scudo; già nella CA e nelle abilità) · velocità normale con armatura media${gu.movPesante ? ' e pesante' : ''}</small></div>`
+          : '<div class="muto">Addestramento nelle Armature dal 3° livello (se l\'archetipo non lo sostituisce).</div>'}
+        ${gu.gruppi.length ? `<div><span class="muto">Addestramento nelle Armi</span> <small class="muto">un gruppo nuovo al 5°, 9°, 13° e 17°; ogni gradino dà +1 a tutti i gruppi scelti prima. Se un'arma sta in più gruppi vale il bonus più alto. Lo stesso bonus vale nelle manovre con quelle armi e alla DMC contro Disarmare e Spezzare.</small></div>${righeArmi}`
+          : '<div class="muto">Addestramento nelle Armi dal 5° livello (se l\'archetipo non lo sostituisce).</div>'}
+      </div>`;
+  }
   function talentiArma(d, a) {
     const nomeArma = norm(armaBase(a.nome || ''));
-    // L'arma è quella scelta se il nome la contiene, ma non se contiene un'altra arma più lunga del wiki
-    // (es. «Arco lungo» non vale per «Arco lungo composito», che è un'arma diversa)
-    const eQuella = (scelta) => {
-      const s = norm(scelta);
-      if (!s || !nomeArma.includes(s)) return false;
-      if (nomeArma === s) return true;
-      return !EQUIP.armi.some((v) => { const w = norm(v[0]); return w !== s && w.length > s.length && w.includes(s) && nomeArma.includes(w); });
-    };
+    const eQuella = (scelta) => armaCombacia(nomeArma, scelta);
     const per = (talento) => d.capacita.some((x) => baseTalento(x.nome || '') === norm(talento) && eQuella(sceltaTalento(x.nome)));
     return {
       colpo: (per('Arma Focalizzata') ? 1 : 0) + (per('Arma Focalizzata Superiore') ? 1 : 0),
@@ -5429,6 +5499,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livMS(d) ? sezione('maestro', 'Maestro del Sapere: segreti e sapienza', sezioneMaestro(p, d, c, r), `<small class="muto">${d.maestro.segreti.length}/${segretiDisponibiliMS(livMS(d))} segreti</small>`) : ''}
       ${livelloClasse(d, 'Mago') ? sezione('mago', 'Scuola arcana', sezioneMago(p, d, c)) : ''}
       ${livelloClasse(d, CBA) ? sezione('aroden', 'Cavaliere Benedetto di Aroden', sezioneAroden(p, d)) : ''}
+      ${livelloClasse(d, 'Guerriero') >= 3 ? sezione('guerriero', 'Guerriero: addestramento nelle armature e nelle armi', sezioneGuerriero(p, d, c)) : ''}
       ${livelloClasse(d, 'Pistolero') ? sezione('pistolero', 'Pistolero: grinta, gesta, leggiadria', sezionePistolero(p, d, c)) : ''}
       ${livelloClasse(d, 'Paladino') ? sezione('paladino', 'Paladino: punire il male, indulgenze, legame divino', sezionePaladino(p, d, c)) : ''}
       ${livelloClasse(d, 'Arcanista') ? sezione('arcanista', 'Arcanista: Scorta Arcana ed exploit', sezioneArcanista(p, d, c)) : ''}
