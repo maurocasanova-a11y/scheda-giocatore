@@ -295,6 +295,21 @@ window.creaSF = function creaSF(ctx) {
     abil: {}, gradiExtra: '', armi: [], armature: [], capacita: [], bonus: [], oggetti: [], zaino: '', crediti: '', taglia: '',
     incantesimi: [], usiInc: {}, // incantesimi conosciuti [{ id, classe, nome, livello }] e slot usati { classe: { livello: n } }
   });
+  // Nome che indica uno scudo (anche scritto a mano in una riga lasciata come armatura)
+  const pareScudo = (nome) => /\b(scud[oi]|buckler|brocchier[eio])\b/i.test(String(nome || '')) && !/\bincantesimo\b/i.test(String(nome || ''));
+  // Riga che diventa scudo; se è uno scudo dell'elenco, i valori ancora vuoti si riempiono da lì
+  function faiScudo(a) {
+    a.tipo = 'scudo';
+    const s = C.scudi.find((x) => x[0].toLowerCase() === String(a.nome || '').trim().toLowerCase());
+    if (!s) return;
+    const numero = (v) => { const m = String(v || '').match(/[+-]?\d+/); return m ? Number(m[0]) : ''; };
+    const b = numero(s[3]);
+    const vuoto = (k) => a[k] === '' || a[k] == null;
+    if (vuoto('cae')) a.cae = b;
+    if (vuoto('cac')) a.cac = b;
+    if (vuoto('desMax')) a.desMax = numero(s[4]);
+    if (vuoto('penalita')) a.penalita = Math.abs(numero(s[5]) || 0) || '';
+  }
   function dati(p) {
     if (!p.sf) {
       p.sf = predefiniti();
@@ -309,6 +324,11 @@ window.creaSF = function creaSF(ctx) {
     const d = p.sf;
     const def = predefiniti();
     for (const key of Object.keys(def)) if (d[key] === undefined) d[key] = def[key];
+    // Schede vecchie: scudi rimasti come armatura leggera (il bonus non si sommava a quello dell'armatura). Una volta sola
+    if (!d.scudiSistemati) {
+      for (const a of d.armature) if (a && a.tipo !== 'scudo' && pareScudo(a.nome)) a.tipo = 'scudo';
+      d.scudiSistemati = true;
+    }
     sincronizzaConnessione(d);
     return d;
   }
@@ -739,7 +759,7 @@ window.creaSF = function creaSF(ctx) {
     // Equipaggiamento
     const armature = d.armature.map((a) => `<div class="pf-riga">
         <label class="pf-chk" title="Indossata">${chk(`armature#${a.id}|indossata`, a.indossata, 'data-ridisegna-sf')}</label>
-        <input class="pf-largo" data-sf="armature#${a.id}|nome" data-id="${id}" value="${esc(a.nome)}" placeholder="Armatura">
+        <input class="pf-largo" data-sf="armature#${a.id}|nome" data-id="${id}" value="${esc(a.nome)}" placeholder="Armatura o scudo">
         ${sel(`armature#${a.id}|tipo`, [['leggera', 'leggera'], ['pesante', 'pesante'], ['potenziata', 'potenziata'], ['scudo', 'scudo']], a.tipo)}
         <label>CAE ${num(`armature#${a.id}|cae`, a.cae, 'class="pf-corto" data-ridisegna-sf')}</label><label>CAC ${num(`armature#${a.id}|cac`, a.cac, 'class="pf-corto" data-ridisegna-sf')}</label>
         <label>DES max ${num(`armature#${a.id}|desMax`, a.desMax, 'class="pf-corto" data-ridisegna-sf')}</label><label>Penalità ${num(`armature#${a.id}|penalita`, a.penalita, 'class="pf-corto" data-ridisegna-sf')}</label>
@@ -1667,6 +1687,14 @@ window.creaSF = function creaSF(ctx) {
     },
     change(el) {
       if (el.dataset.sfSalita || el.dataset.sfFiltro || el.dataset.sfInc !== undefined) return true;
+      // Scrivendo il nome di uno scudo in una riga di Armature, la riga diventa «scudo» (si somma all'armatura)
+      const armM = el.dataset.sf && el.dataset.sf.match(/^armature#([^|]+)\|nome$/);
+      if (armM) {
+        const p = ctx.personaggio(el.dataset.id);
+        const a = p && dati(p).armature.find((x) => x.id === armM[1]);
+        if (a && a.tipo !== 'scudo' && pareScudo(a.nome)) { faiScudo(a); ctx.salva(); ctx.render(); }
+        return true;
+      }
       if (el.dataset.sf) { if (el.dataset.ridisegnaSf !== undefined) ctx.render(); return true; }
       return false;
     },

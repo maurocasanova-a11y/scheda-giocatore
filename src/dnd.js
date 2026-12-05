@@ -261,6 +261,10 @@ window.creaDND = function creaDND(ctx) {
     ts: {}, abil: {}, iniz: { varie: '' }, ca: { varie: '' }, armi: [], armature: [], capacita: [], oggetti: [], monete: { mp: '', mo: '', ma: '', mr: '' },
     slotUsati: {}, pattoUsati: 0, incantesimi: [], condizioni: [], risorseUsate: {}, effetti: [], stili: [], ira: false, scelte: {}, noteScelte: {}, portento: [], frenesia: false, forma: null, formaScelta: '',
   });
+  // Nome che indica uno scudo (anche scritto a mano in una riga lasciata come armatura)
+  const pareScudo = (nome) => /\b(scud[oi]|buckler|brocchier[eio])\b/i.test(String(nome || '')) && !/\bincantesimo\b/i.test(String(nome || ''));
+  // Riga che diventa scudo: la CA lasciata al valore di una riga nuova (11) diventa quella dello scudo (+2)
+  const faiScudo = (a) => { a.tipo = 'scudo'; a.furtivita = false; if (a.ca === '' || a.ca == null || n(a.ca) === 11) a.ca = 2; };
   function dati(p) {
     if (!p.dnd) {
       p.dnd = predefiniti();
@@ -273,6 +277,11 @@ window.creaDND = function creaDND(ctx) {
     const d = p.dnd;
     const def = predefiniti();
     for (const key of Object.keys(def)) if (d[key] === undefined) d[key] = def[key];
+    // Schede vecchie: scudi rimasti come armatura (contavano al posto dell'armatura vera). Una volta sola
+    if (!d.scudiSistemati) {
+      for (const a of d.armature) if (a && a.tipo !== 'scudo' && pareScudo(a.nome)) faiScudo(a);
+      d.scudiSistemati = true;
+    }
     // Nomi delle sottorazze come nel Manuale (le schede vecchie usavano quelli del wiki)
     if (d.razza.sotto === 'Gnomo della foresta') d.razza.sotto = 'Gnomo delle Foreste';
     if (d.razza.nome && RAZZE[d.razza.nome] && d.razza.sotto && !RAZZE[d.razza.nome].sotto?.[d.razza.sotto]) d.razza.sotto = '';
@@ -2124,6 +2133,14 @@ window.creaDND = function creaDND(ctx) {
       if (el.dataset.dndSalita) return true;
       if (el.dataset.dndScelta !== undefined) { ctx.render(); return true; }
       if (el.dataset.dndRisorsa !== undefined) { ctx.render(); return true; }
+      // Scrivendo il nome di uno scudo in una riga di Armature, la riga diventa «scudo» (si somma all'armatura)
+      const armM = el.dataset.dnd && el.dataset.dnd.match(/^armature#([^|]+)\|nome$/);
+      if (armM) {
+        const p = ctx.personaggio(el.dataset.id);
+        const a = p && dati(p).armature.find((x) => x.id === armM[1]);
+        if (a && a.tipo !== 'scudo' && pareScudo(a.nome)) { faiScudo(a); ctx.salva(); ctx.render(); }
+        return true;
+      }
       if (el.dataset.dnd) { if (el.dataset.ridisegnaDnd !== undefined) ctx.render(); return true; }
       return false;
     },
