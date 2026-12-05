@@ -991,15 +991,16 @@ window.creaPF1 = function creaPF1(ctx) {
   const SPECIALI = new Set(['attaccoPoderoso', 'tiroMortale', 'maestria']);
   const E = (bersaglio, valore, tipo = 'senza tipo') => ({ bersaglio, valore, tipo });
   const PRESET_BONUS = {
-    'Ira': [E('FOR', 4, 'morale'), E('COS', 4, 'morale'), E('volonta', 2, 'morale'), E('ca', -2)],
-    'Ira superiore': [E('FOR', 6, 'morale'), E('COS', 6, 'morale'), E('volonta', 3, 'morale'), E('ca', -2)],
+    // Ira del barbaro (l'incantesimo «Ira» dà meno: +2/+2/+1, è in src/effetti-scontro.js)
+    'Ira (barbaro)': [E('FOR', 4, 'morale'), E('COS', 4, 'morale'), E('volonta', 2, 'morale'), E('ca', -2)],
+    'Ira superiore (barbaro)': [E('FOR', 6, 'morale'), E('COS', 6, 'morale'), E('volonta', 3, 'morale'), E('ca', -2)],
     'Benedizione': [E('colpire', 1, 'morale')],
     'Preghiera': [E('colpire', 1, 'fortuna'), E('danni', 1, 'fortuna'), E('ts', 1, 'fortuna'), E('abilita', 1, 'fortuna')],
     'Eroismo': [E('colpire', 2, 'morale'), E('ts', 2, 'morale'), E('abilita', 2, 'morale')],
     'Ispirare Coraggio +1': [E('colpire', 1, 'competenza'), E('danni', 1, 'competenza')],
     'Ispirare Coraggio +2': [E('colpire', 2, 'competenza'), E('danni', 2, 'competenza')],
     'Velocità': [E('colpire', 1), E('ca', 1, 'schivare'), E('riflessi', 1, 'schivare')],
-    'Buona Speranza': [E('colpire', 2, 'morale'), E('danni', 2, 'morale'), E('ts', 2, 'morale'), E('abilita', 2, 'morale')],
+    'Buone Speranze': [E('colpire', 2, 'morale'), E('danni', 2, 'morale'), E('ts', 2, 'morale'), E('abilita', 2, 'morale'), E('proveCar', 2, 'morale')],
     'Favore Divino': [E('colpire', 1, 'fortuna'), E('danni', 1, 'fortuna')],
     'Resistenza (incantesimo)': [E('ts', 1, 'resistenza')],
     'Mantello della Resistenza +1': [E('ts', 1, 'resistenza')],
@@ -1026,8 +1027,8 @@ window.creaPF1 = function creaPF1(ctx) {
     'Difesa totale': [E('ca', 4, 'schivare')],
     'Carica': [E('colpire', 2), E('ca', -2)],
     'Fiancheggiare': [E('colpire', 2)],
-    'Scosso': [E('colpire', -2), E('ts', -2), E('abilita', -2)],
-    'Infermo': [E('colpire', -2), E('danni', -2), E('ts', -2), E('abilita', -2)],
+    'Scosso': [E('colpire', -2), E('ts', -2), E('abilita', -2), E('proveCar', -2)],
+    'Infermo': [E('colpire', -2), E('danni', -2), E('ts', -2), E('abilita', -2), E('proveCar', -2)],
     'Affaticato': [E('FOR', -2), E('DES', -2)],
     'Esausto': [E('FOR', -6), E('DES', -6)],
   };
@@ -5909,7 +5910,11 @@ window.creaPF1 = function creaPF1(ctx) {
         bonusAperti.add(b.id);
       } else {
         const nome = document.getElementById('pf1-preset-bonus').value;
-        b = { id: uid(), nome, attivo: false, effetti: PRESET_BONUS[nome].map((e) => ({ id: uid(), ...e })) };
+        // Favore Divino, Scudo della Fede, Pelle Coriacea: valore del proprio livello da incantatore (se ne ha uno)
+        const li = Math.max(0, ...calcola(p, ctx.regDi(p)).incantatori.map((x) => n(x.cl)));
+        const scala = li && window.EffettiScontro?.scalaPf1(nome, li);
+        const effetti = scala ? window.EffettiScontro.perScheda(scala, 'pf1') : PRESET_BONUS[nome];
+        b = { id: uid(), nome: scala ? `${nome} (LI ${li})` : nome, attivo: false, effetti: effetti.map((e) => ({ id: uid(), ...e })) };
       }
       dati(p).bonus.push(b);
       ctx.salva();

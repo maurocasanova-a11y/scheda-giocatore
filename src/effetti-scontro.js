@@ -12,6 +12,8 @@
   const D = (k, dado, s = 1) => ({ k, dado, s });
   const M = (k, modo) => ({ k, modo });
   // Oltre ai bonus già pronti della scheda di Pathfinder 1 (PRESET_BONUS in src/pf1.js). Numeri dalle pagine del wiki Golarion Insider
+  // Protezione dal Male (e simili): +2 deviazione alla CA e +2 resistenza ai TS, solo contro le creature di quell'allineamento
+  const PROTEZIONE = (contro) => [V('ca', 2, 'deviazione'), V('ts', 2, 'resistenza'), { nota: `solo contro creature ${contro}: se il nemico non lo è, togli i numeri con ✎` }];
   const PF1 = {
     Anatema: [V('colpire', -1), { nota: '−1 anche ai tiri salvezza contro la paura' }],
     Lentezza: [V('colpire', -1), V('ca', -1), V('riflessi', -1), { nota: 'una sola azione standard o di movimento, metà velocità' }],
@@ -21,8 +23,21 @@
     Aiuto: [V('colpire', 1, 'morale'), { nota: 'PF temporanei 1d8 + livello, da aggiungere a mano' }],
     Scudo: [V('ca', 4, 'scudo')],
     'Eroismo Superiore': [V('colpire', 4, 'morale'), V('ts', 4, 'morale'), V('abilita', 4, 'morale')],
-    'Buone Speranze': [V('colpire', 2, 'morale'), V('danni', 2, 'morale'), V('ts', 2, 'morale'), V('abilita', 2, 'morale')],
+    'Buone Speranze': [V('colpire', 2, 'morale'), V('danni', 2, 'morale'), V('ts', 2, 'morale'), V('abilita', 2, 'morale'), V('proveCar', 2, 'morale')],
+    // L'incantesimo Ira (non l'ira del barbaro, che nella scheda è «Ira (barbaro)»)
+    Ira: [V('FOR', 2, 'morale'), V('COS', 2, 'morale'), V('volonta', 1, 'morale'), V('ca', -2), { nota: 'non può fare azioni che richiedono pazienza o concentrazione' }],
+    Resistenza: [V('ts', 1, 'resistenza')],
+    'Protezione dal Male': PROTEZIONE('malvagie'), 'Protezione dal Bene': PROTEZIONE('buone'),
+    'Protezione dal Caos': PROTEZIONE('caotiche'), 'Protezione dalla Legge': PROTEZIONE('legali'),
+    Sfocatura: [{ nota: '20% di probabilità che chi lo attacca lo manchi (occultamento)' }],
   };
+  // Incantesimi di Pathfinder 1 che crescono con il livello dell'incantatore (li)
+  const SCALA_PF1 = {
+    'favore divino': (li) => { const k = Math.max(1, Math.min(3, Math.floor(li / 3))); return [V('colpire', k, 'fortuna'), V('danni', k, 'fortuna')]; },
+    'scudo della fede': (li) => [V('ca', Math.min(5, 2 + Math.floor(li / 6)), 'deviazione')],
+    'pelle coriacea': (li) => [V('ca', Math.min(5, 2 + Math.max(0, Math.floor((li - 3) / 3))), 'potenziamento arm. naturale')],
+  };
+  const scalaPf1 = (nome, li) => (SCALA_PF1[norm(nome)] && li > 0 ? SCALA_PF1[norm(nome)](li) : null);
   const C = (cond) => ({ cond });
   const DOLORE = [V('colpire', -2), V('abilita', -2), { nota: 'con Volontà superata dura 1 round' }];
   const RICABLARE = [C('Impreparato'), { nota: 'metà velocità, 3d6 danni a ogni suo turno (Tempra dimezza), −2 a Intuizione e alle prove di Carisma e Destrezza' }];
@@ -85,8 +100,11 @@
   const trova = (t, nome) => { const k = Object.keys(t || {}).find((x) => norm(x) === norm(nome)); return k ? t[k] : null; };
 
   // preset: bonus pronti della scheda di Pathfinder 1 ({ nome: [{ bersaglio, valore, tipo }] }); avverso: chi lancia è un nemico del bersaglio
-  function voci(sistema, nome, { preset = {}, avverso = false } = {}) {
+  // li: livello dell'incantatore di chi lancia (se si conosce), per gli incantesimi che crescono con il livello
+  function voci(sistema, nome, { preset = {}, avverso = false, li = 0 } = {}) {
     if (sistema === 'pf1' && avverso && norm(nome) === 'preghiera') return ['colpire', 'danni', 'ts', 'abilita'].map((k) => V(k, -1));
+    const scala = sistema === 'pf1' ? scalaPf1(nome, li) : null;
+    if (scala) return scala;
     const p = sistema === 'pf1' ? trova(preset, nome) : null;
     return p ? p.map((e) => V(e.bersaglio, e.valore, e.tipo)) : trova(TAB[sistema], nome) || [];
   }
@@ -95,13 +113,15 @@
   // ---- Numeri scritti a mano: «CA +2 deviazione, colpire −1, TS +1d4, TS DES vantaggio» ----
   const NOMI = { ca: 'CA', colpire: 'colpire', mischia: 'mischia', distanza: 'distanza', danni: 'danni', danniMischia: 'danni in mischia', ts: 'TS', tempra: 'Tempra', riflessi: 'Riflessi', volonta: 'Volontà', perc: 'Percezione', abilita: 'abilità', iniz: 'iniziativa', bmc: 'BMC', dmc: 'DMC',
     FOR: 'FOR', DES: 'DES', COS: 'COS', SAG: 'SAG', INT: 'INT', CAR: 'CAR', tsFOR: 'TS FOR', tsDES: 'TS DES', tsCOS: 'TS COS', tsINT: 'TS INT', tsSAG: 'TS SAG', tsCAR: 'TS CAR',
+    proveCar: 'prove di caratteristica',
     attaccoPoderoso: 'Attacco Poderoso', tiroMortale: 'Mira Letale', maestria: 'Maestria in Combattimento' };
   const SPECIALI = new Set(['attaccoPoderoso', 'tiroMortale', 'maestria']);
   const ALTRI = { attacco: 'colpire', attacchi: 'colpire', 'tiri per colpire': 'colpire', 'colpire in mischia': 'mischia', 'colpire a distanza': 'distanza', danno: 'danni', 'tiri salvezza': 'ts', tem: 'tempra', rif: 'riflessi', vol: 'volonta',
     'classe armatura': 'ca', forza: 'FOR', destrezza: 'DES', costituzione: 'COS', saggezza: 'SAG', 'ts forza': 'tsFOR', 'ts destrezza': 'tsDES', 'ts costituzione': 'tsCOS', 'ts intelligenza': 'tsINT', 'ts saggezza': 'tsSAG', 'ts carisma': 'tsCAR' };
   const CHIAVI = new Map([...Object.entries(NOMI).map(([k, t]) => [norm(t), k]), ...Object.entries(ALTRI)]);
-  const AMMESSE = { pf1: (k) => !/^ts[A-Z]|^danniMischia$/.test(k), sf: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$/.test(k) && !SPECIALI.has(k), pf2: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$|^danniMischia$/.test(k) && !SPECIALI.has(k),
-    dnd: (k) => !/^[A-Z]{3}$|^[bd]mc$|^(tempra|riflessi|volonta|danniMischia)$/.test(k) && !SPECIALI.has(k) };
+  // «prove di caratteristica» (proveCar) solo in Pathfinder 1, l'unica scheda che le calcola
+  const AMMESSE = { pf1: (k) => !/^ts[A-Z]|^danniMischia$/.test(k), sf: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$|^proveCar$/.test(k) && !SPECIALI.has(k), pf2: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$|^danniMischia$|^proveCar$/.test(k) && !SPECIALI.has(k),
+    dnd: (k) => !/^[A-Z]{3}$|^[bd]mc$|^(tempra|riflessi|volonta|danniMischia|proveCar)$/.test(k) && !SPECIALI.has(k) };
   const condizione = (nome) => (window.SF_CONDIZIONI || []).find((x) => norm(x.nome) === norm(nome));
   // Restituisce { voci, errori: [pezzi non capiti] }; «0» o «nessuno» = nessun numero
   function leggi(testo, sistema) {
@@ -179,5 +199,5 @@
     }).join(' ')}</div>`;
   }
 
-  window.EffettiScontro = { somma, riquadro, voci, noti, leggi, testo, perScheda, effCondizione, TAB };
+  window.EffettiScontro = { somma, riquadro, voci, noti, leggi, testo, perScheda, effCondizione, TAB, scalaPf1 };
 })();

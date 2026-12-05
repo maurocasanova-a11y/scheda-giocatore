@@ -372,7 +372,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (String(ef.numeri || '').trim()) return ES.leggi(ef.numeri, inc.sistema).voci;
     const lanc = inc.combattenti.find((x) => x.id === ef.lanciatoreId);
     const [a, b] = [lanc ? parteDi(lanc) : '', cb ? parteDi(cb) : ''];
-    return ES.voci(inc.sistema, ef.nome, { preset: PRESET_BONUS, avverso: !!a && !!b && a !== b });
+    // Livello dell'incantatore di chi lancia, dalla sua scheda di Pathfinder 1 (Favore Divino, Scudo della Fede… crescono con il livello)
+    const pl = inc.sistema === 'pf1' && lanc?.pgId ? ctx.personaggio(lanc.pgId) : null;
+    const li = pl?.pf1 ? Math.max(0, ...calcola(pl, ctx.regDi(pl)).incantatori.map((x) => n(x.cl))) : 0;
+    return ES.voci(inc.sistema, ef.nome, { preset: PRESET_BONUS, avverso: !!a && !!b && a !== b, li });
   }
   // Iniziativa: modificatore e, in D&D, vantaggio o svantaggio
   function tiraIniz(inc, cb, i) {
