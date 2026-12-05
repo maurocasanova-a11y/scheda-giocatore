@@ -823,3 +823,136 @@
   body.tema-pf1 .sch-testa::after { background: linear-gradient(90deg, var(--oro), rgba(143, 214, 168, .25) 60%, transparent) center / 100% 1px no-repeat; }
   body.tema-pf1 .sch-scena img { border-radius: 0; border-color: var(--oro-scuro); }
 }
+
+/* =====================================================================
+   Tema «Cremisi e oro»: solo per le campagne di Pathfinder 2 (body.tema-pf2)
+   Velluto cremisi, oro brunito, testo avorio; il rombo (il simbolo delle azioni di PF2) come motivo decorativo.
+   ===================================================================== */
+@media screen {
+  body.tema-pf2 {
+    --sfondo: #14070a;
+    --barra: #18080c;
+    --pannello: #230c11;
+    --pannello-2: #2d1016;
+    --bordo: #5c2029;
+    --bordo-chiaro: #87323d;
+    --testo: #f4e8d4;
+    --muto: #c2a38f;
+    --oro: #e2b45c;
+    --oro-chiaro: #f7dc9c;
+    --oro-scuro: #9a6f2c;
+    --cremisi: #b3202f;
+    --cremisi-chiaro: #e04a56;
+    --rosso: #ff7a72;
+    --verde: #8fd49a;
+    --viola: #c8a2e8;
+    --raggio: 2px;
+    --ombra: 0 6px 24px rgba(0, 0, 0, .65);
+    --filo-oro: inset 0 0 0 1px rgba(226, 180, 92, .16), inset 0 1px 0 rgba(247, 220, 156, .07);
+    --metallo: linear-gradient(180deg, #fbe7b4 0%, #e2b45c 45%, #8f6424 100%);
+    --cuoio: linear-gradient(180deg, #2a0e14 0%, #1c090d 100%);
+    --titoli: 'Cinzel', 'Trajan Pro', Georgia, serif;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cpath d='M30 4L56 30L30 56L4 30Z' fill='none' stroke='%23e2b45c' stroke-width='0.5' stroke-opacity='0.07'/%3E%3Cpath d='M30 22L38 30L30 38L22 30Z' fill='%23b3202f' fill-opacity='0.08'/%3E%3C/svg%3E") 0 0 / 60px 60px,
+      radial-gradient(ellipse at 50% -10%, rgba(224, 74, 86, .16), transparent 55%),
+      radial-gradient(ellipse at 110% 110%, rgba(226, 180, 92, .08), transparent 50%),
+      repeating-linear-gradient(90deg, rgba(0, 0, 0, .16) 0 1px, transparent 1px 4px),
+      var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Titoli: oro brunito con rombi ai lati */
+  body.tema-pf2 h1 { letter-spacing: .08em; background: var(--metallo); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 22px rgba(224, 74, 86, .25); }
+  body.tema-pf2 h2 { color: var(--oro); letter-spacing: .08em; text-transform: uppercase; font-size: 17px; }
+  body.tema-pf2 h3 { color: var(--oro-chiaro); letter-spacing: .16em; text-transform: uppercase; }
+  body.tema-pf2 h4 { color: var(--oro-chiaro); }
+  body.tema-pf2 a { color: var(--oro-chiaro); }
+  body.tema-pf2 ::selection { background: rgba(224, 74, 86, .4); }
+  body.tema-pf2 ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #87323d, #4a141c); }
+  /* Sotto i titoli: filo d'oro con tre rombi */
+  body.tema-pf2 .intest:not(.intest-ritratto)::after {
+    height: 14px;
+    background:
+      linear-gradient(90deg, transparent, var(--oro-scuro) 12%, var(--oro) 50%, var(--oro-scuro) 88%, transparent) center / 100% 1px no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14'%3E%3Cpath d='M30 1L36 7L30 13L24 7Z' fill='%23b3202f' stroke='%23e2b45c' stroke-width='1.2'/%3E%3Cpath d='M12 4L15 7L12 10L9 7Z M48 4L51 7L48 10L45 7Z' fill='%23e2b45c'/%3E%3C/svg%3E") center / 60px 14px no-repeat;
+  }
+
+  /* Barra laterale: velluto scuro con filo d'oro */
+  body.tema-pf2 #barra { background: linear-gradient(180deg, #220a0f, #100406); border-right-color: var(--bordo); box-shadow: inset -1px 0 0 rgba(226, 180, 92, .25), 4px 0 22px rgba(0, 0, 0, .6); }
+  body.tema-pf2 .logo-icona { filter: drop-shadow(0 0 7px rgba(224, 74, 86, .6)) hue-rotate(-30deg) saturate(1.3); }
+  body.tema-pf2 #nav a.attiva { background: linear-gradient(90deg, rgba(179, 32, 47, .35), transparent); }
+  body.tema-pf2 #nav a.attiva::before { content: '◆ '; font-size: 10px; color: var(--oro); }
+  body.tema-pf2 #barra-campagne a.attiva { background: linear-gradient(90deg, rgba(179, 32, 47, .28), transparent); }
+
+  /* Pannelli: velluto cremisi con cornice d'oro e angoli tagliati */
+  body.tema-pf2 .pannello, body.tema-pf2 .scheda, body.tema-pf2 .voce-sessione, body.tema-pf2 .comb, body.tema-pf2 .info-box, body.tema-pf2 .sch-carta, body.tema-pf2 .intest-ritratto, body.tema-pf2 .inc-barra {
+    border-radius: 0;
+    border-color: var(--bordo);
+    clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+    background:
+      radial-gradient(ellipse at 15% 0%, rgba(224, 74, 86, .08), transparent 60%),
+      repeating-linear-gradient(90deg, rgba(0, 0, 0, .1) 0 1px, transparent 1px 3px),
+      var(--cuoio);
+  }
+  body.tema-pf2 .pannello::before, body.tema-pf2 .scheda::before, body.tema-pf2 .voce-sessione::before, body.tema-pf2 .comb::before, body.tema-pf2 .info-box::before, body.tema-pf2 .sch-carta::before {
+    inset: 4px; opacity: .55; border: 1px solid rgba(226, 180, 92, .3); border-radius: 0;
+  }
+  body.tema-pf2 .intest-ritratto::before, body.tema-pf2 .intest-ritratto::after { background: linear-gradient(90deg, transparent, var(--oro-scuro) 15%, var(--oro) 50%, var(--oro-scuro) 85%, transparent); }
+  body.tema-pf2 .intest-iniz { border-radius: 0; border-color: var(--oro-scuro); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); background: radial-gradient(circle at 50% 35%, #87323d, #2a0b10); }
+  body.tema-pf2 .intest-iniz-et { color: var(--oro-chiaro); }
+  body.tema-pf2 .intest-iniz-val { color: var(--oro); text-shadow: 0 0 12px rgba(226, 180, 92, .35); }
+
+  /* Controlli */
+  body.tema-pf2 input, body.tema-pf2 select, body.tema-pf2 textarea { background: linear-gradient(180deg, #120507, #1c080c); background-color: #160609; border-color: #4a1a22; border-bottom-color: #87323d; border-radius: 1px; color: var(--testo); }
+  body.tema-pf2 select option, body.tema-pf2 select optgroup { background-color: #1f0a0e; color: var(--testo); }
+  body.tema-pf2 select optgroup { color: var(--oro); }
+  body.tema-pf2 select option:checked { background-color: #5c2029; color: var(--oro-chiaro); }
+  body.tema-pf2 input:focus, body.tema-pf2 select:focus, body.tema-pf2 textarea:focus { border-color: var(--oro); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5), 0 0 0 2px rgba(226, 180, 92, .22), 0 0 12px rgba(224, 74, 86, .25); }
+  body.tema-pf2 button, body.tema-pf2 .bottone { border-radius: 1px; background: linear-gradient(180deg, #4a1820, #2c0d13); border-color: var(--bordo-chiaro); color: var(--testo); }
+  body.tema-pf2 button:hover, body.tema-pf2 .bottone:hover { border-color: var(--oro); color: var(--oro-chiaro); box-shadow: inset 0 1px 0 rgba(247, 220, 156, .15), 0 0 10px rgba(226, 180, 92, .25); }
+  body.tema-pf2 .primario, body.tema-pf2 button.primario { background: var(--metallo); color: #2a0a0e; border-color: #fbe7b4; box-shadow: 0 0 0 1px #5c3a12, inset 0 1px 0 rgba(255, 255, 255, .4), 0 3px 10px rgba(0, 0, 0, .55); }
+  body.tema-pf2 .btn-dado { filter: hue-rotate(-25deg) saturate(1.2); }
+  body.tema-pf2 .comb-azioni button[data-segno="-1"] { border-color: #b3202f; color: #ffc4c0; background: linear-gradient(180deg, #3a0c12, #1f0609); }
+  body.tema-pf2 .comb-azioni button[data-segno="1"] { border-color: #3f8a55; color: #c8f5d2; background: linear-gradient(180deg, #11291b, #0a1810); }
+
+  /* Schede, chip e badge */
+  body.tema-pf2 .schede a { border-radius: 0; letter-spacing: .1em; }
+  body.tema-pf2 .schede a.attiva { box-shadow: inset 0 -2px 0 var(--oro); }
+  body.tema-pf2 .chip, body.tema-pf2 .badge { border-radius: 1px; }
+  body.tema-pf2 .badge-pg { color: #2a0a0e; }
+
+  /* Scheda personaggio: caratteristiche su tavolette cremisi con il bordo inferiore rosso, valori in oro */
+  body.tema-pf2 .car {
+    border-radius: 0;
+    clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+    background: linear-gradient(180deg, #5c1a24, #2a0b10);
+    box-shadow: inset 0 0 0 1px rgba(226, 180, 92, .35), inset 0 -3px 0 var(--cremisi);
+  }
+  body.tema-pf2 .car-sigla { color: var(--oro); letter-spacing: .16em; }
+  body.tema-pf2 .car-mod { color: #2a0a0e; }
+  body.tema-pf2 .pf-box { border-radius: 0; border-left: 2px solid var(--cremisi); background: linear-gradient(180deg, #2d1016, #1a070b); }
+  body.tema-pf2 .pf-inc, body.tema-pf2 .pf-libro { background: linear-gradient(180deg, #2a0e14, #1a070b); }
+  body.tema-pf2 .ritratto { background: radial-gradient(circle at 35% 30%, #87323d, #14070a 70%); box-shadow: 0 0 0 2px #14070a, 0 0 10px rgba(226, 180, 92, .25); }
+  body.tema-pf2 .ritratto, body.tema-pf2 .ritratto-grande { border-color: var(--oro-scuro); }
+  body.tema-pf2 .pf-valore, body.tema-pf2 .pf-tot, body.tema-pf2 .pf-max { color: var(--oro); text-shadow: 0 0 10px rgba(226, 180, 92, .25); }
+  body.tema-pf2 .pf-etich { color: var(--oro-chiaro); letter-spacing: .1em; }
+  body.tema-pf2 .pf-sez > summary { background: linear-gradient(90deg, rgba(179, 32, 47, .32), rgba(179, 32, 47, .05) 55%, transparent); }
+  body.tema-pf2 .pf-sez > summary h3::before { content: '◇ '; color: var(--oro); }
+  body.tema-pf2 .pf-sez[open] > summary h3::before { content: '◆ '; }
+  body.tema-pf2 .prog-tabella th { background: linear-gradient(180deg, #5c1a24, #3a0f16); color: var(--oro-chiaro); }
+  body.tema-pf2 .prog-tabella tr.prog-attuale td { background: linear-gradient(90deg, rgba(226, 180, 92, .22), rgba(226, 180, 92, .05)); }
+  body.tema-pf2 .pallino.usato { box-shadow: 0 0 8px rgba(224, 74, 86, .7); }
+
+  /* Tracker e schermo */
+  body.tema-pf2 .comb-iniz, body.tema-pf2 .sch-iniz { border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: radial-gradient(circle at 50% 35%, #87323d, #2a0b10); border: none; box-shadow: none; color: var(--oro-chiaro); }
+  body.tema-pf2 .comb.attivo .comb-iniz, body.tema-pf2 .sch-carta.attivo .sch-iniz { background: radial-gradient(circle at 50% 35%, #f7dc9c, #8f6424); color: #2a0a0e; }
+  body.tema-pf2 .comb.attivo, body.tema-pf2 .sch-carta.attivo { animation: none; box-shadow: inset 0 0 0 1px var(--oro), inset 0 0 26px rgba(224, 74, 86, .3); border-color: var(--oro); }
+  body.tema-pf2 .comb.attivo::after { content: '◆'; left: 6px; color: var(--oro); text-shadow: 0 0 10px rgba(226, 180, 92, .7); font-size: 12px; }
+  body.tema-pf2 .barra-pf, body.tema-pf2 .sch-vita { border-radius: 0; background: #1a070b; border-color: var(--bordo); }
+  body.tema-pf2 .barra-pf span, body.tema-pf2 .sch-vita-verde span { background-color: #4fae6a; }
+  body.tema-pf2 .sch-vita-gialla span { background-color: var(--oro); }
+  body.tema-pf2 .sch-vita-rossa span { background-color: var(--cremisi-chiaro); }
+  body.tema-pf2 .azione-turno { border-radius: 0; color: #2a0a0e; background: var(--metallo); }
+  body.tema-pf2 .sch-testa::after { background: linear-gradient(90deg, var(--oro), rgba(224, 74, 86, .3) 60%, transparent) center / 100% 1px no-repeat; }
+  body.tema-pf2 .sch-scena img { border-radius: 0; border-color: var(--oro-scuro); }
+}
+/* ---- fine tema Cremisi e oro ---- */
