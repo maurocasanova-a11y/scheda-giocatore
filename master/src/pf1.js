@@ -327,6 +327,14 @@ window.creaPF1 = function creaPF1(ctx) {
       peso: numeroDa(peso), gittata: gittata && gittata !== '—' ? gittata : '',
     };
   }
+  // Nome che indica uno scudo (anche scritto a mano): scudo, buckler, brocchiere, o uno scudo della tabella del wiki
+  const pareScudo = (nome) => {
+    const t = String(nome || '').trim();
+    if (!t) return false;
+    const v = (window.PF1_EQUIP?.armature || []).find((x) => x[0].toLowerCase() === t.toLowerCase());
+    if (v) return /Scudi/i.test(v[1]);
+    return /\b(scud[oi]|buckler|brocchier[eio])\b/i.test(t) && !/\bincantesimo\b/i.test(t);
+  };
   function daTabellaArmatura(v) {
     const [nome, gruppo, , bonus, desMax, penalita, fallimento, , , peso] = v;
     return {
@@ -1160,6 +1168,12 @@ window.creaPF1 = function creaPF1(ctx) {
       for (const x of lista) if (x && typeof x === 'object' && x.id) { if (visti.has(x.id)) x.id = uid(); visti.add(x.id); }
     }
     for (const k of Object.keys(def)) if (d[k] === undefined) d[k] = def[k];
+    // Schede vecchie: scudi rimasti con il tipo «Armatura» (il bonus non si sommava a quello dell'armatura). Una volta sola,
+    // così chi poi rimette «Armatura» a mano non viene corretto di nuovo
+    if (!d.scudiSistemati) {
+      for (const a of d.armature) if (a && a.tipo !== 'scudo' && pareScudo(a.nome)) a.tipo = 'scudo';
+      d.scudiSistemati = true;
+    }
     // Nomi aggiornati alla traduzione italiana ufficiale (es. Strega → Fattucchiere)
     for (const cl of d.classi) { const k = nomeClasse(cl.nome); if (k && k !== cl.nome) cl.nome = k; }
     for (const inc of d.incantatori) {
@@ -4231,6 +4245,17 @@ window.creaPF1 = function creaPF1(ctx) {
       if (k) Object.assign(cl, progressione(k));
       ctx.salva();
       ctx.render();
+      return;
+    }
+    // Scrivendo il nome di uno scudo in una riga di Armature: diventa «Scudo» (il bonus di scudo si somma a quello dell'armatura)
+    // e, se è nella tabella del wiki, i valori ancora vuoti si riempiono da lì
+    if (/^armature#[^|]+\|nome$/.test(percorso)) {
+      const [a] = trova(dati(p), percorso);
+      const v = (EQUIP.armature || []).find((x) => x[0].toLowerCase() === String(a.nome || '').trim().toLowerCase());
+      let cambiato = false;
+      if (v) for (const [k, val] of Object.entries(daTabellaArmatura(v))) if (k !== 'nome' && (a[k] === '' || a[k] == null || k === 'tipo') && a[k] !== val) { a[k] = val; cambiato = true; }
+      if (!v && a.tipo !== 'scudo' && pareScudo(a.nome)) { a.tipo = 'scudo'; cambiato = true; }
+      if (cambiato) { ctx.salva(); ctx.render(); }
       return;
     }
     // Campi che cambiano la struttura della pagina (pallini degli slot, ecc.)
