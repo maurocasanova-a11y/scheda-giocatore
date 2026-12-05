@@ -2782,8 +2782,16 @@ window.creaPF1 = function creaPF1(ctx) {
     return `${basso < 20 ? `${basso}-20` : '20'}/${m[2].replace(/x/g, '×')}`;
   }
   function talentiArma(d, a) {
-    const nomeArma = norm(a.nome || '');
-    const per = (talento) => d.capacita.some((x) => baseTalento(x.nome || '') === norm(talento) && sceltaTalento(x.nome) && nomeArma.includes(norm(sceltaTalento(x.nome))));
+    const nomeArma = norm(armaBase(a.nome || ''));
+    // L'arma è quella scelta se il nome la contiene, ma non se contiene un'altra arma più lunga del wiki
+    // (es. «Arco lungo» non vale per «Arco lungo composito», che è un'arma diversa)
+    const eQuella = (scelta) => {
+      const s = norm(scelta);
+      if (!s || !nomeArma.includes(s)) return false;
+      if (nomeArma === s) return true;
+      return !EQUIP.armi.some((v) => { const w = norm(v[0]); return w !== s && w.length > s.length && w.includes(s) && nomeArma.includes(w); });
+    };
+    const per = (talento) => d.capacita.some((x) => baseTalento(x.nome || '') === norm(talento) && eQuella(sceltaTalento(x.nome)));
     return {
       colpo: (per('Arma Focalizzata') ? 1 : 0) + (per('Arma Focalizzata Superiore') ? 1 : 0),
       danni: (per('Arma Specializzata') ? 2 : 0) + (per('Arma Specializzata Superiore') ? 2 : 0),
@@ -4462,8 +4470,11 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     return gruppi.filter(([, l]) => l.length);
   }
-  function apriSceltaTalento(p, t) {
+  // Scelta in corso: talento già in scheda da completare (sostituisci: id della riga) o dati in più per la riga nuova (extra)
+  let sceltaInCorso = null;
+  function apriSceltaTalento(p, t, opz = {}) {
     document.getElementById('st-overlay')?.remove();
+    sceltaInCorso = { pg: p.id, ...opz };
     const d = dati(p);
     const spec = talentoConScelta(t.nome);
     const gruppi = scelteTalento(p, t);
@@ -4483,16 +4494,19 @@ window.creaPF1 = function creaPF1(ctx) {
         <p class="muto">${esc(spec.testo[0].toUpperCase() + spec.testo.slice(1))}. Puoi prenderlo più volte, ogni volta su ${P.una} diversa${gia.length ? ` (già preso su: ${esc(gia.join(', '))})` : ''}.</p>
         <div class="pf-riga"><label class="pf-largo">${P.domanda} <select id="st-abilita"><option value="">— scegli ${P.voce} —</option>
           ${gruppi.length === 1 ? gruppi[0][1].map(opzione).join('') : gruppi.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(opzione).join('')}</optgroup>`).join('')}</select></label></div>
-        <div class="pf-piede"><button class="primario" data-azione="pf1-scelta-talento-ok" data-id="${p.id}" data-nome="${esc(t.nome)}">Prendi il talento</button><button data-azione="pf1-scelta-talento-annulla">Annulla</button></div>
+        <div class="pf-piede"><button class="primario" data-azione="pf1-scelta-talento-ok" data-id="${p.id}" data-nome="${esc(t.nome)}">${opz.sostituisci ? 'Conferma la scelta' : 'Prendi il talento'}</button><button data-azione="pf1-scelta-talento-annulla">Annulla</button></div>
       </div></div>`;
     document.body.appendChild(ov);
-    ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+    ov.addEventListener('click', (e) => { if (e.target === ov) { ov.remove(); sceltaInCorso = null; } });
   }
-  function prendiTalentoConScelta(p, t, scelta) {
+  // Aggiunge il talento con la scelta (o completa la riga già in scheda, con opz.sostituisci)
+  function prendiTalentoConScelta(p, t, scelta, opz = {}) {
     const d = dati(p);
     const nome = `${t.nome} (${scelta})`;
-    if (d.capacita.some((x) => norm(x.nome) === norm(nome))) { ctx.toast(`<b>${esc(nome)}</b> c'è già`, 'errore'); return false; }
-    d.capacita.push({ id: uid(), nome, tipo: 'Talento', descrizione: '' });
+    if (d.capacita.some((x) => norm(x.nome) === norm(nome) && x.id !== opz.sostituisci)) { ctx.toast(`<b>${esc(nome)}</b> c'è già`, 'errore'); return false; }
+    const riga = opz.sostituisci && d.capacita.find((x) => x.id === opz.sostituisci);
+    if (riga) riga.nome = nome;
+    else d.capacita.push({ id: uid(), nome, tipo: 'Talento', descrizione: '', ...(opz.extra || {}) });
     ctx.salva();
     ctx.render();
     const spec = talentoConScelta(t.nome);
@@ -5135,7 +5149,9 @@ window.creaPF1 = function creaPF1(ctx) {
           const senza = { ...d, capacita: d.capacita.filter((y) => y.id !== x.id) };
           const s = statoTalento(t, p, senza, c);
           const manca = s.req.filter((r) => r.esito === false).map((r) => r.testo).join(', ');
+          const spec = talentoConScelta(t.nome);
           nota = `<button class="btn-mini" data-azione="pf1-info-talento" data-nome="${esc(t.nome)}" title="Descrizione dal wiki">i</button>
+            ${spec && !sceltaTalento(x.nome) ? `<button class="btn-piccolo oltre" data-azione="pf1-talento-scegli" data-id="${id}" data-cap="${x.id}" title="Senza la scelta il talento non dà nessun bonus">⚠ Scegli ${esc(PAROLE_SCELTA[spec.tipo].voce)}</button>` : ''}
             ${s.stato === 'no' ? `<span class="oltre" title="Prerequisiti non soddisfatti: ${esc(manca)}">⚠ manca ${esc(manca)}</span>` : ''}`;
         }
         // Scoperta arcana del mago: descrizione dal wiki
@@ -6975,7 +6991,9 @@ window.creaPF1 = function creaPF1(ctx) {
       if (!t) { ctx.toast('Scrivi il nome di un talento dell\'elenco', 'errore'); return; }
       const s = statoTalento(t, p, d, calcola(p, ctx.regDi(p)));
       if (s.stato === 'no') { ctx.toast(`Non puoi prendere <b>${esc(t.nome)}</b>: manca ${esc(s.req.filter((r) => r.esito === false).map((r) => r.testo).join(', '))}`, 'errore'); return; }
-      d.capacita.push({ id: uid(), nome: t.nome, tipo: 'Talento', descrizione: `Talento bonus (segreto Conoscenza pratica, ${MS})`, segretoMS: 'talento' });
+      const extra = { descrizione: `Talento bonus (segreto Conoscenza pratica, ${MS})`, segretoMS: 'talento' };
+      if (talentoConScelta(t.nome)) { apriSceltaTalento(p, t, { extra }); return; }
+      d.capacita.push({ id: uid(), nome: t.nome, tipo: 'Talento', ...extra });
       ctx.salva();
       ctx.render();
       ctx.toast(`📚 <b>${esc(t.nome)}</b> aggiunto ai talenti`);
@@ -7039,10 +7057,18 @@ window.creaPF1 = function creaPF1(ctx) {
       const t = TALENTI.talento(el.dataset.nome);
       const abil = document.getElementById('st-abilita')?.value;
       if (!p || !t) return;
-      if (!abil) { ctx.toast('Scegli prima l\'abilità', 'errore'); return; }
-      if (prendiTalentoConScelta(p, t, abil)) document.getElementById('st-overlay')?.remove();
+      if (!abil) { ctx.toast(`Scegli prima ${PAROLE_SCELTA[talentoConScelta(t.nome)?.tipo]?.voce || 'la voce'}`, 'errore'); return; }
+      const opz = sceltaInCorso?.pg === p.id ? sceltaInCorso : {};
+      if (prendiTalentoConScelta(p, t, abil, opz)) { document.getElementById('st-overlay')?.remove(); sceltaInCorso = null; }
     },
-    'pf1-scelta-talento-annulla'() { document.getElementById('st-overlay')?.remove(); },
+    'pf1-scelta-talento-annulla'() { document.getElementById('st-overlay')?.remove(); sceltaInCorso = null; },
+    // Talento con scelta già in scheda ma senza la scelta (scritto a mano o da una versione vecchia): si chiede ora
+    'pf1-talento-scegli'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const x = p && dati(p).capacita.find((y) => y.id === el.dataset.cap);
+      const t = x && (TALENTI.talento(x.nome) || TALENTI.talento(x.nome.replace(/\s*\([^)]*\)\s*$/, '')));
+      if (t && talentoConScelta(t.nome)) apriSceltaTalento(p, t, { sostituisci: x.id });
+    },
     'pf1-info-scoperta-arcana'(el) { infoScopertaArcana(el.dataset.nome); },
     'pf1-talento-scelto'(el) {
       const nome = document.getElementById(el.dataset.sel)?.value;
@@ -7130,6 +7156,16 @@ window.creaPF1 = function creaPF1(ctx) {
         const s = statoTalento(t, p, dati(p), calcola(p, ctx.regDi(p)));
         if (s.stato === 'no') { ctx.toast(`Non puoi prendere <b>${esc(t.nome)}</b>: manca ${esc(s.req.filter((r) => r.esito === false).map((r) => r.testo).join(', '))}`, 'errore'); return; }
         if (norm(t.nome) === norm(NOME_INC_AGGIUNTIVI)) { apriIncAggiuntivi(p); return; }
+        // Talento con una scelta (arma, abilità, scuola): se è scritta tra parentesi si controlla, altrimenti si chiede
+        const spec = talentoConScelta(t.nome);
+        if (spec) {
+          const scritta = sceltaTalento(f.get('nome'));
+          if (!scritta) { apriSceltaTalento(p, t); return; }
+          const nota = scelteTalento(p, t).flatMap(([, l]) => l).find((x) => norm(x) === norm(scritta));
+          if (!nota && spec.richiede) { ctx.toast(`Per <b>${esc(t.nome)} (${esc(scritta)})</b> serve prima ${esc(spec.richiede.join(', '))} sulla stessa ${spec.tipo === 'scuola' ? 'scuola' : 'arma'}`, 'errore'); return; }
+          prendiTalentoConScelta(p, t, nota || scritta);
+          return;
+        }
       }
       dati(p).capacita.push({ id: uid(), nome: f.get('nome').trim(), tipo: f.get('tipo'), descrizione: '' });
       ctx.salva();
