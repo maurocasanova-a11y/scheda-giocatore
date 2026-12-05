@@ -32,7 +32,7 @@
     return isNaN(d) ? iso : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
   };
   // Testo semplice per anteprime ed estratti: niente @[…] né asterischi di formattazione
-  const ripulisci = (s) => String(s ?? '').replace(/@\[([^\]\n]+)\]/g, '$1')
+  const ripulisci = (s) => window.Scrittura.senzaSegni(s).replace(/@\[([^\]\n]+)\]/g, '$1')
     .replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/\*([^*\n]+)\*/g, '$1');
   const titoloSessione = (s) => s.titolo || `Sessione ${s.numero}`;
   const STATI = ['Attiva', 'In pausa', 'Conclusa'];
@@ -237,7 +237,7 @@
       const p = personaggio(t.id);
       return metti(`<a class="cit ${p?.tipo === 'PG' ? 'cit-pg' : 'cit-png'}${evidenziato === t.id ? ' evidenziato' : ''}" href="#/personaggio/${esc(t.id)}" title="${esc(p?.ruolo || p?.tipo || '')}">${esc(t.v)}</a>`);
     }).join('');
-    return formatoInline(tutto).replace(/\u0001(\d+)\u0001/g, (_, i) => cit[i]);
+    return window.Scrittura.formato(formatoInline(tutto)).replace(/\u0001(\d+)\u0001/g, (_, i) => cit[i]);
   }
   function chipCitati(testo, pers, link = true) {
     const conta = contaCitazioni(testo, pers);
@@ -474,7 +474,7 @@
   // ================= Lore della campagna =================
   // Pagine di storia importate dai documenti del master (PDF, DOCX, DOC) o scritte qui.
   // L'HTML viene sempre ripulito: restano solo titoli, paragrafi, enfasi, elenchi, tabelle e immagini incorporate.
-  const LORE_TAG = new Set(['H1', 'H2', 'H3', 'H4', 'P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'IMG', 'HR', 'SUP', 'SUB']);
+  const LORE_TAG = new Set(['H1', 'H2', 'H3', 'H4', 'P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'IMG', 'HR', 'SUP', 'SUB', 'SPAN']);
   function pulisciLore(html) {
     const doc = new DOMParser().parseFromString(`<div>${html || ''}</div>`, 'text/html');
     const radice = doc.body.firstElementChild;
@@ -485,6 +485,14 @@
           // Tag non ammessi: script, stili e simili spariscono, gli altri lasciano il loro contenuto
           if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|LINK|META|svg|SVG|MATH|TEMPLATE|FORM|INPUT|BUTTON|SELECT|TEXTAREA)$/.test(el.tagName)) el.remove();
           else el.replaceWith(...el.childNodes);
+          continue;
+        }
+        // <span>: resta solo con carattere e grandezza scelti dalla barra (Scrittura), altrimenti lascia il suo contenuto
+        if (el.tagName === 'SPAN') {
+          const stile = window.Scrittura.stileAmmesso(el.getAttribute('style'));
+          if (!stile) { el.replaceWith(...el.childNodes); continue; }
+          for (const a of [...el.attributes]) el.removeAttribute(a.name);
+          el.setAttribute('style', stile);
           continue;
         }
         for (const a of [...el.attributes]) {
@@ -681,6 +689,8 @@
             <button data-cmd="formatBlock" data-val="H1" title="Titolo">T1</button><button data-cmd="formatBlock" data-val="H2" title="Sottotitolo">T2</button><button data-cmd="formatBlock" data-val="H3" title="Titoletto">T3</button><button data-cmd="formatBlock" data-val="P" title="Paragrafo normale">¶</button>
             <button data-cmd="bold" title="Grassetto"><b>G</b></button><button data-cmd="italic" title="Corsivo"><i>C</i></button><button data-cmd="underline" title="Sottolineato"><u>S</u></button>
             <button data-cmd="insertUnorderedList" title="Elenco puntato">• Elenco</button><button data-cmd="formatBlock" data-val="BLOCKQUOTE" title="Citazione">❝</button>
+            <select data-lore-pezzo="car" title="Carattere del testo selezionato"><option value="">Carattere…</option>${window.Scrittura.CARATTERI.map((c) => `<option value="${esc(c[0])}">${esc(c[0])}</option>`).join('')}</select>
+            <select data-lore-pezzo="dim" title="Grandezza del testo selezionato"><option value="">Grandezza…</option>${window.Scrittura.DIM_PEZZI.map((d) => `<option value="${d[0]}">${d[1]}</option>`).join('')}</select>
           </div>
           <div class="lore-testo" id="lore-testo" contenteditable="true">${pulisciLore(attiva.html) || '<p></p>'}</div>
           <div class="pf-piede"><button class="primario" data-azione="lore-salva" ${R} data-id="${attiva.id}">💾 Salva la pagina</button>
@@ -747,8 +757,9 @@
           <label class="stretto">Data<input type="date" value="${esc(s.data || '')}" ${b('data')}></label>
           <label class="largo">Titolo<input value="${esc(s.titolo || '')}" placeholder="Sessione ${esc(s.numero)}" ${b('titolo')}></label>
         </div>
+        ${window.Scrittura.barra('testo-sessione')}
         <textarea id="testo-sessione" class="editor" ${b('testo')} placeholder="Racconta cosa è successo…  Scrivi @ per citare un PNG (o crearne uno nuovo).">${esc(s.testo || '')}</textarea>
-        <div class="aiuto">Scrivi <kbd>@</kbd> per citare un personaggio: compare la lista dei PNG, oppure puoi crearne uno nuovo. I nomi e gli alias dei PNG esistenti vengono riconosciuti anche senza @. Formattazione: **grassetto**, *corsivo*.</div>
+        <div class="aiuto">Scrivi <kbd>@</kbd> per citare un personaggio: compare la lista dei PNG, oppure puoi crearne uno nuovo. I nomi e gli alias dei PNG esistenti vengono riconosciuti anche senza @. Formattazione: **grassetto**, *corsivo*; carattere e grandezza di un pezzo di testo con la barra sopra il riquadro (scrive [car=…]…[/car] e [dim=…]…[/dim]).</div>
         <div class="riconosciuti"><span class="muto">Personaggi riconosciuti:</span> <span id="png-riconosciuti">${chipCitati(s.testo, pers) || '<span class="muto">nessuno</span>'}</span></div>
         ${allegati.sezione(s, true)}
         <div class="barra-azioni">
@@ -2185,6 +2196,7 @@
       rc.vai(p.id);
       setTimeout(() => { const t = $('#lore-titolo'); if (t) { t.focus(); t.select(); } }, 60);
     },
+    'scrittura-apri'() { window.Scrittura.apri(); },
     'lore-modifica'(el) { loreModifica = el.dataset.id; render(); setTimeout(() => $('#lore-testo')?.focus(), 50); },
     'lore-annulla'() { loreModifica = null; render(); },
     'lore-salva'(el) {
@@ -3429,8 +3441,26 @@
   });
   document.addEventListener('dragend', () => { bloccoTrascinato = null; pulisciTrascina(); });
 
+  // Lore: carattere e grandezza del testo selezionato (la selezione si ricorda prima di aprire il menu)
+  let selLore = null;
+  function ricordaSelezioneLore() {
+    const sel = window.getSelection();
+    const t = $('#lore-testo');
+    if (t && sel?.rangeCount && t.contains(sel.getRangeAt(0).commonAncestorContainer) && !sel.isCollapsed) selLore = sel.getRangeAt(0).cloneRange();
+  }
+  document.addEventListener('selectionchange', ricordaSelezioneLore);
+  document.addEventListener('change', (e) => {
+    const s = e.target.closest?.('.lore-strumenti [data-lore-pezzo]');
+    if (!s || !s.value) return;
+    const t = $('#lore-testo');
+    if (t && selLore && t.contains(selLore.commonAncestorContainer)) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(selLore); }
+    if (!t || !window.Scrittura.stileSelezione(t, s.dataset.lorePezzo, s.value)) toast('Seleziona prima il testo da cambiare');
+    s.value = '';
+    t?.focus();
+  });
   document.addEventListener('mousedown', (e) => {
     // Barra di formattazione della lore: agisce sul testo selezionato senza togliergli il fuoco
+    if (e.target.closest('.lore-strumenti select')) ricordaSelezioneLore();
     const cmd = e.target.closest('.lore-strumenti [data-cmd]');
     if (cmd) { e.preventDefault(); document.execCommand(cmd.dataset.cmd, false, cmd.dataset.val ? `<${cmd.dataset.val}>` : null); return; }
     const s = e.target.closest('.sugg[data-indice]');

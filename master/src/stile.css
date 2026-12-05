@@ -1852,3 +1852,18 @@ body .con-sfondo.con-sfondo :is(.comb, .sch-carta).attivo { background: rgba(48,
 .ogg-magico.attivo { border-left-color: var(--oro); }
 .ogg-magico > small { flex: 1 1 240px; }
 .abil-vant { color: var(--oro); }
+
+/* ---- Scrittura: carattere e grandezza (src/scrittura.js) ---- */
+/* Preferenza generale: riquadri in cui si scrive e testi del diario e della lore */
+html.scrittura-font textarea:not(.mono), html.scrittura-font .lore-testo, html.scrittura-font .testo-sessione, html.scrittura-font .prima-racconto { font-family: var(--scrittura-font) !important; }
+html.scrittura-dim textarea:not(.mono), html.scrittura-dim .lore-testo, html.scrittura-dim .testo-sessione, html.scrittura-dim .prima-racconto { font-size: var(--scrittura-dim) !important; }
+.scr-tasto { display: flex; }
+.scr-tasto button { flex: 1; }
+.rit-finestra.scr-finestra { width: min(480px, 100%); align-items: stretch; gap: 10px; }
+.scr-finestra p { margin: 0; }
+.scr-finestra label { display: flex; flex-direction: column; gap: 4px; }
+.scr-anteprima { padding: 12px 14px; border: 1px solid var(--bordo); border-radius: var(--raggio); background: var(--pannello-2); line-height: 1.5; }
+/* Barra sopra il riquadro del diario e menu nella barra della lore */
+.scr-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.scr-barra select, .lore-strumenti select { width: auto; padding: 3px 6px; font-size: 13px; }
+.scr-aiuto { font-size: 12px; }
