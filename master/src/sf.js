@@ -146,7 +146,6 @@ window.creaSF = function creaSF(ctx) {
       </div>`).join('');
   }
   // Incantesimi per classe: colonna di livello nei dati
-  const COL_INC = { Mistico: 1, Tecnomante: 2, 'Stregone del Velo': 3 };
   const INCANTESIMI = C.incantesimi.map((v) => ({ nome: v[0], liv: { Mistico: v[1], Tecnomante: v[2], 'Stregone del Velo': v[3] }, scuola: v[4], tempo: v[5], gittata: v[6], durata: v[7], ts: v[8], ri: v[9], pagina: v[10] || v[0] }));
   // Manca nel Database Incantesimi del wiki, ma ha la sua pagina (incantesimo variabile della connessione Guerrafondaio)
   if (!INCANTESIMI.some((x) => x.nome === 'Convocare Creatura')) INCANTESIMI.push({ nome: 'Convocare Creatura', liv: { Mistico: '1-6', Tecnomante: '1-6', 'Stregone del Velo': '1-6' }, scuola: 'Evocazione (convocazione)', tempo: '1 round', gittata: 'media (30 m + 3 m/livello)', durata: '1 round/livello (I)', ts: 'nessuno', ri: 'no', pagina: 'Convocare Creatura' });
