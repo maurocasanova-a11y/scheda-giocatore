@@ -759,6 +759,25 @@ window.creaPF1 = function creaPF1(ctx) {
       bm: /buono/.test(t) ? 'buono' : /malvagio/.test(t) ? 'malvagio' : 'neutrale',
     };
   }
+  // Competenze nelle armi, armature e scudi date dalle classi (Manuale di Gioco e manuali successivi):
+  // s armi semplici, g armi da guerra, L/M/P armature leggere/medie/pesanti, S scudi (non torre), T scudi torre.
+  // Le classi che non sono qui (classi di prestigio, alcune classi occulte) lasciano il requisito da verificare a mano
+  const COMPETENZE_CLASSE = {
+    Barbaro: 'sgLMS', Bardo: 'sLS', Chierico: 'sLMS', Druido: 'LMS', Guerriero: 'sgLMPST', Ladro: 'sL', Mago: '', Monaco: '', Paladino: 'sgLMPS',
+    Ranger: 'sgLMS', Stregone: 's', Alchimista: 'sL', Cavaliere: 'sgLMPS', Convocatore: 'sL', Fattucchiere: '', Inquisitore: 'sLMS', Magus: 'sgL',
+    Oracolo: 'sLMS', Pistolero: 'sgL', Antipaladino: 'sgLMPS', Ninja: 'sL', Samurai: 'sgLMPS', Arcanista: 's', Cacciatore: 'sgLMS', Intrepido: 'sgL',
+    Investigatore: 'sL', 'Iracondo di Stirpe': 'sgLMS', Predatore: 'sgLMS', 'Sacerdote Guerriero': 'sLMPS', Scaldo: 'sgLMS', Sciamano: 'sLM', Cineta: 'sL', Parapsichico: 's',
+  };
+  const TALENTI_COMPETENZA = {
+    'competenza nelle armi semplici': 's', 'competenza nelle armi da guerra': 'g', 'competenza nelle armature leggere': 'L',
+    'competenza nelle armature medie': 'M', 'competenza nelle armature pesanti': 'P', 'competenza negli scudi': 'S', 'competenza negli scudi torre': 'T',
+  };
+  // Competenza data dalle classi: true se una classe la dà, false se nessuna (e tutte le classi sono note), null se non si sa
+  function competenzaDaClasse(d, lettera) {
+    const classi = d.classi.filter((cl) => n(cl.livello) > 0).map((cl) => nomeClasse(cl.nome) || cl.nome);
+    if (classi.some((k) => (COMPETENZE_CLASSE[k] || '').includes(lettera))) return true;
+    return classi.length && classi.every((k) => k in COMPETENZE_CLASSE) ? false : null;
+  }
   // Un singolo requisito: true soddisfatto, false mancante, null da verificare a mano
   function verificaAtomo(a, p, d, c) {
     switch (a.k) {
@@ -782,6 +801,8 @@ window.creaPF1 = function creaPF1(ctx) {
       case 'tal': {
         const base = norm(a.nome);
         const presi = d.capacita.filter((x) => baseTalento(x.nome) === base || norm(x.nome) === base);
+        // Competenze nelle armi, armature e scudi: le dà anche la classe (es. il guerriero è competente negli scudi)
+        if (!presi.length && TALENTI_COMPETENZA[base]) return competenzaDaClasse(d, TALENTI_COMPETENZA[base]);
         if (!presi.length) return false;
         if (!a.param || /scelt|selezionat|qualsiasi|stess|propri/i.test(a.param)) return true;
         return presi.some((x) => norm(x.nome).includes(norm(a.param))) ? true : null;
@@ -1256,7 +1277,9 @@ window.creaPF1 = function creaPF1(ctx) {
 
     // Classe armatura: ogni fonte ha un tipo, così i bonus si cumulano secondo le regole
     // Armature e scudi indossati, con potenziamento magico, qualità perfetta e materiale speciale già applicati
-    const indossate = d.armature.filter((a) => a.indossata).map((a) => ({ ...a, ...armaturaEffettiva(a) }));
+    // Scudo Focalizzato (e Superiore): +1 ciascuno al bonus di scudo dello scudo imbracciato
+    const focusScudo = (haTalento(d, 'Scudo Focalizzato') ? 1 : 0) + (haTalento(d, 'Scudo Focalizzato Superiore') ? 1 : 0);
+    const indossate = d.armature.filter((a) => a.indossata).map((a) => { const e = armaturaEffettiva(a); return { ...a, ...e, bonus: e.bonus + (a.tipo === 'scudo' ? focusScudo : 0) }; });
     const limiti = indossate.map((a) => a.desMax).filter((v) => v !== '' && v != null).map(Number);
     const desMax = limiti.length ? Math.min(...limiti) : null;
     const desCA = desMax === null ? m.DES : Math.min(m.DES, desMax);
@@ -1307,7 +1330,8 @@ window.creaPF1 = function creaPF1(ctx) {
       // Un tipo di Artigianato o Professione è di classe se lo è la famiglia (o se lo spunti tu)
       diClasse[a.nome] = !!s.classe || daClasse.has(a.nome) || (!!a.padre && (daClasse.has(a.padre) || !!d.abil[a.padre]?.classe));
       abil[a.nome] = gr + (m[a.car] || 0) + (diClasse[a.nome] && gr > 0 ? 3 : 0) + n(s.varie)
-        - (a.car === 'FOR' || a.car === 'DES' ? penalita : 0) + cumula(per('abilita', 'abil:' + a.nome));
+        - (a.car === 'FOR' || a.car === 'DES' ? penalita : 0) + cumula(per('abilita', 'abil:' + a.nome))
+        + (a.nome === 'Intimidire' && haTalento(d, 'Prodezza Intimidatrice') ? m.FOR : 0); // Prodezza Intimidatrice: anche la Forza
     }
     // Umani (tratto Esperti, se non sostituito): +1 grado di abilità per livello
     const esperti = espertoUmano(d);
@@ -4041,12 +4065,15 @@ window.creaPF1 = function creaPF1(ctx) {
   }
 
   // ---- Energia divina e capacità a usi giornalieri ----
+  // Quante volte è stato preso un talento (quelli «Extra» si possono prendere più volte)
+  const quanteVolte = (d, nome) => d.capacita.filter((x) => baseTalento(x.nome || '') === norm(nome)).length;
   function risorseDivine(d, c) {
     const out = [];
+    const incExtra = 2 * quanteVolte(d, 'Incanalare Extra');
     const ch = livelloClasse(d, 'Chierico') + livelloClasse(d, 'Cavaliere Benedetto di Aroden'); // il Cavaliere Benedetto di Aroden incanala come il chierico
-    if (ch > 0) out.push({ chiave: 'incanalare', nome: 'Incanalare Energia', usi: 3 + c.m.CAR, dadi: Math.ceil(ch / 2), cd: 10 + Math.floor(ch / 2) + c.m.CAR, incanala: true, pagina: 'Chierico' });
+    if (ch > 0) out.push({ chiave: 'incanalare', nome: 'Incanalare Energia', usi: 3 + c.m.CAR + incExtra, dadi: Math.ceil(ch / 2), cd: 10 + Math.floor(ch / 2) + c.m.CAR, incanala: true, pagina: 'Chierico' });
     const pal = livelloClasse(d, 'Paladino');
-    if (pal >= 2) out.push({ chiave: 'mani', nome: 'Imposizione delle Mani', usi: Math.floor(pal / 2) + c.m.CAR, dadi: Math.floor(pal / 2), pagina: 'Paladino',
+    if (pal >= 2) out.push({ chiave: 'mani', nome: 'Imposizione delle Mani', usi: Math.floor(pal / 2) + c.m.CAR + 2 * quanteVolte(d, 'Imposizione delle Mani Extra'), dadi: Math.floor(pal / 2), pagina: 'Paladino',
       incanalaDa: pal >= 4 ? { dadi: Math.ceil(pal / 2), cd: 10 + Math.floor(pal / 2) + c.m.CAR, nome: 'Incanalare Energia Positiva' } : null });
     const anti = livelloClasse(d, 'Antipaladino');
     if (anti >= 2) out.push({ chiave: 'corruzione', nome: 'Tocco di Corruzione', usi: Math.floor(anti / 2) + c.m.CAR, dadi: Math.floor(anti / 2), pagina: 'Antipaladino',
@@ -4059,7 +4086,7 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     const or = livelloClasse(d, 'Oracolo');
     if (or > 0 && d.oracolo.mistero === 'Vita' && (d.oracolo.rivelazioni || []).includes('Incanalare')) {
-      out.push({ chiave: 'incanalareOracolo', nome: 'Incanalare (Mistero della Vita)', usi: 1 + c.m.CAR, dadi: Math.ceil(or / 2), cd: 10 + Math.floor(or / 2) + c.m.CAR, incanala: true, pagina: 'Mistero_della_Vita' });
+      out.push({ chiave: 'incanalareOracolo', nome: 'Incanalare (Mistero della Vita)', usi: 1 + c.m.CAR + incExtra, dadi: Math.ceil(or / 2), cd: 10 + Math.floor(or / 2) + c.m.CAR, incanala: true, pagina: 'Mistero_della_Vita' });
     }
     return out.map((r) => ({ ...r, usi: Math.max(0, r.usi), usati: n(d.energia.usati[r.chiave]) }));
   }
@@ -6939,7 +6966,7 @@ window.creaPF1 = function creaPF1(ctx) {
       d.capacita.push({ id: uid(), nome: t.nome, tipo: 'Talento', descrizione: '' });
       ctx.salva();
       ctx.render();
-      const scelta = /\((?:arma|abilit|scuola|scelt)/i.test(t.prerequisiti) || /Focalizzat|Specializzazione|Critico Migliorato|Competenza/i.test(t.nome);
+      const scelta = /\((?:arma|abilit|scuola|scelt)/i.test(t.prerequisiti) || (/Focalizzat|Specializzazione|Critico Migliorato|Competenza nelle Armi (?:da Guerra|Esotiche)/i.test(t.nome) && !/^Scudo Focalizzato/i.test(t.nome));
       ctx.toast(`🎖 <b>${esc(t.nome)}</b> aggiunto ai talenti${s.stato === 'forse' ? ' · controlla i prerequisiti in giallo' : ''}${scelta ? ' · scrivi la scelta tra parentesi, es. (spada lunga)' : ''}${/^doppio percorso/.test(norm(t.nome)) ? ' · scegli il secondo percorso nella sezione Mitico' : ''}`);
     },
     'pf1-scelta-talento-ok'(el) {
@@ -7305,6 +7332,8 @@ window.creaPF1 = function creaPF1(ctx) {
     iniziativa: (p) => calcola(p, ctx.regDi(p)).init,
     // Calcoli completi della scheda (usati dalle prove in prove/)
     calcola: (p) => calcola(p, ctx.regDi(p)),
+    // Prerequisiti di un talento per un personaggio: { stato: 'ok' | 'forse' | 'no', req } (usato dalle prove)
+    statoTalento: (nome, p) => { const t = TALENTI.talento(nome); return t ? statoTalento(t, p, dati(p), calcola(p, ctx.regDi(p))) : null; },
     requisitiPrestigio: (nome, p) => requisitiPrestigio(nome, p, dati(p), calcola(p, ctx.regDi(p))),
     vistaScheda,
     vistaTavolo,
