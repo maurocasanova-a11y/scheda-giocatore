@@ -996,8 +996,10 @@ window.creaPF1 = function creaPF1(ctx) {
   // ---- Bonus: tipi, bersagli, regole di cumulo ----
   // "potenziamento arm. naturale" (es. Pelle Coriacea, amuleto dell'armatura naturale) si somma all'armatura naturale
   const TIPI_BONUS = ['senza tipo', 'alchemico', 'armatura', 'armatura naturale', 'potenziamento arm. naturale', 'circostanza', 'cognitivo', 'competenza', 'deviazione', 'fortuna', 'intrinseco', 'mitico', 'morale', 'potenziamento', 'profano', 'razziale', 'resistenza', 'sacro', 'schivare', 'scudo', 'taglia', 'tratto'];
-  // Questi tipi si sommano tra loro; tutti gli altri: vale solo il più alto. Le penalità si sommano sempre.
-  const CUMULABILI = new Set(['senza tipo', 'schivare', 'circostanza']);
+  // Questi tipi si sommano tra loro (salvo dalla stessa fonte); tutti gli altri: vale solo il più alto.
+  // Razziale: il Glossario di Golarion Insider dice che i bonus razziali si sommano anche tra loro.
+  // Le penalità si sommano, salvo quelle dalla stessa fonte (es. lo stesso effetto attivo due volte: vale la peggiore).
+  const CUMULABILI = new Set(['senza tipo', 'schivare', 'circostanza', 'razziale']);
   // Bonus alla CA che valgono anche per la DMC
   const TIPI_DMC = new Set(['deviazione', 'schivare', 'cognitivo', 'fortuna', 'morale', 'profano', 'sacro', 'circostanza']);
   const BERSAGLI = [
@@ -1053,12 +1055,24 @@ window.creaPF1 = function creaPF1(ctx) {
   };
   // Regole di cumulo di PF1:
   // - bonus dello stesso tipo non si sommano: vale il più alto;
-  // - schivare, circostanza e senza tipo si sommano, ma non due volte dalla stessa fonte (es. lo stesso incantesimo lanciato due volte);
-  // - le penalità si sommano sempre.
+  // - schivare, circostanza, razziale e senza tipo si sommano, ma non due volte dalla stessa fonte (es. lo stesso incantesimo lanciato due volte);
+  // - le penalità si sommano, ma dalla stessa fonte conta solo la peggiore.
   // Restituisce il totale e, per ogni voce, se conta e perché no.
   function analizzaCumulo(lista) {
     const voci = lista.map((e) => ({ ...e, v: n(e.valore), tipo: e.tipo || 'senza tipo', conta: true, motivo: '' }));
     const gruppi = new Map();
+    // Penalità dalla stessa fonte: conta solo la peggiore
+    const peggiori = new Map();
+    for (const x of voci) {
+      const f = norm(x.fonte || '');
+      if (x.v >= 0 || !f) continue;
+      const prima = peggiori.get(f);
+      if (!prima) { peggiori.set(f, x); continue; }
+      const [tieni, scarta] = x.v < prima.v ? [x, prima] : [prima, x];
+      scarta.conta = false;
+      scarta.motivo = `stessa fonte (${tieni.fonte}): non si somma`;
+      peggiori.set(f, tieni);
+    }
     for (const x of voci) {
       if (x.v < 0 || x.v === 0) continue;
       const chiave = CUMULABILI.has(x.tipo) ? `${x.tipo}|${norm(x.fonte || '') || Math.random()}` : x.tipo;
