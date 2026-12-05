@@ -1299,7 +1299,8 @@ window.creaPF1 = function creaPF1(ctx) {
     // Armature e scudi indossati, con potenziamento magico, qualità perfetta e materiale speciale già applicati
     // Scudo Focalizzato (e Superiore): +1 ciascuno al bonus di scudo dello scudo imbracciato
     const focusScudo = (haTalento(d, 'Scudo Focalizzato') ? 1 : 0) + (haTalento(d, 'Scudo Focalizzato Superiore') ? 1 : 0);
-    const indossate = d.armature.filter((a) => a.indossata).map((a) => { const e = armaturaEffettiva(a); return { ...a, ...e, bonus: e.bonus + (a.tipo === 'scudo' ? focusScudo : 0) }; });
+    const indossate = d.armature.filter((a) => a.indossata).map((a) => { const e = armaturaEffettiva(a); return { ...a, ...e, bonus: e.bonus + (a.tipo === 'scudo' ? focusScudo : 0) }; })
+      .map((a) => armaturaMitica(d, a));
     const limiti = indossate.map((a) => a.desMax).filter((v) => v !== '' && v != null).map(Number);
     const desMax = limiti.length ? Math.min(...limiti) : null;
     const desCA = desMax === null ? m.DES : Math.min(m.DES, desMax);
@@ -1339,6 +1340,9 @@ window.creaPF1 = function creaPF1(ctx) {
     const dmc = 10 + bab + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc'));
 
     const daClasse = abilDiClasse(d);
+    // Dilettante Magistrale (Mistificatore): bonus di competenza pari alla categoria alle abilità senza gradi
+    const gMit = datiMitici(d).g;
+    const dilettante = sceltaMitica(d, 'Dilettante Magistrale') ? [{ tipo: 'competenza', valore: gMit, fonte: 'Dilettante Magistrale (mitico)' }] : [];
     const abil = {};
     const diClasse = {};
     let gradiSpesi = 0;
@@ -1350,7 +1354,7 @@ window.creaPF1 = function creaPF1(ctx) {
       // Un tipo di Artigianato o Professione è di classe se lo è la famiglia (o se lo spunti tu)
       diClasse[a.nome] = !!s.classe || daClasse.has(a.nome) || (!!a.padre && (daClasse.has(a.padre) || !!d.abil[a.padre]?.classe));
       abil[a.nome] = gr + (m[a.car] || 0) + (diClasse[a.nome] && gr > 0 ? 3 : 0) + n(s.varie)
-        - (a.car === 'FOR' || a.car === 'DES' ? penalita : 0) + cumula(per('abilita', 'abil:' + a.nome))
+        - (a.car === 'FOR' || a.car === 'DES' ? penalita : 0) + cumula([...per('abilita', 'abil:' + a.nome), ...(gr ? [] : dilettante)])
         + (a.nome === 'Intimidire' && haTalento(d, 'Prodezza Intimidatrice') ? m.FOR : 0); // Prodezza Intimidatrice: anche la Forza
     }
     // Umani (tratto Esperti, se non sostituito): +1 grado di abilità per livello
@@ -3600,6 +3604,29 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const cat of CAT_CAR) if (cat <= g && CARS.includes(m.car?.[cat])) out.push({ ...E(m.car[cat], 2), fonte: `Categoria mitica ${cat}°` });
     (m.scelte || []).filter((x) => x.nome === 'Potenziare Caratteristica' && CARS.includes(x.car)).forEach((x, i) => out.push({ ...E(x.car, 2), fonte: `Potenziare Caratteristica ${i + 1}` }));
     if (g >= 2) out.push({ ...E('iniz', g), fonte: 'Iniziativa Incredibile (mitico)' });
+    if (sceltaMitica(d, 'Maestro di Scalata')) out.push({ ...E('abil:Scalare', 8, 'razziale'), fonte: 'Maestro di Scalata (mitico)' });
+    return out;
+  }
+  // Quante volte il personaggio ha una capacità di percorso (solo se è di un suo percorso o universale, e con almeno 1 categoria)
+  const sceltaMitica = (d, nome) => (n(d.mitico?.grado) > 0 && capacitaMitica(percorsiDi(d), nome) ? quanteScelte(d, nome) : 0);
+  // Categoria di un'armatura dalla tabella del wiki: 1 leggera, 2 media, 3 pesante (il mithral la alleggerisce di una); 0 se non si sa
+  function pesoArmatura(a) {
+    const v = (window.PF1_EQUIP?.armature || []).find((x) => x[0].toLowerCase() === String(a.nome || '').trim().toLowerCase());
+    const c = { 'Armature Leggere': 1, 'Armature Medie': 2, 'Armature Pesanti': 3 }[v?.[1]] || 0;
+    return c && a.materiale === 'Mithral' ? Math.max(1, c - 1) : c;
+  }
+  // Capacità mitiche che cambiano un'armatura o uno scudo indossato
+  // Padrone dell'Armatura: niente penalità né fallimento incantesimi con scudi e armature leggere (2 volte: medie; 3 volte: pesanti),
+  // e niente limite al bonus di Destrezza di quelle armature. Potenziare Armatura: bonus di armatura +50%, al massimo metà categoria (min. 1)
+  function armaturaMitica(d, a) {
+    const padrone = sceltaMitica(d, "Padrone dell'Armatura");
+    const out = { ...a };
+    if (padrone && a.tipo === 'scudo') Object.assign(out, { penalita: 0, fallimento: 0 });
+    else if (padrone) { const c = pesoArmatura(a); if (c && c <= padrone) Object.assign(out, { penalita: 0, fallimento: 0, desMax: '' }); }
+    if (a.tipo !== 'scudo' && sceltaMitica(d, 'Potenziare Armatura')) {
+      const g = Math.max(0, Math.min(10, n(d.mitico.grado)));
+      out.bonus = n(a.bonus) + Math.min(Math.floor(n(a.bonus) / 2), Math.max(1, Math.floor(g / 2)));
+    }
     return out;
   }
   // Testo di una capacità dal wiki: la sezione con quel titolo, o la voce di elenco che inizia con quel nome
