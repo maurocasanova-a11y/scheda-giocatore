@@ -366,12 +366,16 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Incantesimi ed effetti a durata che lo hanno tra i bersagli, con i numeri che cambiano (src/effetti-scontro.js)
   const ES = window.EffettiScontro;
   const effettiSu = (inc, cb) => (inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => ({ nome: ef.nome, voci: vociEffetto(inc, ef, cb) }));
-  // Da che parte sta: PG e compagni da una parte, mostri del bestiario e personaggi di tipo «Mostro» dall'altra; i PNG non si sa
+  // Da che parte sta: PG e compagni da una parte, mostri del bestiario e personaggi di tipo «Mostro» dall'altra.
+  // I PNG li sceglie il master (🤝 alleato / ⚔ nemico, cb.parte): finché non lo fa sono alleati dei PG
+  const ePng = (cb) => !!cb.pgId && !cb.compagnoId && !['PG', 'Mostro'].includes(ctx.personaggio(cb.pgId)?.tipo);
   const parteDi = (cb) => {
     if (cb.compagnoId) return 'pg';
     if (!cb.pgId) return 'mostro';
     const tipo = ctx.personaggio(cb.pgId)?.tipo;
-    return tipo === 'PG' ? 'pg' : tipo === 'Mostro' ? 'mostro' : '';
+    if (tipo === 'PG') return 'pg';
+    if (tipo === 'Mostro') return 'mostro';
+    return cb.parte === 'mostro' ? 'mostro' : 'pg';
   };
   // I numeri scritti dal master (ef.numeri) valgono al posto di quelli automatici
   function vociEffetto(inc, ef, cb) {
@@ -767,6 +771,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           <div class="comb-sotto">${cb.tag ? `<span class="badge badge-tag" title="Tag sulla mappa">${esc(cb.tag)}</span>` : ''}${stati}
             <span class="comb-schermo">
               <button class="btn-mini${cb.nascosto ? ' acceso' : ''}" data-azione="inc-nascondi" ${attr} data-cb="${cb.id}" title="${cb.nascosto ? 'Nascosto: non compare sullo schermo dei giocatori. Clicca per rivelarlo' : 'Nascondilo dallo schermo dei giocatori (imboscata, invisibile)'}">${cb.nascosto ? '🙈 nascosto' : '👁'}</button>
+              ${ePng(cb) ? `<button class="btn-mini${cb.parte === 'mostro' ? ' acceso' : ''}" data-azione="inc-parte" ${attr} data-cb="${cb.id}" title="${cb.parte === 'mostro' ? 'PNG nemico dei PG: gli incantesimi come Preghiera lo trattano da nemico. Clicca per farlo alleato' : 'PNG alleato dei PG: gli incantesimi come Preghiera lo trattano da alleato. Clicca per farlo nemico'}">${cb.parte === 'mostro' ? '⚔ nemico' : '🤝 alleato'}</button>` : ''}
               ${i.pg ? '' : `<button class="btn-mini${cb.ignoto ? ' acceso' : ''}" data-azione="inc-ignoto" ${attr} data-cb="${cb.id}" title="${cb.ignoto ? 'Sullo schermo compare come «Creatura misteriosa». Clicca quando i personaggi lo identificano' : 'Mostralo come «Creatura misteriosa» finché non viene identificato'}">${cb.ignoto ? '❓ sconosciuto' : '❓'}</button>`}
               <button class="btn-mini${cb.vitaNascosta || inc.vitaNascosta ? ' acceso' : ''}" data-azione="inc-vita-schermo" ${attr} data-cb="${cb.id}" title="${inc.vitaNascosta ? 'La salute è nascosta per tutti (pulsante «Salute sullo schermo» in alto)' : cb.vitaNascosta ? 'Barra della vita nascosta sullo schermo dei giocatori. Clicca per mostrarla' : 'Nascondi la sua barra della vita sullo schermo dei giocatori'}">${cb.vitaNascosta ? '💔 vita nascosta' : '❤'}</button>
             </span>
@@ -1509,6 +1514,22 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ctx.salva();
       ctx.render();
     },
+    // PNG alleato o nemico dei PG: gli effetti già attivi che lo toccano si ricalcolano (Preghiera: da +1 a −1)
+    'inc-parte'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      const cb = inc.combattenti.find((x) => x.id === el.dataset.cb);
+      if (!cb || !ePng(cb)) return;
+      cb.parte = cb.parte === 'mostro' ? 'pg' : 'mostro';
+      for (const ef of inc.effetti || []) {
+        if (ef.numeri || (ef.lanciatoreId !== cb.id && !ef.bersagli.includes(cb.id))) continue;
+        scollegaEffetto(inc, ef);
+        ef.bonus = {};
+        collegaEffetto(inc, ef);
+      }
+      annota(inc, `${nomeCb(cb)} è ${cb.parte === 'mostro' ? 'nemico' : 'alleato'} dei PG`);
+      ctx.salva();
+      ctx.render();
+    },
     'inc-ignoto'(el) {
       const cb = incontroDi(ctx.campagna(el.dataset.camp)).combattenti.find((x) => x.id === el.dataset.cb);
       if (!cb) return;
@@ -2024,7 +2045,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (!registro.length) { ctx.toast('Il registro è vuoto'); return; }
     const combattenti = inc.combattenti.map((cb) => {
       const i = info(cb);
-      return { nome: i.nome, tipo: i.pg && i.tipo === 'PG' ? 'PG' : i.pg || cb.compagnoId ? 'altro' : 'nemico', giu: statoPf(i, cb, inc), parte: i.pfMax > 0 ? i.pf / i.pfMax : null };
+      return { nome: i.nome, tipo: i.pg && i.tipo === 'PG' ? 'PG' : parteDi(cb) === 'mostro' ? 'nemico' : 'altro', giu: statoPf(i, cb, inc), parte: i.pfMax > 0 ? i.pf / i.pfMax : null };
     });
     const { titolo, testo } = window.RiassuntoScontro.crea({ nome: inc.nome || '', registro, round: n(inc.round), combattenti, personaggi: ctx.personaggiDi(c.id).map((p) => p.nome), ricompense });
     const chiave = String(inc.avviato || registro[0].testo);
