@@ -1219,7 +1219,7 @@ window.creaPF1 = function creaPF1(ctx) {
       for (const a of [...(solo || CLASSI[k].abil).filter((x) => !meno.has(x)), ...ca.flatMap((x) => x.piu || [])]) { if (!mappa.has(a)) mappa.set(a, []); if (!mappa.get(a).includes(k)) mappa.get(a).push(k); }
     }
     // Tratti razziali alternativi che rendono di classe un'abilità (es. Ladresco: Rapidità di Mano)
-    for (const t of alternativiScelti(d)) for (const a of t.abil) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push(t.nome); }
+    for (const t of alternativiScelti(d)) for (const a of t.abil || []) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push(t.nome); }
     // Il mistero dell'oracolo aggiunge abilità di classe
     const mis = FEDE.misteri?.[d.oracolo?.mistero];
     if (mis && d.classi.some((cl) => nomeClasse(cl.nome) === 'Oracolo')) {
@@ -2232,7 +2232,7 @@ window.creaPF1 = function creaPF1(ctx) {
         a.sostituiti.length ? `sostituisce ${a.sostituiti.join(', ')}` : 'tratti sostituiti: vedi descrizione',
         ...a.bonus.map(nomeBonus),
         a.talento ? `talento bonus: ${a.talento === '*' ? 'a scelta (vedi descrizione)' : a.talento}` : '',
-        a.abil.length ? `di classe: ${a.abil.join(', ')}` : '',
+        a.abil?.length ? `di classe: ${a.abil.join(', ')}` : '',
         a.esperti ? 'Esperti (+1 grado per livello)' : '',
         a.velocita ? `velocità ${metri(a.velocita)}` : '',
       ].filter(Boolean).join(' · ');
@@ -5926,7 +5926,7 @@ window.creaPF1 = function creaPF1(ctx) {
           ${haTabella ? `<label class="pf-chk" title="Incantesimi al giorno e conosciuti presi dalla tabella della classe (Golarion Insider)">${chk(`incantatori#${inc.id}|auto`, inc.auto, 'data-ridisegna-pf1')} Tabella del wiki</label>` : ''}
           <label>${sel(`incantatori#${inc.id}|tipo`, [['preparati', 'Prepara'], ['spontanei', 'Spontaneo']], inc.tipo)}</label>
           <span>Concentrazione <b>${k(`inc:${inc.id}:conc`)}</b> ${dado('conc:' + inc.id, 'Concentrazione')}</span>
-          ${togli('incantatori', inc.id, 'data-conferma="1"')}
+          <button class="btn-piccolo pf-togli-classe" data-azione="pf1-rimuovi" data-id="${id}" data-lista="incantatori" data-elem="${esc(inc.id)}" data-conferma="1" title="Togli questa classe da incantatore con tutti i suoi incantesimi (es. se scelta per errore)">🗑 Togli incantatore</button>
         </div>
         <div class="pf-slot pf-slot-testa"><span>Liv</span><span>Base</span><span>Bonus</span><span>Tot</span><span>CD</span><span>${spontaneo ? 'Usati' : ''}</span></div>
         ${righeSlot}
