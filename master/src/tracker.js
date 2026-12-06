@@ -776,6 +776,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
               <button class="btn-mini${cb.vitaNascosta || inc.vitaNascosta ? ' acceso' : ''}" data-azione="inc-vita-schermo" ${attr} data-cb="${cb.id}" title="${inc.vitaNascosta ? 'La salute è nascosta per tutti (pulsante «Salute sullo schermo» in alto)' : cb.vitaNascosta ? 'Barra della vita nascosta sullo schermo dei giocatori. Clicca per mostrarla' : 'Nascondi la sua barra della vita sullo schermo dei giocatori'}">${cb.vitaNascosta ? '💔 vita nascosta' : '❤'}</button>
             </span>
             ${cb.ritardo ? `<span class="badge badge-attesa" title="Ha ritardato l'iniziativa: i turni lo saltano finché non rientra">⏸ in attesa</span><button class="btn-piccolo primario" data-azione="inc-rientra" ${attr} data-cb="${cb.id}" title="Rientra adesso: agisce subito, e la sua iniziativa diventa quella del momento in cui rientra">▶ Agisce ora</button>` : ''}
+            ${attivoOra && inc.fase && !cb.ritardo ? `<button class="primario btn-fine-turno" data-azione="inc-turno" ${attr} title="Finisce il turno di ${esc(nomeCb(cb))} e passa al prossimo (come «Turno successivo» in cima)">⏭ Fine turno</button>` : ''}
             ${attivoOra && inc.fase && !cb.ritardo ? `<button class="btn-piccolo" data-azione="inc-ritarda" ${attr} data-cb="${cb.id}" title="Ritarda l'iniziativa: resta in attesa e il turno passa al prossimo; rientra quando vuoi con «▶ Agisce ora»">⏸ Ritarda</button>` : ''}</div>
         </div>
         <div class="comb-ca" title="${impr && caImpr !== '' ? `Impreparato: CA ${caImpr}` : 'Classe Armatura'}">${caCella}</div>
@@ -1208,6 +1209,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   // Dal vivo, con i bersagli scelti dal giocatore: effetto nel tracker (se dura in round) e azione sullo schermo del tavolo.
   // bersagli: "io" = chi lancia, gli altri sono id dei combattenti (solo quelli visibili ai giocatori). Restituisce il testo dell'azione.
+  // Dal vivo: il giocatore ha premuto «Fine turno» sul telefono. Vale solo se è davvero il turno del suo PG
+  function fineTurnoDalVivo(c, pgId) {
+    const inc = c?.incontro;
+    const cb = inc?.fase ? (inc.combattenti || []).find((x) => x.id === inc.attivo) : null;
+    if (!cb || !cb.pgId || cb.pgId !== pgId) return '';
+    annota(inc, `⏭ ${nomeCb(cb)} finisce il turno`);
+    azioni['inc-turno']({ dataset: { camp: c.id } });
+    return nomeCb(cb);
+  }
   function lancioDalVivo(c, pgId, l) {
     const inc = c?.incontro;
     if (!inc?.fase || !l || typeof l !== 'object') return '';
@@ -1753,6 +1763,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ctx.salva();
       ctx.render();
       if (ferita) ctx.toast(esc(ferita), 'errore');
+      // Dal pulsante sulla scheda: la pagina scorre fino a chi tocca adesso, così il suo «Fine turno» è sotto mano
+      if (el.classList?.contains('btn-fine-turno')) setTimeout(() => globalThis.document?.querySelector?.(`.comb[data-cb="${inc.attivo}"]`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 0);
     },
     // Ritardare: chi è di turno si mette in attesa e il turno passa al prossimo
     'inc-ritarda'(el) {
@@ -2215,7 +2227,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       scontriPreparati: (c) => scontri.preparati(c),
       // Sessione dal vivo (app.js): PF del personaggio come li vede il tracker, e una riga nel registro dello scontro in corso
       pfDalVivo: (pgId) => { try { const i = info({ pgId }); return { pf: i.pf, pfMax: i.pfMax, ps: i.ps, psMax: i.psMax, ferito: i.s?.ferito?.nome || '', pr: i.s?.prAtt }; } catch { return null; } },
-      effettoDalVivo, effettoInRound, lancioDalVivo,
+      effettoDalVivo, effettoInRound, lancioDalVivo, fineTurnoDalVivo,
       // PF persi segnati dal giocatore sulla sua scheda: in D&D mettono a rischio la concentrazione
       dannoDalVivo: (c, pgId, danni, pfDopo) => { const inc = c.incontro; const cb = inc?.fase ? inc.combattenti.find((x) => x.pgId === pgId) : null; return cb ? dannoConcentrato(inc, cb, danni, pfDopo) : ''; },
       // Iniziativa tirata dal giocatore: 'messa' nel tracker, 'gia' se lo scontro è iniziato e ce l'ha già, '' se non partecipa

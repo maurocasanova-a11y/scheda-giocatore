@@ -2484,6 +2484,17 @@
       } catch (e) { toast(`Kit non creato: ${esc(e.message)}`, 'errore'); }
     },
     // Sessione dal vivo
+    // Il giocatore ha finito il turno: lo dice al master, che passa al prossimo
+    'dv-fine-turno'() {
+      if (!dvG.codice || !dvAttivo() || !dvG.statoMaster?.turno || dvG.fineInviato) return;
+      dvG.fineInviato = true;
+      const codice = dvG.codice;
+      const nome = personaggio(dvG.pgId)?.nome || 'Un giocatore';
+      DV.mioUid().then((io) => DV.aggiungi(`sessioni/${codice}/eventi`, { uid: io, testo: `${nome} finisce il turno`.slice(0, 480), t: DV.ORA, fineTurno: true }))
+        .catch(() => { dvG.fineInviato = false; toast('Non sono riuscito ad avvisare il master: riprova', 'errore'); const el = $('#dv-scontro'); if (el) el.outerHTML = scontroDvGiocatore(); });
+      const el = $('#dv-scontro');
+      if (el) el.outerHTML = scontroDvGiocatore();
+    },
     'dv-tiri'() { dvG.tiriPrivati = !dvG.tiriPrivati; dvGRicorda(); render(); },
     'dv-tiri-pulisci'() { dvM.tiri = []; render(); },
     async 'dv-scollega'() {
@@ -2838,6 +2849,7 @@
       const cambiato = JSON.stringify(st) !== JSON.stringify(dvG.statoMaster);
       dvG.statoMaster = st;
       if (st?.iniz && !eraIniz) { toast('⚔ <b>Tira l\'iniziativa!</b>'); try { navigator.vibrate?.([150, 80, 150]); } catch { /* niente */ } }
+      if (!st?.turno) dvG.fineInviato = false; // al prossimo turno il pulsante «Fine turno» torna attivo
       if (st?.turno && !eraTurno) { toast(`⚔ <b>Tocca a te!</b>${st.round ? ` (round ${st.round})` : ''}`); try { navigator.vibrate?.([200, 100, 200]); } catch { /* niente */ } }
       if (cambiato) { const el = $('#dv-scontro'); if (el) el.outerHTML = scontroDvGiocatore(); if (p?.sf && pf1.pfDalVivo(p.id)?.ferito) dvRidisegna(); }
     }, negata);
@@ -2861,7 +2873,7 @@
     if (!st || (!st.inScontro && !st.iniz && !st.condizioni?.length && !st.effetti?.length)) return '<div id="dv-scontro"></div>';
     return `<div id="dv-scontro" class="dv-scontro${st.turno || st.iniz ? ' turno' : ''}">
       ${st.iniz && pg ? `<b class="dv-turno">⚔ ${st.inScontro ? 'Entri nello scontro' : 'Sta per iniziare uno scontro'}</b> ${tastoIniziativa(pg)}` : ''}
-      ${st.turno ? '<b class="dv-turno">⚔ Tocca a te!</b>' : st.inScontro ? `<span>⚔ In combattimento${st.di ? ` · turno di <b>${esc(st.di)}</b>` : ''}</span>` : ''}
+      ${st.turno ? `<b class="dv-turno">⚔ Tocca a te!</b> <button class="primario" data-azione="dv-fine-turno" ${dvG.fineInviato ? 'disabled' : ''} title="Avvisa il master che hai finito: il turno passa al prossimo">${dvG.fineInviato ? '⏭ Inviato…' : '⏭ Fine turno'}</button>` : st.inScontro ? `<span>⚔ In combattimento${st.di ? ` · turno di <b>${esc(st.di)}</b>` : ''}</span>` : ''}
       ${st.round ? `<span class="muto">round ${st.round}</span>` : ''}
       ${(st.condizioni || []).map((x) => `<span class="chip chip-cond">${esc(x.nome)}${x.durata ? ` <small>${x.durata} r</small>` : ''}</span>`).join(' ')}
       ${(Array.isArray(st.effetti) ? st.effetti : []).map((x) => `<span class="chip chip-effetto">✨ ${esc(x.nome)}${x.durata ? ` <small>${esc(x.durata)}</small>` : ''}</span>`).join(' ')}</div>`;
@@ -3175,6 +3187,13 @@
       if (tiro) {
         if (dvTiroArrivato(c, chi, pgId, tiro)) cambiato = true;
         DV.cancella(`sessioni/${dvM.codice}/eventi/${k}`).catch(() => {});
+        continue;
+      }
+      // «Fine turno» dal telefono: passa al prossimo solo se è davvero il turno del suo PG
+      if (ev.fineTurno) {
+        if (pgId && pf1.fineTurnoDalVivo(c, pgId)) toast(`📡 <b>${esc(chi)}</b> ha finito il turno`);
+        DV.cancella(`sessioni/${dvM.codice}/eventi/${k}`).catch(() => {});
+        cambiato = true;
         continue;
       }
       const azione = ev.lancio && pgId ? pf1.lancioDalVivo(c, pgId, ev.lancio) : '';
