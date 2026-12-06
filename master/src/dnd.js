@@ -370,6 +370,77 @@ window.creaDND = function creaDND(ctx) {
   const CON_SINTONIA = new Set((C.oggetti || []).filter((o) => o[3]).flatMap((o) => [norm(o[0]), norm(OGG.di(o[0])?.nome || o[0])]));
   const NUMERICI = ['punt', 'piu', 'ca', 'caSola', 'caBase', 'ts', 'prove', 'comp', 'incAtt', 'incCd', 'abil', 'vant', 'vel', 'archi'];
   const vuoleSintonia = (o) => (o.sintonia === undefined ? CON_SINTONIA.has(norm(o.nome || '')) : !!o.sintonia);
+
+  // ---- Parti del corpo degli oggetti indossati (figura come nella scheda PF1, immagine src/img/sagoma-slot.webp 683×1024) ----
+  // In 5e non ci sono slot veri: la Guida del DM dice solo che non si indossa più di un paio di calzature, di guanti, di bracciali,
+  // un'armatura, un copricapo e un mantello. La parte si ricava dal nome dell'oggetto e si può cambiare nella sua riga.
+  // [chiave, nome, punto sul corpo (x, y) nell'immagine]
+  const SLOT_DND = [
+    ['testa', 'Testa', 340, 108], ['occhi', 'Occhi', 352, 150], ['collo', 'Collo', 340, 207], ['spalle', 'Spalle (mantello)', 425, 245],
+    ['corpo', 'Corpo (veste)', 322, 350], ['armatura', 'Armatura', 365, 395], ['cintura', 'Cintura', 340, 470], ['polsi', 'Polsi', 482, 490],
+    ['mani', 'Mani', 492, 522], ['anello1', 'Anello 1', 497, 545], ['anello2', 'Anello 2', 185, 545], ['scudo', 'Scudo', 215, 430], ['piedi', 'Piedi', 368, 905],
+  ];
+  const SLOT_NOME_DND = [
+    ['anello', /^Anello\b/i], ['testa', /^(Elmo|Cappello|Copricapo|Cerchietto|Diadema|Corona|Fascetta|Fascia)\b/i], ['occhi', /^(Lenti|Occhiali)\b/i],
+    ['collo', /^(Amuleto|Collana|Medaglione|Scarabeo|Fermaglio|Talismano (della Salute|della Rimarginazione|Anti-Veleno))\b/i],
+    ['spalle', /^(Cappa|Mantello|Mantella|Manto|Ali del Volo)\b/i], ['corpo', /^(Tunica|Vestaglia|Veste)\b/i], ['cintura', /^(Cintura|Cinta)\b/i],
+    ['polsi', /^Bracciali\b/i], ['mani', /^(Guanti|Guanto|Manopole)\b/i], ['piedi', /^(Stivali|Pantofole|Calzari|Sandali)\b/i],
+  ];
+  const slotAutoDnd = (o) => (SLOT_NOME_DND.find(([, re]) => re.test(String(o.nome || '').trim())) || [''])[0];
+  // Per ogni parte gli oggetti nel luogo «Indossato» (armatura e scudo indossati compresi); gli anelli vanno nelle due mani in ordine
+  function slotIndossatiDnd(d) {
+    const L = window.Luoghi;
+    const per = Object.fromEntries(SLOT_DND.map(([k]) => [k, []]));
+    const anelli = [];
+    for (const o of d.oggetti || []) {
+      if (L && L.tipoDi(L.luogo(o, d), d).k !== 'indossato') continue;
+      const s = o.slot === 'nessuno' ? '' : o.slot || slotAutoDnd(o);
+      if (s === 'anello') anelli.push(o.nome || 'anello');
+      else if (per[s]) per[s].push(o.nome || 'oggetto');
+    }
+    for (const nome of anelli) (per.anello1.length <= per.anello2.length ? per.anello1 : per.anello2).push(nome);
+    for (const a of (d.armature || []).filter((x) => x.indossata)) per[a.tipo === 'scudo' ? 'scudo' : 'armatura'].push(a.nome || (a.tipo === 'scudo' ? 'scudo' : 'armatura'));
+    return per;
+  }
+  function schemaSlotDnd(d) {
+    const per = slotIndossatiDnd(d);
+    const pieni = SLOT_DND.filter(([k]) => per[k].length).length;
+    // Doppioni: due anelli per mano vanno bene (uno per dito), il resto no
+    const doppi = SLOT_DND.filter(([k]) => per[k].length > 1 && !/^anello/.test(k));
+    const riga = 40;
+    const alto = 18 + SLOT_DND.length * riga;
+    const S = alto / 850, OX = 150, OY = 80, LARGO = Math.round(380 * S), TESTI = LARGO + 170, LARGHEZZA = TESTI + 330;
+    const px = (x) => Math.round((x - OX) * S * 10) / 10;
+    const py = (y) => Math.round((y - OY) * S * 10) / 10;
+    const voci = SLOT_DND.map(([k, nome, ix, iy], i) => {
+      const x = px(ix), y = py(iy);
+      const ly = 18 + i * riga;
+      const og = per[k];
+      const stato = og.length > 1 && !/^anello/.test(k) ? 'doppio' : og.length ? 'pieno' : 'vuoto';
+      const testo = og.length ? og.join(', ') : '—';
+      const breve = testo.length > 40 ? `${testo.slice(0, 38)}…` : testo;
+      return `<g class="slot-${stato}"><title>${esc(nome)}: ${esc(testo)}</title>
+        <polyline points="${x},${y} ${LARGO + 10},${y} ${TESTI - 60},${ly} ${TESTI - 8},${ly}" class="slot-linea"/>
+        <circle cx="${x}" cy="${y}" r="5" class="slot-punto"/>
+        <text x="${TESTI}" y="${ly - 3}" class="slot-nome">${esc(nome)}${stato === 'doppio' ? ' ⚠' : ''}</text>
+        <text x="${TESTI}" y="${ly + 13}" class="slot-ogg">${esc(breve)}</text></g>`;
+    }).join('');
+    const sagoma = `<defs>
+        <clipPath id="slot-ritaglio-dnd"><rect x="0" y="0" width="${LARGO}" height="${alto}" rx="10"/></clipPath>
+        <linearGradient id="slot-sfuma-dnd" x1="0" x2="1" y1="0" y2="0"><stop offset="0.72" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>
+      </defs>
+      <g clip-path="url(#slot-ritaglio-dnd)">
+        <image href="src/img/sagoma-slot.webp" x="${-OX * S}" y="${-OY * S}" width="${683 * S}" height="${1024 * S}" preserveAspectRatio="none"/>
+        <rect x="0" y="0" width="${LARGO}" height="${alto}" fill="url(#slot-sfuma-dnd)"/>
+      </g>
+      <rect x="0.5" y="0.5" width="${LARGO - 1}" height="${alto - 1}" rx="10" class="slot-cornice"/>`;
+    return `<div class="slot-box">
+        <svg class="slot-schema" viewBox="0 0 ${LARGHEZZA} ${alto}" role="img" aria-label="Oggetti indossati per parte del corpo">${sagoma}${voci}</svg>
+        <p class="muto pf-aiuto">${pieni} parti su ${SLOT_DND.length} occupate · contano gli oggetti nel luogo «Indossato», l'armatura e lo scudo indossati.
+          ${doppi.length ? `<span class="oltre">⚠ Due oggetti sulla stessa parte: ${esc(doppi.map(([, nm]) => nm).join(', '))} — non si indossano due paia di calzature, guanti o bracciali, due copricapi, due mantelli o due armature.</span>` : ''}
+          La parte si ricava dal nome dell'oggetto; per gli altri sceglila nella riga dell'oggetto.</p>
+      </div>`;
+  }
   // Oggetto della sezione Equipaggiamento: { nome, tipo, x: effetti (con la variante scelta), numerico, attivo, manca }
   function magicoDi(o, d) {
     const q = OGG.di(o.nome);
@@ -1141,7 +1212,13 @@ window.creaDND = function creaDND(ctx) {
         <label>Qtà ${num(`oggetti#${o.id}|qta`, o.qta, 'class="pf-corto"')}</label>
         <label title="Valore di un pezzo in monete d'oro (per la vendita)">Valore ${num(`oggetti#${o.id}|valore`, o.valore, `class="pf-corto" min="0" step="0.01" placeholder="${L?.valoreDi(o) || 'mo'}" data-ridisegna-dnd`)}</label>${campo(`oggetti#${o.id}|note`, o.note, 'class="pf-largo" placeholder="note"')}
         ${L ? L.vendita(o, id, 'dnd') : ''}
-        ${L ? `<label class="luogo-dove" title="Dove si trova"><select data-dnd="oggetti#${o.id}|dove" data-id="${id}" data-ridisegna-dnd>${L.opzioni(L.luogo(o, d), d)}</select></label>` : ''}${togli('oggetti', o.id)}</div>${rigaMagico(p, d, o)}`;
+        ${L ? `<label class="luogo-dove" title="Dove si trova"><select data-dnd="oggetti#${o.id}|dove" data-id="${id}" data-ridisegna-dnd>${L.opzioni(L.luogo(o, d), d)}</select></label>` : ''}
+        ${!L || L.tipoDi(L.luogo(o, d), d).k === 'indossato' ? (() => {
+          const auto = slotAutoDnd(o);
+          const nomeAuto = auto === 'anello' ? 'Anello' : SLOT_DND.find((s) => s[0] === auto)?.[1] || '';
+          return `<label class="pf-slot" title="Parte del corpo su cui è indossato (figura in cima all'equipaggiamento)">parte <select data-dnd="oggetti#${o.id}|slot" data-id="${id}" data-ridisegna-dnd>
+            ${opz([['', nomeAuto ? `auto (${nomeAuto})` : '— nessuna —'], ['anello', 'Anello'], ...SLOT_DND.filter(([k]) => !/^anello|^armatura$|^scudo$/.test(k)).map(([k, nm]) => [k, nm]), ['nessuno', 'nessuna parte']], o.slot || '')}</select></label>`;
+        })() : ''}${togli('oggetti', o.id)}</div>${rigaMagico(p, d, o)}`;
     const oggetti = L ? L.sezione({
       oggetti: d.oggetti, riga: rigaOggetto, dati: d, pg: id, sistema: 'dnd',
       aggiungi: (k) => `<button class="btn-mini" data-azione="dnd-aggiungi" data-id="${id}" data-lista="oggetti" data-dove="${k}" title="Aggiungi un oggetto qui">+</button>`,
@@ -1157,7 +1234,8 @@ window.creaDND = function creaDND(ctx) {
     const sceltaOggetto = `<span class="pf-dal-wiki">oggetto magico dal wiki: <input id="dnd-scelta-oggetto-${id}" list="dnd-oggetti-magici" class="pf-largo" placeholder="scrivi per cercare (${C.oggetti.length})">
       <button class="btn-piccolo" data-azione="dnd-oggetto-magico" data-id="${id}">Aggiungi</button></span>
       <datalist id="dnd-oggetti-magici">${C.oggetti.map((o) => `<option value="${esc(o[0])}">${esc(`${o[1]}, ${o[2]}${o[3] ? ', sintonia' : ''}`)}</option>`).join('')}</datalist>`;
-    const corpoEquip = `<h4>Armature e scudi</h4>${armature || '<p class="muto">Nessuna (CA senza armatura).</p>'}<div class="pf-piede">${aggiungi('armature', 'Armatura o scudo')}${sceltaArmatura}</div>
+    const corpoEquip = `<h4>Oggetti indossati</h4>${schemaSlotDnd(d)}
+      <h4>Armature e scudi</h4>${armature || '<p class="muto">Nessuna (CA senza armatura).</p>'}<div class="pf-piede">${aggiungi('armature', 'Armatura o scudo')}${sceltaArmatura}</div>
       <h4>Oggetti <small class="${sintonia > 3 ? 'oltre' : 'muto'}">sintonia ${sintonia}/3</small> <small class="muto">· divisi per luogo</small></h4>${oggetti || '<p class="muto">Nessun oggetto.</p>'}<div class="pf-piede">${aggiungi('oggetti', 'Oggetto')}${sceltaOggetto}</div>
       ${sceltaCatalogo(p, d)}
       <div class="pf-riga"><label>mp ${num('monete|mp', d.monete.mp, 'class="pf-corto"')}</label><label>mo ${num('monete|mo', d.monete.mo, 'class="pf-corto"')}</label><label>ma ${num('monete|ma', d.monete.ma, 'class="pf-corto"')}</label><label>mr ${num('monete|mr', d.monete.mr, 'class="pf-corto"')}</label></div>`;
@@ -2135,6 +2213,8 @@ window.creaDND = function creaDND(ctx) {
     azioni,
     moduli: {},
     calcola: (p) => calcola(p),
+    // Oggetti indossati per parte del corpo (usato dalle prove)
+    slotIndossati: (p) => slotIndossatiDnd(dati(p)),
     bonusDi: (p) => dati(p).effetti,
     tira: (p, k) => tira(p, k),
     danno: (p, q, modo) => applicaDanno(p, q, modo),
