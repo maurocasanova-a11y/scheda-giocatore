@@ -1166,6 +1166,16 @@ window.creaPF1 = function creaPF1(ctx) {
     const t = CLASSI[k];
     return { nome: k, bab: t.bab, tempra: t.ts.includes('T'), riflessi: t.ts.includes('R'), volonta: t.ts.includes('V'), dv: t.dv, gradi: t.gradi, prestigio: !!t.prestigio };
   };
+  // Dado vita, BAB e TS buoni diversi da quelli della classe dell'elenco (cambiati a mano): testo dell'avviso, '' se uguali
+  const CAMPI_PROGRESSIONE = ['dv', 'bab', 'tempra', 'riflessi', 'volonta', 'prestigio'];
+  const NOMI_CAMPI_PROG = { dv: 'DV', bab: 'BAB', tempra: 'Tempra', riflessi: 'Riflessi', volonta: 'Volontà', prestigio: 'prestigio' };
+  function diversaDallaClasse(cl) {
+    const k = nomeClasse(cl.nome);
+    if (!k) return '';
+    const g = progressione(k);
+    const diversi = CAMPI_PROGRESSIONE.filter((x) => (x === 'dv' ? n(cl[x]) !== n(g[x]) : x === 'bab' ? cl[x] !== g[x] : !!cl[x] !== !!g[x]));
+    return diversi.length ? `${diversi.map((x) => NOMI_CAMPI_PROG[x]).join(', ')} divers${diversi.length > 1 ? 'i' : 'o'} dalla classe` : '';
+  }
   function nuovaClasse(nome, livello = 1) {
     const k = nomeClasse(nome);
     return { id: uid(), livello, ...(k ? progressione(k) : { nome, bab: '3/4', tempra: false, riflessi: false, volonta: false, dv: 8, gradi: 2, prestigio: false }) };
@@ -1331,6 +1341,8 @@ window.creaPF1 = function creaPF1(ctx) {
     // La razza scritta nel vecchio campo di testo viene ripresa; i punteggi già inseriti si considerano
     // comprensivi dei modificatori razziali, così non vengono sommati due volte
     if (!Array.isArray(d.razza.alternativi)) d.razza.alternativi = [];
+    // Scheda del giocatore: dado vita, BAB e TS delle classi dell'elenco tornano quelli della classe (non si cambiano a mano)
+    if (GIOCATORE) for (const cl of d.classi || []) { const k = nomeClasse(cl.nome); if (k && diversaDallaClasse(cl)) { const g = progressione(k); for (const x of CAMPI_PROGRESSIONE) cl[x] = g[x]; } }
     // Talento bonus dei tratti alternativi scelti prima che la scheda lo aggiungesse da sola
     for (const a of RAZZE[d.razza.nome]?.alternativi || []) {
       if (a.talento && a.talento !== '*' && d.razza.alternativi.includes(a.nome) && Array.isArray(d.capacita) && !haTalento(d, a.talento)) {
@@ -5574,13 +5586,17 @@ window.creaPF1 = function creaPF1(ctx) {
         ${GIOCATORE ? `<span class="pf-liv-fisso" title="Nella scheda del giocatore i livelli si prendono uno alla volta con «⬆ Sali di livello»">Livello <b>${n(cl.livello)}</b></span>`
           : `<label>Livello ${num(`classi#${cl.id}|livello`, cl.livello, 'min="1" max="20"')}</label>
         <span class="pf-liv-btn"><button class="btn-mini" data-azione="pf1-classe-liv" data-id="${id}" data-cl="${cl.id}" data-d="-1" title="Togli un livello di ${esc(cl.nome || 'questa classe')}">−</button><button class="btn-mini" data-azione="pf1-classe-liv" data-id="${id}" data-cl="${cl.id}" data-d="1" title="Aggiungi un livello (senza la procedura di salita)">+</button></span>`}
-        <label>DV ${sel(`classi#${cl.id}|dv`, [6, 8, 10, 12].map((x) => [x, 'd' + x]), cl.dv, 'data-tipo="numero"')}</label>
+        ${GIOCATORE && nomeClasse(cl.nome)
+          // Scheda del giocatore, classe dell'elenco: dado vita, BAB e TS vengono dalla classe e non si cambiano
+          ? `<span class="pf-liv-fisso" title="Valori della classe (Golarion Insider)">DV <b>d${n(cl.dv)}</b> · BAB <b>${{ pieno: 'pieno', '3/4': '¾', '1/2': '½' }[cl.bab] || esc(cl.bab)}</b> · TS buoni <b>${[cl.tempra && 'Tem', cl.riflessi && 'Rif', cl.volonta && 'Vol'].filter(Boolean).join(', ') || '—'}</b> · Gradi/liv <b>${n(cl.gradi)}</b></span>`
+          : `<label>DV ${sel(`classi#${cl.id}|dv`, [6, 8, 10, 12].map((x) => [x, 'd' + x]), cl.dv, 'data-tipo="numero"')}</label>
         <label>BAB ${sel(`classi#${cl.id}|bab`, [['pieno', 'pieno'], ['3/4', '¾'], ['1/2', '½']], cl.bab)}</label>
         <label class="pf-chk" title="Tempra buona">${chk(`classi#${cl.id}|tempra`, cl.tempra)} Tem</label>
         <label class="pf-chk" title="Riflessi buoni">${chk(`classi#${cl.id}|riflessi`, cl.riflessi)} Rif</label>
         <label class="pf-chk" title="Volontà buona">${chk(`classi#${cl.id}|volonta`, cl.volonta)} Vol</label>
         <label class="pf-chk" title="Classe di prestigio: TS buoni +1 al 1° livello invece di +2">${chk(`classi#${cl.id}|prestigio`, cl.prestigio)} Prestigio</label>
         <label title="Gradi di abilità per livello (senza INT)">Gradi/liv ${num(`classi#${cl.id}|gradi`, cl.gradi)}</label>
+        ${diversaDallaClasse(cl) ? `<button class="btn-piccolo pericolo" data-azione="pf1-classe-ripristina" data-id="${id}" data-cl="${cl.id}" title="${esc(diversaDallaClasse(cl))}">⚠ ${esc(diversaDallaClasse(cl))} · ripristina</button>` : ''}`}
         ${!cl.nome || nomeClasse(cl.nome) ? '' : '<span class="muto" title="Classe non in elenco: imposta tu progressione e abilità di classe">personalizzata</span>'}
         <button class="btn-piccolo pf-togli-classe" data-azione="pf1-classe-togli" data-id="${id}" data-cl="${cl.id}" title="Togli questa classe con tutti i suoi livelli">🗑 Togli classe</button>
       </div>`).join('');
@@ -6346,6 +6362,17 @@ window.creaPF1 = function creaPF1(ctx) {
       cl.nome = '';
       ctx.salva();
       ctx.render();
+    },
+    'pf1-classe-ripristina'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const cl = d.classi.find((x) => x.id === el.dataset.cl);
+      const k = cl && nomeClasse(cl.nome);
+      if (!k) return;
+      const g = progressione(k);
+      for (const x of CAMPI_PROGRESSIONE) cl[x] = g[x];
+      ctx.salva();
+      ctx.render();
+      ctx.toast(`↺ ${esc(k)}: dado vita, BAB e tiri salvezza come da classe`);
     },
     'pf1-classe-togli'(el) {
       const p = ctx.personaggio(el.dataset.id);
