@@ -78,6 +78,11 @@ button:hover, .bottone:hover { border-color: var(--oro-scuro); text-decoration: 
 .primario:hover { background: #e2bd6c; }
 .pericolo { color: var(--rosso); }
 .pericolo:hover { border-color: var(--rosso); }
+/* Pulsanti per togliere o eliminare (Togli classe, Togli incantatore, Elimina, ×): scritte rosse, così si notano */
+.pf-togli-classe, .pericolo-lieve { color: var(--rosso); border-color: rgba(224, 113, 106, .55); font-weight: 600; }
+.pf-togli-classe:hover, .pericolo-lieve:hover { border-color: var(--rosso); background: rgba(200, 60, 60, .15); }
+.btn-x { color: var(--rosso) !important; opacity: .8; }
+.btn-x:hover { opacity: 1; }
 .btn-piccolo { font-size: 13px; padding: 5px 10px; text-align: left; }
 .mono { font-family: Consolas, monospace; font-size: 13px; }
 
@@ -153,7 +158,7 @@ label.in-linea { display: flex; align-items: center; gap: 8px; font-size: 13px; 
 .mc-confronto tr.mc-vicino td:last-child { color: #e0b050; }
 .mc-confronto tr.mc-lontano td:last-child { color: var(--rosso); font-weight: 600; }
 .mc-riepilogo { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 8px 12px; border-radius: 6px; background: rgba(212, 175, 55, .07); border: 1px solid rgba(212, 175, 55, .25); align-items: center; }
-.pericolo-lieve { margin-left: auto; opacity: .75; }
+.pericolo-lieve { margin-left: auto; }
 @media (max-width: 700px) { .mc-car-griglia { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 900px) { .riga-mostro { grid-template-columns: 1fr; } .mostro-azioni { justify-content: flex-start; } }
 

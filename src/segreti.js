@@ -94,7 +94,7 @@
       if (!collegato && !miei.length) return '';
       return `<div class="sg-box"><button class="btn-piccolo" data-azione="sg-apri" aria-expanded="${aperti}">🤫 Messaggi segreti <b id="sg-quanti">${miei.length || ''}</b> ${aperti ? '▴' : '▾'}</button>
         ${aperti ? `${collegato ? `<form class="riga-form sg-scrivi" data-form="sg-rispondi" autocomplete="off"><input name="testo" maxlength="${MAX_RISPOSTA}" placeholder="Scrivi al master: gli altri non lo vedono" required><button>Manda</button></form>` : ''}
-          <div id="sg-lista" class="sg-lista">${listaGiocatore()}</div>${miei.length ? '<button class="btn-piccolo" data-azione="sg-svuota">Cancella da questo dispositivo</button>' : ''}` : ''}</div>`;
+          <div id="sg-lista" class="sg-lista">${listaGiocatore()}</div>${miei.length ? '<button class="btn-piccolo pericolo" data-azione="sg-svuota">Cancella da questo dispositivo</button>' : ''}` : ''}</div>`;
     }
     function aggiornaGiocatore() { rimetti('sg-lista', listaGiocatore()); rimetti('sg-quanti', String(miei.length || '')); }
 

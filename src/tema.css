@@ -113,7 +113,9 @@
     text-shadow: 0 1px 0 rgba(255, 240, 200, .5);
   }
   .primario:hover { background: linear-gradient(180deg, #fff0bf 0%, #e6c47c 45%, #b38a43 100%); box-shadow: 0 0 0 1px #5a431f, 0 0 16px rgba(243, 216, 152, .45); }
-  .pericolo { color: #f08a78; }
+  .pericolo, .pf-togli-classe, .pericolo-lieve { color: #f08a78; }
+  .pf-togli-classe, .pericolo-lieve { border-color: rgba(216, 97, 79, .6); }
+  .pf-togli-classe:hover, .pericolo-lieve:hover { border-color: var(--rosso); box-shadow: 0 0 10px rgba(216, 97, 79, .3); }
   .pericolo:hover { border-color: var(--rosso); box-shadow: 0 0 10px rgba(216, 97, 79, .3); }
   .btn-dado { filter: sepia(.4); }
 
