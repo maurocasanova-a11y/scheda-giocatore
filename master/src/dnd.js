@@ -48,6 +48,35 @@ window.creaDND = function creaDND(ctx) {
     Stregone: { dado: 6, ts: ['COS', 'CAR'], inc: 'CAR', tipo: 'pieno', abil: ['Arcano', 'Inganno', 'Intimidire', 'Intuizione', 'Persuasione', 'Religione'], quante: 2, sotto: 1 },
     Warlock: { dado: 8, ts: ['SAG', 'CAR'], inc: 'CAR', tipo: 'patto', sotto: 1 },
   };
+  // Multiclasse (Manuale del Giocatore, cap. 6): punteggi minimi per entrare in una classe e per uscire da quelle che si hanno.
+  // Ogni voce è un elenco di alternative; ogni alternativa è un elenco di caratteristiche che devono essere tutte almeno 13
+  const PREREQ_MULTI = {
+    Artefice: [['INT']], Barbaro: [['FOR']], Bardo: [['CAR']], Chierico: [['SAG']], Druido: [['SAG']], Guerriero: [['FOR'], ['DES']], Ladro: [['DES']],
+    Mago: [['INT']], Monaco: [['DES', 'SAG']], Paladino: [['FOR', 'CAR']], Ranger: [['DES', 'SAG']], Stregone: [['CAR']], Warlock: [['CAR']],
+  };
+  // Cosa ottiene in più chi prende la classe in multiclasse, oltre ad armi e armature (abilità e strumenti da segnare a mano)
+  const ALTRO_MULTI = {
+    Artefice: 'attrezzi da scasso, strumenti da inventore', Bardo: "un'abilità a scelta, uno strumento musicale a scelta",
+    Ladro: "un'abilità dalla lista del ladro, attrezzi da scasso", Ranger: "un'abilità dalla lista del ranger",
+  };
+  // Prerequisito mancante di una classe ('' se c'è): «FOR 13 e CAR 13», «FOR 13 o DES 13»
+  function mancaPrereq(punteggio, classe) {
+    const alt = PREREQ_MULTI[classe];
+    if (!alt || alt.some((tutte) => tutte.every((x) => n(punteggio[x]) >= 13))) return '';
+    return alt.map((tutte) => tutte.map((x) => `${x} 13`).join(' e ')).join(' o ');
+  }
+  // Si può prendere un livello in una nuova classe? Servono i minimi della nuova classe e di tutte quelle che si hanno già
+  function multiclasseVietato(d, punteggio, nuova) {
+    const motivi = [];
+    const m = mancaPrereq(punteggio, nuova);
+    if (m) motivi.push(`${nuova}: serve ${m}`);
+    for (const cl of d.classi) {
+      const k = classeDi(cl.nome)?.nome;
+      const x = k && k !== nuova ? mancaPrereq(punteggio, k) : '';
+      if (x && !motivi.some((y) => y.startsWith(k + ':'))) motivi.push(`${k} (classe attuale): serve ${x}`);
+    }
+    return motivi;
+  }
   const classeDi = (nome) => {
     const k = Object.keys(BASE).find((x) => norm(x) === norm(String(nome || '').trim()));
     if (!k) return null;
@@ -623,8 +652,10 @@ window.creaDND = function creaDND(ctx) {
     if (arm) opzioni.push([n(arm.ca) + magiaDi(arm, 'ARMATURE') + (arm.tipo === 'leggera' ? m.DES : arm.tipo === 'media' ? Math.min(ha('Maestro delle Armature Medie') ? 3 : 2, m.DES) : 0), nomeArma(arm) || 'armatura']);
     else {
       opzioni.push(F ? [n(F.m[8]), `forma di ${F.nome.toLowerCase()}`] : [10 + m.DES, 'senza armatura']);
-      if (livDi('Barbaro')) opzioni.push([10 + m.DES + m.COS, 'Difesa Senza Armatura (barbaro)']);
-      if (livDi('Monaco') && !scudo) opzioni.push([10 + m.DES + m.SAG, 'Difesa Senza Armatura (monaco)']);
+      // Multiclasse: Difesa Senza Armatura si ottiene una volta sola, dalla prima delle due classi presa
+      const difesa = d.classi.map((cl) => classeDi(cl.nome)?.nome).find((k) => k === 'Barbaro' || k === 'Monaco');
+      if (difesa === 'Barbaro') opzioni.push([10 + m.DES + m.COS, 'Difesa Senza Armatura (barbaro)']);
+      if (difesa === 'Monaco' && !scudo) opzioni.push([10 + m.DES + m.SAG, 'Difesa Senza Armatura (monaco)']);
       if (draconico && !F) opzioni.push([13 + m.DES, 'Resilienza Draconica']);
       for (const y of mag.voci) if (y.x.caBase) opzioni.push([y.x.caBase + m.DES, y.nome]);
     }
@@ -825,7 +856,9 @@ window.creaDND = function creaDND(ctx) {
     const lbd = livDi('Bardo');
     if (lbd) add('ispirazione', 'Ispirazione Bardica', Math.max(1, m.CAR), lbd >= 5 ? 'breve' : 'lungo', `dado d${lbd >= 15 ? 12 : lbd >= 10 ? 10 : lbd >= 5 ? 8 : 6}${lbd >= 2 ? ` · Canto di Riposo d${lbd >= 17 ? 12 : lbd >= 13 ? 10 : lbd >= 9 ? 8 : 6}` : ''}`);
     const lc = livDi('Chierico');
-    if (lc >= 2) add('incanalare-chierico', 'Incanalare Divinità', lc >= 18 ? 3 : lc >= 6 ? 2 : 1, 'breve', lc >= 5 ? `Distruggere Non Morti GS ${lc >= 17 ? 4 : lc >= 14 ? 3 : lc >= 11 ? 2 : lc >= 8 ? 1 : '1/2'}` : '');
+    // Multiclasse chierico + paladino: una sola riserva di Incanalare Divinità (gli usi del chierico), con gli effetti di tutte e due
+    const lpI = livDi('Paladino');
+    if (lc >= 2) add('incanalare-chierico', 'Incanalare Divinità', lc >= 18 ? 3 : lc >= 6 ? 2 : 1, 'breve', [lc >= 5 ? `Distruggere Non Morti GS ${lc >= 17 ? 4 : lc >= 14 ? 3 : lc >= 11 ? 2 : lc >= 8 ? 1 : '1/2'}` : '', lpI >= 3 ? 'vale anche per gli effetti del paladino (stessi usi, non si sommano)' : ''].filter(Boolean).join(' · '));
     if (lc >= 10) add('intervento', 'Intervento Divino', 1, 'lungo', lc >= 20 ? 'riesce sempre' : `riesce con d100 ≤ ${lc}; se riesce, 7 giorni di attesa`);
     const ld = livDi('Druido');
     if (ld >= 20) r.push({ chiave: 'forma', nome: 'Forma Selvatica', max: 0, riposo: '', nota: 'usi illimitati (Arcidruido)' });
@@ -839,7 +872,7 @@ window.creaDND = function creaDND(ctx) {
     if (lm >= 2) add('ki', 'Punti Ki', lm, 'breve', `arti marziali ${lm >= 17 ? '1d10' : lm >= 11 ? '1d8' : lm >= 5 ? '1d6' : '1d4'} · CD ki ${8 + comp + m.SAG}`);
     const lp = livDi('Paladino');
     if (lp) { add('mani', 'Imposizione delle Mani', 5 * lp, 'lungo', 'riserva di PF'); add('divino', 'Percezione del Divino', 1 + Math.max(0, m.CAR), 'lungo'); }
-    if (lp >= 3) add('incanalare-paladino', 'Incanalare Divinità', 1, 'breve');
+    if (lp >= 3 && lc < 2) add('incanalare-paladino', 'Incanalare Divinità', 1, 'breve');
     const ls = livDi('Stregone');
     if (ls >= 2) add('stregoneria', 'Punti Stregoneria', ls, 'lungo');
     const lw = livDi('Warlock');
@@ -1255,7 +1288,13 @@ window.creaDND = function creaDND(ctx) {
     const asi = privilegi.some((x) => /Aumento dei Punteggi/i.test(x));
     const pf = (c.liv === 0 ? k.dado : d.pf.metodo === 'massimo' ? k.dado : Math.floor(k.dado / 2) + 1) + c.m.COS + (d.razza.sotto === 'Nano delle Colline' ? 1 : 0)
       + (k.nome === 'Stregone' && /Discendenza Draconica/i.test(esistente?.sottoclasse || '') ? 1 : 0) + (haTal(d, 'Robusto') ? 2 : 0);
-    // Multiclasse: requisito di 13 nella caratteristica principale (qui solo promemoria)
+    // Multiclasse: minimi di 13 della nuova classe e di quelle attuali; competenze ridotte della nuova classe
+    const nuova = !esistente && d.classi.length > 0;
+    const vietato = nuova ? multiclasseVietato(d, c.punteggio, k.nome) : [];
+    const cm = nuova ? COMPETENZE[k.nome]?.multi : null;
+    const NOMI_ARM = { leggera: 'armature leggere', media: 'armature medie', pesante: 'armature pesanti', scudo: 'scudi' };
+    const NOMI_ARMI = { semplice: 'armi semplici', guerra: 'armi da guerra' };
+    const compMulti = cm ? [...cm.armature.map((x) => NOMI_ARM[x] || x), ...cm.armi.map((x) => NOMI_ARMI[x] || x.toLowerCase()), ALTRO_MULTI[k.nome] || ''].filter(Boolean) : null;
     // Privilegi della sottoclasse (quella già scelta o quella che si sta scegliendo)
     const st = dopo >= k.sotto ? PRIV.sottoclasse(k.nome, esistente?.sottoclasse || (dopo === k.sotto ? salita.sottoclasse : '')) : null;
     const nuovi = st ? st.priv.filter((v) => v.l === dopo).map((v) => v.n) : [];
@@ -1264,7 +1303,7 @@ window.creaDND = function creaDND(ctx) {
     const xL = (L) => ({ L, liv: livTot, comp: c.comp, m: c.m, p: c.punteggio, patto: w.patto, suppliche: w.suppliche, scelte: (y) => scelteDi(d, y) });
     const quante = (v, L) => (L >= v.l ? val(v.scelta.quante, xL(L)) : 0);
     const inPiu = [...(PRIV.PER_CLASSE?.[k.nome] || []), ...(st?.priv || [])].filter((v) => v.scelta && !v.scelta.facoltativa && !v.se && quante(v, dopo) > quante(v, dopo - 1)).map((v) => `${v.n}: ${quante(v, dopo) - quante(v, dopo - 1)} da scegliere`);
-    return { inPiu, st, nuovi, k, esistente, dopo, livTot, privilegi, asi, pf, compPrima: c.comp, compDopo: competenza(livTot), sotto: dopo === k.sotto };
+    return { inPiu, st, nuovi, k, esistente, dopo, livTot, privilegi, asi, pf, compPrima: c.comp, compDopo: competenza(livTot), sotto: dopo === k.sotto, nuova, vietato, compMulti };
   }
   // Scheda del giocatore (kit): si sale di livello solo dopo aver completato quello attuale. Restituisce cosa manca.
   const GIOCATORE = !!window.MODALITA_GIOCATORE && !window.gdr;
@@ -1284,6 +1323,10 @@ window.creaDND = function creaDND(ctx) {
     if (k0) {
       const scelte = k0.abil.filter((a) => d.abil[a]?.comp && !(d.bgAbil || []).includes(a) && !(razza?.abil || []).includes(a)).length;
       if (scelte < k0.quante) manca.push(`scegli le abilità di classe (${scelte}/${k0.quante})`);
+      // Multiclasse: bardo, ladro e ranger presi dopo la prima classe danno un'abilità in più ciascuno
+      const extra = d.classi.slice(1).filter((cl) => COMPETENZE[classeDi(cl.nome)?.nome]?.multi?.abil).length;
+      const tutte = ABILITA.filter((a) => d.abil[a]?.comp && !(d.bgAbil || []).includes(a) && !(razza?.abil || []).includes(a)).length;
+      if (extra && scelte >= k0.quante && tutte < k0.quante + extra) manca.push(`scegli l'abilità del multiclasse (${tutte - k0.quante}/${extra})`);
     }
     if (razza?.talento && !d.capacita.some((x) => x.tipo === 'Talento' && x.nome && !/^Talento \(livello/.test(x.nome))) manca.push("scegli il talento dell'umano (variante)");
     for (const x of d.capacita || []) {
@@ -1307,7 +1350,8 @@ window.creaDND = function creaDND(ctx) {
   function sezioneSalita(p, d, c) {
     const a = anteprimaSalita(p, d, c);
     const id = p.id;
-    const opzClassi = [...d.classi.map((x) => [x.id, `${x.nome} ${x.livello} → ${n(x.livello) + 1}`]), ...Object.keys(BASE).filter((x) => !d.classi.some((y) => classeDi(y.nome)?.nome === x)).map((x) => [x, `${x} (nuova, 1°)`])];
+    const opzClassi = [...d.classi.map((x) => [x.id, `${x.nome} ${x.livello} → ${n(x.livello) + 1}`]), ...Object.keys(BASE).filter((x) => !d.classi.some((y) => classeDi(y.nome)?.nome === x))
+      .map((x) => [x, `${x} (nuova, 1°)${d.classi.length && multiclasseVietato(d, c.punteggio, x).length ? ' — prerequisiti mancanti' : ''}`])];
     const sc = salita.car || [];
     return `<div class="pannello salita"><div class="pf-riga"><h3>⬆ Sali al livello ${a.livTot}</h3>
         <label>Classe <select data-dnd-salita="classe">${opz(opzClassi, salita.classe)}</select></label>
@@ -1317,11 +1361,12 @@ window.creaDND = function creaDND(ctx) {
           <li><b>${esc(a.k.nome)} ${a.dopo}°</b> · livello del personaggio ${a.livTot}</li>
           <li><b>+${a.pf} PF</b> (d${a.k.dado} ${c.liv === 0 ? 'massimo' : d.pf.metodo} + COS) · un dado vita d${a.k.dado} in più</li>
           ${a.compDopo > a.compPrima ? `<li>Bonus di competenza <b>${segno(a.compDopo)}</b></li>` : ''}
+          ${a.compMulti ? `<li>Competenze del multiclasse: <b>${esc(a.compMulti.length ? a.compMulti.join(', ') : 'nessuna')}</b> <small class="muto">(non tutte quelle della classe; niente tiri salvezza né equipaggiamento iniziale)</small></li>` : ''}
           <li>${a.privilegi.length ? `Privilegi: <b>${esc(a.privilegi.join(', '))}</b>` : 'Nessun privilegio nuovo in tabella'}</li>
           ${a.nuovi.length ? `<li>${esc(a.st.nome)}: <b>${esc(a.nuovi.join(', '))}</b></li>` : ''}
         </ul></div>
         <div><h4>Scelte da fare</h4><ul>
-          ${!a.esistente && d.classi.length ? '<li>Multiclasse: serve almeno 13 nella caratteristica principale della nuova classe e di quella attuale</li>' : ''}
+          ${a.vietato.length ? `<li class="oltre">⚠ <b>Multiclasse non possibile</b>: ${esc(a.vietato.join('; '))}. Servono i minimi sia della nuova classe sia di quelle che hai già.</li>` : ''}
           ${a.sotto && !a.esistente?.sottoclasse ? `<li><label><b>Sottoclasse</b> <select data-dnd-salita="sottoclasse">${opz([['', '— la scelgo dopo —'], ...(a.k.sottoclassi || []).map((x) => [x, x])], salita.sottoclasse || '')}</select></label></li>` : ''}
           ${a.asi ? `<li><b>Aumento dei punteggi di caratteristica</b>: +2 a una o +1 a due (oppure un talento al posto dell'aumento)
             <div class="pf-riga">${CARS.map((s) => `<label class="pf-chk"><input type="checkbox" data-azione="dnd-salita-car" data-car="${s}" ${sc.filter((x) => x === s).length ? 'checked' : c.naturale[s] >= c.maxCar[s] ? `disabled title="Già al massimo di ${c.maxCar[s]}"` : ''}> ${s} <small class="muto">${c.naturale[s]}</small>${sc.filter((x) => x === s).length === 2 ? ' +2' : ''}</label>`).join('')}
@@ -1330,7 +1375,7 @@ window.creaDND = function creaDND(ctx) {
           ${a.inPiu.length && a.dopo <= 20 ? `<li><b>${esc(a.inPiu.join(' · '))}</b></li>` : ''}
           ${a.privilegi.length || a.inPiu.length ? '<li>Le scelte dei nuovi privilegi si fanno in "Privilegi, talenti e capacità"</li>' : ''}
         </ul></div></div>
-      <div class="pf-piede"><button class="primario" data-azione="dnd-livello-conferma" data-id="${id}" ${a.asi && !salita.talento && sc.length !== 2 ? 'disabled title="Assegna i 2 punti o scegli un talento"' : ''}>Conferma il livello ${a.livTot}</button></div>`}
+      <div class="pf-piede"><button class="primario" data-azione="dnd-livello-conferma" data-id="${id}" ${a.vietato.length ? 'disabled title="Mancano i prerequisiti del multiclasse"' : a.asi && !salita.talento && sc.length !== 2 ? 'disabled title="Assegna i 2 punti o scegli un talento"' : ''}>Conferma il livello ${a.livTot}</button></div>`}
     </div>`;
   }
 
@@ -2028,6 +2073,7 @@ window.creaDND = function creaDND(ctx) {
       const c = calcola(p);
       const a = anteprimaSalita(p, d, c);
       if (a.livTot > 20) return;
+      if (a.vietato.length) { ctx.toast(`Multiclasse non possibile: ${esc(a.vietato.join('; '))}`, 'errore'); return; }
       if (a.esistente) a.esistente.livello = n(a.esistente.livello) + 1;
       else d.classi.push({ ...NUOVI.classi(), nome: a.k.nome });
       const cl = a.esistente || d.classi[d.classi.length - 1];
