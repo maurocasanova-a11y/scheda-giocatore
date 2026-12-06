@@ -125,6 +125,48 @@
     Wayang: [['Figlio della Dissoluzione', ['Magia delle Ombre']]],
   };
 
+  // Effetti dei tratti alternativi che non stanno nel formato compatto qui sopra (dalle descrizioni del wiki):
+  // bonus sempre attivi [bersaglio, valore, tipo (predefinito razziale)], talento bonus (nome, o '*' = a scelta del giocatore),
+  // abilità che diventano di classe, Esperti come gli umani, metri in più alla velocità base.
+  // I bonus solo in certe situazioni (in un ambiente, contro certe creature…) restano nella descrizione.
+  const EXTRA_ALT = {
+    Elfo: { 'Pièsvelto': { bonus: [['iniz', 2]], talento: 'Correre' }, 'Intagliatore di Legno': { bonus: [['abil:Conoscenze (natura)', 1], ['abil:Sopravvivenza', 1]] } },
+    Gnomo: {
+      'Dono dei Linguaggi': { bonus: [['abil:Diplomazia', 1], ['abil:Raggirare', 1]] }, Esploratore: { bonus: [['abil:Scalare', 2]] },
+      'Maestro Armeggiatore': { bonus: [['abil:Conoscenze (ingegneria)', 1], ['abil:Disattivare Congegni', 1]] },
+    },
+    Halfling: {
+      Cavallerizzo: { bonus: [['abil:Addestrare Animali', 2], ['abil:Cavalcare', 2]] }, Cupidigia: { bonus: [['abil:Valutare', 2]] },
+      Ladresco: { bonus: [['abil:Raggirare', 2], ['abil:Rapidità di Mano', 2]], abil: ['Rapidità di Mano'] },
+      Poliglotta: { bonus: [['abil:Linguistica', 2]], abil: ['Linguistica'] },
+    },
+    Mezzelfo: {
+      Integrato: { bonus: [['abil:Camuffare', 1], ['abil:Conoscenze (locali)', 1], ['abil:Raggirare', 1]] }, 'Mente Duplice': { bonus: [['volonta', 2]] },
+      'Orecchie Tonde': { esperti: true }, 'Armi Ancestrali': { talento: '*' },
+    },
+    Mezzorco: {
+      'Apprendista dello Sciamano': { talento: 'Resistenza Fisica' }, 'Cresciuto in Città': { bonus: [['abil:Conoscenze (locali)', 2]] },
+      'Tatuaggio Sacro': { bonus: [['ts', 1, 'fortuna']] },
+    },
+    Umano: {
+      'Discendenza dei Giganti': { bonus: [['bmc', 1, 'senza tipo'], ['dmc', 1, 'senza tipo'], ['abil:Furtività', -2, 'senza tipo']] },
+      'Cuore Marino': { bonus: [['abil:Nuotare', 2], ['abil:Professione (marinaio)', 2]], abil: ['Nuotare', 'Professione (marinaio)'] },
+      Devozione: { bonus: [['abil:Conoscenze (religioni)', 2]], abil: ['Conoscenze (religioni)'] }, 'Studio Focalizzato': { talento: '*' },
+    },
+    Coboldo: { Giullare: { bonus: [['abil:Diplomazia', 2]], abil: ['Diplomazia', 'Intrattenere'] }, 'Legame Bestiale': { bonus: [['abil:Addestrare Animali', 2], ['abil:Cavalcare', 2]], abil: ['Addestrare Animali', 'Cavalcare'] } },
+    Felinide: { 'Felino Astuto': { bonus: [['abil:Diplomazia', 2], ['abil:Intuizione', 2], ['abil:Raggirare', 2]] } },
+    Goblin: { 'Orecchie Sproporzionate': { bonus: [['abil:Percezione', 4]] } },
+    Hobgoblin: {
+      'Temprato dalla Battaglia': { bonus: [['dmc', 1]] }, Sfregiato: { bonus: [['ca', 1, 'armatura naturale']] },
+      Ingegnere: { bonus: [['abil:Artigianato (alchimia)', 2], ['abil:Conoscenze (ingegneria)', 2]] },
+    },
+    Ifrit: { 'Cuore Avvampante': { bonus: [['iniz', 4]] } },
+    Oreade: { 'Pelle di Granito': { bonus: [['ca', 1, 'armatura naturale']] } },
+    Silfide: { 'Come il Vento': { velocitaPiu: 1.5 } },
+    Tiefling: { 'Pelle Squamosa': { bonus: [['ca', 1, 'armatura naturale']] } },
+    Marinide: { 'Cantore dei Mari': { bonus: [['abil:Intrattenere (Canto)', 2]] } },
+    Strix: { Duro: { bonus: [['tempra', 1]] }, Leggiadria: { bonus: [['riflessi', 1]] }, 'Guardia Diurna': { bonus: [['abil:Percezione', 2]], abil: ['Percezione'] } },
+  };
   const pulisci = (s) => String(s).replace(/:\s*$/, '').trim();
   const razze = {};
   for (const [nome, [gruppo, pagina, car, scelta, taglia, velocita, bonus, tratti]] of Object.entries(RAZZE)) {
@@ -134,11 +176,15 @@
       ...(EXTRA[nome] || {}),
       tratti: [...new Set(tratti.map(pulisci))],
       testi: TESTI[nome] || null,
-      alternativi: (ALTERNATIVI[nome] || []).map(([n, sostituiti = [], bon = [], vel = '']) => ({
-        nome: n, sostituiti,
-        bonus: bon.map(([bersaglio, valore]) => ({ bersaglio, valore, tipo: 'razziale', tratto: n })),
-        velocita: vel ? Number(vel) : null,
-      })),
+      alternativi: (ALTERNATIVI[nome] || []).map(([n, sostituiti = [], bon = [], vel = '']) => {
+        const x = (EXTRA_ALT[nome] || {})[n] || {};
+        return {
+          nome: n, sostituiti,
+          bonus: [...bon, ...(x.bonus || [])].map(([bersaglio, valore, tipo]) => ({ bersaglio, valore, tipo: tipo || 'razziale', tratto: n })),
+          velocita: vel ? Number(vel) : x.velocitaPiu ? Number(velocita) + x.velocitaPiu : null,
+          talento: x.talento || '', abil: x.abil || [], esperti: !!x.esperti,
+        };
+      }),
     };
   }
   window.PF1_RAZZE = razze;

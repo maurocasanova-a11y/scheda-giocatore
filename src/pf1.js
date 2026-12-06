@@ -236,7 +236,8 @@ window.creaPF1 = function creaPF1(ctx) {
   // Razze con il tratto Talento Bonus (quanti talenti in più al 1° livello) e razze umane con Esperti (+1 grado per livello)
   const TALENTI_RAZZA = { Umano: 1, 'Umano Azlanti': 2, 'Sangue di Ashardalon': 1, Celestiale: 1 };
   const ESPERTI = new Set(['Umano', 'Umano Azlanti']);
-  const espertoUmano = (d) => ESPERTI.has(razzaDi(d)?.nome) && !sostituitiDa(d).has(chiaveTratto('Esperti'));
+  // (anche i mezzelfi con Orecchie Tonde, che ottengono il tratto umano Esperti)
+  const espertoUmano = (d) => (ESPERTI.has(razzaDi(d)?.nome) && !sostituitiDa(d).has(chiaveTratto('Esperti'))) || alternativiScelti(d).some((a) => a.esperti);
   // Tratti razziali alternativi scelti (solo quelli della razza attuale)
   const alternativiScelti = (d) => {
     const r = razzaDi(d);
@@ -1217,6 +1218,8 @@ window.creaPF1 = function creaPF1(ctx) {
       const solo = ca.find((x) => x.solo)?.solo;
       for (const a of [...(solo || CLASSI[k].abil).filter((x) => !meno.has(x)), ...ca.flatMap((x) => x.piu || [])]) { if (!mappa.has(a)) mappa.set(a, []); if (!mappa.get(a).includes(k)) mappa.get(a).push(k); }
     }
+    // Tratti razziali alternativi che rendono di classe un'abilità (es. Ladresco: Rapidità di Mano)
+    for (const t of alternativiScelti(d)) for (const a of t.abil) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push(t.nome); }
     // Il mistero dell'oracolo aggiunge abilità di classe
     const mis = FEDE.misteri?.[d.oracolo?.mistero];
     if (mis && d.classi.some((cl) => nomeClasse(cl.nome) === 'Oracolo')) {
@@ -1328,6 +1331,12 @@ window.creaPF1 = function creaPF1(ctx) {
     // La razza scritta nel vecchio campo di testo viene ripresa; i punteggi già inseriti si considerano
     // comprensivi dei modificatori razziali, così non vengono sommati due volte
     if (!Array.isArray(d.razza.alternativi)) d.razza.alternativi = [];
+    // Talento bonus dei tratti alternativi scelti prima che la scheda lo aggiungesse da sola
+    for (const a of RAZZE[d.razza.nome]?.alternativi || []) {
+      if (a.talento && a.talento !== '*' && d.razza.alternativi.includes(a.nome) && Array.isArray(d.capacita) && !haTalento(d, a.talento)) {
+        d.capacita.push({ id: uid(), nome: a.talento, tipo: 'Talento', descrizione: `Talento bonus del tratto razziale ${a.nome}.`, razza: a.nome });
+      }
+    }
     if (!d.razza.nome && p.campi?.Razza) {
       const trovata = Object.keys(RAZZE).find((k) => norm(k) === norm(p.campi.Razza.trim()));
       if (trovata) { d.razza.nome = trovata; d.razza.inclusi = true; }
@@ -2208,7 +2217,7 @@ window.creaPF1 = function creaPF1(ctx) {
     if (!r) return `<div class="pf-riga">${tendina}</div><p class="muto pf-aiuto">Scegli la razza: modificatori alle caratteristiche, taglia, velocità e bonus razziali si applicano da soli.</p>`;
     const mods = Object.entries(r.car).map(([s, v]) => `${NOMI_CAR[s]} ${segno(v)}`).join(', ');
     const scelta = r.scelta ? `<label>+${r.scelta} a <select data-pf1="razza|scelta" data-id="${id}" data-ridisegna-pf1><option value="">— scegli —</option>${opz(CARS.map((s) => [s, NOMI_CAR[s]]), d.razza.scelta)}</select></label>` : '';
-    const nomeBonus = (b) => `${b.bersaglio === 'ts' ? 'tutti i tiri salvezza' : b.bersaglio === 'ca' ? 'CA' : b.bersaglio.replace(/^abil:/, '')} ${segno(b.valore)}${b.tipo && b.tipo !== 'razziale' ? ` ${b.tipo}` : ''}`;
+    const nomeBonus = (b) => `${b.bersaglio === 'ts' ? 'tutti i tiri salvezza' : b.bersaglio === 'ca' ? 'CA' : etichettaBersaglio(b.bersaglio)} ${segno(b.valore)}${b.tipo && b.tipo !== 'razziale' ? ` ${b.tipo}` : ''}`;
     const bonus = effettiRazza(d).map((b) => `${nomeBonus(b)} <small class="muto">(${esc(b.tratto)})</small>`).join(' · ');
     const via = sostituitiDa(d);
     const scelti = alternativiScelti(d);
@@ -2222,6 +2231,9 @@ window.creaPF1 = function creaPF1(ctx) {
       const dettagli = [
         a.sostituiti.length ? `sostituisce ${a.sostituiti.join(', ')}` : 'tratti sostituiti: vedi descrizione',
         ...a.bonus.map(nomeBonus),
+        a.talento ? `talento bonus: ${a.talento === '*' ? 'a scelta (vedi descrizione)' : a.talento}` : '',
+        a.abil.length ? `di classe: ${a.abil.join(', ')}` : '',
+        a.esperti ? 'Esperti (+1 grado per livello)' : '',
         a.velocita ? `velocità ${metri(a.velocita)}` : '',
       ].filter(Boolean).join(' · ');
       return `<div class="riv${preso ? ' presa' : ''}${conflitto ? ' non-ancora' : ''}">
@@ -2493,6 +2505,7 @@ window.creaPF1 = function creaPF1(ctx) {
     if (!livelli.length) {
       let attesi = 1;
       if (TALENTI_RAZZA[razzaDi(d)?.nome] && !sostituitiDa(d).has(chiaveTratto('Talento Bonus'))) attesi += TALENTI_RAZZA[razzaDi(d).nome];
+      attesi += alternativiScelti(d).filter((a) => a.talento).length; // talenti bonus dei tratti alternativi
       const k = nomeClasse(d.classi[0].nome);
       const t = k && (window.PF1_PROGRESSIONE || {})[k];
       const via = sceltiClasse(d.classi[0]).flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
@@ -6784,6 +6797,12 @@ window.creaPF1 = function creaPF1(ctx) {
       const lista = d.razza.alternativi;
       const i = lista.indexOf(el.dataset.nome);
       if (i >= 0) lista.splice(i, 1); else lista.push(el.dataset.nome);
+      // Talento bonus del tratto (es. Resistenza Fisica di Apprendista dello Sciamano): entra tra i talenti e ne esce col tratto
+      const alt = razzaDi(d)?.alternativi.find((x) => x.nome === el.dataset.nome);
+      if (alt?.talento && alt.talento !== '*') {
+        if (i >= 0) d.capacita = d.capacita.filter((x) => x.razza !== alt.nome);
+        else if (!haTalento(d, alt.talento)) d.capacita.push({ id: uid(), nome: alt.talento, tipo: 'Talento', descrizione: `Talento bonus del tratto razziale ${alt.nome}.`, razza: alt.nome });
+      }
       // La velocità nel campo di testo segue il tratto alternativo (es. Arti Lunghi, Lesto di Piedi)
       const v = velocitaRazza(d);
       if (v) { p.campi = p.campi || {}; p.campi['Velocità'] = metri(v); }
@@ -6797,6 +6816,7 @@ window.creaPF1 = function creaPF1(ctx) {
       apriInfo(`${a.nome} (${r.nome})`, `<div class="info-fatti">
           ${fatto('Sostituisce', a.sostituiti.join(', ') || 'vedi descrizione')}
           ${fatto('Bonus', a.bonus.map((b) => `${b.bersaglio.replace(/^abil:/, '')} ${segno(b.valore)}`).join(', '))}
+          ${fatto('Talento bonus', a.talento === '*' ? 'a scelta (vedi descrizione)' : a.talento)}
           ${fatto('Velocità', a.velocita ? metri(a.velocita) : '')}
         </div>`, r.pagina, (doc) => {
         // Voce dell'elenco "Tratti Razziali Alternativi" che inizia col nome del tratto
