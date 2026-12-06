@@ -1167,6 +1167,10 @@ window.creaPF1 = function creaPF1(ctx) {
     return { nome: k, bab: t.bab, tempra: t.ts.includes('T'), riflessi: t.ts.includes('R'), volonta: t.ts.includes('V'), dv: t.dv, gradi: t.gradi, prestigio: !!t.prestigio };
   };
   // Dado vita, BAB e TS buoni diversi da quelli della classe dell'elenco (cambiati a mano): testo dell'avviso, '' se uguali
+  // Talenti che concedono una capacità speciale, che compare da sola tra le capacità
+  const CAPACITA_DA_TALENTO = {
+    'Olfatto Acuto': { nome: 'Fiuto (Str)', tipo: 'Altro', descrizione: 'Dal talento Olfatto Acuto. Percepisce con l’olfatto le creature entro 9 m (18 m sopravvento, 4,5 m sottovento; odori forti a distanza doppia, fortissimi tripla). Ne avverte la presenza ma non la posizione: con un’azione di movimento ne capisce la direzione, entro 1,5 m individua il quadretto. Può seguire le tracce con l’olfatto (prova di Sopravvivenza, CD 10 per tracce fresche +2 per ogni ora trascorsa).' },
+  };
   const CAMPI_PROGRESSIONE = ['dv', 'bab', 'tempra', 'riflessi', 'volonta', 'prestigio'];
   const NOMI_CAMPI_PROG = { dv: 'DV', bab: 'BAB', tempra: 'Tempra', riflessi: 'Riflessi', volonta: 'Volontà', prestigio: 'prestigio' };
   function diversaDallaClasse(cl) {
@@ -1343,6 +1347,12 @@ window.creaPF1 = function creaPF1(ctx) {
     if (!Array.isArray(d.razza.alternativi)) d.razza.alternativi = [];
     // Scheda del giocatore: dado vita, BAB e TS delle classi dell'elenco tornano quelli della classe (non si cambiano a mano)
     if (GIOCATORE) for (const cl of d.classi || []) { const k = nomeClasse(cl.nome); if (k && diversaDallaClasse(cl)) { const g = progressione(k); for (const x of CAMPI_PROGRESSIONE) cl[x] = g[x]; } }
+    // Capacità concesse da un talento (es. Olfatto Acuto → Fiuto): entrano e escono da sole col talento
+    if (Array.isArray(d.capacita)) for (const [tal, cap] of Object.entries(CAPACITA_DA_TALENTO)) {
+      const c = d.capacita.find((x) => x.daTalento === tal);
+      if (haTalento(d, tal) && !c) d.capacita.push({ id: uid(), nome: cap.nome, tipo: cap.tipo, descrizione: cap.descrizione, daTalento: tal });
+      else if (!haTalento(d, tal) && c) d.capacita = d.capacita.filter((x) => x.daTalento !== tal);
+    }
     // Talento bonus dei tratti alternativi scelti prima che la scheda lo aggiungesse da sola
     for (const a of RAZZE[d.razza.nome]?.alternativi || []) {
       if (a.talento && a.talento !== '*' && d.razza.alternativi.includes(a.nome) && Array.isArray(d.capacita) && !haTalento(d, a.talento)) {
