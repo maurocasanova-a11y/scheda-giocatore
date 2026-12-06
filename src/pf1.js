@@ -402,7 +402,13 @@ window.creaPF1 = function creaPF1(ctx) {
     const L = (k) => livelloClasse(d, k);
     // Paladino con il Legame Divino della cavalcatura (dal 5°): il livello da paladino vale come livello da druido
     const cavalcatura = d.paladino?.legame === 'cavalcatura' && L('Paladino') >= 5 ? L('Paladino') : 0;
-    if (x.tipo === 'compagno') return Math.min(20, Math.max(L('Druido'), L('Cacciatore'), L('Cavaliere'), L('Ranger') - 3, cavalcatura, 0));
+    // Più classi che danno il compagno animale (druido, cacciatore, ranger −3): i livelli effettivi da druido si sommano.
+    // Il cacciatore ferino non ha compagno (Solitario); il compagno di corte non somma i livelli di altre classi.
+    if (x.tipo === 'compagno') {
+      const cacc = archetipoCacciatore(d, 'Cacciatore Ferino') ? 0 : L('Cacciatore');
+      const somma = archetipoCacciatore(d, 'Cacciatore di Corte') ? cacc : L('Druido') + cacc + Math.max(0, L('Ranger') - 3);
+      return Math.min(20, Math.max(somma, L('Cavaliere'), cavalcatura, 0));
+    }
     // Alchimista con la scoperta Famiglio Tumorale: il suo livello vale come livello da mago per il famiglio
     if (x.tipo === 'famiglio') return Math.min(20, L('Mago') + L('Stregone') + L('Fattucchiere') + L('Arcanista') + (haScoperta(d, 'Famiglio Tumorale') ? L('Alchimista') : 0));
     return Math.min(20, L('Convocatore'));
@@ -427,6 +433,10 @@ window.creaPF1 = function creaPF1(ctx) {
         righe: [['Abilità (gradi)', row[5]], ['Talenti', row[6]], ['Comandi bonus', row[9]], ['Bonus For/Des', row[8]]], dado: 8,
       });
       for (const s of CARS) out.car[s] = base[s] == null ? null : n(base[s]) + (s === 'FOR' || s === 'DES' ? fd : 0) + n(extra[s]);
+      // Animale Focalizzato del cacciatore applicato al compagno (potenziamento a FOR, DES, COS, CAR)
+      const asp = aspettiCompagno(d);
+      for (const a of asp) for (const e of a.eff.filter((y) => CARS.includes(y.bersaglio))) if (out.car[e.bersaglio] != null) out.car[e.bersaglio] += e.valore;
+      if (asp.length) out.qs = [out.qs, `aspetto animale: ${asp.map((a) => a.testo).join('; ')}`].filter(Boolean).join(' · ');
       if (av) out.qs += `${out.qs ? ' · ' : ''}avanzamento al ${sp.l}° applicato`;
     } else if (x.tipo === 'famiglio') {
       const row = COMP.famiglio[Math.min(COMP.famiglio.length, Math.ceil(L / 2)) - 1];
@@ -813,7 +823,9 @@ window.creaPF1 = function creaPF1(ctx) {
   // Competenza data dalle classi: true se una classe la dà, false se nessuna (e tutte le classi sono note), null se non si sa
   function competenzaDaClasse(d, lettera) {
     const classi = d.classi.filter((cl) => n(cl.livello) > 0).map((cl) => nomeClasse(cl.nome) || cl.nome);
-    if (classi.some((k) => (COMPETENZE_CLASSE[k] || '').includes(lettera))) return true;
+    // Corridore dei Tetti (cacciatore): niente armature medie né scudi
+    const comp = (cl) => { const k = nomeClasse(cl.nome) || cl.nome; return k === 'Cacciatore' && (cl.archetipi || []).includes('Corridore dei Tetti') ? 'sgL' : COMPETENZE_CLASSE[k] || ''; };
+    if (d.classi.filter((cl) => n(cl.livello) > 0).some((cl) => comp(cl).includes(lettera))) return true;
     return classi.length && classi.every((k) => k in COMPETENZE_CLASSE) ? false : null;
   }
   // Un singolo requisito: true soddisfatto, false mancante, null da verificare a mano
@@ -1168,12 +1180,22 @@ window.creaPF1 = function creaPF1(ctx) {
     return out;
   }
 
+  // Archetipi che cambiano le abilità di classe: { classe: { archetipo: { piu, meno } } }
+  const ABIL_ARCHETIPO = {
+    Cacciatore: {
+      'Cacciatore Divino': { piu: ['Conoscenze (religioni)'], meno: ['Conoscenze (dungeon)'] },
+      'Cacciatore di Corte': { piu: ['Diplomazia', 'Intuizione', 'Raggirare'], meno: ['Conoscenze (geografia)', 'Conoscenze (natura)', 'Sopravvivenza'] },
+      'Corridore dei Tetti': { piu: ['Acrobazia', 'Artista della Fuga', 'Rapidità di Mano'] },
+    },
+  };
   function abilDiClasse(d) {
     const mappa = new Map();
     for (const cl of d.classi) {
       const k = nomeClasse(cl.nome);
       if (!k) continue;
-      for (const a of CLASSI[k].abil) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push(k); }
+      const ca = ABIL_ARCHETIPO[k] ? (cl.archetipi || []).map((x) => ABIL_ARCHETIPO[k][x]).filter(Boolean) : [];
+      const meno = new Set(ca.flatMap((x) => x.meno || []));
+      for (const a of [...CLASSI[k].abil.filter((x) => !meno.has(x)), ...ca.flatMap((x) => x.piu || [])]) { if (!mappa.has(a)) mappa.set(a, []); if (!mappa.get(a).includes(k)) mappa.get(a).push(k); }
     }
     // Il mistero dell'oracolo aggiunge abilità di classe
     const mis = FEDE.misteri?.[d.oracolo?.mistero];
@@ -1227,7 +1249,8 @@ window.creaPF1 = function creaPF1(ctx) {
     arcanista: { punti: null, consumati: 0, exploit: [] }, // Scorta Arcana (punti attuali; null = piena per oggi), Consumare Incantesimi, exploit scelti
     stregone: { stirpe: '', tipo: '', abil: '', usati: {} }, // stirpe dello stregone; tipo = drago/elemento scelto
     paladino: { punireUsati: 0, indulgenze: [], legame: '', legameUsati: 0 },
-    investigatore: { ispUsati: 0, studio: false, doti: [] }, // usi di Ispirazione spesi oggi, Combattimento Studiato attivo, doti scelte
+    investigatore: { ispUsati: 0, studio: false, doti: [] },
+    cacciatore: { aspetti: ['', ''], compagno: ['', ''], attivo: false, minuti: 0, compagnoMorto: false, giornaliero: '' }, // Animale Focalizzato // usi di Ispirazione spesi oggi, Combattimento Studiato attivo, doti scelte
     pistolero: { grinta: null, armi: [], extra: '' }, // grinta attuale (null = piena per oggi), tipi di arma da fuoco addestrati, grinta extra // Punire il Male usati oggi, indulgenze, Legame Divino
     razza: { nome: '', scelta: '', inclusi: false, alternativi: [] },
   });
@@ -1279,6 +1302,7 @@ window.creaPF1 = function creaPF1(ctx) {
     // Stregone: gli incantesimi bonus della stirpe entrano da soli tra i conosciuti (in più rispetto al limite)
     if (!d.stregone) d.stregone = { stirpe: '', tipo: '', abil: '', usati: {} };
     sincronizzaStirpe(d);
+    sincronizzaAlleati(d);
     // Schede mitiche precedenti: campi nuovi
     for (const [k, v] of Object.entries({ car: {}, scelte: [], primo: '', cimenti: 0, registro: [], incantesimi: [], percorso2: '', primo2: '' })) if (d.mitico[k] === undefined) d.mitico[k] = v;
     // La razza scritta nel vecchio campo di testo viene ripresa; i punteggi già inseriti si considerano
@@ -1318,6 +1342,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiPreferite(d),
       ...effettiTalenti(d, abilitaScheda(r, d)),
       ...effettiInvestigatore(d),
+      ...effettiCacciatore(d),
     ];
     const gradiGratis = gradiSegretiMS(d);
     const razza = razzaDi(d);
@@ -1505,7 +1530,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const bonusScoperta = (L) => (incScopertaMS(d) === inc.id && ((L === 1 && haSegreto(d, 'inc1')) || (L === 2 && haSegreto(d, 'inc2'))) ? 1 : 0);
       const cl = auto ? Math.max(0, livClasse - (CL_MENO_3.has(classe) ? 3 : 0)) : n(inc.livello);
       // Conosciuti contati sul limite della classe (quelli di Incantesimi Aggiuntivi sono in più)
-      const noti = (inc.incantesimi || []).filter((s) => !s.talentoId && !s.stirpe).reduce((a, s) => { a[n(s.livello)] = (a[n(s.livello)] || 0) + 1; return a; }, {});
+      const noti = (inc.incantesimi || []).filter((s) => !s.talentoId && !s.stirpe && !s.alleato).reduce((a, s) => { a[n(s.livello)] = (a[n(s.livello)] || 0) + 1; return a; }, {});
       const livelli = [];
       for (let L = 0; L <= 9; L++) {
         const b = auto ? TABELLE.alGiorno(classe, livClasse, L) : (inc.slot?.[L]?.base ?? '');
@@ -1942,6 +1967,21 @@ window.creaPF1 = function creaPF1(ctx) {
       inc.incantesimi.push({ id: uid(), nome: incantesimoDi(x.nome)?.nome || x.nome, livello: livIncStirpe(x.liv), preparati: '', lanciati: 0, note: `Stirpe ${st.nome}`, stirpe: true });
     }
     return inc.incantesimi.length !== prima;
+  }
+  // Cacciatore: tutti gli Evoca Alleato Naturale dei livelli che sa lanciare si aggiungono da soli ai conosciuti
+  // (segnati "alleato", fuori dal limite; non si possono scambiare)
+  function sincronizzaAlleati(d) {
+    const inc = d.incantatori.find((x) => nomeClasse(x.classe) === 'Cacciatore');
+    if (!inc) return;
+    const liv = livelloClasse(d, 'Cacciatore') + livelliIncPrestigio(d, inc.id);
+    const dovuti = [];
+    for (let L = 1; L <= 6; L++) if (TABELLE.alGiorno('Cacciatore', liv, L) !== '') dovuti.push([`Evoca Alleato Naturale ${ROMANI[L]}`, L]);
+    inc.incantesimi = inc.incantesimi || [];
+    inc.incantesimi = inc.incantesimi.filter((s) => !s.alleato || dovuti.some(([nome]) => norm(nome) === norm(s.nome)));
+    for (const [nome, L] of dovuti) {
+      if (inc.incantesimi.some((s) => norm(s.nome) === norm(nome))) continue;
+      inc.incantesimi.push({ id: uid(), nome, livello: L, preparati: '', lanciati: 0, note: 'Cacciatore: conosciuto in più', alleato: true });
+    }
   }
   // Usi al giorno di un potere della stirpe
   const usiPotereStirpe = (pt, liv, c) => ({ '3+CAR': Math.max(0, 3 + c.m.CAR), liv, 'round=liv': liv, 1: 1, 2: 2, 3: 3 }[pt.usi] || 0);
@@ -2397,7 +2437,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const esperti = espertoUmano(d);
     const gradi = Math.max(1, n(prog ? prog.gradi : esistente?.gradi) + c.m.INT) + (s.preferita === 'gradi' ? 1 : 0) + (esperti ? 1 : 0);
     const talento = livTot % 2 === 1;
-    const talentiBonus = privilegi.filter((x) => /Talento Bonus/i.test(x.nome) && !x.sostituito).length;
+    const talentiBonus = privilegi.filter((x) => TALENTO_DI_CLASSE.test(x.nome) && !x.sostituito).length;
     const caratteristica = CAR_LIVELLI.includes(livTot);
     return { k, info, esistente, prima, dopo, livTot, babPiu, ts: prog ? { tempra: delta('tempra', prog.tempra), riflessi: delta('riflessi', prog.riflessi), volonta: delta('volonta', prog.volonta) } : null,
       privilegi, incantesimi, pf, gradi, talento, talentiBonus, caratteristica, esperti };
@@ -2405,6 +2445,9 @@ window.creaPF1 = function creaPF1(ctx) {
   // Scheda del giocatore (kit): si sale un livello alla volta, e solo dopo aver completato quello attuale.
   // Restituisce l'elenco di quello che manca (vuoto = si può salire).
   const GIOCATORE = !!window.MODALITA_GIOCATORE && !window.gdr;
+  // Privilegi della tabella che danno un talento in più: Talento Bonus, Talento di Squadra (cacciatore, inquisitore),
+  // Talento di Stile di Combattimento (ranger), Talento della Stirpe, Compagno Preciso (cacciatore: Grande Fiancheggiatore o Tiro Preciso)
+  const TALENTO_DI_CLASSE = /Talent[oi] (Bonus|di Squadra|di Stile|della Stirpe)|Compagno Preciso/i;
   function mancaPerSalire(p, d, c) {
     const manca = [];
     if (!razzaDi(d)) manca.push('scegli la razza');
@@ -2417,7 +2460,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (TALENTI_RAZZA[razzaDi(d)?.nome] && !sostituitiDa(d).has(chiaveTratto('Talento Bonus'))) attesi += TALENTI_RAZZA[razzaDi(d).nome];
       const k = nomeClasse(d.classi[0].nome);
       const t = k && (window.PF1_PROGRESSIONE || {})[k];
-      if (t) attesi += pezziPrivilegi(t.righe[0]?.[4 + colonnaPrivilegi(t)]).filter((f) => /Talento Bonus/i.test(f)).length;
+      if (t) attesi += pezziPrivilegi(t.righe[0]?.[4 + colonnaPrivilegi(t)]).filter((f) => TALENTO_DI_CLASSE.test(f)).length;
       const presi = istantanea(d).talenti.length;
       if (presi < attesi) { talentiOk = false; talentiTesto = `scegli i talenti del 1° livello (${presi}/${attesi})`; }
     } else {
@@ -2890,6 +2933,172 @@ window.creaPF1 = function creaPF1(ctx) {
           : '<div class="muto">Addestramento nelle Armi dal 5° livello (se l\'archetipo non lo sostituisce).</div>'}
       </div>`;
   }
+  // ---- Cacciatore (pagina «Cacciatore» e «Cacciatore/Archetipi» di Golarion Insider) ----
+  const archetipoCacciatore = (d, nome) => d.classi.some((cl) => nomeClasse(cl.nome) === 'Cacciatore' && (cl.archetipi || []).includes(nome));
+  // Aspetti di Animale Focalizzato: [nome, effetto, valori per livello (1°-7°, 8°-14°, 15°+), cosa fa]
+  // effetto: 'abil:Nome' (bonus di competenza; 'abil:Artigianato*' = tutte le Artigianato), car (potenziamento), 'natArm', o null (solo testo)
+  const ASPETTI_BASE = [
+    ['Cervo', null, [1.5, 3, 6], (v) => `+${v} m di potenziamento alla velocità base`],
+    ['Falcone', 'abil:Percezione', [4, 6, 8], (v) => `+${v} competenza a Percezione`],
+    ['Gufo', 'abil:Furtività', [4, 6, 8], (v) => `+${v} competenza a Furtività`],
+    ['Lupo', null, [3, 6, 9], (v) => `fiuto entro ${v} m (doppio sopravvento, metà sottovento)`],
+    ['Orso', 'COS', [2, 4, 6], (v) => `+${v} potenziamento a Costituzione`],
+    ['Pipistrello', null, [18, 27, 27], (v, k) => `scurovisione ${v} m${k === 2 ? ' e percezione cieca 3 m' : ''}`],
+    ['Rana', 'abil:Nuotare', [4, 6, 8], (v) => `+${v} competenza a Nuotare e ad Acrobazia per saltare`],
+    ['Scimmia', 'abil:Scalare', [4, 6, 8], (v) => `+${v} competenza a Scalare`],
+    ['Serpente', null, [2, 4, 6], (v) => `+${v} per colpire negli attacchi di opportunità e +${v} schivare alla CA contro di essi`],
+    ['Tigre', 'DES', [2, 4, 6], (v) => `+${v} potenziamento a Destrezza`],
+    ['Topo', null, [0, 0, 0], (v, k, L) => (L >= 12 ? 'eludere migliorato' : 'eludere (migliorato dal 12°)')],
+    ['Toro', 'FOR', [2, 4, 6], (v) => `+${v} potenziamento a Forza`],
+  ];
+  // Cacciatore di Corte (Focalizzazione Raffinata): niente orso, toro, rana, scimmia, serpente, cervo, tigre, lupo; in più questi
+  const ASPETTI_CORTE = [
+    ['Aquila', 'CAR', [2, 4, 6], (v) => `+${v} potenziamento a Carisma`],
+    ['Camaleonte', 'abil:Camuffare', [4, 6, 8], (v) => `+${v} competenza a Camuffare`],
+    ['Castoro', 'abil:Artigianato*', [4, 6, 8], (v) => `+${v} competenza ad Artigianato`],
+    ['Clamidosauro', 'abil:Intimidire', [4, 6, 8], (v) => `+${v} competenza a Intimidire`],
+    ['Polpo', 'abil:Artista della Fuga', [4, 6, 8], (v) => `+${v} competenza ad Artista della Fuga`],
+    ['Procione', 'abil:Rapidità di Mano', [4, 6, 8], (v) => `+${v} competenza a Rapidità di Mano`],
+    ['Usignolo', 'abil:Intrattenere*', [4, 6, 8], (v) => `+${v} competenza a Intrattenere`],
+    ['Volpe', 'abil:Raggirare', [4, 6, 8], (v) => `+${v} competenza a Raggirare`],
+  ];
+  // Cacciatore Parassitico (Parassita Focalizzato): solo questi
+  const ASPETTI_PARASSITI = [
+    ['Blatta', null, [4, 6, 8], (v) => `+${v} ai TS contro fame, sete, malattie, caldo e freddo e alle prove di COS contro il soffocamento`],
+    ['Falena', null, [18, 27, 27], (v, k) => `scurovisione ${v} m${k === 2 ? ' e percezione cieca 3 m' : ''}`],
+    ['Formica', 'FOR', [2, 4, 6], (v) => `+${v} potenziamento a Forza`],
+    ['Granchio', 'abil:Nuotare', [4, 6, 8], (v) => `+${v} competenza a Nuotare e +${v - 2} alle manovre di lottare`],
+    ['Insetto Stecco', null, [4, 6, 8], (v) => `visione crepuscolare e +${v} competenza a Furtività in foreste e pianure`],
+    ['Mantide', null, [2, 4, 6], (v) => `+${v} agli attacchi di opportunità e +${v} competenza alle manovre di lottare`],
+    ['Millepiedi', 'abil:Scalare', [2, 4, 6], (v) => `+${v} competenza a Scalare e +${v} alla DMC contro riposizionare, sbilanciare, spingere e trascinare`],
+    ['Mosca', 'abil:Percezione', [2, 4, 6], (v) => `+${v} a Percezione e ad Acrobazia per l'equilibrio e per cadere`],
+    ['Pulce', null, [4, 6, 8], (v) => `+${v} competenza ai TS contro le malattie e ad Acrobazia per saltare`],
+    ['Ragno', 'abil:Furtività', [2, 4, 6], (v) => `+${v} competenza a Furtività, ai TS contro le ragnatele e per liberarsene`],
+    ['Sanguisuga', null, [2, 4, 6], (v, k) => `+${v} competenza alle manovre di lottare; lottando per fare danni infligge ${[1, 3, 5][k]} di sanguinamento`],
+    ['Scarabeo', 'natArm', [2, 4, 6], (v) => `+${v} potenziamento all'armatura naturale`],
+    ['Scorpione', 'abil:Furtività', [4, 6, 8], (v) => `+${v} a Furtività e +${v - 2} alle manovre di lottare`],
+    ['Verme', null, [25, 50, 75], (v) => `${v}% di ignorare critici e attacchi furtivi (come Fortificazione)`],
+    ['Vespa', 'abil:Percezione', [4, 6, 8], (v) => `+${v} competenza a Percezione`],
+  ];
+  function cacciatoreDi(d) {
+    const L = livelloClasse(d, 'Cacciatore');
+    const ca = d.cacciatore = d.cacciatore || { aspetti: ['', ''], compagno: ['', ''], attivo: false, minuti: 0, compagnoMorto: false, giornaliero: '' };
+    for (const k of ['aspetti', 'compagno']) if (!Array.isArray(ca[k])) ca[k] = ['', ''];
+    const archi = d.classi.filter((cl) => nomeClasse(cl.nome) === 'Cacciatore').flatMap((cl) => sceltiClasse(cl));
+    const via = archi.flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
+    const testiVia = archi.flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').map((x) => x[2]));
+    const tolto = (nome) => { const v = vociPrivilegi(nome)[0]; return (!!v && via.some((x) => sovrapposte(v, x)))
+      || testiVia.some((t) => new RegExp(`(^|[^\\p{L}])${nome}(?![\\p{L}])`, 'iu').test(t)); };
+    const ha = (nome) => archi.some((a) => a[0] === nome);
+    const corte = ha('Cacciatore di Corte'), parassiti = ha('Cacciatore Parassitico'), ferino = ha('Cacciatore Ferino');
+    const elenco = parassiti ? ASPETTI_PARASSITI
+      : corte ? [...ASPETTI_BASE.filter((x) => ['Falcone', 'Gufo', 'Pipistrello', 'Topo'].includes(x[0])), ...ASPETTI_CORTE].sort((a, b) => a[0].localeCompare(b[0], 'it'))
+        : ASPETTI_BASE;
+    // Animale Focalizzato vero e proprio (o le sue varianti che funzionano allo stesso modo)
+    const focalizzato = L >= 1 && (!tolto('Animale Focalizzato') || parassiti || ferino || ha('Capobranco'));
+    const k = L >= 15 ? 2 : L >= 8 ? 1 : 0;
+    const quanti = L >= 8 && !tolto('Secondo Animale Focalizzato') || (L >= 8 && ha('Capobranco')) ? 2 : 1;
+    const aspetto = (nome) => {
+      const x = elenco.find((y) => y[0] === nome);
+      if (!x) return null;
+      const v = x[2][k];
+      const eff = [];
+      if (x[1] && x[1].startsWith('abil:')) {
+        const ab = x[1].slice(5);
+        const tipo = ['Mosca', 'Scorpione'].includes(x[0]) ? 'senza tipo' : 'competenza';
+        const nomi = ab.endsWith('*') ? Object.keys(d.abil || {}).filter((a) => a.startsWith(ab.slice(0, -1))) : [ab];
+        for (const a of nomi) eff.push(E('abil:' + a, v, tipo));
+      } else if (x[1] === 'natArm') eff.push(E('ca', v, 'potenziamento arm. naturale'));
+      else if (x[1]) eff.push(E(x[1], v, 'potenziamento'));
+      return { nome, eff, testo: `${nome}: ${x[3](v, k, L)}` };
+    };
+    return { L, ca, archi, tolto, ha, corte, parassiti, ferino, elenco, focalizzato, quanti, aspetto, minutiMax: L,
+      seguireTracce: L >= 2 && !tolto('Seguire Tracce') ? Math.floor(L / 2) : 0,
+      comandiBonus: L >= 7 && !tolto('Comandi Bonus') ? 1 + Math.floor((L - 7) / 6) : 0, // 7°, 13°, 19°
+      talentiSquadra: L >= 3 ? Math.floor(L / 3) : 0 }; // 3°, 6°, 9°, 12°, 15°, 18°
+  }
+  // Aspetti attivi sul cacciatore: quelli scelti mentre è attivo (sempre per il ferino), quello del compagno morto, quello del 20°
+  function aspettiSu(d) {
+    if (!livelloClasse(d, 'Cacciatore')) return [];
+    const cc = cacciatoreDi(d);
+    if (!cc.focalizzato) return [];
+    const nomi = [];
+    if (cc.ca.attivo || cc.ferino) nomi.push(...cc.ca.aspetti.slice(0, cc.quanti));
+    if (cc.ca.compagnoMorto && !cc.ferino) nomi.push(cc.ca.compagno[0]);
+    if (cc.L >= 20 && !cc.tolto('Maestro Cacciatore')) nomi.push(cc.ca.giornaliero);
+    return [...new Set(nomi.filter(Boolean))].map(cc.aspetto).filter(Boolean);
+  }
+  // Aspetti sul compagno animale (non contano nei minuti; finché il cacciatore non li cambia)
+  function aspettiCompagno(d) {
+    if (!livelloClasse(d, 'Cacciatore')) return [];
+    const cc = cacciatoreDi(d);
+    if (!cc.focalizzato || cc.ferino || cc.ca.compagnoMorto) return [];
+    return [...new Set(cc.ca.compagno.slice(0, cc.quanti).filter(Boolean))].map(cc.aspetto).filter(Boolean);
+  }
+  function effettiCacciatore(d) {
+    const out = aspettiSu(d).flatMap((a) => a.eff.map((e) => ({ ...e, fonte: `Animale focalizzato: ${a.nome}` })));
+    const cc = livelloClasse(d, 'Cacciatore') ? cacciatoreDi(d) : null;
+    // Saltatore Naturale (Corridore dei Tetti): + ½ livello ad Acrobazia per saltare: solo nota nella sezione
+    return cc ? out : [];
+  }
+  function sezioneCacciatore(p, d, c) {
+    const id = p.id;
+    const cc = cacciatoreDi(d);
+    const L = cc.L;
+    const ca = cc.ca;
+    const opzA = (sel, attr) => `<select ${attr}><option value="">— aspetto —</option>${opz(cc.elenco.map((x) => [x[0], x[0]]), sel)}</select>`;
+    const riga = (nomi) => nomi.filter(Boolean).map((x) => cc.aspetto(x)?.testo).filter(Boolean).map(esc).join(' · ');
+    const nomeFoc = cc.parassiti ? 'Parassita Focalizzato' : cc.ferino ? 'Fiera Focalizzata' : cc.ha('Capobranco') ? 'Branco Focalizzato' : 'Animale Focalizzato';
+    let foc = '';
+    if (cc.focalizzato) {
+      const scegliSe = Array.from({ length: cc.quanti }, (_, i) => opzA(ca.aspetti[i], `data-pf1="cacciatore|aspetti|${i}" data-id="${id}" data-ridisegna-pf1`)).join(' ');
+      const scegliComp = Array.from({ length: cc.quanti }, (_, i) => opzA(ca.compagno[i], `data-pf1="cacciatore|compagno|${i}" data-id="${id}" data-ridisegna-pf1`)).join(' ');
+      const attivi = aspettiSu(d);
+      foc = `<div><span class="muto">${nomeFoc}</span> ${cc.quanti === 2 ? '<small class="muto">(due aspetti dall\'8°)</small>' : ''}</div>
+        <div class="pf-riga"><span class="muto">Su di sé</span> ${scegliSe}
+          ${cc.ferino ? '<small class="muto">sempre attivo, senza limite di durata (si toglie con un\'azione gratuita)</small>'
+            : `<button class="btn-piccolo${ca.attivo ? ' attivo' : ''}" data-azione="pf1-cac-attivo" data-id="${id}">${ca.attivo ? '✔ attivo' : 'Attiva'}</button>
+          <span class="pf-pallini" title="Minuti usati oggi">${pallini(cc.minutiMax, n(ca.minuti), `data-azione="pf1-cac-minuti" data-id="${id}"`)}</span>
+          <small class="muto">${cc.minutiMax} minuti al giorno (a incrementi di 1 minuto) · azione veloce</small>`}</div>
+        ${!cc.ferino ? `<div class="pf-riga"><span class="muto">Sul compagno</span> ${scegliComp}
+          <label class="pf-chk"><input type="checkbox" data-pf1="cacciatore|compagnoMorto" data-id="${id}" data-ridisegna-pf1 ${ca.compagnoMorto ? 'checked' : ''}> compagno morto: ${cc.quanti === 2 ? 'il primo aspetto' : 'l\'aspetto'} del compagno vale su di sé</label>
+          <small class="muto">nessun limite di durata; si cambia con la stessa azione veloce${ca.compagno.some(Boolean) && !ca.compagnoMorto ? ` · ${riga(ca.compagno.slice(0, cc.quanti))} (le caratteristiche sono già nella scheda del compagno)` : ''}</small></div>` : ''}
+        ${L >= 20 && !cc.tolto('Maestro Cacciatore') ? `<div class="pf-riga"><span class="muto">Maestro Cacciatore</span> ${opzA(ca.giornaliero, `data-pf1="cacciatore|giornaliero" data-id="${id}" data-ridisegna-pf1`)} <small class="muto">un aspetto su di sé per tutto il giorno, in più</small></div>` : ''}
+        <div><small>${attivi.length ? `<b>Attivi su di sé:</b> ${esc(attivi.map((a) => a.testo).join(' · '))} <span class="muto">(bonus numerici già nella scheda)</span>` : '<span class="muto">Nessun aspetto attivo su di sé.</span>'}</small></div>`;
+    } else if (L >= 1) {
+      foc = `<div class="muto"><small>Animale Focalizzato sostituito dall'archetipo (${esc(cc.archi.map((a) => a[0]).join(', '))}): vedi la descrizione dell'archetipo.</small></div>`;
+    }
+    const sopr = c.abil['Sopravvivenza'];
+    const priv = [
+      [1, 'Compagno Animale', cc.ferino ? 'nessuno (Solitario)' : 'livello effettivo da druido pari al livello da cacciatore (si somma ad altre classi che danno il compagno); aggiungilo nei Compagni. Morto il compagno, gli Evoca Alleato Naturale durano 1 minuto/livello (uno alla volta)'],
+      [1, 'Addestramento alla Natura', 'il livello da cacciatore vale come livello da druido e da ranger per talenti, tratti e opzioni del compagno animale'],
+      [1, 'Empatia Selvatica', `${segno(L + livelloClasse(d, 'Druido') + livelloClasse(d, 'Ranger') + c.m.CAR)} (livello + CAR) per migliorare l'atteggiamento di un animale (bestie magiche con INT 1-2: −4)`],
+      [1, 'Incantesimi', 'spontanei con SAG dalla lista da cacciatore (druido fino al 6° e ranger, il livello più basso); orazioni; gli Evoca Alleato Naturale si aggiungono da soli ai conosciuti'],
+      [2, 'Compagno Preciso', 'talento bonus: Grande Fiancheggiatore (anche al compagno) o Tiro Preciso, senza prerequisiti'],
+      [2, 'Seguire Tracce', `+${Math.max(1, Math.floor(L / 2))} a Sopravvivenza per seguire tracce${sopr !== undefined ? ` (${segno(sopr + Math.floor(L / 2))})` : ''}`],
+      [3, 'Tattiche del Cacciatore', 'il compagno ottiene i talenti di squadra del cacciatore senza prerequisiti'],
+      [3, 'Talento di Squadra', `${cc.talentiSquadra} talenti di squadra bonus (3° e ogni 3 livelli); l'ultimo si può cambiare SAG volte al giorno (min 1) con un'azione standard`],
+      [4, 'Legame Empatico Migliorato', 'legame empatico col compagno; vede con i suoi occhi (azione veloce, entro 1,5 km), intanto è accecato'],
+      [5, 'Andatura nel Bosco', 'lui e il compagno attraversano il sottobosco naturale senza rallentare né subire danni'],
+      [7, 'Comandi Bonus', `${cc.comandiBonus} comand${cc.comandiBonus === 1 ? 'o' : 'i'} bonus per il compagno (7°, 13°, 19°)`],
+      [8, 'Secondo Animale Focalizzato', 'due aspetti su di sé e due sul compagno'],
+      [8, 'Rapido Segugio', 'segue tracce a velocità normale senza −5; −10 invece di −20 a velocità doppia'],
+      [10, 'Rianimare Compagno Animale', `${L >= 16 ? 'Resurrezione' : 'Rianimare Morti'} sul compagno come capacità magica; dà un livello negativo che sparisce dopo 24 ore`],
+      [11, 'Parlare con il Padrone', 'lui e il compagno si parlano come in una lingua comune'],
+      [14, 'Legame Empatico Superiore', 'legame empatico fino a 15 km, telepatia entro 1,5 km'],
+      [17, 'Tutt\'Uno con il Selvaggio', 'gli animali dello stesso tipo degli aspetti non lo attaccano; può demoralizzarli con un\'azione veloce (1d20 + livello + CAR)'],
+      [20, 'Maestro Cacciatore', 'segue le tracce a piena velocità senza penalità; un aspetto in più per tutto il giorno'],
+    ].map(([liv, nome, eff]) => {
+      const via = cc.tolto(nome);
+      return `<li class="${liv <= L && !via ? '' : 'non-ancora'}"><b>${esc(nome)}</b> <small class="muto">(${liv}°)</small> — ${via ? '<i>sostituito dall\'archetipo</i>' : esc(eff)}</li>`;
+    }).join('');
+    const empatia = `<button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="empatia" title="Tira l'empatia selvatica">🎲</button>`;
+    return `<div class="fede-righe">${foc}
+        <div><span class="muto">Empatia selvatica</span> <b>${segno(L + livelloClasse(d, 'Druido') + livelloClasse(d, 'Ranger') + c.m.CAR)}</b> ${empatia}</div>
+      </div>
+      <ul class="pf-poteri">${priv}</ul>`;
+  }
+
   // ---- Investigatore (pagina «Investigatore» di Golarion Insider) ----
   // Doti da investigatore: [nome, livello minimo, richiede, effetto in breve, va precisata (arma/abilità/dote scelta), si può prendere più volte]
   // L'asterisco (*) segna le doti che si aggiungono al combattimento studiato: una sola per attacco, scelta prima del tiro
@@ -5702,6 +5911,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livMS(d) ? sezione('maestro', 'Maestro del Sapere: segreti e sapienza', sezioneMaestro(p, d, c, r), `<small class="muto">${d.maestro.segreti.length}/${segretiDisponibiliMS(livMS(d))} segreti</small>`) : ''}
       ${livelloClasse(d, 'Mago') ? sezione('mago', 'Scuola arcana', sezioneMago(p, d, c)) : ''}
       ${livelloClasse(d, CBA) ? sezione('aroden', 'Cavaliere Benedetto di Aroden', sezioneAroden(p, d)) : ''}
+      ${livelloClasse(d, 'Cacciatore') ? sezione('cacciatore', 'Cacciatore: animale focalizzato, compagno e privilegi', sezioneCacciatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Investigatore') ? sezione('investigatore', 'Investigatore: ispirazione, combattimento studiato e doti', sezioneInvestigatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Guerriero') >= 3 ? sezione('guerriero', 'Guerriero: addestramento nelle armature e nelle armi', sezioneGuerriero(p, d, c)) : ''}
       ${livelloClasse(d, 'Pistolero') ? sezione('pistolero', 'Pistolero: grinta, gesta, leggiadria', sezionePistolero(p, d, c)) : ''}
@@ -5904,6 +6114,7 @@ window.creaPF1 = function creaPF1(ctx) {
     if (tipo === 'abil') return tiro(c.abil[arg] ?? 0, arg);
     if (tipo === 'conc') { const inc = c.incantatori.find((x) => x.id === arg); return tiro(inc?.conc ?? 0, 'Concentrazione'); }
     if (tipo === 'impeto') return ctx.eseguiTiro(c.mitico.impeto, `${p.nome} · Impulso mitico`);
+    if (tipo === 'empatia') { const L = livelloClasse(dati(p), 'Cacciatore') + livelloClasse(dati(p), 'Druido') + livelloClasse(dati(p), 'Ranger'); return tiro(L + c.m.CAR, 'Empatia selvatica'); }
     if (tipo === 'ispirazione') { const iv = investigatoreDi(dati(p)); return iv.L ? ctx.eseguiTiro(iv.dado, `${p.nome} · Ispirazione`) : null; }
     if (tipo === 'studiato') { const iv = investigatoreDi(dati(p)); return iv.colpo ? ctx.eseguiTiro(`${iv.colpo}d6`, `${p.nome} · Colpo studiato (precisione)`) : null; }
     if (tipo === 'furtivo') { const dd = attaccoFurtivoDadi(dati(p)); return dd ? ctx.eseguiTiro(`${dd}d6`, `${p.nome} · Attacco furtivo`) : null; }
@@ -6098,7 +6309,8 @@ window.creaPF1 = function creaPF1(ctx) {
       // Arcanista: la Scorta Arcana torna a 3 + ½ livello (i punti avanzati si perdono), Consumare Incantesimi si ricarica
       if (d.arcanista) { d.arcanista.punti = null; d.arcanista.consumati = 0; }
       if (d.paladino) { d.paladino.punireUsati = 0; d.paladino.legameUsati = 0; }
-      if (d.investigatore) { d.investigatore.ispUsati = 0; d.investigatore.studio = false; } // la riserva di ispirazione si riempie ogni giorno
+      if (d.investigatore) { d.investigatore.ispUsati = 0; d.investigatore.studio = false; }
+      if (d.cacciatore) { d.cacciatore.minuti = 0; d.cacciatore.attivo = false; } // minuti di Animale Focalizzato // la riserva di ispirazione si riempie ogni giorno
       if (d.pistolero) d.pistolero.grinta = null; // la grinta torna a SAG (minimo 1)
       if (d.aroden) d.aroden = { sguardo: 0, onniscienza: 0, condottiero: 0, aura: 0 };
       if (d.chimico) { d.chimico.mutareUsati = 0; d.chimico.soffioUsato = false; }
@@ -6140,6 +6352,24 @@ window.creaPF1 = function creaPF1(ctx) {
       const d = dati(ctx.personaggio(el.dataset.id));
       const i = Number(el.dataset.indice);
       d.paladino.legameUsati = i < n(d.paladino.legameUsati) ? i : i + 1;
+      ctx.salva();
+      ctx.render();
+    },
+    // ---- Cacciatore ----
+    'pf1-cac-minuti'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const i = Number(el.dataset.indice);
+      d.cacciatore.minuti = i < n(d.cacciatore.minuti) ? i : i + 1; // clic sull'ultimo pieno = lo libera
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-cac-attivo'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const ca = cacciatoreDi(d);
+      if (!d.cacciatore.attivo && !ca.ferino && n(d.cacciatore.minuti) >= ca.minutiMax) { ctx.toast('Minuti di Animale Focalizzato finiti per oggi', 'errore'); return; }
+      d.cacciatore.attivo = !d.cacciatore.attivo;
+      // Ogni attivazione consuma almeno un minuto (si usa a incrementi di 1 minuto)
+      if (d.cacciatore.attivo && !ca.ferino) d.cacciatore.minuti = Math.min(ca.minutiMax, n(d.cacciatore.minuti) + 1);
       ctx.salva();
       ctx.render();
     },
@@ -7757,6 +7987,8 @@ window.creaPF1 = function creaPF1(ctx) {
     // Voce del catalogo degli incantesimi e dati dell'investigatore (usati dalle prove)
     incantesimoDi,
     investigatoreDi: (p) => investigatoreDi(dati(p), calcola(p, ctx.regDi(p))),
+    compagno: (p, x) => calcolaCompagno(dati(p), calcola(p, ctx.regDi(p)), x),
+    abilDiClasse: (p) => abilDiClasse(dati(p)),
     // Prerequisiti di un talento per un personaggio: { stato: 'ok' | 'forse' | 'no', req } (usato dalle prove)
     statoTalento: (nome, p) => { const t = TALENTI.talento(nome); return t ? statoTalento(t, p, dati(p), calcola(p, ctx.regDi(p))) : null; },
     requisitiPrestigio: (nome, p) => requisitiPrestigio(nome, p, dati(p), calcola(p, ctx.regDi(p))),
