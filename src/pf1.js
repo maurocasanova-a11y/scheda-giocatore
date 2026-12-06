@@ -706,10 +706,12 @@ window.creaPF1 = function creaPF1(ctx) {
       const nums = (s.match(/\d+/g) || []).map(Number);
       const base = norm(s.replace(/\(.*?\)/g, '').replace(/tutti (?:i|gli) (?:livelli|avanzamenti) (?:di|del|dello|della)/i, '')
         .replace(/\b(?:del|dal|al|ai|livell[oi]|e|°|º)\b/gi, ' ').replace(/[\d°º+.,]/g, ' ')).replace(/\s+/g, ' ').trim();
-      return { base, nums };
+      return { base, nums, livelli: /\d\s*[°º]\s*livell/i.test(s) ? nums : null };
     }).filter((x) => x.base.length > 2);
   }
   const sovrapposte = (a, b) => a.base === b.base && (!a.nums.length || !b.nums.length || a.nums.some((x) => b.nums.includes(x)));
+  // Come sovrapposte, ma «Talento Bonus del 3° livello» toglie solo la riga del 3° livello (L), non tutti i talenti bonus
+  const sostituitaA = (voce, x, L) => (x.livelli && !voce.nums.length ? voce.base === x.base && x.livelli.includes(L) : sovrapposte(voce, x));
   // Privilegi toccati (sostituiti o modificati) da un archetipo
   const toccatiDa = (arc) => arc[1].filter((x) => x[2]).flatMap((x) => vociPrivilegi(x[2]));
   // Primo privilegio in comune tra due archetipi: non si possono combinare
@@ -757,7 +759,8 @@ window.creaPF1 = function creaPF1(ctx) {
           for (const f of pezziPrivilegi(r[j])) {
             const voce = vociPrivilegi(f)[0];
             const chiave = voce ? voce.base : norm(f);
-            visti.set(chiave, { nome: f, classe: k, livello: i + 1, fonte: 'classe', sostituito: !!voce && via.some((x) => sovrapposte(voce, x)) });
+            const prima = visti.get(chiave); // un privilegio che si ripete (Talento Bonus) resta se almeno un livello non è sostituito
+            visti.set(chiave, { nome: f, classe: k, livello: i + 1, fonte: 'classe', sostituito: !!voce && via.some((x) => sostituitaA(voce, x, i + 1)) && (!prima || prima.sostituito) });
           }
         });
       }
@@ -814,7 +817,12 @@ window.creaPF1 = function creaPF1(ctx) {
     Barbaro: 'sgLMS', Bardo: 'sLS', Chierico: 'sLMS', Druido: 'LMS', Guerriero: 'sgLMPST', Ladro: 'sL', Mago: '', Monaco: '', Paladino: 'sgLMPS',
     Ranger: 'sgLMS', Stregone: 's', Alchimista: 'sL', Cavaliere: 'sgLMPS', Convocatore: 'sL', Fattucchiere: '', Inquisitore: 'sLMS', Magus: 'sgL',
     Oracolo: 'sLMS', Pistolero: 'sgL', Antipaladino: 'sgLMPS', Ninja: 'sL', Samurai: 'sgLMPS', Arcanista: 's', Cacciatore: 'sgLMS', Intrepido: 'sgL',
-    Investigatore: 'sL', 'Iracondo di Stirpe': 'sgLMS', Predatore: 'sgLMS', 'Sacerdote Guerriero': 'sLMPS', Scaldo: 'sgLMS', Sciamano: 'sLM', Cineta: 'sL', Parapsichico: 's',
+    Investigatore: 'sL', 'Iracondo di Stirpe': 'sgLMS', Predatore: 'sgLMS', 'Sacerdote Guerriero': 'sgLMPS', Scaldo: 'sgLMS', Sciamano: 'sLM', Cineta: 'sL', Parapsichico: 's',
+  };
+  // Competenze che un archetipo mette al posto di quelle della classe (le armi singole elencate dall'archetipo restano da verificare a mano)
+  const COMPETENZE_ARCHETIPO = {
+    Cacciatore: { 'Corridore dei Tetti': 'sgL' },
+    'Sacerdote Guerriero': { 'Zelota della Mantide': 'sgL', 'Capo del Culto': 'sLS', 'Pugno Consacrato': '' },
   };
   const TALENTI_COMPETENZA = {
     'competenza nelle armi semplici': 's', 'competenza nelle armi da guerra': 'g', 'competenza nelle armature leggere': 'L',
@@ -823,8 +831,12 @@ window.creaPF1 = function creaPF1(ctx) {
   // Competenza data dalle classi: true se una classe la dà, false se nessuna (e tutte le classi sono note), null se non si sa
   function competenzaDaClasse(d, lettera) {
     const classi = d.classi.filter((cl) => n(cl.livello) > 0).map((cl) => nomeClasse(cl.nome) || cl.nome);
-    // Corridore dei Tetti (cacciatore): niente armature medie né scudi
-    const comp = (cl) => { const k = nomeClasse(cl.nome) || cl.nome; return k === 'Cacciatore' && (cl.archetipi || []).includes('Corridore dei Tetti') ? 'sgL' : COMPETENZE_CLASSE[k] || ''; };
+    // Archetipi che cambiano le competenze (es. Corridore dei Tetti: niente armature medie né scudi)
+    const comp = (cl) => {
+      const k = nomeClasse(cl.nome) || cl.nome;
+      const a = Object.entries(COMPETENZE_ARCHETIPO[k] || {}).find(([x]) => (cl.archetipi || []).includes(x));
+      return a ? a[1] : COMPETENZE_CLASSE[k] || '';
+    };
     if (d.classi.filter((cl) => n(cl.livello) > 0).some((cl) => comp(cl).includes(lettera))) return true;
     return classi.length && classi.every((k) => k in COMPETENZE_CLASSE) ? false : null;
   }
@@ -1187,7 +1199,14 @@ window.creaPF1 = function creaPF1(ctx) {
       'Cacciatore di Corte': { piu: ['Diplomazia', 'Intuizione', 'Raggirare'], meno: ['Conoscenze (geografia)', 'Conoscenze (natura)', 'Sopravvivenza'] },
       'Corridore dei Tetti': { piu: ['Acrobazia', 'Artista della Fuga', 'Rapidità di Mano'] },
     },
+    // solo: la lista dell'archetipo prende il posto di quella della classe
+    'Sacerdote Guerriero': {
+      'Capo del Culto': { solo: ['Acrobazia', 'Artigianato', 'Artista della Fuga', 'Camuffare', 'Conoscenze (locali)', 'Conoscenze (religioni)', 'Diplomazia', 'Furtività', 'Guarire', 'Intimidire', 'Intuizione', 'Percezione', 'Professione', 'Raggirare', 'Rapidità di Mano', 'Sapienza Magica', 'Scalare'] },
+      'Pugno Consacrato': { solo: ['Acrobazia', 'Artigianato', 'Artista della Fuga', 'Cavalcare', 'Conoscenze (storia)', 'Conoscenze (religioni)', 'Diplomazia', 'Furtività', 'Guarire', 'Intimidire', 'Intuizione', 'Percezione', 'Professione', 'Nuotare', 'Sapienza Magica', 'Scalare'] },
+    },
   };
+  // Gradi di abilità per livello cambiati da un archetipo (si impostano quando lo si sceglie)
+  const GRADI_ARCHETIPO = { 'Sacerdote Guerriero': { 'Capo del Culto': 4 } };
   function abilDiClasse(d) {
     const mappa = new Map();
     for (const cl of d.classi) {
@@ -1195,7 +1214,8 @@ window.creaPF1 = function creaPF1(ctx) {
       if (!k) continue;
       const ca = ABIL_ARCHETIPO[k] ? (cl.archetipi || []).map((x) => ABIL_ARCHETIPO[k][x]).filter(Boolean) : [];
       const meno = new Set(ca.flatMap((x) => x.meno || []));
-      for (const a of [...CLASSI[k].abil.filter((x) => !meno.has(x)), ...ca.flatMap((x) => x.piu || [])]) { if (!mappa.has(a)) mappa.set(a, []); if (!mappa.get(a).includes(k)) mappa.get(a).push(k); }
+      const solo = ca.find((x) => x.solo)?.solo;
+      for (const a of [...(solo || CLASSI[k].abil).filter((x) => !meno.has(x)), ...ca.flatMap((x) => x.piu || [])]) { if (!mappa.has(a)) mappa.set(a, []); if (!mappa.get(a).includes(k)) mappa.get(a).push(k); }
     }
     // Il mistero dell'oracolo aggiunge abilità di classe
     const mis = FEDE.misteri?.[d.oracolo?.mistero];
@@ -1369,7 +1389,8 @@ window.creaPF1 = function creaPF1(ctx) {
     // Scudo Focalizzato (e Superiore): +1 ciascuno al bonus di scudo dello scudo imbracciato
     const gu = guerrieroDi(d); // Addestramento nelle Armature e nelle Armi
     const focusScudo = (haTalento(d, 'Scudo Focalizzato') ? 1 : 0) + (haTalento(d, 'Scudo Focalizzato Superiore') ? 1 : 0);
-    const indossate = d.armature.filter((a) => a.indossata).map((a) => { const e = armaturaEffettiva(a); return { ...a, ...e, bonus: e.bonus + (a.tipo === 'scudo' ? focusScudo : 0) }; })
+    const sgd = livelloClasse(d, 'Sacerdote Guerriero') ? sacerdoteDi(d) : null;
+    const indossate = d.armature.filter((a) => a.indossata).map((a) => { const e = armaturaEffettiva(a); return { ...a, ...e, bonus: e.bonus + (a.tipo === 'scudo' ? focusScudo : 0) + (a.tipo !== 'scudo' && sgd ? sgd.extraArmatura(a) : 0) }; })
       .map((a) => armaturaMitica(d, a)).map((a) => armaturaGuerriero(gu, a));
     const limiti = indossate.map((a) => a.desMax).filter((v) => v !== '' && v != null).map(Number);
     const desMax = limiti.length ? Math.min(...limiti) : null;
@@ -1386,6 +1407,12 @@ window.creaPF1 = function creaPF1(ctx) {
     // Pistolero: Leggiadria (schivare, senza armatura o con armatura leggera)
     const pist = livelloClasse(d, 'Pistolero') ? pistoleroDi(d, m) : null;
     if (pist?.leggiadria) contributi.push({ tipo: 'schivare', valore: pist.leggiadria, fonte: 'Leggiadria (Pistolero)' });
+    // Pugno Consacrato: SAG (min 0) e +1 schivare ogni 4 livelli, senza armatura né scudo
+    const pugnoCA = sgd?.pugno && !indossate.length ? Math.max(0, m.SAG) : 0;
+    if (sgd?.pugno && !indossate.length) {
+      contributi.push({ tipo: 'senza tipo', valore: pugnoCA, fonte: 'Bonus alla CA (Pugno Consacrato)' });
+      if (sgd.L >= 4) contributi.push({ tipo: 'schivare', valore: Math.floor(sgd.L / 4), fonte: 'Bonus alla CA (Pugno Consacrato)' });
+    }
     const ca = 10 + desCA + t[1] + cumula(contributi);
     const contatto = 10 + desCA + t[1] + cumula(contributi.filter((x) => !['armatura', 'scudo', 'armatura naturale', 'potenziamento arm. naturale'].includes(x.tipo)));
     const sorpresa = 10 + Math.min(desCA, 0) + t[1] + cumula(contributi.filter((x) => x.tipo !== 'schivare'));
@@ -1407,7 +1434,7 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     const init = m.DES + n(d.iniz.varie) + cumula(per('iniz')) + (pist?.iniziativa || 0); // Iniziativa del Pistolero con grinta ≥ 1
     const bmc = bab + m.FOR + t[2] + n(d.bmc.varie) + cumula(per('bmc'));
-    const dmc = 10 + bab + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc'));
+    const dmc = 10 + bab + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc')) + pugnoCA;
 
     const daClasse = abilDiClasse(d);
     // Dilettante Magistrale (Mistificatore): bonus di competenza pari alla categoria alle abilità senza gradi
@@ -1455,7 +1482,10 @@ window.creaPF1 = function creaPF1(ctx) {
       const usaDes = !mischia || a.accurata;
       // Arma magica (+N a colpire e danni) o perfetta (+1 a colpire): bonus di potenziamento, che non si somma
       // con altri potenziamenti ai tiri per colpire (es. un incantesimo)
-      const me = armaEffettiva(a);
+      const me0 = armaEffettiva(a);
+      // Arma Consacrata (sacerdote guerriero) con il potenziamento attivo: +1 ogni 4 livelli, fino a +5 in tutto con quello dell'arma
+      const potSg = sgd ? sgd.potArma(a) : 0;
+      const me = potSg ? { ...me0, colpire: Math.max(me0.colpire, potSg), danni: Math.max(me0.danni, potSg) } : me0;
       const colpire = me.colpire ? cumula([...per('colpire'), { valore: me.colpire, tipo: 'potenziamento', fonte: a.nome || 'arma' }]) : bonusColpire;
       const danni = me.danni ? cumula([...per('danni'), { valore: me.danni, tipo: 'potenziamento', fonte: a.nome || 'arma' }]) : bonusDanni;
       const ta = talentiArma(d, a); // Arma Focalizzata / Specializzata sull'arma
@@ -1473,7 +1503,9 @@ window.creaPF1 = function creaPF1(ctx) {
       if (!mischia && speciale('tiroMortale')) { colpo -= pen; danniBonus += 2 * pen; }
       if (mischia && speciale('maestria')) colpo -= pen;
       const sequenza = Array.from({ length: numAttacchi }, (_, i) => segno(colpo - i * 5)).join('/');
-      return { id: a.id, colpo, sequenza, danni: `${a.danni || '1d4'}${fmtMod(danniBonus)}`, critico: ta.criticoMigliorato ? critRaddoppiato(a.critico || '20/×2') : a.critico || '20/×2' };
+      // Arma consacrata: dado del danno sacro se più alto di quello dell'arma
+      const dadoArma = sgd && sgd.consacrata(a) && mediaDadoSacro(sgd.dado) > mediaDadoSacro(a.danni || '1d4') ? sgd.dado : a.danni || '1d4';
+      return { id: a.id, colpo, sequenza, danni: `${dadoArma}${fmtMod(danniBonus)}`, consacrata: !!(sgd && sgd.consacrata(a)), critico: ta.criticoMigliorato ? critRaddoppiato(a.critico || '20/×2') : a.critico || '20/×2' };
     });
 
     const pesoMonete = (n(d.monete.mp) + n(d.monete.mo) + n(d.monete.ma) + n(d.monete.mr)) / 100;
@@ -1628,7 +1660,9 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const cl of d.classi) {
       const k = nomeClasse(cl.nome);
       const def = CLASSI_DOMINI[k];
-      if (def) for (let i = 0; i < def.n; i++) spec.push({ classe: k, livello: n(cl.livello), ...def, fisso: def.fissi?.[i] || null });
+      const quanti = k === 'Sacerdote Guerriero' && (cl.archetipi || []).includes('Comandante Divino') ? 0
+        : k === 'Sacerdote Guerriero' && (cl.archetipi || []).includes('Sacerdote della Forgia') ? 1 : def?.n;
+      if (def) for (let i = 0; i < quanti; i++) spec.push({ classe: k, livello: n(cl.livello), ...def, fisso: def.fissi?.[i] || null });
     }
     while (d.fede.slot.length < spec.length) d.fede.slot.push({ dominio: '', sotto: '' });
     // Domini fissi della classe (Cavaliere Benedetto di Aroden): sempre quelli, con il loro sottodominio
@@ -2278,13 +2312,13 @@ window.creaPF1 = function creaPF1(ctx) {
       // Archetipi: privilegi sostituiti barrati, poteri dell'archetipo in una colonna in più
       const scelti = sceltiClasse(cl);
       const via = scelti.flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
-      const cella = (v) => String(v).split(/,\s*/).map((f) => {
+      const cella = (v, L) => String(v).split(/,\s*/).map((f) => {
         const voce = vociPrivilegi(f)[0];
-        return voce && via.some((x) => sovrapposte(voce, x)) ? `<s class="muto" title="Sostituito dall'archetipo">${esc(f)}</s>` : esc(f);
+        return voce && via.some((x) => sostituitaA(voce, x, L)) ? `<s class="muto" title="Sostituito dall'archetipo">${esc(f)}</s>` : esc(f);
       }).join(', ');
       const testa = `<tr><th>Liv</th><th>BAB</th><th>Tem</th><th>Rif</th><th>Vol</th>${t.colonne.map((c) => `<th>${esc(c)}</th>`).join('')}${g ? `<th>Incantesimi al giorno (${g[0].map((L) => L + '°').join(' / ')})</th>` : ''}${scelti.length ? '<th>Archetipo</th>' : ''}</tr>`;
       const righe = t.righe.map((r, i) => `<tr class="${i + 1 === liv ? 'prog-attuale' : i + 1 > liv ? 'prog-futuro' : ''}">
-          <td><b>${i + 1}°</b></td>${r.map((v, j) => `<td>${j >= 4 && via.length ? cella(v) : esc(v)}</td>`).join('')}${g ? `<td>${esc(g[1][i].replace(/\//g, ' / '))}</td>` : ''}${scelti.length ? `<td>${esc(scelti.flatMap((a) => a[1].filter((x) => x[1] === i + 1).map((x) => x[0])).join(', '))}</td>` : ''}</tr>`).join('');
+          <td><b>${i + 1}°</b></td>${r.map((v, j) => `<td>${j >= 4 && via.length ? cella(v, i + 1) : esc(v)}</td>`).join('')}${g ? `<td>${esc(g[1][i].replace(/\//g, ' / '))}</td>` : ''}${scelti.length ? `<td>${esc(scelti.flatMap((a) => a[1].filter((x) => x[1] === i + 1).map((x) => x[0])).join(', '))}</td>` : ''}</tr>`).join('');
       return `<h4>${esc(k)} <small class="muto">livello ${liv}</small></h4><div class="prog-scorri"><table class="prog-tabella"><thead>${testa}</thead><tbody>${righe}</tbody></table></div>`;
     }).join('') + '<p class="muto pf-aiuto">Tabelle da Golarion Insider (golarion.altervista.org).</p>';
   }
@@ -2404,7 +2438,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const via = scelti.flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
     const privilegi = t ? pezziPrivilegi(t.righe[dopo - 1]?.[4 + colonnaPrivilegi(t)]).map((f) => {
       const voce = vociPrivilegi(f)[0];
-      return { nome: f, sostituito: !!voce && via.some((x) => sovrapposte(voce, x)) };
+      return { nome: f, sostituito: !!voce && via.some((x) => sostituitaA(voce, x, dopo)) };
     }) : [];
     for (const a of scelti) for (const [nome, L] of a[1]) if (L === dopo) privilegi.push({ nome: `${nome} (${a[0]})`, sostituito: false });
     // Incantesimi: livelli di incantesimo nuovi e conosciuti in più
@@ -2447,7 +2481,8 @@ window.creaPF1 = function creaPF1(ctx) {
   const GIOCATORE = !!window.MODALITA_GIOCATORE && !window.gdr;
   // Privilegi della tabella che danno un talento in più: Talento Bonus, Talento di Squadra (cacciatore, inquisitore),
   // Talento di Stile di Combattimento (ranger), Talento della Stirpe, Compagno Preciso (cacciatore: Grande Fiancheggiatore o Tiro Preciso)
-  const TALENTO_DI_CLASSE = /Talent[oi] (Bonus|di Squadra|di Stile|della Stirpe)|Compagno Preciso/i;
+  // e Arma Focalizzata (sacerdote guerriero, 1° livello)
+  const TALENTO_DI_CLASSE = /Talent[oi] (Bonus|di Squadra|di Stile|della Stirpe)|Compagno Preciso|^Arma Focalizzata$/i;
   function mancaPerSalire(p, d, c) {
     const manca = [];
     if (!razzaDi(d)) manca.push('scegli la razza');
@@ -2460,7 +2495,9 @@ window.creaPF1 = function creaPF1(ctx) {
       if (TALENTI_RAZZA[razzaDi(d)?.nome] && !sostituitiDa(d).has(chiaveTratto('Talento Bonus'))) attesi += TALENTI_RAZZA[razzaDi(d).nome];
       const k = nomeClasse(d.classi[0].nome);
       const t = k && (window.PF1_PROGRESSIONE || {})[k];
-      if (t) attesi += pezziPrivilegi(t.righe[0]?.[4 + colonnaPrivilegi(t)]).filter((f) => TALENTO_DI_CLASSE.test(f)).length;
+      const via = sceltiClasse(d.classi[0]).flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
+      if (t) attesi += pezziPrivilegi(t.righe[0]?.[4 + colonnaPrivilegi(t)]).filter((f) => TALENTO_DI_CLASSE.test(f))
+        .filter((f) => { const v = vociPrivilegi(f)[0]; return !v || !via.some((x) => sostituitaA(v, x, 1)); }).length;
       const presi = istantanea(d).talenti.length;
       if (presi < attesi) { talentiOk = false; talentiTesto = `scegli i talenti del 1° livello (${presi}/${attesi})`; }
     } else {
@@ -2715,6 +2752,14 @@ window.creaPF1 = function creaPF1(ctx) {
 
   // ---- Attacco furtivo: dadi da tutte le classi (ladro, ninja, mistificatore arcano, assassino…), che si sommano ----
   // Si leggono dalle tabelle di progressione: per ogni classe vale la voce "Attacco Furtivo +Nd6" più alta raggiunta
+  // Archetipi che danno l'attacco furtivo senza la voce nella tabella: Capo del Culto (3° e ogni 3), Zelota della Mantide (4° e ogni 4)
+  function furtivoArchetipo(cl) {
+    if (nomeClasse(cl.nome) !== 'Sacerdote Guerriero') return 0;
+    const L = Math.min(20, n(cl.livello));
+    if ((cl.archetipi || []).includes('Capo del Culto')) return L >= 3 ? Math.floor(L / 3) : 0;
+    if ((cl.archetipi || []).includes('Zelota della Mantide')) return Math.floor(L / 4);
+    return 0;
+  }
   function attaccoFurtivoDadi(d) {
     const P = window.PF1_PROGRESSIONE || {};
     let tot = 0;
@@ -2728,7 +2773,7 @@ window.creaPF1 = function creaPF1(ctx) {
         const m = String(r[col] || '').match(/Attacco Furtivo \+(\d+)d6/i);
         if (m) max = Math.max(max, Number(m[1]));
       }
-      tot += max;
+      tot += max + furtivoArchetipo(cl);
     }
     return tot;
   }
@@ -3034,6 +3079,97 @@ window.creaPF1 = function creaPF1(ctx) {
     const cc = cacciatoreDi(d);
     if (!cc.focalizzato || cc.ferino || cc.ca.compagnoMorto) return [];
     return [...new Set(cc.ca.compagno.slice(0, cc.quanti).filter(Boolean))].map(cc.aspetto).filter(Boolean);
+  }
+  // ---- Sacerdote Guerriero (pagina «Sacerdote_Guerriero» di Golarion Insider) ----
+  const mediaDadoSacro = (s) => { const m = String(s || '').match(/(\d+)d(\d+)/); return m ? (Number(m[1]) * (Number(m[2]) + 1)) / 2 : 0; };
+  // Danno dell'arma consacrata per taglia (Piccola o meno, Media, Grande o più): 1°, 5°, 10°, 15°, 20° livello
+  const DANNO_SACRO = { piccola: ['1d4', '1d6', '1d8', '1d10', '2d6'], media: ['1d6', '1d8', '1d10', '2d6', '2d8'], grande: ['1d8', '2d6', '2d8', '3d6', '3d8'] };
+  function sacerdoteDi(d) {
+    const L = Math.min(20, livelloClasse(d, 'Sacerdote Guerriero'));
+    const s = d.sacerdote = d.sacerdote || { arma: '', armaAttiva: false, armaRound: 0, armaSpeciali: 0, armaturaAttiva: false, armaturaMinuti: 0, armaturaSpeciali: 0, aspetto: false };
+    const cl = d.classi.find((x) => nomeClasse(x.nome) === 'Sacerdote Guerriero');
+    const archi = cl ? sceltiClasse(cl) : [];
+    const ha = (nome) => archi.some((a) => a[0] === nome);
+    const via = archi.flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
+    const tolto = (nome) => { const v = vociPrivilegi(nome)[0]; return !!v && via.some((x) => sostituitaA(v, x, 0)); };
+    const armaOk = L >= 1 && !tolto('Arma Consacrata');
+    // Campione della Fede: l'arma consacrata non si potenzia dal 4° (al 12° una capacità d'allineamento al giorno)
+    const armaBonus = armaOk && !ha('Campione della Fede') && L >= 4 ? Math.min(5, Math.floor(L / 4)) : 0;
+    const armaturaBonus = L >= 7 && !tolto('Armatura Consacrata') ? Math.min(5, 1 + Math.floor((L - 7) / 3)) : 0;
+    const iT = Math.max(0, TAGLIE.findIndex((x) => x[0] === d.taglia));
+    const riga = DANNO_SACRO[iT === 0 && !d.taglia ? 'media' : iT <= 3 ? 'piccola' : iT >= 5 ? 'grande' : 'media'];
+    const dado = armaOk ? riga[Math.min(4, Math.floor(L / 5))] : '';
+    // Armi consacrate: quelle con Arma Focalizzata e l'arma preferita della divinità
+    const dio = divinitaDi(d);
+    const preferite = dio?.arma ? dio.arma.split(/\s+o\s+|\s*[(),]\s*/).map((x) => x.trim()).filter(Boolean) : [];
+    const consacrata = (a) => {
+      if (!armaOk || !a) return false;
+      const nomeArma = norm(tipoArma(a));
+      return d.capacita.some((x) => baseTalento(x.nome || '') === norm('Arma Focalizzata') && armaCombacia(nomeArma, sceltaTalento(x.nome)))
+        || preferite.some((x) => armaCombacia(nomeArma, x));
+    };
+    const parte = (B, spec) => Math.max(0, B - Math.min(B, n(spec))); // la parte del bonus non spesa in capacità speciali
+    return {
+      L, s, archi, ha, tolto, armaOk, armaBonus, armaturaBonus, dado, consacrata, preferite,
+      pugno: ha('Pugno Consacrato'),
+      roundMax: L, minutiMax: L,
+      // Potenziamento totale dell'arma scelta con Arma Consacrata attiva (0 = nessun cambiamento)
+      potArma: (a) => (s.armaAttiva && armaBonus && a.id === s.arma && consacrata(a) ? Math.min(5, n(a.potenziamento) + parte(armaBonus, s.armaSpeciali)) : 0),
+      // Bonus in più all'armatura indossata (non agli scudi) con Armatura Consacrata attiva
+      extraArmatura: (a) => (s.armaturaAttiva && armaturaBonus ? Math.max(0, Math.min(5, n(a.potenziamento) + parte(armaturaBonus, s.armaturaSpeciali)) - n(a.potenziamento)) : 0),
+    };
+  }
+  function sezioneSacerdote(p, d, c) {
+    const id = p.id;
+    const sg = sacerdoteDi(d);
+    const { L, s } = sg;
+    const opzN = (max) => Array.from({ length: max + 1 }, (_, i) => [String(i), String(i)]);
+    const armi = d.armi.filter((a) => sg.consacrata(a));
+    let arma = '';
+    if (sg.armaOk) {
+      const att = sg.armaBonus ? `<div class="pf-riga"><span class="muto">Potenziamento +${sg.armaBonus}</span>
+          <select data-pf1="sacerdote|arma" data-id="${id}" data-ridisegna-pf1><option value="">— arma —</option>${opz(armi.map((a) => [a.id, a.nome || 'arma']), s.arma)}</select>
+          <button class="btn-piccolo${s.armaAttiva ? ' attivo' : ''}" data-azione="pf1-sg-arma" data-id="${id}">${s.armaAttiva ? '✔ attivo' : 'Attiva'}</button>
+          <span class="pf-pallini" title="Round usati oggi">${pallini(sg.roundMax, n(s.armaRound), `data-azione="pf1-sg-round" data-id="${id}"`)}</span>
+          <label title="Parte del bonus spesa in capacità speciali delle armi (Affilata, Infuocata…) invece che in potenziamento">capacità speciali <select data-pf1="sacerdote|armaSpeciali" data-id="${id}" data-ridisegna-pf1>${opz(opzN(sg.armaBonus), String(n(s.armaSpeciali)))}</select></label>
+          <small class="muto">${sg.roundMax} round al giorno, anche non consecutivi · azione veloce · con il potenziamento dell'arma al massimo +5 · finisce se l'arma lascia la mano · già negli Attacchi</small></div>` : '';
+      arma = `<div><span class="muto">Arma Consacrata</span> danno <b>${esc(sg.dado)}</b> <small class="muto">(usato se più alto di quello dell'arma, già negli Attacchi) · armi consacrate: ${armi.length ? esc(armi.map((a) => a.nome).join(', ')) : 'nessuna tra gli Attacchi'}${sg.preferite.length ? ` · arma preferita della divinità: ${esc(sg.preferite.join(' o '))}` : ' · scegli la divinità per la sua arma preferita'} · le altre: con Arma Focalizzata</small></div>${att}
+        ${sg.ha('Campione della Fede') && L >= 12 ? '<div><small class="muto">Campione della Fede: una volta al giorno, con un\'azione veloce, l\'arma consacrata ottiene la capacità del suo allineamento (Anarchica, Assiomatica, Sacra o Sacrilega) per L round.</small></div>' : ''}`;
+    } else if (L >= 1) arma = `<div><small class="muto">Arma Consacrata sostituita dall'archetipo.</small></div>`;
+    const armatura = sg.armaturaBonus ? `<div class="pf-riga"><span class="muto">Armatura Consacrata +${sg.armaturaBonus}</span>
+        <button class="btn-piccolo${s.armaturaAttiva ? ' attivo' : ''}" data-azione="pf1-sg-armatura" data-id="${id}">${s.armaturaAttiva ? '✔ attivo' : 'Attiva'}</button>
+        <span class="pf-pallini" title="Minuti usati oggi">${pallini(sg.minutiMax, n(s.armaturaMinuti), `data-azione="pf1-sg-minuti" data-id="${id}"`)}</span>
+        <label title="Parte del bonus spesa in capacità speciali delle armature (Fortificazione, Resistenza all'energia…) invece che in potenziamento">capacità speciali <select data-pf1="sacerdote|armaturaSpeciali" data-id="${id}" data-ridisegna-pf1>${opz(opzN(sg.armaturaBonus), String(n(s.armaturaSpeciali)))}</select></label>
+        <small class="muto">${sg.minutiMax} minuti al giorno, a incrementi di 1 minuto · azione veloce · solo l'armatura indossata, non gli scudi · al massimo +5 · già nella CA</small></div>` : '';
+    const ab = (x) => (c.abil[x] !== undefined ? ` (${segno(c.abil[x])})` : '');
+    const priv = [
+      [1, 'Aura', 'aura dell\'allineamento della divinità, come quella del chierico'],
+      [1, 'Benedizione (minore)', `${sg.ha('Comandante Divino') ? 'nessuna (Cavalcatura)' : sg.ha('Sacerdote della Forgia') ? 'una sola benedizione' : 'due benedizioni della divinità'}: ${3 + Math.floor(L / 2)} usi al giorno in tutto (sezione Fede)`],
+      [1, 'Arma Focalizzata', 'talento bonus con un’arma qualsiasi (non solo la preferita della divinità); se l’arma preferita è il colpo senz’armi, anche Colpo Senz’Armi Migliorato bonus'],
+      [1, 'Lancio Spontaneo', 'perde un incantesimo preparato per lanciare un incantesimo di cura (o infliggi, secondo l\'energia) dello stesso livello o inferiore'],
+      [2, 'Fervore', 'cura come Imposizione delle Mani (o ferisce i non morti); oppure, con un\'azione veloce, lancia su di sé un incantesimo da sacerdote guerriero (sezione Energia)'],
+      [3, 'Talento Bonus', 'al 3° e ogni 3 livelli: talenti di combattimento; per i loro prerequisiti il livello da sacerdote guerriero vale come BAB (sommato a quello di altre classi e DV razziali) e come livello da guerriero'],
+      [4, 'Incanalare Energia', 'spende 2 usi di Fervore per incanalare energia come un chierico del suo livello (sezione Energia)'],
+      [20, 'Aspetto della Guerra', `una volta al giorno, per 1 minuto con un'azione veloce: livello come BAB, RD 10/—, velocità piena con ogni armatura e carico, le benedizioni non consumano usi${sg.ha('Zelota della Mantide') ? ' (Zelota della Mantide: invece della velocità, ogni attacco infligge sanguinamento pari al modificatore di DES)' : ''}`],
+    ].map(([liv, nome, eff]) => {
+      const via = sg.tolto(nome);
+      return `<li class="${liv <= L && !via ? '' : 'non-ancora'}"><b>${esc(nome)}</b> <small class="muto">(${liv}°)</small> — ${via ? '<i>sostituito dall\'archetipo</i>' : esc(eff)}</li>`;
+    }).join('');
+    // Note degli archetipi scelti
+    const arc = [];
+    if (sg.ha('Campione della Fede')) arc.push(`Campione della Fede: Individuazione dell'allineamento opposto (3°, azione di movimento); Punire (4°) ${1 + Math.floor((L - 4) / 4)}/giorno con 2 usi di Fervore: + CAR al colpo e + livello ai danni contro un bersaglio dell'allineamento opposto (il doppio al primo colpo contro un esterno di quel sottotipo), supera ogni RD, + CAR deviazione alla CA contro i suoi attacchi`);
+    if (sg.ha('Capo del Culto')) arc.push(`Capo del Culto: 4 gradi per livello e abilità di classe proprie (già nella scheda); Ben Nascosto +2 a Camuffare${ab('Camuffare')} e Furtività${ab('Furtività')}; attacco furtivo +${L >= 3 ? Math.floor(L / 3) : 0}d6 (sezione Attacco furtivo); Estasiare (4°) con 2 usi di Fervore; Nascondersi in Piena Vista (12°)`);
+    if (sg.ha('Comandante Divino')) arc.push('Comandante Divino: niente benedizioni ma una cavalcatura (compagno animale con il livello da sacerdote guerriero come livello da druido; aggiungila nei Compagni); Tattico da Battaglia (3°, 12°), Cavalcatura Benedetta (6°), Benedire Armate (15°)');
+    if (sg.ha('Disincantatore')) arc.push('Disincantatore: talenti bonus da una lista ristretta (Abilità Focalizzata (Sapienza Magica), Controincantesimo Migliorato, Incantesimi Focalizzati (Abiurazione), Riflessi Fulminei, Tempra Possente, Volontà di Ferro e simili); Interferenza Mistica (4°) al posto di Incanalare Energia; Bandire Incantamento (6°)');
+    if (sg.pugno) arc.push(`Pugno Consacrato: senza armatura né scudo e con carico leggero + SAG alla CA e alla DMC${L >= 4 ? ` e +${Math.floor(L / 4)} schivare` : ''} (già nella scheda se non indossi armature); Raffica di Colpi come il monaco; Colpo Senz'Armi Migliorato bonus, danni da monaco del suo livello; Tempra Benedetta (3°, 9°); Talenti di Stile (6°, 12°, 18°); riserva ki (7°, livello − 3 da monaco)`);
+    if (sg.ha('Sacerdote della Forgia')) arc.push(`Sacerdote della Forgia: una sola benedizione; incantesimi della forgia in più; +${Math.floor(L / 2)} ad Artigianato per oggetti di metallo (2°); Creare Armi e Armature Magiche bonus (3°); Legame con il Creatore (4°, 2 usi di Fervore per +1 all'arma o armatura consacrata creata da lui); resistenza al fuoco ${L >= 13 ? 10 : L >= 6 ? 5 : 0}`);
+    if (sg.ha('Zelota della Mantide')) arc.push(`Zelota della Mantide: deve venerare Achaekek; competenze armi semplici, da guerra, sciabola dentata, armature leggere, niente scudi; attacco furtivo +${Math.floor(L / 4)}d6 al posto di Arma Consacrata; Riflessi Sacri (7°): Schivare Prodigioso per ${L} minuti al giorno con armatura leggera o nessuna, al posto di Armatura Consacrata`);
+    return `<div class="fede-righe">${arma}${armatura}
+        ${L >= 20 && !sg.tolto('Aspetto della Guerra') ? `<div class="pf-riga"><span class="muto">Aspetto della Guerra</span> <label class="pf-chk"><input type="checkbox" data-pf1="sacerdote|aspetto" data-id="${id}" data-ridisegna-pf1 ${s.aspetto ? 'checked' : ''}> usato oggi</label></div>` : ''}
+      </div>
+      <ul class="pf-privilegi">${priv}</ul>
+      ${arc.length ? `<p class="muto pf-aiuto">${arc.map(esc).join('<br>')}</p>` : ''}
+      <p class="muto pf-aiuto">Linguaggi bonus: Abissale, Celestiale e Infernale, oltre a quelli della razza.</p>`;
   }
   function effettiCacciatore(d) {
     const out = aspettiSu(d).flatMap((a) => a.eff.map((e) => ({ ...e, fonte: `Animale focalizzato: ${a.nome}` })));
@@ -5911,6 +6047,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livMS(d) ? sezione('maestro', 'Maestro del Sapere: segreti e sapienza', sezioneMaestro(p, d, c, r), `<small class="muto">${d.maestro.segreti.length}/${segretiDisponibiliMS(livMS(d))} segreti</small>`) : ''}
       ${livelloClasse(d, 'Mago') ? sezione('mago', 'Scuola arcana', sezioneMago(p, d, c)) : ''}
       ${livelloClasse(d, CBA) ? sezione('aroden', 'Cavaliere Benedetto di Aroden', sezioneAroden(p, d)) : ''}
+      ${livelloClasse(d, 'Sacerdote Guerriero') ? sezione('sacerdote', 'Sacerdote Guerriero: arma e armatura consacrate, privilegi', sezioneSacerdote(p, d, c)) : ''}
       ${livelloClasse(d, 'Cacciatore') ? sezione('cacciatore', 'Cacciatore: animale focalizzato, compagno e privilegi', sezioneCacciatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Investigatore') ? sezione('investigatore', 'Investigatore: ispirazione, combattimento studiato e doti', sezioneInvestigatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Guerriero') >= 3 ? sezione('guerriero', 'Guerriero: addestramento nelle armature e nelle armi', sezioneGuerriero(p, d, c)) : ''}
@@ -6310,6 +6447,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (d.arcanista) { d.arcanista.punti = null; d.arcanista.consumati = 0; }
       if (d.paladino) { d.paladino.punireUsati = 0; d.paladino.legameUsati = 0; }
       if (d.investigatore) { d.investigatore.ispUsati = 0; d.investigatore.studio = false; }
+      if (d.sacerdote) Object.assign(d.sacerdote, { armaAttiva: false, armaRound: 0, armaturaAttiva: false, armaturaMinuti: 0, aspetto: false }); // round e minuti consacrati
       if (d.cacciatore) { d.cacciatore.minuti = 0; d.cacciatore.attivo = false; } // minuti di Animale Focalizzato // la riserva di ispirazione si riempie ogni giorno
       if (d.pistolero) d.pistolero.grinta = null; // la grinta torna a SAG (minimo 1)
       if (d.aroden) d.aroden = { sguardo: 0, onniscienza: 0, condottiero: 0, aura: 0 };
@@ -6352,6 +6490,44 @@ window.creaPF1 = function creaPF1(ctx) {
       const d = dati(ctx.personaggio(el.dataset.id));
       const i = Number(el.dataset.indice);
       d.paladino.legameUsati = i < n(d.paladino.legameUsati) ? i : i + 1;
+      ctx.salva();
+      ctx.render();
+    },
+    // ---- Sacerdote Guerriero ----
+    'pf1-sg-round'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const i = Number(el.dataset.indice);
+      d.sacerdote.armaRound = i < n(d.sacerdote.armaRound) ? i : i + 1;
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-sg-minuti'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const i = Number(el.dataset.indice);
+      d.sacerdote.armaturaMinuti = i < n(d.sacerdote.armaturaMinuti) ? i : i + 1;
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-sg-arma'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const sg = sacerdoteDi(d);
+      if (!d.sacerdote.armaAttiva) {
+        if (!d.armi.some((a) => a.id === d.sacerdote.arma && sg.consacrata(a))) { ctx.toast('Scegli prima l\u2019arma consacrata da potenziare', 'errore'); return; }
+        if (n(d.sacerdote.armaRound) >= sg.roundMax) { ctx.toast('Round di Arma Consacrata finiti per oggi', 'errore'); return; }
+        d.sacerdote.armaRound = n(d.sacerdote.armaRound) + 1; // il round in cui si attiva
+      }
+      d.sacerdote.armaAttiva = !d.sacerdote.armaAttiva;
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-sg-armatura'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const sg = sacerdoteDi(d);
+      if (!d.sacerdote.armaturaAttiva) {
+        if (n(d.sacerdote.armaturaMinuti) >= sg.minutiMax) { ctx.toast('Minuti di Armatura Consacrata finiti per oggi', 'errore'); return; }
+        d.sacerdote.armaturaMinuti = n(d.sacerdote.armaturaMinuti) + 1; // si usa a incrementi di 1 minuto
+      }
+      d.sacerdote.armaturaAttiva = !d.sacerdote.armaturaAttiva;
       ctx.salva();
       ctx.render();
     },
@@ -7487,12 +7663,14 @@ window.creaPF1 = function creaPF1(ctx) {
       if (!cl) return;
       const lista = cl.archetipi = cl.archetipi || [];
       const i = lista.indexOf(el.dataset.nome);
-      if (i >= 0) lista.splice(i, 1);
+      const gradi = GRADI_ARCHETIPO[nomeClasse(cl.nome)]?.[el.dataset.nome];
+      if (i >= 0) { lista.splice(i, 1); if (gradi) cl.gradi = CLASSI[nomeClasse(cl.nome)]?.gradi ?? cl.gradi; }
       else {
         const nuovo = archetipoDi(cl, el.dataset.nome);
         const contro = sceltiClasse(cl).map((s) => [s[0], conflittoArchetipi(nuovo, s)]).find((x) => x[1]);
         if (contro) { ctx.toast(`<b>${esc(el.dataset.nome)}</b> non si combina con ${esc(contro[0])}: entrambi cambiano ${esc(contro[1])}`, 'errore'); ctx.render(); return; }
         lista.push(el.dataset.nome);
+        if (gradi) cl.gradi = gradi;
       }
       ctx.salva();
       ctx.render();
@@ -7989,6 +8167,10 @@ window.creaPF1 = function creaPF1(ctx) {
     investigatoreDi: (p) => investigatoreDi(dati(p), calcola(p, ctx.regDi(p))),
     compagno: (p, x) => calcolaCompagno(dati(p), calcola(p, ctx.regDi(p)), x),
     abilDiClasse: (p) => abilDiClasse(dati(p)),
+    sacerdoteDi: (p) => sacerdoteDi(dati(p)),
+    competenzaDaClasse: (p, lettera) => competenzaDaClasse(dati(p), lettera),
+    slotFede: (p) => slotFede(dati(p)),
+    attaccoFurtivoDadi: (p) => attaccoFurtivoDadi(dati(p)),
     // Prerequisiti di un talento per un personaggio: { stato: 'ok' | 'forse' | 'no', req } (usato dalle prove)
     statoTalento: (nome, p) => { const t = TALENTI.talento(nome); return t ? statoTalento(t, p, dati(p), calcola(p, ctx.regDi(p))) : null; },
     requisitiPrestigio: (nome, p) => requisitiPrestigio(nome, p, dati(p), calcola(p, ctx.regDi(p))),
