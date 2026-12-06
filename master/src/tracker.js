@@ -366,7 +366,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Incantesimi ed effetti a durata che lo hanno tra i bersagli, con i numeri che cambiano (src/effetti-scontro.js)
   const ES = window.EffettiScontro;
   const effettiSu = (inc, cb) => (inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => ({ nome: ef.nome, voci: vociEffetto(inc, ef, cb) }));
-  const parteDi = (cb) => (cb.compagnoId ? 'pg' : !cb.pgId ? 'mostro' : ctx.personaggio(cb.pgId)?.tipo === 'PG' ? 'pg' : '');
+  // Da che parte sta: PG e compagni da una parte, mostri del bestiario e personaggi di tipo «Mostro» dall'altra; i PNG non si sa
+  const parteDi = (cb) => {
+    if (cb.compagnoId) return 'pg';
+    if (!cb.pgId) return 'mostro';
+    const tipo = ctx.personaggio(cb.pgId)?.tipo;
+    return tipo === 'PG' ? 'pg' : tipo === 'Mostro' ? 'mostro' : '';
+  };
   // I numeri scritti dal master (ef.numeri) valgono al posto di quelli automatici
   function vociEffetto(inc, ef, cb) {
     if (String(ef.numeri || '').trim()) return ES.leggi(ef.numeri, inc.sistema).voci;
@@ -1246,6 +1252,17 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   // Numeri di un effetto, per il chip: quelli del primo bersaglio (o quelli automatici, se non ne ha ancora)
   const testoNumeri = (inc, ef) => ES.testo(vociEffetto(inc, ef, inc.combattenti.find((x) => ef.bersagli.includes(x.id))), inc.sistema);
+  // Accanto all'effetto: se i bersagli hanno numeri diversi (Preghiera: +1 agli alleati, −1 ai nemici) li dice per gruppo
+  function testoNumeriChip(inc, ef) {
+    const gruppi = new Map();
+    for (const cb of inc.combattenti.filter((x) => ef.bersagli.includes(x.id))) {
+      const t = ES.testo(vociEffetto(inc, ef, cb), inc.sistema);
+      if (!gruppi.has(t)) gruppi.set(t, []);
+      gruppi.get(t).push(nomeCb(cb));
+    }
+    if (gruppi.size <= 1) return testoNumeri(inc, ef);
+    return [...gruppi].filter(([t]) => t).map(([t, chi]) => `${chi.join(', ')}: ${t}`).join(' · ');
+  }
   const AIUTO_NUMERI = 'Scrivili separati da virgole: CA +2, colpire −1, danni +1d4, TS +1, Riflessi −1, Percezione −2, iniziativa +4. In D&amp;D anche «colpire svantaggio» o «TS DES vantaggio»; in Starfinder anche una condizione, per esempio «Infermo». Vuoto = automatici; 0 = nessuno';
   let numeriDi = ''; // effetto con bersagli e numeri aperti
   function editorNumeri(c, inc) {
@@ -1279,7 +1296,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const r = ef.rimanenti === '' || ef.rimanenti == null ? null : n(ef.rimanenti);
       const durata = r == null ? '∞' : inRound ? `${r} r` : r >= 600 ? `~${Math.ceil(r / 600)} h` : `~${Math.ceil(r / 10)} min`;
       return `<span class="chip chip-effetto${inRound && r === 1 ? ' in-scadenza' : ''}" title="${esc(ef.nota || '')}${inRound && r === 1 ? ' — ultimo round' : !inRound && r != null ? ' — durata lunga: nessun avviso di scadenza' : ''}">✨ <b>${esc(ef.nome)}</b>${lanc ? ` <small>da ${esc(nomeCb(lanc))}</small>` : ''}${su.length ? ` <small>su ${esc(su.join(', '))}</small>` : ''}
-        <b class="chip-durata">${inRound && r === 1 ? '⚠ ' : ''}${durata}</b>${Object.keys(ef.bonus || {}).length ? ' <small title="Bonus attivo sulle schede dei PG bersaglio">📋</small>' : ''}${(() => { const t = testoNumeri(inc, ef); return t ? ` <small class="ef-numeri" title="Numeri che cambia ai bersagli${ef.numeri ? ', scritti da te' : ''}">${esc(t)}</small>` : ''; })()}
+        <b class="chip-durata">${inRound && r === 1 ? '⚠ ' : ''}${durata}</b>${Object.keys(ef.bonus || {}).length ? ' <small title="Bonus attivo sulle schede dei PG bersaglio">📋</small>' : ''}${(() => { const t = testoNumeriChip(inc, ef); return t ? ` <small class="ef-numeri" title="Numeri che cambia ai bersagli${ef.numeri ? ', scritti da te' : ''}">${esc(t)}</small>` : ''; })()}
         <button class="btn-mini" data-azione="inc-effetto-numeri" ${attr} data-ef="${ef.id}" title="Bersagli e numeri di questo effetto">✎</button>
         <button class="chip-x" data-azione="inc-effetto-x" ${attr} data-ef="${ef.id}" title="Termina l'effetto">×</button></span>`;
     }).join('');
@@ -2067,7 +2084,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     ctx.salva();
     ctx.render();
     const altri = ef.bersagli.map((id) => inc.combattenti.find((x) => x.id === id)).filter((x) => x && !info(x).scheda && vociEffetto(inc, ef, x).length).length;
-    if (collegati || altri) ctx.toast(`✨ <b>${esc(ef.nome)}</b>: ${[collegati ? `bonus attivo sulla scheda di ${collegati} PG` : '', altri ? `attivo su ${altri} tra mostri e PNG` : ''].filter(Boolean).join(', ')}. Finisce da solo alla scadenza`);
+    if (collegati || altri) ctx.toast(`✨ <b>${esc(ef.nome)}</b>: ${[collegati ? `attivo su ${collegati === 1 ? '1 scheda' : `${collegati} schede`} di personaggi` : '', altri ? `attivo su ${altri} tra mostri e PNG` : ''].filter(Boolean).join(', ')}. Finisce da solo alla scadenza`);
     else if (ef.bersagli.some((id) => { const x = inc.combattenti.find((y) => y.id === id); return x && !info(x).scheda; })) ctx.toast(`✨ <b>${esc(ef.nome)}</b> è nel tracker. Se cambia dei numeri, scrivili con ✎ accanto al suo nome`);
   };
   // Bersagli e numeri cambiati dopo (anche per gli incantesimi arrivati dal vivo)
