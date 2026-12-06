@@ -890,12 +890,20 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const x of livelli.split(' ')) { const m = x.match(/^([A-Za-z]+)(\d)$/); if (m) l[m[1]] = Number(m[2]); }
     INCANTESIMI.set(norm(nome), { nome, scuola, base: scuola.split(/[ ([]/)[0], pagina: pagina || `Incantesimi/${nome}`, livelli: l });
   }
+  // Formule Alchemiche di Alchimista e Investigatore (src/pf1-formule.js): lista «Al» con il livello della formula,
+  // più le formule che esistono solo per loro (misture per bombe, Formula Universale…)
+  const FORMULE = window.PF1_FORMULE || { livelli: {}, nuove: [] };
+  INC_DATI.liste.Al = 'Alchimista/Investigatore';
+  for (const [nome, scuola, pagina] of FORMULE.nuove) {
+    if (!INCANTESIMI.has(norm(nome))) INCANTESIMI.set(norm(nome), { nome, scuola, base: scuola.split(/[ ([]/)[0], pagina: pagina || `Incantesimi/${nome}`, livelli: {} });
+  }
+  for (const [nome, L] of Object.entries(FORMULE.livelli)) { const v = INCANTESIMI.get(norm(nome)); if (v) v.livelli.Al = L; }
   // Classe -> codice della lista di incantesimi che usa
   const LISTA_CLASSE = {
     Mago: 'M', Stregone: 'M', Arcanista: 'M', Bardo: 'B', Scaldo: 'B', Cacciatore: 'Cc', Chierico: 'C', Oracolo: 'C',
     'Sacerdote Guerriero': 'C', Convocatore: 'Cv', Druido: 'D', Fattucchiere: 'F', Inquisitore: 'I', 'Iracondo di Stirpe': 'Is',
     Magus: 'Mg', Medium: 'Md', Mesmerista: 'Ms', Occultista: 'O', Paladino: 'P', Parapsichico: 'Ps', Ranger: 'R',
-    Sciamano: 'Sc', Spiritista: 'Sp', Antipaladino: 'A', 'Cavaliere Benedetto di Aroden': 'C',
+    Sciamano: 'Sc', Spiritista: 'Sp', Antipaladino: 'A', 'Cavaliere Benedetto di Aroden': 'C', Alchimista: 'Al', Investigatore: 'Al',
   };
   // Lista usata da una classe da incantatore (il Convocatore rivisitato ha una lista sua)
   const listaDi = (inc) => {
@@ -1200,6 +1208,7 @@ window.creaPF1 = function creaPF1(ctx) {
     arcanista: { punti: null, consumati: 0, exploit: [] }, // Scorta Arcana (punti attuali; null = piena per oggi), Consumare Incantesimi, exploit scelti
     stregone: { stirpe: '', tipo: '', abil: '', usati: {} }, // stirpe dello stregone; tipo = drago/elemento scelto
     paladino: { punireUsati: 0, indulgenze: [], legame: '', legameUsati: 0 },
+    investigatore: { ispUsati: 0, studio: false, doti: [] }, // usi di Ispirazione spesi oggi, Combattimento Studiato attivo, doti scelte
     pistolero: { grinta: null, armi: [], extra: '' }, // grinta attuale (null = piena per oggi), tipi di arma da fuoco addestrati, grinta extra // Punire il Male usati oggi, indulgenze, Legame Divino
     razza: { nome: '', scelta: '', inclusi: false, alternativi: [] },
   });
@@ -1289,6 +1298,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiChimico(d, abilitaScheda(r, d)),
       ...effettiPreferite(d),
       ...effettiTalenti(d, abilitaScheda(r, d)),
+      ...effettiInvestigatore(d),
     ];
     const gradiGratis = gradiSegretiMS(d);
     const razza = razzaDi(d);
@@ -1345,7 +1355,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const fisso = b + m[car] + n(d.ts[k]?.varie) + grazia;
       const bonus = cumula(lista);
       // Bonus situazionali: si cumulano con quelli attivi secondo le stesse regole (es. un +2 morale non si somma a un altro morale)
-      const cond = [...condRazza(d), ...(d.tsCond || [])].filter((x) => x.ts === 'tutti' || x.ts === k).map((x) => {
+      const cond = [...condRazza(d), ...condInvestigatore(d), ...(d.tsCond || [])].filter((x) => x.ts === 'tutti' || x.ts === k).map((x) => {
         const tot = fisso + cumula([...lista, { valore: x.valore, tipo: x.tipo, fonte: x.tratto || x.testo || 'situazionale' }]);
         return { id: x.id, testo: x.testo, valore: n(x.valore), tipo: x.tipo, tratto: x.tratto || '', tot, guadagno: tot - (fisso + bonus) };
       });
@@ -1395,6 +1405,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const numAttacchi = bab >= 1 ? Math.min(4, 1 + Math.floor((bab - 1) / 5)) : 1;
     const bonusColpire = cumula(per('colpire'));
     const bonusDanni = cumula(per('danni'));
+    const invStudio = d.investigatore?.studio ? investigatoreDi(d).studio : 0;
     const armi = d.armi.map((a) => {
       const mischia = a.tipo !== 'distanza';
       const usaDes = !mischia || a.accurata;
@@ -1412,6 +1423,8 @@ window.creaPF1 = function creaPF1(ctx) {
       // Addestramento nelle Armi da Fuoco (Pistolero): +DES ai danni con i tipi scelti
       const addestrata = pist && armaAddestrata(d.pistolero, a) ? m.DES : 0;
       let danniBonus = bonusFor + n(a.bonusDanni) + danni + me.malus + ta.danni + addestrata + ag;
+      // Combattimento Studiato (investigatore): + ½ livello cognitivo al colpo in mischia e ai danni (di precisione) contro il bersaglio studiato
+      if (mischia && invStudio) { colpo += invStudio; danniBonus += invStudio; }
       if (mischia && speciale('attaccoPoderoso')) { colpo -= pen; danniBonus += a.carDanni === 'FOR15' ? 3 * pen : a.carDanni === 'FOR05' ? pen : 2 * pen; }
       if (!mischia && speciale('tiroMortale')) { colpo -= pen; danniBonus += 2 * pen; }
       if (mischia && speciale('maestria')) colpo -= pen;
@@ -2857,6 +2870,129 @@ window.creaPF1 = function creaPF1(ctx) {
         ${gu.gruppi.length ? `<div><span class="muto">Addestramento nelle Armi</span> <small class="muto">un gruppo nuovo al 5°, 9°, 13° e 17°; ogni gradino dà +1 a tutti i gruppi scelti prima. Se un'arma sta in più gruppi vale il bonus più alto. Lo stesso bonus vale nelle manovre con quelle armi e alla DMC contro Disarmare e Spezzare.</small></div>${righeArmi}`
           : '<div class="muto">Addestramento nelle Armi dal 5° livello (se l\'archetipo non lo sostituisce).</div>'}
       </div>`;
+  }
+  // ---- Investigatore (pagina «Investigatore» di Golarion Insider) ----
+  // Doti da investigatore: [nome, livello minimo, richiede, effetto in breve, va precisata (arma/abilità/dote scelta), si può prendere più volte]
+  // L'asterisco (*) segna le doti che si aggiungono al combattimento studiato: una sola per attacco, scelta prima del tiro
+  const DOTI_INVESTIGATORE = [
+    ['Aiuto Senza Sforzo', 1, '', 'Aiutare un Altro come azione di movimento, o come azione veloce spendendo 1 ispirazione'],
+    ['Allerta Ispirata', 1, '', 'spendendo 1 ispirazione (senza azione) ignora la condizione impreparato quando la subisce'],
+    ['Colpo Didattico', 1, '', 'invece del danno del colpo studiato mostra il punto debole: il primo colpo di ogni alleato entro 9 m fa +⅓ del livello (precisione)'],
+    ['Conoscenza degli Oggetti', 7, '', 'identifica proprietà e parole di comando degli oggetti magici con Sapienza Magica, senza Individuazione del Magico'],
+    ['Dote dei Congegni', 1, '', 'Utilizzare Congegni Magici anche senza gradi; con i gradi, ispirazione gratuita su quell\'abilità'],
+    ['Doti da Ladro', 1, '', 'una dote da ladro dell\'elenco consentito (il livello da investigatore vale come livello da ladro)', true, true],
+    ['Empatia', 5, '', 'Intuizione: tira 2d20 e tiene il migliore (anche il dado di ispirazione); 1/giorno con 1 ispirazione legge i pensieri superficiali (Volontà nega)'],
+    ['Fini Reconditi', 11, '', 'messaggi segreti con Raggirare e falsi con Linguistica: dado di ispirazione tirato due volte; ispirazione gratuita ai TS contro divinazioni'],
+    ['Intelligenza Ispirata', 1, '', 'ispirazione gratuita a Conoscenze, Linguistica e Sapienza Magica anche senza gradi'],
+    ['Intimidazione Ispirata', 1, '', 'dopo aver demoralizzato, ogni ispirazione spesa aggiunge +5 al risultato per la durata (servono gradi in Intimidire)'],
+    ['Intuizione della Cronaca', 1, '', 'studia una Cronaca dei Cercatori come azione standard; con 1 ispirazione ne tiene i benefici per INT ore più un extra'],
+    ['Ispirazione Ampliata', 1, '', 'ispirazione gratuita a Diplomazia, Guarire, Intuizione, Percezione e Professione (con i gradi)'],
+    ['Ispirazione Combattiva', 9, '', 'ispirazione ai tiri per colpire e ai TS costa 1 uso invece di 2'],
+    ['Ispirazione Combattiva Superiore', 19, 'Ispirazione Combattiva', 'con l\'arma scelta l\'ispirazione agli attacchi non costa usi, finché ne resta almeno uno', true],
+    ['Ispirazione del Sottobosco Criminale', 1, '', 'ispirazione gratuita a Camuffare, Disattivare Congegni, Intimidire, Raggirare e Rapidità di Mano (con i gradi)'],
+    ['Ispirazione Incredibile', 7, '', 'dado di ispirazione d8 invece di d6 (2d8 con Vera Ispirazione)'],
+    ['Ispirazione non Convenzionale', 1, '', 'ispirazione gratuita all\'abilità scelta', true],
+    ['Ispirazione Tenace', 13, '', 'il dado di ispirazione si tira due volte e si tiene il migliore'],
+    ['Maestria Ispirante', 7, '', 'dopo aver identificato un mostro con Conoscenze, 1 ispirazione (azione veloce): alleati entro 9 m +4 cognitivo a colpire contro quel tipo di mostro per 1 round'],
+    ['Offensiva Debilitante*', 7, '', 'il bersaglio studiato danneggiato è infermo per 1 round'],
+    ['Offensiva Fiaccante*', 5, '', 'il bersaglio studiato danneggiato non fa attacchi di opportunità per 1 round'],
+    ['Colpo Squinternante*', 9, '', 'colpo studiato: Sbilanciare gratuito, senza attacchi di opportunità'],
+    ['Colpo Riposizionante*', 13, '', 'colpo studiato: Riposizionare gratuito, senza attacchi di opportunità'],
+    ['Colpo Rubante*', 13, '', 'colpo studiato: Rubare gratuito, senza attacchi di opportunità'],
+    ['Colpo Assordante*', 15, '', 'colpo studiato: Tempra o assordato per sempre (riuscito: 1 round)'],
+    ['Colpo Accecante*', 17, '', 'colpo studiato: Tempra o accecato per sempre (riuscito: abbagliato 1d4 round)'],
+    ['Colpo Confondente*', 19, '', 'colpo studiato: Tempra o confuso 1d4+1 round (riuscito: 1 round)'],
+    ['Ricordo Eidetico', 11, '', 'prende sempre 10 a Conoscenze; con 1 ispirazione prende 20, anche se distratto o in pericolo'],
+    ['Scoperte dell\'Alchimista', 1, '', 'una scoperta tra Cognatogeno, Combinare Estratti, Convertire Veleno, Diluizione, Elisir della Vita, Infusione, Mutageno, Pozione Estesa, Pozione Eterna, Pozione Potenziata, Veleno Concentrato (livello da investigatore come livello da alchimista)', true, true],
+    ['Seguire Tracce Percettivo', 1, '', 'trova e segue tracce con Percezione invece di Sopravvivenza (servono gradi in Percezione)'],
+    ['Studiare Rapidamente', 1, '', 'combattimento studiato come azione veloce invece che di movimento'],
+  ];
+  // Abilità con ispirazione gratuita (con i gradi, salvo Intelligenza Ispirata per le sue)
+  const ISP_GRATIS = {
+    '': ['Conoscenze', 'Linguistica', 'Sapienza Magica'],
+    'Ispirazione Ampliata': ['Diplomazia', 'Guarire', 'Intuizione', 'Percezione', 'Professione'],
+    'Ispirazione del Sottobosco Criminale': ['Camuffare', 'Disattivare Congegni', 'Intimidire', 'Raggirare', 'Rapidità di Mano'],
+    'Dote dei Congegni': ['Utilizzare Congegni Magici'],
+  };
+  function investigatoreDi(d, c) {
+    const L = livelloClasse(d, 'Investigatore');
+    const iv = d.investigatore = d.investigatore || { ispUsati: 0, studio: false, doti: [] };
+    if (!Array.isArray(iv.doti)) iv.doti = [];
+    const ha = (nome) => iv.doti.some((x) => x === nome || x.startsWith(nome + ':'));
+    const INT = c ? c.m.INT : 0;
+    const faccia = ha('Ispirazione Incredibile') ? 'd8' : 'd6';
+    return {
+      L, iv, ha,
+      riserva: Math.max(1, Math.floor(L / 2) + INT), // ½ livello + INT, minimo 1, si riempie ogni giorno
+      dado: (L >= 20 ? '2' : '1') + faccia, // Vera Ispirazione al 20°: 2d6 (2d8)
+      costoAttacco: ha('Ispirazione Combattiva') ? 1 : 2, // tiri per colpire e TS
+      trappole: Math.max(1, Math.floor(L / 2)), // Scoprire Trappole
+      veleno: L >= 11 ? 'immune' : L >= 8 ? 6 : L >= 5 ? 4 : L >= 2 ? 2 : 0, // Resistenza al Veleno
+      percepire: L >= 3 ? Math.min(6, 1 + Math.floor((L - 3) / 3)) : 0, // Percepire Trappole: 3°, 6°, 9°… fino a +6 al 18°
+      studio: L >= 4 ? Math.floor(L / 2) : 0, // Combattimento Studiato
+      durata: Math.max(1, INT),
+      colpo: L >= 4 ? Math.min(9, 1 + Math.floor((L - 4) / 2)) : 0, // Colpo Studiato: 1d6 al 4°, +1d6 ogni 2 livelli, 9d6 al 20°
+      nDoti: L >= 3 ? Math.floor((L - 1) / 2) : 0, // 3°, 5°, 7°…
+    };
+  }
+  // Scoprire Trappole: + ½ livello (minimo +1) a Disattivare Congegni (a Percezione solo per trovare trappole: nota nella sezione)
+  function effettiInvestigatore(d) {
+    if (!livelloClasse(d, 'Investigatore')) return [];
+    return [{ ...E('abil:Disattivare Congegni', investigatoreDi(d).trappole), fonte: 'Scoprire Trappole (investigatore)' }];
+  }
+  // Bonus ai TS solo in certe situazioni: Resistenza al Veleno, Percepire Trappole
+  function condInvestigatore(d) {
+    if (!livelloClasse(d, 'Investigatore')) return [];
+    const iv = investigatoreDi(d);
+    return [
+      typeof iv.veleno === 'number' && iv.veleno ? { id: 'inv-veleno', testo: 'contro veleni', valore: iv.veleno, tipo: 'senza tipo', ts: 'tutti', tratto: 'Resistenza al Veleno (investigatore)' } : null,
+      iv.percepire ? { id: 'inv-trappole', testo: 'contro trappole', valore: iv.percepire, tipo: 'senza tipo', ts: 'riflessi', tratto: 'Percepire Trappole (investigatore)' } : null,
+    ].filter(Boolean);
+  }
+  function sezioneInvestigatore(p, d, c) {
+    const id = p.id;
+    const iv = investigatoreDi(d, c);
+    const L = iv.L;
+    const gradi = (a) => Object.entries(d.abil || {}).some(([k, s]) => (k === a || k.startsWith(a + ' (')) && n(s?.gradi) > 0);
+    // Ispirazione gratuita: abilità dalle doti scelte
+    const gratis = [];
+    for (const [dote, lista] of Object.entries(ISP_GRATIS)) {
+      if (dote && !iv.ha(dote)) continue;
+      for (const a of lista) gratis.push(`${a}${!gradi(a) && !(dote === '' && iv.ha('Intelligenza Ispirata')) ? ' <small class="oltre">(senza gradi)</small>' : ''}`);
+    }
+    for (const x of iv.iv.doti.filter((y) => y.startsWith('Ispirazione non Convenzionale:'))) gratis.push(esc(x.split(':')[1].trim()));
+    const scelte = iv.iv.doti;
+    const mancano = iv.nDoti - scelte.length;
+    const presa = (nome) => scelte.some((x) => x === nome || x.startsWith(nome + ':'));
+    const disponibili = DOTI_INVESTIGATORE.filter(([nome, liv, req, , , piu]) => L >= liv && (piu || !presa(nome)) && (!req || presa(req)));
+    const studioOn = !!iv.iv.studio && iv.studio;
+    const art = c.abil[Object.keys(c.abil).find((k) => /^artigianato \(alchimia\)$/i.test(k))];
+    const prossimi = [[2, 'Conoscenza dei Veleni, Resistenza al Veleno'], [3, 'Doti, Ricordo Arguto, Percepire Trappole'], [4, 'Combattimento Studiato, Colpo Studiato, Alchimia Rapida'], [11, 'Immunità al Veleno'], [20, 'Vera Ispirazione']].filter(([l]) => l > L);
+    return `<div class="fede-righe">
+        <div><span class="muto">Ispirazione</span> <span class="pf-pallini">${pallini(iv.riserva, n(iv.iv.ispUsati), `data-azione="pf1-inv-isp" data-id="${id}"`)}</span>
+          <b>+${iv.dado}</b> <button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="ispirazione" title="Tira il dado di ispirazione">🎲</button>
+          <small class="muto">riserva ${iv.riserva} al giorno (½ livello + INT) · 1 uso: +${iv.dado} a una prova di abilità o di caratteristica, deciso dopo il tiro e prima dell'esito ·
+          tiri per colpire e TS: ${iv.costoAttacco} usi${iv.costoAttacco === 2 ? ' (azione immediata per i TS)' : ''}${iv.ha('Ispirazione Tenace') ? ' · Ispirazione Tenace: tira due volte e tieni il migliore' : ''}</small></div>
+        <div><span class="muto">Ispirazione gratuita</span> <small>${L >= 20 ? 'tutte le prove di abilità (anche senza gradi) e di caratteristica (Vera Ispirazione)' : gratis.join(', ')}</small></div>
+        <div><span class="muto">Scoprire Trappole</span> <b>+${iv.trappole}</b> <small class="muto">a Disattivare Congegni (già nell'abilità, ${segno(c.abil['Disattivare Congegni'] ?? 0)}) e a Percezione per trovare trappole (${segno((c.abil['Percezione'] ?? 0) + iv.trappole)}); può disattivare anche le trappole magiche</small></div>
+        <div><span class="muto">Alchimia</span> <small class="muto">estratti come l'alchimista (sezione Incantesimi, lista delle formule alchemiche); +${L} ad Artigianato (alchimia) per creare oggetti alchemici${art !== undefined ? ` (${segno(art + L)})` : ''}${L >= 4 ? ' · Alchimia Rapida: metà del tempo, veleno sull\'arma con un\'azione di movimento' : ''}</small></div>
+        ${L >= 2 ? `<div><span class="muto">Veleni</span> ${iv.veleno === 'immune' ? '<b>immune ai veleni</b>' : `<b>+${iv.veleno}</b> ai TS contro veleni <small class="muto">(nei TS situazionali)</small>`}
+          <small class="muto">· Conoscenza dei Veleni: non si avvelena mai per sbaglio; in 1 minuto identifica un veleno con Conoscenze (natura) o, se magico, (arcane), poi in 1 minuto ne neutralizza una dose con Artigianato (alchimia) (CD = CD del veleno)</small></div>` : ''}
+        ${L >= 3 ? `<div><span class="muto">Ricordo Arguto</span> <small class="muto">tutte le prove di Conoscenze anche senza gradi</small></div>
+        <div><span class="muto">Percepire Trappole</span> <b>+${iv.percepire}</b> <small class="muto">ai Riflessi contro trappole (nei TS situazionali) e schivare alla CA contro gli attacchi delle trappole</small></div>` : ''}
+        ${L >= 4 ? `<div><span class="muto">Combattimento Studiato</span> <button class="btn-piccolo${studioOn ? ' attivo' : ''}" data-azione="pf1-inv-studio" data-id="${id}">${studioOn ? '✔ attivo' : 'Studia un nemico'}</button>
+          <small class="muto">${iv.ha('Studiare Rapidamente') ? 'azione veloce' : 'azione di movimento'} · <b>+${iv.studio}</b> cognitivo per colpire in mischia e +${iv.studio} ai danni (precisione, non si moltiplica nei critici) contro un solo nemico;
+          dura ${iv.durata} round (INT) o fino al colpo studiato. Lo stesso nemico di nuovo solo dopo 24 ore, salvo spendere 1 ispirazione.${studioOn ? ' <b>Già negli attacchi in mischia.</b>' : ''}</small></div>
+        <div><span class="muto">Colpo Studiato</span> <b>+${iv.colpo}d6</b> <button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="studiato" title="Tira i danni del colpo studiato">🎲</button>
+          <small class="muto">azione gratuita dopo aver colpito in mischia il bersaglio studiato; poi il combattimento studiato finisce. Precisione: niente contro chi è immune agli attacchi furtivi o occultato; non letale con armi non letali</small></div>` : ''}
+        ${L >= 3 ? `<div><span class="muto">Doti da investigatore</span> <b>${scelte.length}</b> / ${iv.nDoti}${mancano > 0 ? ` <span class="oltre">${mancano} da scegliere</span>` : ''}
+          <small class="muto">al 3° e ogni 2 livelli; quelle con * si aggiungono al combattimento studiato (una sola per attacco)</small></div>` : ''}
+      </div>
+      ${L >= 3 ? `<div class="sch-chips">${scelte.map((x) => { const v = DOTI_INVESTIGATORE.find((y) => y[0] === x.split(':')[0]); return `<span class="chip" title="${esc(v?.[3] || '')}">${esc(x)}<button class="chip-x" data-azione="pf1-inv-dote-togli" data-id="${id}" data-nome="${esc(x)}" title="Togli">×</button></span>`; }).join('') || '<span class="muto">Nessuna dote scelta.</span>'}</div>
+        ${mancano > 0 && disponibili.length ? `<div class="pf-riga"><select id="pf1-inv-dote-${id}"><option value="">— scegli una dote —</option>${disponibili.map(([nome, liv, req, eff]) => `<option value="${esc(nome)}">${esc(nome)}${liv > 1 ? ` (${liv}°)` : ''} — ${esc(eff)}${req ? ` · richiede ${esc(req)}` : ''}</option>`).join('')}</select>
+          <input id="pf1-inv-quale-${id}" placeholder="quale (per doti da ladro, scoperte, arma o abilità)">
+          <button class="btn-piccolo" data-azione="pf1-inv-dote" data-id="${id}">+ Prendi</button></div>` : ''}` : ''}
+      ${prossimi.length ? `<p class="muto pf-aiuto">Più avanti: ${prossimi.map(([l, t]) => `${t} (${l}°)`).join(' · ')}.</p>` : ''}`;
   }
   function talentiArma(d, a) {
     const nomeArma = norm(tipoArma(a));
@@ -5524,6 +5660,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livMS(d) ? sezione('maestro', 'Maestro del Sapere: segreti e sapienza', sezioneMaestro(p, d, c, r), `<small class="muto">${d.maestro.segreti.length}/${segretiDisponibiliMS(livMS(d))} segreti</small>`) : ''}
       ${livelloClasse(d, 'Mago') ? sezione('mago', 'Scuola arcana', sezioneMago(p, d, c)) : ''}
       ${livelloClasse(d, CBA) ? sezione('aroden', 'Cavaliere Benedetto di Aroden', sezioneAroden(p, d)) : ''}
+      ${livelloClasse(d, 'Investigatore') ? sezione('investigatore', 'Investigatore: ispirazione, combattimento studiato e doti', sezioneInvestigatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Guerriero') >= 3 ? sezione('guerriero', 'Guerriero: addestramento nelle armature e nelle armi', sezioneGuerriero(p, d, c)) : ''}
       ${livelloClasse(d, 'Pistolero') ? sezione('pistolero', 'Pistolero: grinta, gesta, leggiadria', sezionePistolero(p, d, c)) : ''}
       ${livelloClasse(d, 'Paladino') ? sezione('paladino', 'Paladino: punire il male, indulgenze, legame divino', sezionePaladino(p, d, c)) : ''}
@@ -5725,6 +5862,8 @@ window.creaPF1 = function creaPF1(ctx) {
     if (tipo === 'abil') return tiro(c.abil[arg] ?? 0, arg);
     if (tipo === 'conc') { const inc = c.incantatori.find((x) => x.id === arg); return tiro(inc?.conc ?? 0, 'Concentrazione'); }
     if (tipo === 'impeto') return ctx.eseguiTiro(c.mitico.impeto, `${p.nome} · Impulso mitico`);
+    if (tipo === 'ispirazione') { const iv = investigatoreDi(dati(p)); return iv.L ? ctx.eseguiTiro(iv.dado, `${p.nome} · Ispirazione`) : null; }
+    if (tipo === 'studiato') { const iv = investigatoreDi(dati(p)); return iv.colpo ? ctx.eseguiTiro(`${iv.colpo}d6`, `${p.nome} · Colpo studiato (precisione)`) : null; }
     if (tipo === 'furtivo') { const dd = attaccoFurtivoDadi(dati(p)); return dd ? ctx.eseguiTiro(`${dd}d6`, `${p.nome} · Attacco furtivo`) : null; }
     if (tipo === 'bomba') {
       // "bomba:colpo" / "bomba:danni" (tipo scelto nel pannello) oppure "bomba:colpo:Bomba Acida" (borsello delle bombe)
@@ -5917,6 +6056,7 @@ window.creaPF1 = function creaPF1(ctx) {
       // Arcanista: la Scorta Arcana torna a 3 + ½ livello (i punti avanzati si perdono), Consumare Incantesimi si ricarica
       if (d.arcanista) { d.arcanista.punti = null; d.arcanista.consumati = 0; }
       if (d.paladino) { d.paladino.punireUsati = 0; d.paladino.legameUsati = 0; }
+      if (d.investigatore) { d.investigatore.ispUsati = 0; d.investigatore.studio = false; } // la riserva di ispirazione si riempie ogni giorno
       if (d.pistolero) d.pistolero.grinta = null; // la grinta torna a SAG (minimo 1)
       if (d.aroden) d.aroden = { sguardo: 0, onniscienza: 0, condottiero: 0, aura: 0 };
       if (d.chimico) { d.chimico.mutareUsati = 0; d.chimico.soffioUsato = false; }
@@ -5958,6 +6098,44 @@ window.creaPF1 = function creaPF1(ctx) {
       const d = dati(ctx.personaggio(el.dataset.id));
       const i = Number(el.dataset.indice);
       d.paladino.legameUsati = i < n(d.paladino.legameUsati) ? i : i + 1;
+      ctx.salva();
+      ctx.render();
+    },
+    // ---- Investigatore ----
+    'pf1-inv-isp'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const i = Number(el.dataset.indice);
+      d.investigatore.ispUsati = i < n(d.investigatore.ispUsati) ? i : i + 1; // clic sull'ultimo pieno = lo libera
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-inv-studio'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = dati(p);
+      d.investigatore.studio = !d.investigatore.studio;
+      ctx.salva();
+      ctx.render();
+      const iv = investigatoreDi(d, calcola(p, ctx.regDi(p))); // la durata dipende dall'INT
+      ctx.toast(d.investigatore.studio ? `🔍 Combattimento studiato: <b>+${iv.studio}</b> per colpire e ai danni in mischia per ${iv.durata} round` : 'Combattimento studiato terminato');
+    },
+    'pf1-inv-dote'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = dati(p);
+      const nome = document.getElementById(`pf1-inv-dote-${p.id}`)?.value;
+      if (!nome) { ctx.toast('Scegli prima una dote', 'errore'); return; }
+      const v = DOTI_INVESTIGATORE.find((x) => x[0] === nome);
+      const quale = String(document.getElementById(`pf1-inv-quale-${p.id}`)?.value || '').trim();
+      if (v?.[4] && !quale) { ctx.toast(`Scrivi quale ${nome === 'Ispirazione non Convenzionale' ? 'abilità' : nome === 'Ispirazione Combattiva Superiore' ? 'arma' : 'scegli'} nel campo accanto`, 'errore'); return; }
+      const voce = v?.[4] ? `${nome}: ${quale}` : nome;
+      if (!d.investigatore.doti.includes(voce)) d.investigatore.doti.push(voce);
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-inv-dote-togli'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const via = el.dataset.nome;
+      // Togliendo Ispirazione Combattiva va via anche la Superiore, che la richiede
+      d.investigatore.doti = d.investigatore.doti.filter((x) => x !== via && !(via === 'Ispirazione Combattiva' && x.startsWith('Ispirazione Combattiva Superiore')));
       ctx.salva();
       ctx.render();
     },
@@ -7529,6 +7707,9 @@ window.creaPF1 = function creaPF1(ctx) {
     iniziativa: (p) => calcola(p, ctx.regDi(p)).init,
     // Calcoli completi della scheda (usati dalle prove in prove/)
     calcola: (p) => calcola(p, ctx.regDi(p)),
+    // Voce del catalogo degli incantesimi e dati dell'investigatore (usati dalle prove)
+    incantesimoDi,
+    investigatoreDi: (p) => investigatoreDi(dati(p), calcola(p, ctx.regDi(p))),
     // Prerequisiti di un talento per un personaggio: { stato: 'ok' | 'forse' | 'no', req } (usato dalle prove)
     statoTalento: (nome, p) => { const t = TALENTI.talento(nome); return t ? statoTalento(t, p, dati(p), calcola(p, ctx.regDi(p))) : null; },
     requisitiPrestigio: (nome, p) => requisitiPrestigio(nome, p, dati(p), calcola(p, ctx.regDi(p))),
