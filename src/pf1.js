@@ -2243,13 +2243,17 @@ window.creaPF1 = function creaPF1(ctx) {
     const L = LINGUE();
     const lr = r ? L.razze[r.nome] || (r.contaCome || []).map((x) => L.razze[x]).find(Boolean) || null : null;
     const iniziali = lr ? [...lr.i] : r ? ['Comune'] : [];
+    // Lingua di razza da scegliere tra alcune (Tiefling: Abissale o Infernale, una sola)
+    const traScelta = lr?.s || null;
+    const linguaRazza = traScelta && traScelta.includes(d.razza?.lingua) ? d.razza.lingua : '';
+    if (linguaRazza) iniziali.push(linguaRazza);
     if (livelloClasse(d, 'Druido') && !iniziali.includes('Druidico')) iniziali.push('Druidico');
     const gradi = n(d.abil?.Linguistica?.gradi);
     const dotato = !!r && (r.tratti || []).includes('Linguista Dotato') && !sostituitiDa(d).has(chiaveTratto('Linguista Dotato'));
     const daInt = Math.max(0, c ? n(c.m.INT) : 0);
     const daLing = gradi * (dotato ? 2 : 1);
     const scelte = (Array.isArray(d.lingue) ? d.lingue : []).filter((x) => !iniziali.some((y) => norm(y) === norm(x)));
-    return { iniziali, bonus: lr ? lr.b || null : null, scelte, daInt, daLing, dotato, gradi, max: daInt + daLing };
+    return { iniziali, traScelta, linguaRazza, bonus: lr ? lr.b || null : null, scelte, daInt, daLing, dotato, gradi, max: daInt + daLing };
   }
   function sezioneLingue(p, d, c) {
     const id = p.id;
@@ -2265,6 +2269,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const scegli = LINGUE().tutte.filter((x) => x !== 'Druidico' && !l.iniziali.includes(x) && !l.scelte.includes(x));
     return `<div class="fede-righe">
         <div><span class="muto">Conosciute</span> ${chips || '<span class="muto">— scegli la razza —</span>'}</div>
+        ${l.traScelta ? `<div><span class="${l.linguaRazza ? 'muto' : 'oltre'}">Lingua di razza</span> <select data-pf1="razza|lingua" data-id="${id}" data-ridisegna-pf1><option value="">— scegline una —</option>${opz(l.traScelta.map((x) => [x, x]), l.linguaRazza)}</select> <small class="muto">una sola tra ${esc(l.traScelta.join(' e '))}</small></div>` : ''}
         <div><span class="${oltre ? 'oltre' : 'muto'}">Scelte ${l.scelte.length} su ${l.max}</span> <small class="muto">${note || 'niente lingue in più: servono INT sopra 11 o gradi in Linguistica'}${oltre ? ' · ⚠ più lingue di quelle consentite' : ''}</small></div>
         <div><span class="muto">Lingue bonus della razza</span> <small>${esc(bonus)}</small> <small class="muto">· con i gradi di Linguistica si può imparare qualsiasi lingua</small></div>
       </div>
