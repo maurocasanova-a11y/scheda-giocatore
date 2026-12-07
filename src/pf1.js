@@ -2238,6 +2238,7 @@ window.creaPF1 = function creaPF1(ctx) {
   // Iniziali della razza (e Druidico per i druidi) sempre conosciute; le altre si scelgono:
   // una per punto di modificatore di INT (lingue bonus) e una per grado di Linguistica (due con Linguista Dotato)
   const LINGUE = () => window.PF1_LINGUE || { ordinarie: [], tutte: [], razze: {} };
+  const LINGUE_CHIERICO = ['Abissale', 'Celestiale', 'Infernale'];
   function lingueDi(d, c) {
     const r = razzaDi(d);
     const L = LINGUE();
@@ -2248,6 +2249,8 @@ window.creaPF1 = function creaPF1(ctx) {
     const linguaRazza = traScelta && traScelta.includes(d.razza?.lingua) ? d.razza.lingua : '';
     if (linguaRazza) iniziali.push(linguaRazza);
     if (livelloClasse(d, 'Druido') && !iniziali.includes('Druidico')) iniziali.push('Druidico');
+    // Chierico: Abissale, Celestiale e Infernale conosciute in automatico
+    if (livelloClasse(d, 'Chierico')) for (const x of LINGUE_CHIERICO) if (!iniziali.includes(x)) iniziali.push(x);
     const gradi = n(d.abil?.Linguistica?.gradi);
     const dotato = !!r && (r.tratti || []).includes('Linguista Dotato') && !sostituitiDa(d).has(chiaveTratto('Linguista Dotato'));
     const daInt = Math.max(0, c ? n(c.m.INT) : 0);
@@ -2259,7 +2262,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const id = p.id;
     const l = lingueDi(d, c);
     const chips = [
-      ...l.iniziali.map((x) => `<span class="chip" title="${x === 'Druidico' ? 'Lingua segreta dei druidi' : 'Lingua iniziale della razza'}">${esc(x)}</span>`),
+      ...l.iniziali.map((x) => `<span class="chip" title="${x === 'Druidico' ? 'Lingua segreta dei druidi' : LINGUE_CHIERICO.includes(x) && livelloClasse(d, 'Chierico') && !(LINGUE().razze[razzaDi(d)?.nome]?.i || []).includes(x) ? 'Lingua del chierico' : 'Lingua iniziale della razza'}">${esc(x)}</span>`),
       ...l.scelte.map((x) => `<span class="chip">${esc(x)} <button class="btn-x" data-azione="pf1-lingua-togli" data-id="${id}" data-nome="${esc(x)}" title="Togli questa lingua">×</button></span>`),
     ].join(' ');
     const oltre = l.scelte.length > l.max;
