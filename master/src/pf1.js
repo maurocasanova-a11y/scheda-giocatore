@@ -1413,6 +1413,9 @@ window.creaPF1 = function creaPF1(ctx) {
     const liv = d.classi.reduce((a, c) => a + n(c.livello), 0);
     const bab = d.classi.reduce((a, c) => a + baseBab(c.bab, n(c.livello)), 0);
     const pen = bab >= 1 ? 1 + Math.floor(bab / 4) : 1; // Attacco Poderoso e simili
+    // Attacco Poderoso scelto nel riquadro degli Attacchi (da 1 al massimo dato dal BAB); altrimenti il bonus «dal BAB» usa il massimo
+    const apScelta = haTalento(d, 'Attacco Poderoso') ? Math.min(pen, Math.max(0, n(d.attaccoPoderoso))) : 0;
+    const apPen = apScelta || (speciale('attaccoPoderoso') ? pen : 0);
     const t = TAGLIE.find((x) => x[0] === d.taglia) || TAGLIE[4];
 
     // Classe armatura: ogni fonte ha un tipo, così i bonus si cumulano secondo le regole
@@ -1464,7 +1467,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ts[k] = { base: b, car: m[car], bonus, varie: n(d.ts[k]?.varie), tot: fisso + bonus, cond };
     }
     const init = m.DES + n(d.iniz.varie) + cumula(per('iniz')) + (pist?.iniziativa || 0); // Iniziativa del Pistolero con grinta ≥ 1
-    const bmc = bab + m.FOR + t[2] + n(d.bmc.varie) + cumula(per('bmc'));
+    const bmc = bab + m.FOR + t[2] + n(d.bmc.varie) + cumula(per('bmc')) - apPen; // Attacco Poderoso: la penalità vale anche per le manovre
     const dmc = 10 + bab + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc')) + pugnoCA;
 
     const daClasse = abilDiClasse(d);
@@ -1530,7 +1533,7 @@ window.creaPF1 = function creaPF1(ctx) {
       let danniBonus = bonusFor + n(a.bonusDanni) + danni + me.malus + ta.danni + addestrata + ag;
       // Combattimento Studiato (investigatore): + ½ livello cognitivo al colpo in mischia e ai danni (di precisione) contro il bersaglio studiato
       if (mischia && invStudio) { colpo += invStudio; danniBonus += invStudio; }
-      if (mischia && speciale('attaccoPoderoso')) { colpo -= pen; danniBonus += a.carDanni === 'FOR15' ? 3 * pen : a.carDanni === 'FOR05' ? pen : 2 * pen; }
+      if (mischia && apPen) { colpo -= apPen; danniBonus += a.carDanni === 'FOR15' ? 3 * apPen : a.carDanni === 'FOR05' ? apPen : 2 * apPen; }
       if (!mischia && speciale('tiroMortale')) { colpo -= pen; danniBonus += 2 * pen; }
       if (mischia && speciale('maestria')) colpo -= pen;
       const sequenza = Array.from({ length: numAttacchi }, (_, i) => segno(colpo - i * 5)).join('/');
@@ -5760,6 +5763,14 @@ window.creaPF1 = function creaPF1(ctx) {
         </div>
       </div>`).join('');
 
+    // Attacco Poderoso: quanto togliere al colpire (solo se si ha il talento)
+    const apMax = c.bab >= 1 ? 1 + Math.floor(c.bab / 4) : 1;
+    const poderoso = haTalento(d, 'Attacco Poderoso') ? `<div class="pf-riga pf-poderoso">
+        <label title="Penalità ai tiri per colpire in mischia e alle manovre, in cambio di danni in mischia (scelta prima di attaccare, dura fino al turno dopo)">⚔ Attacco Poderoso
+          ${sel('attaccoPoderoso', [['0', 'non usato'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${2 * (i + 1)} danni`])], String(Math.min(apMax, n(d.attaccoPoderoso))), 'data-ridisegna-pf1')}</label>
+        <small class="muto">massimo −${apMax} con BAB ${segno(c.bab)} · a due mani i danni +50% (+${3 * apMax} al massimo), con la mano secondaria la metà · vale per le armi da mischia e la BMC, già nei totali</small>
+      </div>` : '';
+
     // Abilità
     const abil = abilitaScheda(r, d).map((a) => {
       const s = d.abil[a.nome] || {};
@@ -6102,7 +6113,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${sezione('difese', 'Difese', difese)}
       ${(() => { const R = resistenzeDi(d); const att = [...ENERGIE.filter(([k]) => R.energia[k].immune || R.energia[k].valore).map(([k, nome]) => `${nome.toLowerCase()} ${testoRes(R.energia[k])}`), R.ri.valore ? `RI ${R.ri.valore}` : '', R.fort.valore ? `fortificazione ${R.fort.valore}%` : ''].filter(Boolean);
         return sezione('resistenze', 'Resistenze e fortificazione', sezioneResistenze(p, d, c), att.length ? `<small class="muto">${esc(att.join(' · '))}</small>` : ''); })()}
-      ${sezione('attacchi', 'Attacchi', `${armi || '<p class="muto">Nessuna arma.</p>'}<div class="pf-piede">${aggiungi('armi', 'Arma')}${sceltaEquip(p, 'armi')}</div>`)}
+      ${sezione('attacchi', 'Attacchi', `${poderoso}${armi || '<p class="muto">Nessuna arma.</p>'}<div class="pf-piede">${aggiungi('armi', 'Arma')}${sceltaEquip(p, 'armi')}</div>`)}
       ${sezione('abilita', 'Abilità', corpoAbil, testaAbil)}
       ${sezione('capacita', 'Talenti e capacità', corpoCap)}
       ${sezione('incantesimi', 'Incantesimi', corpoInc)}
