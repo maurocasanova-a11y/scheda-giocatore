@@ -3333,7 +3333,8 @@ window.creaPF1 = function creaPF1(ctx) {
       L, iv, ha, tolto, interrogatore, eidetico,
       // Tuttologo (Interrogatore): +1 al 2°, +1 al 5° e ogni 3 livelli, fino a +6 al 17°
       tuttologo: interrogatore && L >= 2 ? Math.min(6, 1 + Math.floor((L - 2) / 3)) : 0,
-      riserva: Math.max(1, Math.floor(L / 2) + INT), // ½ livello + INT, minimo 1, si riempie ogni giorno
+      extra: 3 * d.capacita.filter((x) => baseTalento(x.nome || '') === norm('Ispirazione Extra')).length, // talento Ispirazione Extra: +3 usi ogni volta
+      riserva: Math.max(1, Math.floor(L / 2) + INT) + 3 * d.capacita.filter((x) => baseTalento(x.nome || '') === norm('Ispirazione Extra')).length, // ½ livello + INT, minimo 1, si riempie ogni giorno
       dado: (L >= 20 ? '2' : '1') + faccia, // Vera Ispirazione al 20°: 2d6 (2d8)
       costoAttacco: ha('Ispirazione Combattiva') ? 1 : 2, // tiri per colpire e TS
       trappole: tolto('Scoprire Trappole') ? 0 : Math.max(1, Math.floor(L / 2)), // Scoprire Trappole
@@ -3391,7 +3392,7 @@ window.creaPF1 = function creaPF1(ctx) {
     return `<div class="fede-righe">
         <div><span class="muto">Ispirazione</span> <span class="pf-pallini">${pallini(iv.riserva, n(iv.iv.ispUsati), `data-azione="pf1-inv-isp" data-id="${id}"`)}</span>
           <b>+${iv.dado}</b> <button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="ispirazione" title="Tira il dado di ispirazione">🎲</button>
-          <small class="muto">riserva ${iv.riserva} al giorno (½ livello + INT) · 1 uso: +${iv.dado} a una prova di abilità o di caratteristica, deciso dopo il tiro e prima dell'esito ·
+          <small class="muto">riserva ${iv.riserva} al giorno (½ livello + INT${iv.extra ? ` + ${iv.extra} Ispirazione Extra` : ''}) · 1 uso: +${iv.dado} a una prova di abilità o di caratteristica, deciso dopo il tiro e prima dell'esito ·
           tiri per colpire e TS: ${iv.costoAttacco} usi${iv.costoAttacco === 2 ? ' (azione immediata per i TS)' : ''}${iv.ha('Ispirazione Tenace') ? ' · Ispirazione Tenace: tira due volte e tieni il migliore' : ''}</small></div>
         <div><span class="muto">Ispirazione gratuita</span> <small>${L >= 20 ? 'tutte le prove di abilità (anche senza gradi) e di caratteristica (Vera Ispirazione)' : gratis.join(', ')}</small></div>
         ${iv.trappole ? `<div><span class="muto">Scoprire Trappole</span> <b>+${iv.trappole}</b> <small class="muto">a Disattivare Congegni (già nell'abilità, ${segno(c.abil['Disattivare Congegni'] ?? 0)}) e a Percezione per trovare trappole (${segno((c.abil['Percezione'] ?? 0) + iv.trappole)}); può disattivare anche le trappole magiche</small></div>` : ''}
