@@ -2234,6 +2234,47 @@ window.creaPF1 = function creaPF1(ctx) {
       <select data-pf1="razza|strumento" data-id="${p.id}" data-ridisegna-pf1><option value="">— strumento a scelta —</option>${opz(STRUMENTI_ARTE.map((x) => [x, x]), d.razza.strumento || '')}</select>
       ${mancano.length ? `<button class="btn-mini" data-azione="pf1-arte-tipi" data-id="${p.id}" title="Aggiunge questi tipi nella sezione Abilità">+ aggiungi ${esc(mancano.join(', '))} alle abilità</button>` : '<small class="muto">(già nella sezione Abilità)</small>'}</div>`;
   }
+  // ---- Lingue ----
+  // Iniziali della razza (e Druidico per i druidi) sempre conosciute; le altre si scelgono:
+  // una per punto di modificatore di INT (lingue bonus) e una per grado di Linguistica (due con Linguista Dotato)
+  const LINGUE = () => window.PF1_LINGUE || { ordinarie: [], tutte: [], razze: {} };
+  function lingueDi(d, c) {
+    const r = razzaDi(d);
+    const L = LINGUE();
+    const lr = r ? L.razze[r.nome] || (r.contaCome || []).map((x) => L.razze[x]).find(Boolean) || null : null;
+    const iniziali = lr ? [...lr.i] : r ? ['Comune'] : [];
+    if (livelloClasse(d, 'Druido') && !iniziali.includes('Druidico')) iniziali.push('Druidico');
+    const gradi = n(d.abil?.Linguistica?.gradi);
+    const dotato = !!r && (r.tratti || []).includes('Linguista Dotato') && !sostituitiDa(d).has(chiaveTratto('Linguista Dotato'));
+    const daInt = Math.max(0, c ? n(c.m.INT) : 0);
+    const daLing = gradi * (dotato ? 2 : 1);
+    const scelte = (Array.isArray(d.lingue) ? d.lingue : []).filter((x) => !iniziali.some((y) => norm(y) === norm(x)));
+    return { iniziali, bonus: lr ? lr.b || null : null, scelte, daInt, daLing, dotato, gradi, max: daInt + daLing };
+  }
+  function sezioneLingue(p, d, c) {
+    const id = p.id;
+    const l = lingueDi(d, c);
+    const chips = [
+      ...l.iniziali.map((x) => `<span class="chip" title="${x === 'Druidico' ? 'Lingua segreta dei druidi' : 'Lingua iniziale della razza'}">${esc(x)}</span>`),
+      ...l.scelte.map((x) => `<span class="chip">${esc(x)} <button class="btn-x" data-azione="pf1-lingua-togli" data-id="${id}" data-nome="${esc(x)}" title="Togli questa lingua">×</button></span>`),
+    ].join(' ');
+    const oltre = l.scelte.length > l.max;
+    const note = [l.daInt ? `${l.daInt} dal modificatore di INT (lingue bonus)` : '', l.gradi ? `${l.daLing} da ${l.gradi} grad${l.gradi > 1 ? 'i' : 'o'} di Linguistica${l.dotato ? ' (Linguista Dotato: 2 per grado)' : ''}` : ''].filter(Boolean).join(' + ');
+    const bonus = l.bonus === '*' ? 'qualsiasi lingua, tranne quelle segrete come il Druidico'
+      : l.bonus ? l.bonus.join(', ') : 'non indicate dal wiki per questa razza';
+    const scegli = LINGUE().tutte.filter((x) => x !== 'Druidico' && !l.iniziali.includes(x) && !l.scelte.includes(x));
+    return `<div class="fede-righe">
+        <div><span class="muto">Conosciute</span> ${chips || '<span class="muto">— scegli la razza —</span>'}</div>
+        <div><span class="${oltre ? 'oltre' : 'muto'}">Scelte ${l.scelte.length} su ${l.max}</span> <small class="muto">${note || 'niente lingue in più: servono INT sopra 11 o gradi in Linguistica'}${oltre ? ' · ⚠ più lingue di quelle consentite' : ''}</small></div>
+        <div><span class="muto">Lingue bonus della razza</span> <small>${esc(bonus)}</small> <small class="muto">· con i gradi di Linguistica si può imparare qualsiasi lingua</small></div>
+      </div>
+      <div class="pf-riga">
+        <input list="lingue-${id}" id="lingua-nuova-${id}" placeholder="+ lingua…" class="pf-largo">
+        <datalist id="lingue-${id}">${scegli.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+        <button class="btn-piccolo" data-azione="pf1-lingua-aggiungi" data-id="${id}">+ Aggiungi lingua</button>
+      </div>`;
+  }
+
   function sezioneRazza(p, d, c) {
     const id = p.id;
     const r = razzaDi(d);
@@ -6092,6 +6133,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${GIOCATORE && salita?.pgId !== id ? (() => { const manca = mancaPerSalire(p, d, c); return manca.length ? `<div class="pannello pf-da-completare"><b>${d.classi.length ? `Per completare il ${c.liv}° livello` : 'Per iniziare'}</b>${d.classi.length ? ' (poi potrai salire al successivo)' : ''}:<ul>${manca.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; })() : ''}
       ${salita?.pgId === id ? sezioneSalita(p, d, c, r) : ''}
       ${sezione('razza', 'Razza', sezioneRazza(p, d, c))}
+      ${sezione('lingue', 'Lingue', sezioneLingue(p, d, c), (() => { const l = lingueDi(d, c); return `<small class="${l.scelte.length > l.max ? 'oltre' : 'muto'}">${l.iniziali.length + l.scelte.length}</small>`; })())}
       ${sezione('classi', 'Classi e livelli', corpoClassi)}
       ${sezione('preferita', 'Classe preferita', sezionePreferite(p, d), prefPrese(d).length ? `<small class="muto">${prefPrese(d).length} bonus razziali</small>` : '')}
       ${sezione('avanzamento', 'Riepilogo dell\'avanzamento', sezioneAvanzamento(p, d, c), (() => { const m = controlloAumenti(d, c).mancanti.length; return m ? `<small class="oltre">⚠ ${m} aument${m > 1 ? 'i' : 'o'} mancant${m > 1 ? 'i' : 'e'}</small>` : d.avanzamento.length ? `<small class="muto">${d.avanzamento.filter((r) => r.tipo === 'livello').length} livelli registrati</small>` : ''; })())}
@@ -6189,6 +6231,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const voci = d.capacita.filter((x) => (x.tipo || 'Altro') === tipo);
       return voci.length ? `<div class="tav-cap"><b>${tipo}:</b> ${voci.map((x) => `<span title="${esc(x.descrizione || '')}">${esc(x.nome)}</span>`).join(', ')}</div>` : '';
     }).join('');
+    const lingueTav = (() => { const l = lingueDi(d, c); const t = [...l.iniziali, ...l.scelte]; return t.length ? `<div class="tav-cap"><b>Lingue:</b> ${esc(t.join(', '))}</div>` : ''; })();
 
     const dio = divinitaDi(d);
     const slotScelti = slotFede(d).filter((sc) => sc.scelta.dominio);
@@ -6268,7 +6311,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${scuolaTav ? `<h2>Scuola arcana</h2>${scuolaTav}` : ''}
         ${energia ? `<h2>Poteri divini</h2>${energia}` : ''}
         ${fedeTavolo ? `<h2>Divinità e domini</h2>${fedeTavolo}` : ''}
-        ${talenti ? `<h2>Talenti e capacità</h2>${talenti}` : ''}
+        ${talenti || lingueTav ? `<h2>Talenti e capacità</h2>${talenti}${lingueTav}` : ''}
         ${(() => {
           // Resistenze, oggetti indossati per slot ed equipaggiamento portato (utili soprattutto sulla scheda stampata)
           const R = resistenzeDi(d);
@@ -6681,6 +6724,27 @@ window.creaPF1 = function creaPF1(ctx) {
       if (!e) return;
       apriInfo(e.nome, `<div class="info-fatti">${fatto('Discendenza', e.discendenza)}${fatto('Allineamento tipico', e.allineamento)}${fatto('Caratteristiche', Object.entries(e.car).map(([k, v]) => `${NOMI_CAR[k]} ${segno(v)}`).join(', '))}${fatto('Abilità (+2)', e.abil.join(', '))}${fatto('Capacità magica', e.magia)}${fatto('Tratti', e.tratti.join(', '))}</div>`,
         PAGINA_EREDITA[el.dataset.razza] || '', estraiArchetipo(e.nome, 'H3'));
+    },
+    'pf1-lingua-aggiungi'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      if (!p) return;
+      const d = dati(p);
+      const campo = document.getElementById(`lingua-nuova-${p.id}`);
+      let nome = (campo?.value || '').trim();
+      if (!nome) { ctx.toast('Scrivi o scegli una lingua', 'errore'); return; }
+      nome = LINGUE().tutte.find((x) => norm(x) === norm(nome)) || nome.charAt(0).toUpperCase() + nome.slice(1);
+      if (!Array.isArray(d.lingue)) d.lingue = [];
+      const l = lingueDi(d);
+      if (l.iniziali.some((x) => norm(x) === norm(nome)) || d.lingue.some((x) => norm(x) === norm(nome))) { ctx.toast(`${esc(nome)}: la conosce già`); return; }
+      d.lingue.push(nome);
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-lingua-togli'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      d.lingue = (d.lingue || []).filter((x) => x !== el.dataset.nome);
+      ctx.salva();
+      ctx.render();
     },
     'pf1-tratto-eredita'(el) {
       const d = dati(ctx.personaggio(el.dataset.id));
