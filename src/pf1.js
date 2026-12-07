@@ -6209,6 +6209,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <span class="muto">Bonus attivi: <b class="pf-attivi">${k('bonusAttivi')}</b></span>
         <a class="bottone" href="#/personaggio/${id}/tavolo">📋 Vista da tavolo</a>
         <button data-azione="pf1-riposo" data-id="${id}" title="Recupera PF pari al livello, slot di incantesimo e potere mitico">🌙 Riposo (8 ore)</button>
+        <button data-azione="scrittura-apri" title="Sfondo di Pathfinder 1, carattere e grandezza dei testi">🎨 Sfondo</button>
         ${(() => {
           if (!GIOCATORE) return `<button class="primario" data-azione="pf1-livello-apri" data-id="${id}" title="Avanzamento guidato al livello successivo">⬆ Sali di livello</button>`;
           const manca = mancaPerSalire(p, d, c);

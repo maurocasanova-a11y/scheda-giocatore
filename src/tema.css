@@ -720,24 +720,29 @@
     --ombra: 0 6px 22px rgba(0, 0, 0, .6);
     --filo-oro: inset 0 0 0 1px rgba(143, 214, 168, .12), inset 0 1px 0 rgba(198, 240, 212, .06);
     --metallo: linear-gradient(180deg, #f3e6b0 0%, #d9c27a 45%, #8f7a3c 100%);
-    --cuoio: linear-gradient(180deg, #1a2723 0%, #121c19 100%);
+    --cuoio: linear-gradient(180deg, var(--pf1-pietra-1) 0%, var(--pf1-pietra-2) 100%);
+    --pf1-rgb: 143, 214, 168; /* colore d'accento, per le trasparenze */
+    --pf1-pietra-1: #1f302a; /* lastre di pietra: chiara e scura */
+    --pf1-pietra-2: #131e1a;
+    --pf1-campo: #0d1613; /* fondo dei campi */
+    --pf1-tinta: hue-rotate(95deg); /* tinta di logo e dadi */
     --titoli: 'Cinzel', 'Trajan Pro', Georgia, serif;
     background:
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50.0 4.0L70.0 91.4L14.0 21.3L94.8 60.2L5.2 60.2L86.0 21.3L30.0 91.4Z' fill='none' stroke='%238fd6a8' stroke-width='0.6' stroke-opacity='0.09' stroke-linejoin='round'/%3E%3C/svg%3E") right -120px top -120px / 520px 520px no-repeat,
-      radial-gradient(ellipse at 50% -10%, rgba(143, 214, 168, .10), transparent 55%),
+      radial-gradient(ellipse at 50% -10%, rgba(var(--pf1-rgb), .10), transparent 55%),
       radial-gradient(ellipse at 110% 115%, rgba(217, 194, 122, .08), transparent 50%),
       repeating-linear-gradient(0deg, rgba(255, 255, 255, .012) 0 1px, transparent 1px 46px),
       repeating-linear-gradient(90deg, rgba(0, 0, 0, .18) 0 2px, transparent 2px 92px),
       var(--sfondo);
     background-attachment: fixed;
   }
-  body.tema-pf1 h1 { letter-spacing: .12em; text-transform: uppercase; background: var(--metallo); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 22px rgba(143, 214, 168, .18); }
+  body.tema-pf1 h1 { letter-spacing: .12em; text-transform: uppercase; background: var(--metallo); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 22px rgba(var(--pf1-rgb), .18); }
   body.tema-pf1 h2 { color: var(--oro-antico); letter-spacing: .1em; text-transform: uppercase; font-size: 17px; }
   body.tema-pf1 h3 { color: var(--oro); letter-spacing: .18em; text-transform: uppercase; }
   body.tema-pf1 h4 { color: var(--oro-chiaro); }
   body.tema-pf1 a { color: var(--oro-chiaro); }
-  body.tema-pf1 ::selection { background: rgba(143, 214, 168, .32); }
-  body.tema-pf1 ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #3f6b55, #22382f); }
+  body.tema-pf1 ::selection { background: rgba(var(--pf1-rgb), .32); }
+  body.tema-pf1 ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--bordo-chiaro), var(--bordo)); }
   /* Sotto i titoli: linea incisa con la stella a sette punte */
   body.tema-pf1 .intest:not(.intest-ritratto)::after {
     height: 16px;
@@ -747,11 +752,11 @@
   }
 
   /* Barra laterale: colonna di pietra */
-  body.tema-pf1 #barra { background: linear-gradient(180deg, #13201c, #0a110f); border-right-color: var(--bordo); box-shadow: inset -1px 0 0 rgba(143, 214, 168, .18), 4px 0 20px rgba(0, 0, 0, .55); }
-  body.tema-pf1 .logo-icona { filter: drop-shadow(0 0 7px rgba(143, 214, 168, .6)) hue-rotate(95deg); }
-  body.tema-pf1 #nav a.attiva { background: linear-gradient(90deg, rgba(143, 214, 168, .16), transparent); }
+  body.tema-pf1 #barra { background: linear-gradient(180deg, var(--barra), var(--pf1-campo)); border-right-color: var(--bordo); box-shadow: inset -1px 0 0 rgba(var(--pf1-rgb), .18), 4px 0 20px rgba(0, 0, 0, .55); }
+  body.tema-pf1 .logo-icona { filter: drop-shadow(0 0 7px rgba(var(--pf1-rgb), .6)) var(--pf1-tinta); }
+  body.tema-pf1 #nav a.attiva { background: linear-gradient(90deg, rgba(var(--pf1-rgb), .16), transparent); }
   body.tema-pf1 #nav a.attiva::before { content: '✶ '; font-size: 11px; color: var(--oro-antico); }
-  body.tema-pf1 #barra-campagne a.attiva { background: linear-gradient(90deg, rgba(143, 214, 168, .12), transparent); }
+  body.tema-pf1 #barra-campagne a.attiva { background: linear-gradient(90deg, rgba(var(--pf1-rgb), .12), transparent); }
 
   /* Pannelli: lastre di pietra con bordo inciso e angoli smussati */
   body.tema-pf1 .pannello, body.tema-pf1 .scheda, body.tema-pf1 .voce-sessione, body.tema-pf1 .comb, body.tema-pf1 .info-box, body.tema-pf1 .sch-carta, body.tema-pf1 .intest-ritratto, body.tema-pf1 .inc-barra {
@@ -763,24 +768,24 @@
       var(--cuoio);
   }
   body.tema-pf1 .pannello::before, body.tema-pf1 .scheda::before, body.tema-pf1 .voce-sessione::before, body.tema-pf1 .comb::before, body.tema-pf1 .info-box::before, body.tema-pf1 .sch-carta::before {
-    inset: 5px; opacity: .5; border: 1px solid rgba(143, 214, 168, .28); border-radius: 0;
+    inset: 5px; opacity: .5; border: 1px solid rgba(var(--pf1-rgb), .28); border-radius: 0;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50.0 4.0L70.0 91.4L14.0 21.3L94.8 60.2L5.2 60.2L86.0 21.3L30.0 91.4Z' fill='none' stroke='%238fd6a8' stroke-width='5' stroke-opacity='1' stroke-linejoin='round'/%3E%3C/svg%3E") top 3px right 3px / 12px 12px no-repeat;
   }
   body.tema-pf1 .intest-ritratto::before, body.tema-pf1 .intest-ritratto::after { background: linear-gradient(90deg, transparent, var(--oro-scuro) 15%, var(--oro) 50%, var(--oro-scuro) 85%, transparent); }
-  body.tema-pf1 .intest-iniz { border-radius: 0; border-color: var(--oro-scuro); clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px); background: radial-gradient(circle at 50% 30%, rgba(143, 214, 168, .16), transparent 70%), linear-gradient(180deg, #1f302a, #121c19); box-shadow: inset 0 0 0 1px rgba(143, 214, 168, .3); }
+  body.tema-pf1 .intest-iniz { border-radius: 0; border-color: var(--oro-scuro); clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px); background: radial-gradient(circle at 50% 30%, rgba(var(--pf1-rgb), .16), transparent 70%), linear-gradient(180deg, var(--pf1-pietra-1), var(--pf1-pietra-2)); box-shadow: inset 0 0 0 1px rgba(var(--pf1-rgb), .3); }
   body.tema-pf1 .intest-iniz-et { color: var(--oro); }
   body.tema-pf1 .intest-iniz-val { color: var(--oro-antico); text-shadow: 0 0 12px rgba(217, 194, 122, .3); }
 
   /* Controlli */
-  body.tema-pf1 input, body.tema-pf1 select, body.tema-pf1 textarea { background: linear-gradient(180deg, #0a110f, #111b18); background-color: #0d1613; border-color: #2a443a; border-bottom-color: #3f6b55; border-radius: 1px; }
-  body.tema-pf1 select option, body.tema-pf1 select optgroup { background-color: #131f1b; color: var(--testo); }
+  body.tema-pf1 input, body.tema-pf1 select, body.tema-pf1 textarea { background: linear-gradient(180deg, var(--pf1-campo), var(--pf1-campo)); background-color: var(--pf1-campo); border-color: var(--bordo); border-bottom-color: var(--bordo-chiaro); border-radius: 1px; }
+  body.tema-pf1 select option, body.tema-pf1 select optgroup { background-color: var(--pannello); color: var(--testo); }
   body.tema-pf1 select optgroup { color: var(--oro-antico); }
-  body.tema-pf1 select option:checked { background-color: #2f4c40; color: var(--oro-chiaro); }
-  body.tema-pf1 input:focus, body.tema-pf1 select:focus, body.tema-pf1 textarea:focus { border-color: var(--oro); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5), 0 0 0 2px rgba(143, 214, 168, .22), 0 0 12px rgba(143, 214, 168, .18); }
-  body.tema-pf1 button, body.tema-pf1 .bottone { border-radius: 1px; background: linear-gradient(180deg, #213530, #16241f); border-color: var(--bordo-chiaro); letter-spacing: .02em; }
+  body.tema-pf1 select option:checked { background-color: var(--bordo); color: var(--oro-chiaro); }
+  body.tema-pf1 input:focus, body.tema-pf1 select:focus, body.tema-pf1 textarea:focus { border-color: var(--oro); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5), 0 0 0 2px rgba(var(--pf1-rgb), .22), 0 0 12px rgba(var(--pf1-rgb), .18); }
+  body.tema-pf1 button, body.tema-pf1 .bottone { border-radius: 1px; background: linear-gradient(180deg, var(--pf1-pietra-1), var(--pf1-pietra-2)); border-color: var(--bordo-chiaro); letter-spacing: .02em; }
   body.tema-pf1 button:hover, body.tema-pf1 .bottone:hover { border-color: var(--oro-antico); color: #f3e6b0; box-shadow: inset 0 1px 0 rgba(217, 194, 122, .15), 0 0 10px rgba(217, 194, 122, .22); }
   body.tema-pf1 .primario, body.tema-pf1 button.primario { background: var(--metallo); color: #1e1a08; border-color: #f3e6b0; box-shadow: 0 0 0 1px #4d4220, inset 0 1px 0 rgba(255, 255, 255, .4), 0 3px 10px rgba(0, 0, 0, .55); }
-  body.tema-pf1 .btn-dado { filter: hue-rotate(95deg) saturate(.9); }
+  body.tema-pf1 .btn-dado { filter: var(--pf1-tinta) saturate(.9); }
   body.tema-pf1 .comb-azioni button[data-segno="-1"] { border-color: #8a3a2a; color: #ffc2b3; background: linear-gradient(180deg, #2c130d, #190a07); }
   body.tema-pf1 .comb-azioni button[data-segno="1"] { border-color: #3f8a55; color: #c8f5d2; background: linear-gradient(180deg, #11291b, #0a1810); }
 
@@ -793,37 +798,117 @@
   body.tema-pf1 .car {
     border-radius: 0;
     clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
-    background: linear-gradient(180deg, #1f302a, #131e1a);
-    box-shadow: inset 0 0 0 1px rgba(143, 214, 168, .3);
+    background: linear-gradient(180deg, var(--pf1-pietra-1), var(--pf1-pietra-2));
+    box-shadow: inset 0 0 0 1px rgba(var(--pf1-rgb), .3);
   }
   body.tema-pf1 .car-sigla { color: var(--oro); letter-spacing: .16em; }
   body.tema-pf1 .car-mod { color: #1e1a08; }
   body.tema-pf1 .pf-box { border-radius: 0; border-left: 2px solid var(--oro-scuro); }
-  body.tema-pf1 .pf-box { background: linear-gradient(180deg, #1c2b26, #111a17); }
-  body.tema-pf1 .pf-inc, body.tema-pf1 .pf-libro { background: linear-gradient(180deg, #1a2723, #111a17); }
-  body.tema-pf1 .ritratto { background: radial-gradient(circle at 35% 30%, #2f4c40, #0d1512 70%); box-shadow: 0 0 0 2px #0d1512, 0 0 10px rgba(143, 214, 168, .2); }
+  body.tema-pf1 .pf-box { background: linear-gradient(180deg, var(--pannello-2), var(--pf1-pietra-2)); }
+  body.tema-pf1 .pf-inc, body.tema-pf1 .pf-libro { background: linear-gradient(180deg, var(--pf1-pietra-1), var(--pf1-pietra-2)); }
+  body.tema-pf1 .ritratto { background: radial-gradient(circle at 35% 30%, var(--bordo), var(--sfondo) 70%); box-shadow: 0 0 0 2px var(--sfondo), 0 0 10px rgba(var(--pf1-rgb), .2); }
   body.tema-pf1 .pf-valore, body.tema-pf1 .pf-tot, body.tema-pf1 .pf-max { color: var(--oro-antico); text-shadow: 0 0 10px rgba(217, 194, 122, .25); }
   body.tema-pf1 .pf-etich { color: var(--oro); letter-spacing: .1em; }
-  body.tema-pf1 .pf-sez > summary { background: linear-gradient(90deg, rgba(143, 214, 168, .12), rgba(143, 214, 168, .02) 55%, transparent); }
+  body.tema-pf1 .pf-sez > summary { background: linear-gradient(90deg, rgba(var(--pf1-rgb), .12), rgba(var(--pf1-rgb), .02) 55%, transparent); }
   body.tema-pf1 .pf-sez > summary h3::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50.0 4.0L70.0 91.4L14.0 21.3L94.8 60.2L5.2 60.2L86.0 21.3L30.0 91.4Z' fill='none' stroke='%23d9c27a' stroke-width='6' stroke-opacity='1' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; transition: transform .2s; }
   body.tema-pf1 .pf-sez[open] > summary h3::before { transform: rotate(25.7deg); }
-  body.tema-pf1 .prog-tabella th { background: linear-gradient(180deg, #1f302a, #16241f); color: var(--oro-antico); }
-  body.tema-pf1 .prog-tabella tr.prog-attuale td { background: linear-gradient(90deg, rgba(143, 214, 168, .22), rgba(143, 214, 168, .05)); }
-  body.tema-pf1 .pallino.usato { box-shadow: 0 0 8px rgba(143, 214, 168, .6); }
+  body.tema-pf1 .prog-tabella th { background: linear-gradient(180deg, var(--pf1-pietra-1), var(--pf1-pietra-2)); color: var(--oro-antico); }
+  body.tema-pf1 .prog-tabella tr.prog-attuale td { background: linear-gradient(90deg, rgba(var(--pf1-rgb), .22), rgba(var(--pf1-rgb), .05)); }
+  body.tema-pf1 .pallino.usato { box-shadow: 0 0 8px rgba(var(--pf1-rgb), .6); }
   body.tema-pf1 .ritratto, body.tema-pf1 .ritratto-grande { border-color: var(--oro-scuro); }
 
   /* Tracker e schermo */
-  body.tema-pf1 .comb-iniz, body.tema-pf1 .sch-iniz { border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: radial-gradient(circle at 50% 35%, #2f5a48, #0f1b17); border: none; box-shadow: none; color: var(--oro-antico); }
+  body.tema-pf1 .comb-iniz, body.tema-pf1 .sch-iniz { border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: radial-gradient(circle at 50% 35%, var(--bordo-chiaro), var(--pf1-campo)); border: none; box-shadow: none; color: var(--oro-antico); }
   body.tema-pf1 .comb.attivo .comb-iniz, body.tema-pf1 .sch-carta.attivo .sch-iniz { background: radial-gradient(circle at 50% 35%, #d9c27a, #5c4f22); color: #1e1a08; }
-  body.tema-pf1 .comb.attivo, body.tema-pf1 .sch-carta.attivo { animation: none; box-shadow: inset 0 0 0 1px var(--oro), inset 0 0 26px rgba(143, 214, 168, .22); border-color: var(--oro); }
+  body.tema-pf1 .comb.attivo, body.tema-pf1 .sch-carta.attivo { animation: none; box-shadow: inset 0 0 0 1px var(--oro), inset 0 0 26px rgba(var(--pf1-rgb), .22); border-color: var(--oro); }
   body.tema-pf1 .comb.attivo::after { content: '✶'; left: 6px; color: var(--oro-antico); text-shadow: 0 0 10px rgba(217, 194, 122, .7); font-size: 13px; }
-  body.tema-pf1 .barra-pf, body.tema-pf1 .sch-vita { border-radius: 0; background: #101a17; border-color: var(--bordo); }
+  body.tema-pf1 .barra-pf, body.tema-pf1 .sch-vita { border-radius: 0; background: var(--pf1-campo); border-color: var(--bordo); }
   body.tema-pf1 .barra-pf span, body.tema-pf1 .sch-vita-verde span { background-color: #4fae7a; }
   body.tema-pf1 .sch-vita-gialla span { background-color: var(--oro-antico); }
   body.tema-pf1 .sch-vita-rossa span { background-color: #d0563e; }
   body.tema-pf1 .azione-turno { border-radius: 0; color: #1e1a08; background: var(--metallo); }
-  body.tema-pf1 .sch-testa::after { background: linear-gradient(90deg, var(--oro), rgba(143, 214, 168, .25) 60%, transparent) center / 100% 1px no-repeat; }
+  body.tema-pf1 .sch-testa::after { background: linear-gradient(90deg, var(--oro), rgba(var(--pf1-rgb), .25) 60%, transparent) center / 100% 1px no-repeat; }
   body.tema-pf1 .sch-scena img { border-radius: 0; border-color: var(--oro-scuro); }
+}
+
+/* Sfondi a scelta per Pathfinder 1 (finestra «Aa · Carattere, grandezza e sfondo», salvati su questo dispositivo):
+   la classe pf1-sfondo-… sulla pagina cambia colori e fondo; senza classe resta «Rovine di Thassilon». */
+@media screen {
+  /* Mappa di Varisia: cuoio e pergamena, righe di mappa */
+  html.pf1-sfondo-varisia body.tema-pf1 {
+    --sfondo: #1d140c; --barra: #22180e; --pannello: #2a1d12; --pannello-2: #332417; --bordo: #5a4128; --bordo-chiaro: #7d5a35;
+    --testo: #efe2c8; --muto: #b29c7c; --oro: #e8c88a; --oro-chiaro: #f6e2b6; --oro-scuro: #9a7440; --oro-antico: #e0b45a;
+    --pf1-rgb: 232, 200, 138; --pf1-pietra-1: #33251a; --pf1-pietra-2: #22180f; --pf1-campo: #170f08; --pf1-tinta: saturate(1);
+    background: radial-gradient(ellipse at 30% 0%, rgba(214, 170, 100, .16), transparent 60%), repeating-linear-gradient(35deg, rgba(255, 220, 160, .035) 0 1px, transparent 1px 48px), repeating-linear-gradient(-55deg, rgba(255, 220, 160, .025) 0 1px, transparent 1px 64px), radial-gradient(ellipse at 100% 110%, rgba(120, 60, 20, .25), transparent 55%), var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Pietre delle Rune: viola arcano e i sette peccati */
+  html.pf1-sfondo-rune body.tema-pf1 {
+    --sfondo: #120d1c; --barra: #160f22; --pannello: #1c1428; --pannello-2: #241a33; --bordo: #43315e; --bordo-chiaro: #5d4685;
+    --testo: #e6e0f2; --muto: #a898c4; --oro: #cbb6f2; --oro-chiaro: #e4d8fa; --oro-scuro: #6d5a9a; --oro-antico: #d9c27a;
+    --pf1-rgb: 203, 182, 242; --pf1-pietra-1: #261b36; --pf1-pietra-2: #17111f; --pf1-campo: #0f0a17; --pf1-tinta: hue-rotate(230deg);
+    background: radial-gradient(circle at 50% 30%, rgba(150, 110, 220, .16), transparent 55%), conic-gradient(from 0deg at 50% 30%, rgba(220, 80, 80, .05), rgba(220, 160, 60, .05), rgba(200, 200, 80, .05), rgba(80, 200, 120, .05), rgba(80, 160, 220, .05), rgba(120, 90, 220, .05), rgba(200, 80, 200, .05), rgba(220, 80, 80, .05)), var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Cheliax infernale: rosso brace, nero e oro brunito */
+  html.pf1-sfondo-cheliax body.tema-pf1 {
+    --sfondo: #160808; --barra: #1b0a0a; --pannello: #221010; --pannello-2: #2b1414; --bordo: #5a2520; --bordo-chiaro: #7f3a2e;
+    --testo: #f0e0da; --muto: #b99a90; --oro: #e6a07a; --oro-chiaro: #f5ccb4; --oro-scuro: #8f4a32; --oro-antico: #d9b066;
+    --pf1-rgb: 230, 120, 90; --pf1-pietra-1: #2e1512; --pf1-pietra-2: #1a0b0a; --pf1-campo: #110606; --pf1-tinta: hue-rotate(320deg);
+    background: radial-gradient(ellipse at 50% 115%, rgba(200, 40, 30, .28), transparent 60%), radial-gradient(ellipse at 50% -10%, rgba(230, 120, 90, .08), transparent 55%), repeating-linear-gradient(0deg, rgba(0, 0, 0, .25) 0 1px, transparent 1px 46px), var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Foresta di Kyonin: verde bosco notturno e argento elfico */
+  html.pf1-sfondo-kyonin body.tema-pf1 {
+    --sfondo: #0a1610; --barra: #0c1a13; --pannello: #11211a; --pannello-2: #162a21; --bordo: #2c4a3a; --bordo-chiaro: #44705a;
+    --testo: #e2ece6; --muto: #9bb4a6; --oro: #cfe3d8; --oro-chiaro: #eef7f1; --oro-scuro: #6f9483; --oro-antico: #c8d3dc;
+    --pf1-rgb: 207, 227, 216; --pf1-pietra-1: #1a2e24; --pf1-pietra-2: #0f1c16; --pf1-campo: #08130d; --pf1-tinta: hue-rotate(110deg) saturate(.5);
+    --metallo: linear-gradient(180deg, #f4f7f8 0%, #c8d3dc 45%, #7d8a92 100%);
+    background: radial-gradient(ellipse at 20% -10%, rgba(190, 220, 200, .14), transparent 55%), repeating-linear-gradient(100deg, rgba(0, 0, 0, .22) 0 3px, transparent 3px 38px), repeating-linear-gradient(80deg, rgba(0, 0, 0, .14) 0 2px, transparent 2px 57px), var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Mare delle Shackles: blu profondo, onde e bronzo */
+  html.pf1-sfondo-shackles body.tema-pf1 {
+    --sfondo: #071420; --barra: #081826; --pannello: #0d1f2e; --pannello-2: #122838; --bordo: #24445e; --bordo-chiaro: #356283;
+    --testo: #dde9f2; --muto: #8fa9bd; --oro: #8cc8e6; --oro-chiaro: #c9e8f6; --oro-scuro: #3f7896; --oro-antico: #d8b47a;
+    --pf1-rgb: 140, 200, 230; --pf1-pietra-1: #15293a; --pf1-pietra-2: #0b1a27; --pf1-campo: #06111b; --pf1-tinta: hue-rotate(170deg);
+    --metallo: linear-gradient(180deg, #f0d3a0 0%, #d8b47a 45%, #8a6a3a 100%);
+    background: radial-gradient(ellipse at 70% -10%, rgba(80, 160, 200, .16), transparent 60%), repeating-radial-gradient(circle at 50% 160%, rgba(255, 255, 255, .025) 0 2px, transparent 2px 26px), var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Sabbie di Osirion: sabbia notturna, lapislazzuli e oro */
+  html.pf1-sfondo-osirion body.tema-pf1 {
+    --sfondo: #17110a; --barra: #1b140b; --pannello: #231a0f; --pannello-2: #2c2113; --bordo: #5a4524; --bordo-chiaro: #7d6130;
+    --testo: #f2e8d2; --muto: #b8a582; --oro: #f0cf7a; --oro-chiaro: #fae6b4; --oro-scuro: #9a7a32; --oro-antico: #7ea6ec;
+    --pf1-rgb: 240, 207, 122; --pf1-pietra-1: #2f2415; --pf1-pietra-2: #1d160c; --pf1-campo: #120d07; --pf1-tinta: saturate(1);
+    background: radial-gradient(ellipse at 50% -10%, rgba(230, 190, 110, .16), transparent 60%), radial-gradient(ellipse at 50% 120%, rgba(40, 70, 150, .22), transparent 60%), repeating-linear-gradient(0deg, rgba(255, 220, 150, .02) 0 1px, transparent 1px 12px), var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Inverno di Irrisen: ghiaccio blu, argento e brina */
+  html.pf1-sfondo-irrisen body.tema-pf1 {
+    --sfondo: #0b1219; --barra: #0d1620; --pannello: #121c27; --pannello-2: #172331; --bordo: #2e4357; --bordo-chiaro: #46637f;
+    --testo: #e4edf4; --muto: #9db0c2; --oro: #bfe0f6; --oro-chiaro: #e8f4fc; --oro-scuro: #5f88a8; --oro-antico: #dce6ee;
+    --pf1-rgb: 191, 224, 246; --pf1-pietra-1: #1a2735; --pf1-pietra-2: #0f1822; --pf1-campo: #081019; --pf1-tinta: hue-rotate(180deg) saturate(.6);
+    --metallo: linear-gradient(180deg, #f4f7f8 0%, #c8d3dc 45%, #7d8a92 100%);
+    background: radial-gradient(ellipse at 50% -20%, rgba(200, 230, 255, .18), transparent 60%), repeating-linear-gradient(60deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 32px), repeating-linear-gradient(-60deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 32px), var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Absalom e la Pietra Stellare: marmo grafite e luce dorata */
+  html.pf1-sfondo-absalom body.tema-pf1 {
+    --sfondo: #14141a; --barra: #18181f; --pannello: #1e1e26; --pannello-2: #25252f; --bordo: #3e3e4c; --bordo-chiaro: #5a5a6c;
+    --testo: #ececf2; --muto: #a4a4b4; --oro: #ecd9a0; --oro-chiaro: #f7ecc8; --oro-scuro: #8f7f4c; --oro-antico: #e6c766;
+    --pf1-rgb: 236, 217, 160; --pf1-pietra-1: #272731; --pf1-pietra-2: #18181e; --pf1-campo: #101015; --pf1-tinta: saturate(1);
+    background: radial-gradient(circle at 50% 40%, rgba(240, 220, 150, .12), transparent 45%), repeating-linear-gradient(90deg, rgba(255, 255, 255, .02) 0 1px, transparent 1px 68px), repeating-linear-gradient(0deg, rgba(255, 255, 255, .015) 0 1px, transparent 1px 68px), var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Ferita del Mondo: viola demoniaco con crepe magenta */
+  html.pf1-sfondo-ferita body.tema-pf1 {
+    --sfondo: #130812; --barra: #170a16; --pannello: #1e0e1c; --pannello-2: #271225; --bordo: #4f2447; --bordo-chiaro: #73345f;
+    --testo: #f0e2ec; --muto: #b89aaf; --oro: #ef9ac0; --oro-chiaro: #f8cde0; --oro-scuro: #9a4a72; --oro-antico: #d9c27a;
+    --pf1-rgb: 239, 154, 192; --pf1-pietra-1: #2a1427; --pf1-pietra-2: #180a17; --pf1-campo: #0f050e; --pf1-tinta: hue-rotate(290deg);
+    background: radial-gradient(ellipse at 60% 110%, rgba(190, 40, 120, .28), transparent 55%), repeating-linear-gradient(115deg, rgba(255, 60, 90, .04) 0 1px, transparent 1px 56px), repeating-linear-gradient(25deg, rgba(255, 60, 90, .03) 0 1px, transparent 1px 83px), var(--sfondo);
+    background-attachment: fixed;
+  }
 }
 
 /* =====================================================================
