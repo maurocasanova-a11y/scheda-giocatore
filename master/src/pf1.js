@@ -3334,7 +3334,7 @@ window.creaPF1 = function creaPF1(ctx) {
       // Tuttologo (Interrogatore): +1 al 2°, +1 al 5° e ogni 3 livelli, fino a +6 al 17°
       tuttologo: interrogatore && L >= 2 ? Math.min(6, 1 + Math.floor((L - 2) / 3)) : 0,
       extra: 3 * d.capacita.filter((x) => baseTalento(x.nome || '') === norm('Ispirazione Extra')).length, // talento Ispirazione Extra: +3 usi ogni volta
-      riserva: Math.max(1, Math.floor(L / 2) + INT) + 3 * d.capacita.filter((x) => baseTalento(x.nome || '') === norm('Ispirazione Extra')).length, // ½ livello + INT, minimo 1, si riempie ogni giorno
+      riserva: Math.max(1, Math.max(1, Math.floor(L / 2)) + INT) + 3 * d.capacita.filter((x) => baseTalento(x.nome || '') === norm('Ispirazione Extra')).length, // ½ livello (almeno 1, quindi 1 anche al 1°) + INT, minimo 1, si riempie ogni giorno
       dado: (L >= 20 ? '2' : '1') + faccia, // Vera Ispirazione al 20°: 2d6 (2d8)
       costoAttacco: ha('Ispirazione Combattiva') ? 1 : 2, // tiri per colpire e TS
       trappole: tolto('Scoprire Trappole') ? 0 : Math.max(1, Math.floor(L / 2)), // Scoprire Trappole
