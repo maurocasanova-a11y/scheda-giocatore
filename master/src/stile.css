@@ -384,8 +384,12 @@ mark { background: rgba(212, 173, 90, .35); color: inherit; border-radius: 2px; 
 .pf-barra > .muto { margin-right: auto; font-size: 13px; }
 .pf-attivi { color: var(--oro); font-weight: 600; }
 /* Punteggio inserito e, accanto, quello modificato dai bonus (es. "22 → 24") */
-.car-valori { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 4px; }
+.car-valori { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0; }
 .car .car-valori input { flex: none; width: 44px; max-width: 44px; padding-left: 2px; padding-right: 2px; }
+/* Senza le frecce del campo numerico: occupano spazio a destra, tagliano la seconda cifra e spostano il numero dal centro */
+.car .car-valori input { text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.car .car-valori input::-webkit-inner-spin-button, .car .car-valori input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.car-eff span:not(:empty) { margin-left: 4px; }
 .car-eff { font-size: 15px; color: var(--verde); font-weight: 600; white-space: nowrap; }
 .car-eff:empty, .car-eff span:empty { display: none; }
 .pf-max { font-size: 22px; color: var(--oro); }
