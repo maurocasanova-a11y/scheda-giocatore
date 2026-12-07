@@ -1285,6 +1285,7 @@ window.creaPF1 = function creaPF1(ctx) {
     mago: { scuola: '', sotto: '', opposte: ['', ''], usati: {} },
     arcanista: { punti: null, consumati: 0, exploit: [] }, // Scorta Arcana (punti attuali; null = piena per oggi), Consumare Incantesimi, exploit scelti
     stregone: { stirpe: '', tipo: '', abil: '', usati: {} }, // stirpe dello stregone; tipo = drago/elemento scelto
+    iracondo: { stirpe: '', tipo: '', usati: {} }, // stirpe dell'Iracondo di Stirpe; tipo = drago/elemento scelto
     paladino: { punireUsati: 0, indulgenze: [], legame: '', legameUsati: 0 },
     investigatore: { ispUsati: 0, studio: false, doti: [] },
     cacciatore: { aspetti: ['', ''], compagno: ['', ''], attivo: false, minuti: 0, compagnoMorto: false, giornaliero: '' }, // Animale Focalizzato // usi di Ispirazione spesi oggi, Combattimento Studiato attivo, doti scelte
@@ -1339,6 +1340,9 @@ window.creaPF1 = function creaPF1(ctx) {
     // Stregone: gli incantesimi bonus della stirpe entrano da soli tra i conosciuti (in più rispetto al limite)
     if (!d.stregone) d.stregone = { stirpe: '', tipo: '', abil: '', usati: {} };
     sincronizzaStirpe(d);
+    // Iracondo di Stirpe: lo stesso per gli incantesimi bonus della sua stirpe
+    if (!d.iracondo) d.iracondo = { stirpe: '', tipo: '', usati: {} };
+    sincronizzaStirpeIra(d);
     sincronizzaAlleati(d);
     // Schede mitiche precedenti: campi nuovi
     for (const [k, v] of Object.entries({ car: {}, scelte: [], primo: '', cimenti: 0, registro: [], incantesimi: [], percorso2: '', primo2: '' })) if (d.mitico[k] === undefined) d.mitico[k] = v;
@@ -2122,6 +2126,66 @@ window.creaPF1 = function creaPF1(ctx) {
       <h4>Poteri della stirpe <small class="muto">livello da stregone ${liv}</small></h4>
       ${poteri}
       <p class="muto pf-aiuto">Fonte: Golarion Insider, «Stregone/Stirpi». I poteri si leggono con «i»; gli usi si azzerano con il riposo.</p>`;
+  }
+
+  // ---- Iracondo di Stirpe: stirpi (dati in src/pf1-stirpi-iracondo.js, dalla pagina «Iracondo di Stirpe/Stirpi» del wiki) ----
+  const STIRPI_IRA = window.PF1_STIRPI_IRACONDO || [];
+  const stirpeIraDi = (d) => STIRPI_IRA.find((s) => s.nome === d.iracondo?.stirpe) || null;
+  // Incantesimi bonus al 7°, 10°, 13°, 16° livello da iracondo -> incantesimi di 1°… 4° livello
+  const livIncIra = (livIracondo) => (livIracondo - 4) / 3;
+  const TALENTI_IRA = [6, 9, 12, 15, 18];
+  // Usi al giorno di un potere: [dal livello, usi], vale l'ultima soglia raggiunta
+  const usiPotereIra = (pt, liv) => (pt.usi || []).filter(([l]) => l <= liv).reduce((a, [, u]) => u, 0);
+  function sincronizzaStirpeIra(d) {
+    const inc = d.incantatori.find((x) => nomeClasse(x.classe) === 'Iracondo di Stirpe');
+    if (!inc) return;
+    const st = stirpeIraDi(d);
+    const liv = livelloClasse(d, 'Iracondo di Stirpe');
+    const dovuti = st ? st.inc.filter((x) => x.liv <= liv) : [];
+    inc.incantesimi = inc.incantesimi || [];
+    inc.incantesimi = inc.incantesimi.filter((s) => !s.stirpe || dovuti.some((x) => norm(x.nome) === norm(s.nome)));
+    for (const x of dovuti) {
+      if (inc.incantesimi.some((s) => norm(s.nome) === norm(x.nome))) continue;
+      inc.incantesimi.push({ id: uid(), nome: incantesimoDi(x.nome)?.nome || x.nome, livello: livIncIra(x.liv), preparati: '', lanciati: 0, note: `Stirpe ${st.nome}${x.nota ? ` (${x.nota})` : ''}`, stirpe: true });
+    }
+  }
+  function sezioneStirpeIra(p, d, c) {
+    const id = p.id;
+    const s = d.iracondo;
+    const st = stirpeIraDi(d);
+    const liv = livelloClasse(d, 'Iracondo di Stirpe');
+    const scelta = `<div class="pf-riga"><label>Stirpe <select data-pf1="iracondo|stirpe" data-id="${id}" data-ridisegna-pf1>${opz([['', '— scegli la stirpe —'], ...STIRPI_IRA.map((x) => [x.nome, x.nome])], s.stirpe)}</select></label>
+        ${st && TIPI_STIRPE[st.nome] ? `<label>${st.nome === 'Draconica' ? 'Drago' : 'Elemento'} <select data-pf1="iracondo|tipo" data-id="${id}" data-ridisegna-pf1>${opz([['', '— scegli —'], ...TIPI_STIRPE[st.nome].map(([k, en]) => [k, `${k} (${en})`])], s.tipo)}</select></label>` : ''}
+        <a class="btn-piccolo" href="${esc(FEDE.wiki)}Iracondo_di_Stirpe/Stirpi" target="_blank" rel="noopener" title="Pagina delle stirpi sul wiki">📖 Wiki</a></div>`;
+    if (!st) return `${scelta}<p class="muto pf-aiuto">La stirpe si sceglie al 1° livello e dà poteri attivi durante l'ira di stirpe (1°, 4°, 8°, 12°, 16°, 20° livello), talenti bonus dal 6° livello e incantesimi bonus dal 7°.</p>`;
+    const tipo = TIPI_STIRPE[st.nome]?.find(([k]) => k === s.tipo);
+    const incs = st.inc.map((x) => `<li class="${x.liv <= liv ? 'presa' : 'futura'}"><b>${x.liv}°</b> ${esc(x.nome)} <small class="muto">(incantesimo di ${livIncIra(x.liv)}°${x.nota ? `; ${esc(x.nota)}` : ''})</small></li>`).join('');
+    // Talenti bonus: uno al 6°, 9°, 12°, 15° e 18° livello, dalla lista della stirpe
+    const dovuti = TALENTI_IRA.filter((l) => l <= liv).length;
+    const presi = st.talenti.filter((t) => d.capacita.some((x) => norm(x.nome) === norm(t) || baseTalento(x.nome) === baseTalento(t) && !/\(/.test(t)));
+    const talenti = st.talenti.map((t) => {
+      const preso = presi.includes(t);
+      return `<span class="stirpe-tal${preso ? ' preso' : ''}">${preso ? '✓ ' : ''}${esc(t)}${!preso && TALENTI.talento(t.replace(/\s*\(.*$/, '')) ? ` <button class="btn-mini" data-azione="pf1-prendi-talento" data-id="${id}" data-nome="${esc(t.replace(/\s*\(.*$/, ''))}" data-scelta="${esc(sceltaTalento(t))}" title="Prendi questo talento">+</button>` : ''}</span>`;
+    }).join('');
+    const poteri = st.poteri.map((pt) => {
+      const ok = pt.liv <= liv;
+      const usi = ok ? usiPotereIra(pt, liv) : 0;
+      const k = `${st.nome}:${pt.nome}`;
+      return `<div class="stirpe-potere${ok ? '' : ' futuro'}">
+        <b>${esc(pt.nome)}</b> <small class="muto">(${esc(pt.tipo)}, ${pt.liv}° livello${ok ? '' : ' — non ancora'})</small>
+        <button class="btn-mini" data-azione="pf1-info-stirpe-ira" data-stirpe="${esc(st.nome)}" data-nome="${esc(pt.nome)}" title="Descrizione dal wiki">i</button>
+        ${usi ? `<span class="pf-pallini">${pallini(usi, n(s.usati[k]), `data-azione="pf1-uso-stirpe-ira" data-id="${id}" data-chiave="${esc(k)}"`)}</span> <small class="muto">al giorno</small>` : ''}
+      </div>`;
+    }).join('');
+    return `${scelta}
+      ${tipo ? `<div class="pf-riga"><span>Energia della stirpe: <b>${esc(tipo[1])}</b></span></div>` : TIPI_STIRPE[st.nome] ? '<div class="pf-riga"><span class="oltre">⚠ scegli il tipo</span></div>' : ''}
+      <h4>Poteri della stirpe <small class="muto">livello da iracondo ${liv} · attivi solo durante l'ira di stirpe, salvo dove detto diversamente</small></h4>
+      ${poteri}
+      <h4>Talenti bonus <small class="${presi.length < dovuti ? 'oltre' : 'muto'}">${dovuti ? `${Math.min(presi.length, dovuti)} / ${dovuti}` : 'dal 6° livello'} · uno al 6°, 9°, 12°, 15° e 18° livello dalla lista</small></h4>
+      <div class="stirpe-talenti">${talenti}</div>
+      <h4>Incantesimi bonus <small class="muto">si aggiungono da soli agli incantesimi conosciuti, oltre il limite della classe</small></h4>
+      <ul class="stirpe-inc">${incs}</ul>
+      <p class="muto pf-aiuto">Fonte: Golarion Insider, «Iracondo di Stirpe/Stirpi». I poteri si leggono con «i»; gli usi si azzerano con il riposo.</p>`;
   }
 
   // ---- Mago: scuola arcana, sottoscuola, scuole opposte, poteri ----
@@ -6178,6 +6242,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, 'Paladino') ? sezione('paladino', 'Paladino: punire il male, indulgenze, legame divino', sezionePaladino(p, d, c)) : ''}
       ${livelloClasse(d, 'Arcanista') ? sezione('arcanista', 'Arcanista: Scorta Arcana ed exploit', sezioneArcanista(p, d, c)) : ''}
       ${livelloClasse(d, 'Stregone') ? sezione('stirpe', 'Stirpe dello stregone', sezioneStirpe(p, d, c), stirpeDi(d) ? `<small class="muto">${esc(stirpeDi(d).nome)}${d.stregone.tipo ? ` (${esc(d.stregone.tipo)})` : ''}</small>` : '<small class="oltre">da scegliere</small>') : ''}
+      ${livelloClasse(d, 'Iracondo di Stirpe') ? sezione('stirpe-ira', 'Stirpe dell\'Iracondo di Stirpe', sezioneStirpeIra(p, d, c), stirpeIraDi(d) ? `<small class="muto">${esc(stirpeIraDi(d).nome)}${d.iracondo.tipo ? ` (${esc(d.iracondo.tipo)})` : ''}</small>` : '<small class="oltre">da scegliere</small>') : ''}
       ${risorseDivine(d, c).length ? sezione('energia', 'Poteri divini', sezioneEnergia(p, d, c)) : ''}
       ${sezione('bonus', 'Bonus e condizioni', corpoBonus + corpoBonusPiede + tabellaCumulo)}
       ${sezione('caratteristiche', 'Caratteristiche', `<div class="griglia-car">${car}</div>`)}
@@ -6589,6 +6654,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (d.chimico) { d.chimico.mutareUsati = 0; d.chimico.soffioUsato = false; }
       if (d.mistificatore) d.mistificatore = { estemporanei: 0, mistificati: 0, invisibile: 0 };
       if (d.stregone) d.stregone.usati = {};
+      if (d.iracondo) d.iracondo.usati = {};
       ctx.salva();
       ctx.render();
       ctx.toast(`🌙 Riposo: ${testoPf}slot di incantesimo, poteri divini e potere mitico recuperati`);
@@ -7033,6 +7099,25 @@ window.creaPF1 = function creaPF1(ctx) {
           ${fatto('Tipo', TIPI_MIT[pt.tipo] || pt.tipo)}${fatto('Livello', `${pt.liv}° livello da stregone`)}
           ${fatto('Usi', { '3+CAR': '3 + modificatore di Carisma al giorno', liv: 'pari al livello da stregone', 'round=liv': 'round al giorno pari al livello da stregone', 1: '1 al giorno', 2: '2 al giorno', 3: '3 al giorno' }[pt.usi] || '')}
         </div>`, 'Stregone/Stirpi', estraiPotereStirpe(st.nome, pt.nome));
+    },
+    // ---- Stirpe dell'Iracondo di Stirpe ----
+    'pf1-uso-stirpe-ira'(el) {
+      const s = dati(ctx.personaggio(el.dataset.id)).iracondo;
+      const k = el.dataset.chiave;
+      const i = Number(el.dataset.indice);
+      s.usati[k] = n(s.usati[k]) === i + 1 ? i : i + 1;
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-info-stirpe-ira'(el, e) {
+      e?.stopPropagation?.();
+      const st = STIRPI_IRA.find((x) => x.nome === el.dataset.stirpe);
+      const pt = st?.poteri.find((x) => x.nome === el.dataset.nome);
+      if (!pt) return;
+      apriInfo(`${pt.nome} (stirpe ${st.nome})`, `<div class="info-fatti">
+          ${fatto('Tipo', TIPI_MIT[pt.tipo] || pt.tipo)}${fatto('Livello', `${pt.liv}° livello da Iracondo di Stirpe`)}
+          ${fatto('Usi', (pt.usi || []).map(([l, u]) => `${u} al giorno dal ${l}°`).join(', '))}
+        </div>`, 'Iracondo_di_Stirpe/Stirpi', estraiPotereStirpe(st.nome, pt.nome));
     },
     // ---- Mistificatore Arcano: usi giornalieri (clic sull'ultimo pieno = lo libera) ----
     'pf1-ma-usi'(el) {
