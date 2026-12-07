@@ -2322,6 +2322,7 @@ window.creaPF1 = function creaPF1(ctx) {
         a.abil?.length ? `di classe: ${a.abil.join(', ')}` : '',
         a.esperti ? 'Esperti (+1 grado per livello)' : '',
         a.velocita ? `velocità ${metri(a.velocita)}` : '',
+        ...(a.resistenze || []).map(([t, v]) => `resistenza ${(ENERGIE.find((e) => e[0] === t) || [t, t])[1].toLowerCase()} ${v}`),
       ].filter(Boolean).join(' · ');
       return `<div class="riv${preso ? ' presa' : ''}${conflitto ? ' non-ancora' : ''}">
         <label title="${conflitto ? 'Sostituisce un tratto già sostituito da un altro alternativo scelto' : ''}"><input type="checkbox" ${preso ? 'checked' : ''} ${conflitto ? 'disabled' : ''} data-azione="pf1-alternativo" data-id="${id}" data-nome="${esc(a.nome)}">
@@ -2347,7 +2348,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <div><span class="muto">Caratteristiche</span> ${esc(mods || (r.scelta ? `+${r.scelta} a scelta` : 'nessun modificatore'))}</div>
         <div><span class="muto">Taglia</span> ${esc(r.taglia)} · <span class="muto">Velocità</span> ${metri(velocitaRazza(d))}</div>
         ${bonus ? `<div><span class="muto">Bonus sempre attivi</span> ${bonus}</div>` : ''}
-        ${r.resistenze ? `<div><span class="muto">Resistenze</span> ${r.resistenze.map(([t, v, tr]) => `${esc((ENERGIE.find((e) => e[0] === t) || [t, t])[1])} ${v} <small class="muto">(${esc(tr)}, già nelle difese)</small>`).join(' · ')}</div>` : ''}
+        ${r.resistenze ? `<div><span class="muto">Resistenze</span> ${r.resistenze.filter(([, , tr]) => !via.has(chiaveTratto(tr))).map(([t, v, tr]) => `${esc((ENERGIE.find((e) => e[0] === t) || [t, t])[1])} ${v} <small class="muto">(${esc(tr)}, già nelle difese)</small>`).join(' · ')}</div>` : ''}
         ${r.volo ? `<div><span class="muto">Volare</span> ${esc(r.volo)}</div>` : ''}
         ${r.tipo ? `<div><span class="muto">Tipo</span> ${esc(r.tipo)}</div>` : ''}
         ${r.arte ? rigaArte(p, d) : ''}
@@ -4515,7 +4516,10 @@ window.creaPF1 = function creaPF1(ctx) {
   function fontiAutomatiche(d) {
     const out = [];
     // Resistenze all'energia date dalla razza (razze del master)
-    for (const [tipo, valore, tratto] of razzaDi(d)?.resistenze || []) out.push({ id: `auto-razza-${tipo}`, nome: `${tratto} (razza)`, tipo, valore, auto: true });
+    // (non quelle del tratto sostituito da un tratto alternativo; più quelle date dai tratti alternativi scelti)
+    const viaTratti = sostituitiDa(d);
+    for (const [tipo, valore, tratto] of razzaDi(d)?.resistenze || []) if (!viaTratti.has(chiaveTratto(tratto))) out.push({ id: `auto-razza-${tipo}`, nome: `${tratto} (razza)`, tipo, valore, auto: true });
+    for (const a of alternativiScelti(d)) for (const [tipo, valore] of a.resistenze || []) out.push({ id: `auto-razza-${tipo}`, nome: `${a.nome} (razza)`, tipo, valore, auto: true });
     // Mastro Chimico con Mutageno Draconico, in forma mutagena: resistenza 20 all'energia del drago scelto
     const drago = livMC(d) && d.alchimista?.mutageno?.attivo && avanzatoMC(d, 'Mutageno Draconico') ? DRAGHI_MC.find((x) => x[0] === d.chimico?.drago) : null;
     if (drago) out.push({ id: 'auto-mc-drago', nome: `Mutageno Draconico (${drago[0]})`, tipo: drago[1], valore: 20, auto: true });
