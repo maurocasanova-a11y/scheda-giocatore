@@ -1536,7 +1536,10 @@ window.creaPF1 = function creaPF1(ctx) {
       if (mischia && apPen) { colpo -= apPen; danniBonus += apMoltiplicatore(a) * apPen; }
       if (!mischia && speciale('tiroMortale')) { colpo -= pen; danniBonus += 2 * pen; }
       if (mischia && speciale('maestria')) colpo -= pen;
-      const sequenza = Array.from({ length: numAttacchi }, (_, i) => segno(colpo - i * 5)).join('/');
+      // Furia Focalizzata: con un'arma a due mani il primo attacco del turno non subisce la penalità di Attacco Poderoso
+      const furia = mischia && apPen && aDueMani(a) && haTalento(d, 'Furia Focalizzata') ? apPen : 0;
+      const sequenza = Array.from({ length: numAttacchi }, (_, i) => segno(colpo - i * 5 + (i === 0 ? furia : 0))).join('/');
+      colpo += furia; // il dado tira il primo attacco
       // Arma consacrata: dado del danno sacro se più alto di quello dell'arma
       const dadoArma = sgd && sgd.consacrata(a) && mediaDadoSacro(sgd.dado) > mediaDadoSacro(a.danni || '1d4') ? sgd.dado : a.danni || '1d4';
       return { id: a.id, colpo, sequenza, danni: `${dadoArma}${fmtMod(danniBonus)}`, consacrata: !!(sgd && sgd.consacrata(a)), critico: ta.criticoMigliorato ? critRaddoppiato(a.critico || '20/×2') : a.critico || '20/×2' };
@@ -5773,7 +5776,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const poderoso = haTalento(d, 'Attacco Poderoso') ? `<div class="pf-riga pf-poderoso">
         <label title="Penalità ai tiri per colpire in mischia e alle manovre, in cambio di danni in mischia (scelta prima di attaccare, dura fino al turno dopo)">⚔ Attacco Poderoso
           ${sel('attaccoPoderoso', [['0', 'non usato'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${2 * (i + 1)} danni${apDueMani ? ` (+${3 * (i + 1)} a due mani)` : ''}`])], String(Math.min(apMax, n(d.attaccoPoderoso))), 'data-ridisegna-pf1')}</label>
-        <small class="muto">massimo −${apMax} con BAB ${segno(c.bab)} · a due mani +3 danni per punto invece di +2 (+${3 * apMax} al massimo), con la mano secondaria la metà · vale per le armi da mischia e la BMC, già nei totali</small>
+        <small class="muto">massimo −${apMax} con BAB ${segno(c.bab)} · a due mani +3 danni per punto invece di +2 (+${3 * apMax} al massimo), con la mano secondaria la metà · vale per le armi da mischia e la BMC, già nei totali${haTalento(d, 'Furia Focalizzata') ? ' · <b>Furia Focalizzata</b>: con le armi a due mani il primo attacco del turno è senza penalità (già nella sequenza; gli altri attacchi e quelli di opportunità la subiscono)' : ''}</small>
       </div>` : '';
 
     // Abilità
