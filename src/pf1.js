@@ -1533,7 +1533,7 @@ window.creaPF1 = function creaPF1(ctx) {
       let danniBonus = bonusFor + n(a.bonusDanni) + danni + me.malus + ta.danni + addestrata + ag;
       // Combattimento Studiato (investigatore): + ½ livello cognitivo al colpo in mischia e ai danni (di precisione) contro il bersaglio studiato
       if (mischia && invStudio) { colpo += invStudio; danniBonus += invStudio; }
-      if (mischia && apPen) { colpo -= apPen; danniBonus += a.carDanni === 'FOR15' ? 3 * apPen : a.carDanni === 'FOR05' ? apPen : 2 * apPen; }
+      if (mischia && apPen) { colpo -= apPen; danniBonus += apMoltiplicatore(a) * apPen; }
       if (!mischia && speciale('tiroMortale')) { colpo -= pen; danniBonus += 2 * pen; }
       if (mischia && speciale('maestria')) colpo -= pen;
       const sequenza = Array.from({ length: numAttacchi }, (_, i) => segno(colpo - i * 5)).join('/');
@@ -5087,6 +5087,10 @@ window.creaPF1 = function creaPF1(ctx) {
   // Nome base di un'arma della scheda: senza potenziamento né «perfetta» («Spada lunga +1» → «Spada lunga»)
   const armaBase = (nome) => String(nome || '').replace(/\s*\+\d+\s*$/, '').replace(/\s+perfett[oa]\s*$/i, '').trim();
   // Che arma è, per talenti e gruppi: l'«arma base» scelta (es. un'arma magica col suo nome proprio) o il nome senza «+N»
+  // Attacco Poderoso: danni per punto di penalità (×1½ a due mani, ½ con la mano secondaria).
+  // Un'arma a due mani dell'elenco (Spadone, Ascia Bipenne…) conta a due mani anche se la FOR ai danni è rimasta ×1
+  const aDueMani = (a) => a?.carDanni === 'FOR15' || (a?.carDanni !== 'FOR05' && /Due Mani/i.test((EQUIP.armi.find((v) => norm(v[0]) === norm(tipoArma(a))) || [])[2] || ''));
+  const apMoltiplicatore = (a) => (a?.carDanni === 'FOR05' ? 1 : aDueMani(a) ? 3 : 2);
   const tipoArma = (a) => (a?.base && EQUIP.armi.some((v) => v[0] === a.base) ? a.base : armaBase(a?.nome || ''));
   // Danni, critico, tipo e FOR ai danni presi dalla tabella del wiki per l'arma base (il nome resta)
   function datiArmaBase(voce, base, taglia) {
@@ -5765,10 +5769,11 @@ window.creaPF1 = function creaPF1(ctx) {
 
     // Attacco Poderoso: quanto togliere al colpire (solo se si ha il talento)
     const apMax = c.bab >= 1 ? 1 + Math.floor(c.bab / 4) : 1;
+    const apDueMani = d.armi.some((a) => a.tipo !== 'distanza' && aDueMani(a));
     const poderoso = haTalento(d, 'Attacco Poderoso') ? `<div class="pf-riga pf-poderoso">
         <label title="Penalità ai tiri per colpire in mischia e alle manovre, in cambio di danni in mischia (scelta prima di attaccare, dura fino al turno dopo)">⚔ Attacco Poderoso
-          ${sel('attaccoPoderoso', [['0', 'non usato'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${2 * (i + 1)} danni`])], String(Math.min(apMax, n(d.attaccoPoderoso))), 'data-ridisegna-pf1')}</label>
-        <small class="muto">massimo −${apMax} con BAB ${segno(c.bab)} · a due mani i danni +50% (+${3 * apMax} al massimo), con la mano secondaria la metà · vale per le armi da mischia e la BMC, già nei totali</small>
+          ${sel('attaccoPoderoso', [['0', 'non usato'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${2 * (i + 1)} danni${apDueMani ? ` (+${3 * (i + 1)} a due mani)` : ''}`])], String(Math.min(apMax, n(d.attaccoPoderoso))), 'data-ridisegna-pf1')}</label>
+        <small class="muto">massimo −${apMax} con BAB ${segno(c.bab)} · a due mani +3 danni per punto invece di +2 (+${3 * apMax} al massimo), con la mano secondaria la metà · vale per le armi da mischia e la BMC, già nei totali</small>
       </div>` : '';
 
     // Abilità
