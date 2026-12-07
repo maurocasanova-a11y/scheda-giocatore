@@ -1678,6 +1678,15 @@ window.creaPF1 = function creaPF1(ctx) {
     });
     const sp = document.querySelector('[data-gradi-avviso]');
     if (sp) sp.classList.toggle('oltre', c.gradiSpesi > c.gradiDisp);
+    // Lingue: cambiando INT o i gradi di Linguistica cambia quante se ne possono scegliere
+    const corpoL = document.querySelector(`[data-lingue-corpo="${p.id}"]`);
+    if (corpoL && !corpoL.contains(document.activeElement)) {
+      const d = dati(p);
+      corpoL.outerHTML = sezioneLingue(p, d, c);
+      const l = lingueDi(d, c);
+      const conto = document.querySelector('[data-lingue-conto]');
+      if (conto) { conto.textContent = l.iniziali.length + l.scelte.length; conto.className = l.scelte.length > l.max ? 'oltre' : 'muto'; }
+    }
     // L'elenco dei talenti (se aperto) segue caratteristiche, gradi, talenti presi…
     clearTimeout(aggiorna.timer);
     aggiorna.timer = setTimeout(() => {
@@ -2271,7 +2280,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const bonus = l.bonus === '*' ? 'qualsiasi lingua, tranne quelle segrete come il Druidico'
       : l.bonus ? l.bonus.join(', ') : 'non indicate dal wiki per questa razza';
     const scegli = LINGUE().tutte.filter((x) => x !== 'Druidico' && !l.iniziali.includes(x) && !l.scelte.includes(x));
-    return `<div class="fede-righe">
+    return `<div data-lingue-corpo="${id}"><div class="fede-righe">
         <div><span class="muto">Conosciute</span> ${chips || '<span class="muto">— scegli la razza —</span>'}</div>
         ${l.traScelta ? `<div><span class="${l.linguaRazza ? 'muto' : 'oltre'}">Lingua di razza</span> <select data-pf1="razza|lingua" data-id="${id}" data-ridisegna-pf1><option value="">— scegline una —</option>${opz(l.traScelta.map((x) => [x, x]), l.linguaRazza)}</select> <small class="muto">una sola tra ${esc(l.traScelta.join(' e '))}</small></div>` : ''}
         <div><span class="${oltre ? 'oltre' : 'muto'}">Scelte ${l.scelte.length} su ${l.max}</span> <small class="muto">${note || 'niente lingue in più: servono INT sopra 11 o gradi in Linguistica'}${oltre ? ' · ⚠ più lingue di quelle consentite' : ''}</small></div>
@@ -2281,7 +2290,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <input list="lingue-${id}" id="lingua-nuova-${id}" placeholder="+ lingua…" class="pf-largo">
         <datalist id="lingue-${id}">${scegli.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
         <button class="btn-piccolo" data-azione="pf1-lingua-aggiungi" data-id="${id}">+ Aggiungi lingua</button>
-      </div>`;
+      </div></div>`;
   }
 
   function sezioneRazza(p, d, c) {
@@ -6142,7 +6151,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${GIOCATORE && salita?.pgId !== id ? (() => { const manca = mancaPerSalire(p, d, c); return manca.length ? `<div class="pannello pf-da-completare"><b>${d.classi.length ? `Per completare il ${c.liv}° livello` : 'Per iniziare'}</b>${d.classi.length ? ' (poi potrai salire al successivo)' : ''}:<ul>${manca.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; })() : ''}
       ${salita?.pgId === id ? sezioneSalita(p, d, c, r) : ''}
       ${sezione('razza', 'Razza', sezioneRazza(p, d, c))}
-      ${sezione('lingue', 'Lingue', sezioneLingue(p, d, c), (() => { const l = lingueDi(d, c); return `<small class="${l.scelte.length > l.max ? 'oltre' : 'muto'}">${l.iniziali.length + l.scelte.length}</small>`; })())}
+      ${sezione('lingue', 'Lingue', sezioneLingue(p, d, c), (() => { const l = lingueDi(d, c); return `<small data-lingue-conto class="${l.scelte.length > l.max ? 'oltre' : 'muto'}">${l.iniziali.length + l.scelte.length}</small>`; })())}
       ${sezione('classi', 'Classi e livelli', corpoClassi)}
       ${sezione('preferita', 'Classe preferita', sezionePreferite(p, d), prefPrese(d).length ? `<small class="muto">${prefPrese(d).length} bonus razziali</small>` : '')}
       ${sezione('avanzamento', 'Riepilogo dell\'avanzamento', sezioneAvanzamento(p, d, c), (() => { const m = controlloAumenti(d, c).mancanti.length; return m ? `<small class="oltre">⚠ ${m} aument${m > 1 ? 'i' : 'o'} mancant${m > 1 ? 'i' : 'e'}</small>` : d.avanzamento.length ? `<small class="muto">${d.avanzamento.filter((r) => r.tipo === 'livello').length} livelli registrati</small>` : ''; })())}
