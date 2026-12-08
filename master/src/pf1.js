@@ -1400,6 +1400,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiTalenti(d, abilitaScheda(r, d)),
       ...effettiInvestigatore(d),
       ...effettiCacciatore(d),
+      ...effettiFattucchiere(d, abilitaScheda(r, d)),
     ];
     const gradiGratis = gradiSegretiMS(d);
     const razza = razzaDi(d);
@@ -4872,9 +4873,20 @@ window.creaPF1 = function creaPF1(ctx) {
       case 'Fortuna': return `ritira e prende il migliore per ${durata} round · 9 m`;
       case 'Volo': return ['Caduta Morbida a volontà, +4 razziale a Volare', liv >= 3 ? 'Levitazione 1/giorno' : '', liv >= 5 ? `Volare ${liv} minuti al giorno` : ''].filter(Boolean).join(' · ');
       case 'Unghie': return 'armi naturali 1d3 (1d2 se Piccolo), attacchi secondari';
-      case 'Calderone': return 'talento bonus Mescere Pozioni, +4 cognitivo ad Artigianato (alchimia)';
+      case 'Calderone': return 'talento bonus Mescere Pozioni, +4 cognitivo ad Artigianato (alchimia): conta nelle abilità se tra i tipi di Artigianato c’è Alchimia';
       default: return '';
     }
+  }
+  // Bonus alle abilità delle fatture scelte: Volo (+4 razziale a Volare), Calderone (+4 cognitivo ad Artigianato (alchimia))
+  function effettiFattucchiere(d, abilita) {
+    if (!livelloClasse(d, 'Fattucchiere')) return [];
+    const scelte = Array.isArray(d.fattucchiere?.fatture) ? d.fattucchiere.fatture : [];
+    const out = [];
+    if (scelte.includes('Volo')) out.push({ ...E('abil:Volare', 4, 'razziale'), fonte: 'Volo (fattura)' });
+    if (scelte.includes('Calderone')) {
+      for (const a of abilita) if (a.padre === 'Artigianato' && /alchimia/i.test(a.tipo || '')) out.push({ ...E('abil:' + a.nome, 4, 'cognitivo'), fonte: 'Calderone (fattura)' });
+    }
+    return out;
   }
   function sezioneFattucchiere(p, d, c) {
     const id = p.id;
