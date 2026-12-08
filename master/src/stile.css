@@ -1884,3 +1884,7 @@ html.scrittura-dim textarea:not(.mono), html.scrittura-dim .lore-testo, html.scr
 .comb-pf-temp input { width: 52px; text-align: center; }
 .comb-pf-temp.attivi { color: var(--oro); font-weight: 600; }
 .sch-vita-scudo { font-size: 11px; color: var(--oro); margin-top: 2px; text-align: center; }
+/* Uscendo da una scheda modificata o chiudendo il programma: salvare o lasciare com'era */
+#salva-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.salva-box { max-width: 520px; }
+.salva-scelte { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

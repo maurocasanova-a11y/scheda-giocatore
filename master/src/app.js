@@ -1351,6 +1351,78 @@
     }
   }
 
+  // ================= Scheda aperta: salvare o lasciare com'era =================
+  // Le modifiche si salvano sempre subito (niente va perso se il PC si spegne), ma di ogni scheda aperta si tiene
+  // una copia di com'era all'apertura: uscendo dalla scheda o chiudendo il programma, se è cambiata, si chiede se
+  // tenere le modifiche o rimetterla com'era.
+  const PAGINE_SCHEDA = ['personaggio', 'grimorio', 'breviario', 'olografico'];
+  let schedaAperta = null; // { id, foto: JSON di com'era all'apertura }
+  const schedaCambiata = (sa) => !!(sa && personaggio(sa.id) && JSON.stringify(personaggio(sa.id)) !== sa.foto);
+  function seguiScheda(p) {
+    if (SCHERMO) return;
+    const id = PAGINE_SCHEDA.includes(p[0]) && personaggio(p[1]) ? p[1] : null;
+    if (schedaAperta && schedaAperta.id !== id) {
+      const prima = schedaAperta;
+      schedaAperta = null;
+      if (schedaCambiata(prima)) chiediSalvataggio(prima);
+    }
+    if (id && !schedaAperta) schedaAperta = { id, foto: JSON.stringify(personaggio(id)) };
+  }
+  function ripristinaScheda(sa) {
+    const p = personaggio(sa.id);
+    if (!p) return;
+    for (const k of Object.keys(p)) delete p[k];
+    Object.assign(p, JSON.parse(sa.foto));
+  }
+  // chiusura: chiudendo il programma (con il pulsante «Non chiudere»); restituisce una promessa con la scelta
+  function chiediSalvataggio(sa, { chiusura = false } = {}) {
+    return new Promise((fatto) => {
+      document.getElementById('salva-overlay')?.remove();
+      const nome = personaggio(sa.id)?.nome || 'personaggio';
+      const ov = document.createElement('div');
+      ov.id = 'salva-overlay';
+      ov.innerHTML = `<div class="info-box salva-box" role="dialog" aria-label="Salvare le modifiche?">
+        <div class="info-testa"><h2>💾 Salvare le modifiche?</h2></div>
+        <div class="info-corpo">
+          <p>Hai modificato la scheda di <b>${esc(nome)}</b>${chiusura ? ' e stai chiudendo il programma' : ''}. Vuoi tenere le modifiche o lasciarla com'era quando l'hai aperta?</p>
+          <div class="pf-piede salva-scelte">
+            <button class="primario" data-scelta="salva">💾 Salva le modifiche</button>
+            <button data-scelta="ripristina" title="Annulla tutte le modifiche fatte da quando hai aperto la scheda">↩ Lascia com'era</button>
+            ${chiusura ? '<button data-scelta="resta" title="Torna al programma senza chiudere">Non chiudere</button>' : ''}
+          </div>
+        </div></div>`;
+      ov.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-scelta]');
+        if (!b) return;
+        const scelta = b.dataset.scelta;
+        ov.remove();
+        if (scelta === 'ripristina') {
+          ripristinaScheda(sa);
+          if (schedaAperta?.id === sa.id) schedaAperta = { id: sa.id, foto: sa.foto };
+          salva();
+          if (!chiusura) render();
+          toast(`↩ La scheda di <b>${esc(nome)}</b> è tornata com'era`);
+        } else if (scelta === 'salva') {
+          if (schedaAperta?.id === sa.id) schedaAperta = { id: sa.id, foto: JSON.stringify(personaggio(sa.id)) };
+          if (!chiusura) toast(`💾 Modifiche alla scheda di <b>${esc(nome)}</b> salvate`);
+        }
+        fatto(scelta);
+      });
+      document.body.appendChild(ov);
+      ov.querySelector('.primario')?.focus();
+    });
+  }
+  // Chiusura del programma (solo nell'app per PC): prima si chiede della scheda aperta, se è cambiata
+  window.gdr?.suChiusura?.(async () => {
+    if (!schedaCambiata(schedaAperta)) { window.gdr.chiusuraOk(); return; }
+    window.gdr.chiusuraAttendi();
+    const scelta = await chiediSalvataggio(schedaAperta, { chiusura: true });
+    if (scelta === 'resta') { window.gdr.chiusuraAnnulla(); return; }
+    if (timerSalva) { clearTimeout(timerSalva); timerSalva = null; }
+    try { await archivio.salva(S); } catch (e) { registra(`salvataggio alla chiusura fallito: ${e.stack || e}`); }
+    window.gdr.chiusuraOk();
+  });
+
   // ================= Navigazione e disegno =================
   function render() {
     chiudiSuggerimenti();
@@ -1415,6 +1487,7 @@
     else { document.getElementById('salti-scheda')?.remove(); document.body.classList.remove('con-salti', 'salti-aperti'); osservaSalti?.disconnect(); }
     if (p[0] === 'personaggio' && q.get('cerca')) evidenziaLore($('.doc-pg .lore-pagina:not(.lore-in-modifica) .lore-testo', contenuto), q.get('cerca'));
     renderBarra(p);
+    seguiScheda(p);
     const nuovaPagina = hash !== ultimoHash;
     ultimoHash = hash;
     if (nuovaPagina) {
