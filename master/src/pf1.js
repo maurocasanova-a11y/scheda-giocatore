@@ -1275,6 +1275,7 @@ window.creaPF1 = function creaPF1(ctx) {
     creazioni: [], // oggetti magici creati (officina)
     sottoAbil: { Artigianato: [], Professione: [] }, // tipi di Artigianato e Professione scelti (ognuno con i suoi gradi)
     avanzamento: [], // registro dei livelli presi: punto di partenza, scelte di ogni livello, aumenti di caratteristica
+    talentiLivello: {}, // livello scelto a mano per un talento nel riepilogo: «Nome#n» (n-esima volta) → livello totale (0 = punto di partenza)
     prestigio: { vista: '', filtro: 'tutte' },
     maestro: { segreti: [], padronanza: '', incSegreto: '', linguaggi: ['', ''], veraUsata: false }, // Maestro del Sapere
     mistificatore: { estemporanei: 0, mistificati: 0, invisibile: 0 }, // Mistificatore Arcano: usi di oggi
@@ -2516,17 +2517,42 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     salita = { pgId: p.id, classe, preferita: '', car: '', istantanea: istantanea(d) };
   }
-  // Righe del riepilogo: livello per livello, con gradi e talenti dedotti dalle istantanee
+  // Chiavi dei talenti: «Nome#1», «Nome#2»… (un talento preso più volte ha una chiave per ogni volta)
+  const chiaviTalenti = (lista) => { const c = {}; return lista.map((t) => `${t}#${(c[t] = (c[t] || 0) + 1)}`); };
+  // Livello di ogni talento: dedotto dalle istantanee (quello che compare tra due livelli è stato preso lì),
+  // a meno che nel riepilogo non sia stato spostato a mano in un altro livello (talenti presi in disordine)
+  function livelliTalenti(d) {
+    const reg = d.avanzamento;
+    const attuale = istantanea(d);
+    const chiavi = chiaviTalenti(attuale.talenti);
+    const validi = new Set(reg.filter((r) => r.tipo === 'livello').map((r) => r.livTot));
+    if (reg.some((r) => r.tipo === 'partenza')) validi.add(0);
+    const dove = new Map(chiavi.map((k) => [k, 0]));
+    reg.forEach((r, i) => {
+      if (r.tipo !== 'livello') return;
+      const prima = new Set(chiaviTalenti((r.prima || { talenti: [] }).talenti));
+      const dopo = reg.slice(i + 1).find((x) => x.tipo === 'livello')?.prima || attuale;
+      for (const k of chiaviTalenti(dopo.talenti)) if (!prima.has(k) && dove.has(k)) dove.set(k, r.livTot);
+    });
+    const scelti = d.talentiLivello || {};
+    for (const k of chiavi) if (scelti[k] != null && validi.has(Number(scelti[k]))) dove.set(k, Number(scelti[k]));
+    return { chiavi, dove, validi: [...validi].sort((a, b) => a - b) };
+  }
+  const nomeDaChiave = (k) => k.replace(/#\d+$/, '');
+  // Righe del riepilogo: livello per livello, con gradi dedotti dalle istantanee e talenti al loro livello
   function righeAvanzamento(d) {
     const reg = d.avanzamento;
     const attuale = istantanea(d);
+    const lt = livelliTalenti(d);
+    const alLivello = (liv) => lt.chiavi.filter((k) => lt.dove.get(k) === liv);
     return reg.map((r, i) => {
-      if (r.tipo === 'partenza' || r.tipo === 'aumento') return r;
+      if (r.tipo === 'aumento') return r;
+      if (r.tipo === 'partenza') { const ch = alLivello(0); return { ...r, talentiChiavi: ch, talentiPresi: ch.map(nomeDaChiave) }; }
       const prima = r.prima || { gradi: {}, talenti: [] };
       const dopo = reg.slice(i + 1).find((x) => x.tipo === 'livello')?.prima || attuale;
       const gradi = Object.entries(dopo.gradi).map(([k, v]) => [k, v - n(prima.gradi[k])]).filter(([, v]) => v > 0);
-      const talenti = dopo.talenti.filter((t) => !prima.talenti.includes(t));
-      return { ...r, gradiPresi: gradi, talentiPresi: talenti, gradiTot: gradi.reduce((a, [, v]) => a + v, 0) };
+      const ch = alLivello(r.livTot);
+      return { ...r, gradiPresi: gradi, talentiChiavi: ch, talentiPresi: ch.map(nomeDaChiave), gradiTot: gradi.reduce((a, [, v]) => a + v, 0) };
     });
   }
   // Aumenti di caratteristica attesi (4°, 8°, 12°…) e quelli registrati
@@ -2556,10 +2582,15 @@ window.creaPF1 = function creaPF1(ctx) {
     const registrati = new Set(reg.filter((r) => r.tipo === 'livello').map((r) => r.livTot));
     const partenza = reg.find((r) => r.tipo === 'partenza');
     const nonRegistrati = partenza ? Array.from({ length: Math.max(0, c.liv - partenza.livTot) }, (_, i) => partenza.livTot + i + 1).filter((l) => !registrati.has(l)) : [];
+    // Ogni talento ha un menu per spostarlo nel livello in cui è stato preso davvero
+    const livTal = livelliTalenti(d);
+    const partenzaLiv = reg.find((r) => r.tipo === 'partenza')?.livTot;
+    const talentiCella = (r) => (r.talentiChiavi || []).map((k) => `<span class="av-talento">${esc(nomeDaChiave(k))}${livTal.validi.length > 1
+      ? ` <select class="av-sposta" data-av-talento="${esc(k)}" data-id="${id}" title="Livello in cui è stato preso: cambialo se l'hai preso in disordine">${opz(livTal.validi.map((l) => [String(l), l === 0 ? `${partenzaLiv > 1 ? `1–${partenzaLiv}` : '1'}° (partenza)` : `${l}°`]), String(livTal.dove.get(k)))}</select>` : ''}</span>`).join(', ');
     const righe = righeAvanzamento(d).map((r) => {
       if (r.tipo === 'partenza') {
         return `<tr class="av-partenza"><td><b>1–${r.livTot}</b></td><td colspan="2">Punto di partenza: ${esc(r.classi || '—')}</td>
-          <td>${CARS.map((s) => `${s} ${r.car?.[s] ?? '—'}`).join(' · ')}</td><td colspan="3" class="muto">PF ${r.pfMax} · ${(r.stato?.talenti || []).length} talenti · ${Object.values(r.stato?.gradi || {}).reduce((a, v) => a + v, 0)} gradi già assegnati</td></tr>`;
+          <td>${CARS.map((s) => `${s} ${r.car?.[s] ?? '—'}`).join(' · ')}</td><td>${r.talentiPresi.length ? talentiCella(r) : '<span class="muto">nessuno</span>'}</td><td colspan="2" class="muto">PF ${r.pfMax} · ${Object.values(r.stato?.gradi || {}).reduce((a, v) => a + v, 0)} gradi già assegnati</td></tr>`;
       }
       if (r.tipo === 'aumento') return `<tr><td><b>${r.livTot}°</b></td><td colspan="2" class="muto">aumento aggiunto dopo</td><td><b>+1 ${esc(r.car)}</b></td><td colspan="3"></td></tr>`;
       const talOk = r.talentiPresi.length >= r.talentiPrevisti;
@@ -2569,7 +2600,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <td>${esc(r.classe)} ${r.livClasse}°${r.preferita ? ` <small class="muto">(classe preferita: ${r.preferita === 'pf' ? '+1 PF' : r.preferita === 'gradi' ? '+1 grado' : esc(opzioniPreferite(d, r.classe)[Number((String(r.preferita).match(/\d+/) || [0])[0])]?.t || 'bonus razziale')})</small>` : ''}</td>
         <td><b>+${r.pf}</b> <small class="muto">d${r.dv} ${r.metodoPf === 'massimo' ? 'massimo' : 'media'}, COS ${segno(r.cos)}</small></td>
         <td>${r.car ? `<b>+1 ${esc(r.car)}</b>` : '<span class="muto">—</span>'}</td>
-        <td class="${talOk ? '' : 'oltre'}">${r.talentiPresi.length ? esc(r.talentiPresi.join(', ')) : '<span class="muto">nessuno</span>'}${r.talentiPrevisti ? ` <small>(${r.talentiPresi.length}/${r.talentiPrevisti})</small>` : ''}</td>
+        <td class="${talOk ? '' : 'oltre'}">${r.talentiPresi.length ? talentiCella(r) : '<span class="muto">nessuno</span>'}${r.talentiPrevisti ? ` <small>(${r.talentiPresi.length}/${r.talentiPrevisti})</small>` : ''}</td>
         <td class="${gradiOk ? '' : 'oltre'}">${r.gradiPresi.length ? esc(r.gradiPresi.map(([k2, v]) => `${k2} +${v}`).join(', ')) : '<span class="muto">nessuno</span>'} <small>(${r.gradiTot}/${r.gradiDisponibili})</small></td>
         <td class="muto av-priv">${esc((r.privilegi || []).join(', '))}${(r.incantesimi || []).length ? `${(r.privilegi || []).length ? ' · ' : ''}✨ ${esc(r.incantesimi.join('; '))}` : ''}</td>
       </tr>`;
@@ -2582,7 +2613,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${reg.length ? `<div class="av-tab-box"><table class="av-tab">
         <thead><tr><th>Liv.</th><th>Classe</th><th>PF</th><th>Caratteristica</th><th>Talenti</th><th>Gradi di abilità</th><th>Privilegi e incantesimi</th></tr></thead>
         <tbody>${righe}</tbody></table></div>
-        <p class="muto pf-aiuto">PF guadagnati con i livelli registrati: <b>+${pfRegistrati}</b> · PF massimi attuali <b>${c.pfMax}</b>. Talenti e gradi in rosso: ne mancano rispetto a quelli del livello.</p>`
+        <p class="muto pf-aiuto">PF guadagnati con i livelli registrati: <b>+${pfRegistrati}</b> · PF massimi attuali <b>${c.pfMax}</b>. Talenti e gradi in rosso: ne mancano rispetto a quelli del livello. Se hai preso un talento in disordine, scegli accanto al suo nome il livello giusto.</p>`
         : `<p class="muto">Il registro parte la prima volta che usi «⬆ Sali di livello»: lo stato attuale diventa il punto di partenza.</p>
           <div class="pf-piede"><button class="btn-piccolo" data-azione="pf1-av-partenza" data-id="${id}">📌 Registra ora il punto di partenza</button></div>`}`;
   }
@@ -8487,6 +8518,7 @@ window.creaPF1 = function creaPF1(ctx) {
         if (t) { t[0][t[1]] = el.type === 'checkbox' ? el.checked : valoreDa(el); ctx.salva(); }
         return true;
       }
+      if (el.dataset.avTalento) return true; // si applica al «change»
       // Scelte del pannello "Sali di livello" (in memoria fino alla conferma)
       if (el.dataset.salita) {
         if (salita) salita[el.dataset.salita] = el.value;
@@ -8520,6 +8552,12 @@ window.creaPF1 = function creaPF1(ctx) {
         return true;
       }
       if (el.dataset.filtroTalenti || el.dataset.salita) return true;
+      // Riepilogo dell'avanzamento: talento spostato nel livello in cui è stato preso
+      if (el.dataset.avTalento) {
+        const p = ctx.personaggio(el.dataset.id);
+        if (p) { const d = dati(p); d.talentiLivello = d.talentiLivello || {}; d.talentiLivello[el.dataset.avTalento] = Number(el.value); ctx.salva(); ctx.render(); }
+        return true;
+      }
       if (el.dataset.pf1) {
         if (el.dataset.ridisegnaPf1 !== undefined) { ctx.render(); return true; }
         cambioScheda(el);
