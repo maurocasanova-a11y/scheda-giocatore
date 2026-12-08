@@ -4214,8 +4214,44 @@ window.creaPF1 = function creaPF1(ctx) {
     return v + n(pw.componente) * (pw.attivazione === 'cariche' ? Math.max(1, cg || 50) : pw.attivazione === 'continuo' ? 100 : 1);
   }
 
+  // Pozioni, pergamene e bacchette (wiki «Bacchette», «Creare Bacchette», «Mescere Pozioni», «Scrivere Pergamene»):
+  // talento richiesto, LI minimo del creatore, livello massimo dell'incantesimo
+  const OGG_INCANTESIMO = {
+    pozione: { talento: 'Mescere Pozioni', li: 3, max: 3, fatt: 50 },
+    pergamena: { talento: 'Scrivere Pergamene', li: 1, max: 9, fatt: 25 },
+    bacchetta: { talento: 'Creare Bacchette', li: 5, max: 4, fatt: 750, cariche: 50 },
+  };
+  // Livello dell'incantatore di una classe (come nella sezione incantesimi)
+  const clDi = (d, inc) => {
+    const k = nomeClasse(inc.classe);
+    return inc.auto && TABELLE.classi[k] ? Math.max(0, livelloClasse(d, k) - (CL_MENO_3.has(k) ? 3 : 0)) : n(inc.livello);
+  };
+  // LI più basso con cui una classe lancia un incantesimo di livello L (tabella delle bacchette del wiki):
+  // chierico/druido/mago 2L−1, stregone e arcanista 2L, bardo/paladino/ranger e le altre classi fino al 6° o 4° livello 3L−2
+  function liMinimoClasse(inc, L) {
+    if (!L) return 1;
+    const k = inc ? nomeClasse(inc.classe) : 'Mago';
+    const nove = !inc || TABELLE.alGiorno(k, 20, 9) !== '';
+    if (!nove) return Math.max(1, 3 * L - 2);
+    return inc && (inc.tipo === 'spontanei' || ibrido(inc)) ? 2 * L : 2 * L - 1;
+  }
+  // Incantesimo di una pozione, pergamena o bacchetta: con quale classe del personaggio si crea e a che livello
+  function incantesimoOggetto(x, d) {
+    const pw = (x.poteri || [])[0] || {};
+    const v = incantesimoDi(pw.nome);
+    const incs = (d?.incantatori || []).filter((inc) => listaDi(inc));
+    const conLista = v ? incs.filter((inc) => v.livelli[listaDi(inc)] !== undefined) : [];
+    // A parità di livello si usa la classe con il LI più alto
+    conLista.sort((a, b) => v.livelli[listaDi(a)] - v.livelli[listaDi(b)] || clDi(d, b) - clDi(d, a));
+    const inc = conLista[0] || null;
+    let livAuto = inc ? v.livelli[listaDi(inc)] : null;
+    if (livAuto == null && v) { const lv = Object.values(v.livelli); livAuto = lv.length ? Math.min(...lv) : null; }
+    const scritto = pw.livInc !== '' && pw.livInc != null;
+    return { pw, v, inc, incs, livAuto, L: scritto ? n(pw.livInc) : livAuto, scritto };
+  }
+
   // Valori calcolati dell'oggetto creato: bonus totale, LI minimo, prezzo, costo di creazione, durezza, PF, TS
-  function calcolaCreazione(x) {
+  function calcolaCreazione(x, d) {
     const cat = x.categoria;
     // Potenziamento massimo +5; solo gli artefatti arrivano a +6
     const artefatto = x.rarita === 'minore' || x.rarita === 'maggiore';
@@ -4232,6 +4268,15 @@ window.creaPF1 = function creaPF1(ctx) {
     let prezzo = 0;
     let nonMagico = 0; // parte del prezzo che si paga per intero anche nella creazione (oggetto base, qualità perfetta)
     let dettaglio = [];
+    let liMin = armaArmatura ? 3 * bonusTot : 0; // armi e armature: 3 × bonus di potenziamento (consiglio)
+    let liMotivo = liMin ? `LI minimo consigliato per un bonus +${bonusTot}: ${liMin}.` : '';
+    let oi = null;
+    const regole = OGG_INCANTESIMO[cat];
+    if (regole && x.rarita !== 'normale') {
+      oi = incantesimoOggetto(x, d);
+      liMin = oi.L != null ? liMinimoClasse(oi.inc, oi.L) : 0;
+      liMotivo = liMin ? `LI minimo per un incantesimo di ${oi.L}° livello${oi.inc ? ` da ${oi.inc.classe.toLowerCase()}` : ''}: ${liMin}.` : '';
+    }
     if (x.rarita === 'normale') {
       prezzo = n(x.prezzoBase);
     } else if (armaArmatura) {
@@ -4242,12 +4287,17 @@ window.creaPF1 = function creaPF1(ctx) {
       nonMagico = n(x.prezzoBase) + perfetta;
       dettaglio = [`base ${fmtMo(n(x.prezzoBase))}`, `perfett${cat === 'arma' ? 'a' : 'o'} ${fmtMo(perfetta)}`, `bonus +${bonusTot}² × ${molt.toLocaleString('it-IT')} = ${fmtMo(bonusTot * bonusTot * molt)}`, fissoCap ? `capacità a prezzo fisso ${fmtMo(fissoCap)}` : ''];
       if (cat === 'munizioni') dettaglio.push('prezzo per 50 munizioni');
-    } else if (['pozione', 'pergamena', 'bacchetta'].includes(cat)) {
-      const pw = x.poteri[0] || {};
-      const fatt = { pozione: 50, pergamena: 25, bacchetta: 750 }[cat];
-      prezzo = LIV_INC(pw.livInc) * Math.max(1, n(x.li)) * fatt + n(pw.componente) * (cat === 'bacchetta' ? 50 : 1);
-      dettaglio = [`livello incantesimo ${pw.livInc || '?'} × LI ${x.li || '?'} × ${fatt}`];
-      if (!x.poteri.length) avvisi.push(`Aggiungi l'incantesimo ${cat === 'pozione' ? 'della pozione' : cat === 'pergamena' ? 'della pergamena' : 'della bacchetta'} tra i poteri.`);
+    } else if (regole) {
+      const { pw, v, inc, incs, L } = oi;
+      const li = n(x.li) || liMin || 1;
+      const quante = regole.cariche || 1;
+      prezzo = LIV_INC(L == null ? '' : String(L)) * li * regole.fatt + n(pw.componente) * quante;
+      dettaglio = [`livello incantesimo ${L ?? '?'} × LI ${li} × ${regole.fatt}`, n(pw.componente) ? `componente ${fmtMo(n(pw.componente))} × ${quante}` : ''];
+      if (!x.poteri.length) avvisi.push(`Aggiungi l'incantesimo ${cat === 'pozione' ? 'della pozione' : cat === 'pergamena' ? 'della pergamena' : 'della bacchetta'}.`);
+      if (L != null && L > regole.max) avvisi.push(cat === 'bacchetta' ? 'Una bacchetta contiene solo incantesimi di 4° livello o inferiore.' : 'Una pozione contiene solo incantesimi di 3° livello o inferiore.');
+      if (v && incs.length && !inc) avvisi.push(`${v.nome} non è nella lista di ${incs.map((i) => i.classe).join(', ')}: per le regole si crea solo con un incantesimo che si conosce.`);
+      if (d && !haTalento(d, regole.talento)) avvisi.push(`Per crearla serve il talento ${regole.talento}.`);
+      if (d && incs.length && Math.max(...incs.map((i) => clDi(d, i))) < regole.li) avvisi.push(`${regole.talento} richiede un incantatore di ${regole.li}° livello.`);
     } else {
       // Effetti con bonus + poteri: si sommano; negli oggetti con slot ogni capacità in più costa +50%, senza slot tutto ×2
       const voci = [...(x.effetti || []).map(prezzoEffetto), ...(x.poteri || []).map((pw) => prezzoPotere(pw, x.li))].filter((v) => v > 0).sort((a, b) => b - a);
@@ -4266,8 +4316,9 @@ window.creaPF1 = function creaPF1(ctx) {
     // Costo di creazione: metà della parte magica + per intero l'oggetto base, la qualità perfetta e le componenti
     const base = Math.min(nonMagico, prezzo);
     const costo = x.rarita === 'normale' ? prezzo : (prezzo - base) / 2 + base + n(x.componenti);
-    // LI minimo: armi e armature 3 × bonus di potenziamento (consiglio, si può scrivere a mano)
-    const liMin = armaArmatura ? 3 * bonusTot : 0;
+    // Tempo di creazione: 1 giorno ogni 1.000 mo del prezzo (le pozioni e pergamene fino a 250 mo in 2 ore)
+    const giorni = x.rarita === 'normale' || artefatto ? 0 : Math.max(1, Math.ceil((prezzo - base) / 1000));
+    const tempo = !giorni ? '' : regole && cat !== 'bacchetta' && prezzo <= 250 ? '2 ore' : `${giorni} giorn${giorni === 1 ? 'o' : 'i'}`;
 
     // Durezza e punti ferita
     const molTaglia = 2 ** (ORDINE_TAGLIE.indexOf(x.taglia || 'Media') - 4);
@@ -4278,6 +4329,9 @@ window.creaPF1 = function creaPF1(ctx) {
       durezza = SOSTANZE[x.sostanza]?.[0] ?? null;
       pf = n(x.bonusBase) * 5;
       origine = `bonus armatura ${n(x.bonusBase)} × 5`;
+    } else if (cat === 'bacchetta' && !SOSTANZE[x.sostanza]) {
+      [durezza, pf] = [5, 5];
+      origine = 'bacchetta tipica: CA 7, CD 16 per romperla';
     } else if (SOSTANZE[x.sostanza]) {
       const sp = Math.max(0.5, n(x.spessore) || 2.5);
       durezza = SOSTANZE[x.sostanza][0];
@@ -4291,7 +4345,10 @@ window.creaPF1 = function creaPF1(ctx) {
     const ts = x.rarita !== 'normale' && n(x.li) ? 2 + Math.floor(n(x.li) / 2) : null;
     const pfAtt = x.pfAttuali === '' || x.pfAttuali == null ? pf : n(x.pfAttuali);
     const stato = artefatto ? 'indistruttibile' : pf == null ? '' : pfAtt <= 0 ? 'distrutto' : pfAtt <= pf / 2 ? 'rotto' : 'integro';
-    return { pot, bonusCap, bonusTot, caps, prezzo, costo, dettaglio: dettaglio.filter(Boolean), avvisi, liMin, durezza, pf, pfAtt, origine, ts, stato, artefatto };
+    // Bacchette: 50 cariche alla creazione; il valore scende con le cariche usate
+    const cariche = cat === 'bacchetta' ? (x.cariche === '' || x.cariche == null ? 50 : Math.max(0, Math.min(50, n(x.cariche)))) : null;
+    const valore = cariche != null ? prezzo * cariche / 50 : prezzo;
+    return { pot, bonusCap, bonusTot, caps, prezzo, costo, dettaglio: dettaglio.filter(Boolean), avvisi, liMin, liMotivo, durezza, pf, pfAtt, origine, ts, stato, artefatto, oi, cariche, valore, tempo };
   }
 
   // Oggetti che crescono con il livello del personaggio (reliquie): righe raggiunte e prossima
@@ -4313,7 +4370,7 @@ window.creaPF1 = function creaPF1(ctx) {
 
   // Tiene allineata la voce della scheda (arma, armatura/scudo o oggetto) all'oggetto creato
   function sincronizzaCreazione(d, x) {
-    const cv = calcolaCreazione(x);
+    const cv = calcolaCreazione(x, d);
     const nome = x.nome || 'Oggetto senza nome';
     const togliCollegato = () => {
       if (!x.collegato) return;
@@ -4350,7 +4407,8 @@ window.creaPF1 = function creaPF1(ctx) {
       voce.perfetta = x.rarita !== 'normale';
       if (mat) voce.materiale = mat;
     } else {
-      voce.note = [CATEGORIE_OGG.find((c) => c[0] === x.categoria)?.[1], RARITA_OGG.find((r) => r[0] === x.rarita)?.[1]].filter(Boolean).join(' · ');
+      voce.note = [CATEGORIE_OGG.find((c) => c[0] === x.categoria)?.[1], RARITA_OGG.find((r) => r[0] === x.rarita)?.[1], cv.oi?.pw.nome || ''].filter(Boolean).join(' · ');
+      if (x.categoria === 'bacchetta' && (x.peso === '' || x.peso == null)) voce.peso = 0.03;
       // Effetti sulla scheda: un bonus collegato, attivo se l'oggetto è indossato
       const eff = [...(x.effetti || []).filter((e) => e.bersaglio && n(e.valore)),
         ...(x.crescita ? (x.livelli || []).filter((r) => r.bersaglio && n(r.valore)).map((r) => ({ id: r.id, bersaglio: r.bersaglio, valore: r.valore, tipo: r.tipo, livMin: n(r.livello) })) : [])];
@@ -4727,6 +4785,9 @@ window.creaPF1 = function creaPF1(ctx) {
         <span class="muto">Le armature e gli scudi indossati con Fortificazione, Resistenza agli Incantesimi o Resistenza all'Energia (creati nell'officina o con la capacità nel nome) si contano da soli.</span></div>`;
   }
 
+  // Cariche di una bacchetta creata, con il tasto per usarne una
+  const caricheBacchetta = (id, x, cv) => `<span class="off-cariche${cv.cariche ? '' : ' oltre'}" title="${cv.cariche ? 'Cariche rimaste' : 'Scarica: ora è un bastoncino senza valore'}">🪄 <b>${cv.cariche}</b>/50
+    <button class="btn-mini" data-azione="pf1-off-carica" data-id="${id}" data-off="${x.id}"${cv.cariche ? '' : ' disabled'} title="Usa una carica${cv.oi?.pw.nome ? `: ${esc(cv.oi.pw.nome)}` : ''}">−1</button></span>`;
   // Immagine di un oggetto creato: salvata ridotta dentro i dati (data URL)
   const immagineOk = (s) => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(s);
   function sezioneOfficina(p, d, c) {
@@ -4735,7 +4796,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const lista = d.creazioni || [];
     const STATI_OGG = { integro: 'integro', rotto: '⚠ rotto', distrutto: '✖ distrutto', indistruttibile: '♾ indistruttibile' };
     const schede = lista.map((x) => {
-      const cv = calcolaCreazione(x);
+      const cv = calcolaCreazione(x, d);
       const aperta = officinaAperta === x.id;
       const catNome = CATEGORIE_OGG.find((k) => k[0] === x.categoria)?.[1] || '';
       const titolo = `${esc(x.nome || 'Oggetto senza nome')}${cv.bonusTot && ['arma', 'munizioni', 'armatura', 'scudo'].includes(x.categoria) ? ` <small>+${cv.pot}${cv.bonusCap ? ` (tot. +${cv.bonusTot})` : ''}</small>` : ''}`;
@@ -4744,6 +4805,7 @@ window.creaPF1 = function creaPF1(ctx) {
           <span class="off-cat">${esc(catNome)}</span><b class="off-nome">${titolo}</b>
           <span class="off-rar off-${x.rarita}">${esc(RARITA_OGG.find((r) => r[0] === x.rarita)?.[1] || '')}</span>
           <span class="muto">${cv.artefatto ? 'non acquistabile' : `prezzo <b>${fmtMo(cv.prezzo)}</b>${x.rarita !== 'normale' ? ` · costo di creazione ${fmtMo(cv.costo)}` : ''}`}</span>
+          ${cv.cariche != null ? caricheBacchetta(id, x, cv) : ''}
           ${cv.durezza != null || cv.artefatto ? `<span class="muto">${cv.artefatto ? '' : `durezza <b>${cv.durezza ?? '—'}</b> · PF <b>${cv.pfAtt ?? '—'}/${cv.pf ?? '—'}</b> · `}<span class="off-stato off-${cv.stato}">${STATI_OGG[cv.stato] || ''}</span></span>` : ''}
           <button class="btn-piccolo" data-azione="pf1-off-apri" data-id="${id}" data-off="${x.id}">${aperta ? 'Chiudi' : '✏️ Modifica'}</button>
           <button class="btn-x" data-azione="pf1-off-togli" data-id="${id}" data-off="${x.id}" title="Elimina l'oggetto creato">×</button>
@@ -4805,7 +4867,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${(x.poteri || []).map((pw, i) => `<div class="off-potere">
           <div class="pf-riga">
             ${campo(`creazioni#${x.id}|poteri|${i}|nome`, pw.nome, `placeholder="${spell ? 'Incantesimo (es. Cura Ferite Leggere)' : 'Nome del potere o incantesimo'}" class="pf-largo" list="pf1-incantesimi-nomi"`)}
-            <label>Liv. incantesimo ${num(`creazioni#${x.id}|poteri|${i}|livInc`, pw.livInc, 'min="0" max="9" data-ridisegna-pf1')}</label>
+            <label title="${spell && cv.oi?.inc && cv.oi.livAuto != null ? `Dalla lista di ${esc(cv.oi.inc.classe)}: ${cv.oi.livAuto}° livello (vuoto = questo)` : 'Livello dell\'incantesimo'}">Liv. incantesimo ${num(`creazioni#${x.id}|poteri|${i}|livInc`, pw.livInc, `min="0" max="9" placeholder="${spell && cv.oi?.livAuto != null ? cv.oi.livAuto : ''}" data-ridisegna-pf1`)}</label>
             ${spell ? '' : `<label>Attivazione ${sel(`creazioni#${x.id}|poteri|${i}|attivazione`, ATTIVAZIONI.slice(0, 3).map((a) => [a[0], a[1]]), pw.attivazione || 'continuo', 'data-ridisegna-pf1')}</label>
             <label title="Cariche o usi al giorno (vuoto = illimitato)">${pw.attivazione === 'cariche' ? 'Cariche' : 'Usi/giorno'} ${num(`creazioni#${x.id}|poteri|${i}|cariche`, pw.cariche, 'min="0" data-ridisegna-pf1')}</label>
             ${(pw.attivazione || 'continuo') === 'continuo' ? `<label>${sel(`creazioni#${x.id}|poteri|${i}|durata`, DURATE_POTERE, pw.durata || '', 'data-ridisegna-pf1')}</label>` : ''}`}
@@ -4815,6 +4877,7 @@ window.creaPF1 = function creaPF1(ctx) {
           </div>
           ${campo(`creazioni#${x.id}|poteri|${i}|descrizione`, pw.descrizione, 'placeholder="Cosa fa, come si attiva…" class="off-descr"')}
         </div>`).join('')}
+        ${spell && cv.oi?.v ? `<p class="muto pf-aiuto">${cv.oi.inc ? `Dalla lista di ${esc(cv.oi.inc.classe)}: ${cv.oi.livAuto}° livello` : `Non è nella lista di ${esc(cv.oi.incs.map((i) => i.classe).join(', ') || 'nessuna classe del personaggio')}`}${x.categoria === 'bacchetta' ? ' · 50 cariche, ogni carica lancia l\'incantesimo una volta (attivazione di incantesimo, azione standard che non provoca attacchi di opportunità)' : ''}</p>` : ''}
         ${spell && x.poteri.length ? '' : `<div class="pf-piede"><button class="btn-piccolo" data-azione="pf1-off-riga" data-id="${id}" data-off="${x.id}" data-lista="poteri">+ ${spell ? 'Incantesimo' : 'Potere'}</button></div>`}`;
       const formeOpz = x.categoria === 'arma' ? Object.keys(FORME_ARMA) : x.categoria === 'scudo' ? Object.keys(FORME_SCUDO) : [];
       const durHtml = `<h4>Durezza e punti ferita</h4>
@@ -4847,7 +4910,8 @@ window.creaPF1 = function creaPF1(ctx) {
             <label>Peso kg ${num(P('peso'), x.peso, 'step="0.1" min="0" data-ridisegna-pf1')}</label>
             ${!armaArmatura && !spell && x.rarita !== 'normale' ? `<label class="pf-chk" title="Occupa uno slot del corpo (anello, testa, collo…): se no, il prezzo raddoppia">${chk(P('slot'), x.slot, 'data-ridisegna-pf1')} occupa uno slot</label>` : ''}
           </div>
-          ${cv.liMin && x.rarita !== 'normale' && n(x.li) < cv.liMin ? `<p class="oltre pf-aiuto">LI minimo consigliato per un bonus +${cv.bonusTot}: ${cv.liMin}.</p>` : ''}
+          ${x.categoria === 'bacchetta' && x.rarita !== 'normale' ? `<div class="pf-riga"><label title="Una bacchetta nuova ha 50 cariche">Cariche rimaste ${num(P('cariche'), x.cariche, 'min="0" max="50" placeholder="50" data-ridisegna-pf1')} / 50</label></div>` : ''}
+          ${cv.liMin && x.rarita !== 'normale' && x.li !== '' && x.li != null && n(x.li) < cv.liMin ? `<p class="oltre pf-aiuto">${esc(cv.liMotivo)}</p>` : ''}
           ${x.rarita === 'normale' ? '' : capHtml + effHtml + crescitaHtml + potHtml}
           ${durHtml}
           <h4>Prezzo e costo</h4>
@@ -4858,7 +4922,7 @@ window.creaPF1 = function creaPF1(ctx) {
             <label title="Componenti materiali aggiuntive spese nella creazione">Componenti extra ${num(P('componenti'), x.componenti, 'min="0" data-ridisegna-pf1')} mo</label>` : ''}
             <label title="Lascia vuoto per il calcolo automatico">Prezzo deciso a mano ${num(P('prezzoManuale'), x.prezzoManuale, 'min="0" placeholder="auto" data-ridisegna-pf1')}</label>
           </div>
-          <div class="off-prezzo">${cv.artefatto ? '<b>Artefatto</b>: non si può comprare né creare con i mezzi dei mortali.' : `Prezzo di mercato <b>${fmtMo(cv.prezzo)}</b>${x.rarita !== 'normale' ? ` · costo di creazione <b>${fmtMo(cv.costo)}</b> (metà della parte magica + oggetto base e componenti) · vendita ${fmtMo(cv.prezzo / 2)}` : ''}`}
+          <div class="off-prezzo">${cv.artefatto ? '<b>Artefatto</b>: non si può comprare né creare con i mezzi dei mortali.' : `Prezzo di mercato <b>${fmtMo(cv.prezzo)}</b>${x.rarita !== 'normale' ? ` · costo di creazione <b>${fmtMo(cv.costo)}</b> (metà della parte magica + oggetto base e componenti)${cv.tempo ? ` · tempo <b>${cv.tempo}</b>` : ''} · vendita ${fmtMo(cv.valore / 2)}${cv.cariche != null && cv.cariche < 50 ? ` (${cv.cariche} cariche su 50)` : ''}` : ''}`}
             ${cv.dettaglio.length ? `<div class="muto">${esc(cv.dettaglio.join(' · '))}</div>` : ''}
             ${cv.avvisi.map((a) => `<div class="oltre">${esc(a)}</div>`).join('')}</div>
           <label class="off-note">Note e descrizione ${`<textarea data-pf1="${P('note')}" data-id="${id}" rows="3" placeholder="Aspetto, storia, come si distrugge (artefatti)…">${esc(x.note || '')}</textarea>`}</label>
@@ -6252,7 +6316,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const creato = o.creazioneId ? (d.creazioni || []).find((x) => x.id === o.creazioneId) : null;
       return `<div class="pf-riga luogo-riga">
         ${immagineOk(creato?.immagine) ? `<button class="off-mini" data-azione="pf1-off-immagine-vedi" data-id="${id}" data-off="${creato.id}" title="Immagine dell'oggetto"><img src="${creato.immagine}" alt=""></button>` : ''}
-        <input class="pf-largo" data-pf1="oggetti#${o.id}|nome" data-id="${id}" value="${esc(o.nome)}" placeholder="Oggetto">${creato?.crescita ? riassuntoCrescita(d, creato) : ''}
+        <input class="pf-largo" data-pf1="oggetti#${o.id}|nome" data-id="${id}" value="${esc(o.nome)}" placeholder="Oggetto">${creato?.crescita ? riassuntoCrescita(d, creato) : ''}${creato?.categoria === 'bacchetta' && creato.rarita !== 'normale' ? caricheBacchetta(id, creato, calcolaCreazione(creato, d)) : ''}
         ${ow ? `<button class="btn-mini" data-azione="pf1-info-oggetto" data-nome="${esc(ow[0])}" title="Descrizione dal wiki">i</button>` : ''}
         ${b ? `<label class="pf-chk" title="Bonus attivo (${esc(riassuntoBonus(b))})">${chk(`bonus#${b.id}|attivo`, b.attivo, 'data-ridisegna-pf1')} attivo</label>` : ''}
         <label>Qtà ${num(`oggetti#${o.id}|qta`, o.qta, 'min="0"')}</label>
@@ -7151,6 +7215,19 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.salva();
       ctx.render();
       setTimeout(() => document.querySelector('.off-scheda.aperta input')?.focus(), 50);
+    },
+    'pf1-off-carica'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = p && dati(p);
+      const x = d?.creazioni.find((y) => y.id === el.dataset.off);
+      if (!x) return;
+      const prima = calcolaCreazione(x, d).cariche;
+      if (!prima) return;
+      x.cariche = prima - 1;
+      sincronizzaCreazione(d, x);
+      ctx.salva();
+      ctx.render();
+      ctx.toast(`🪄 <b>${esc(x.nome || 'Bacchetta')}</b>: ${x.cariche} cariche rimaste${x.cariche ? '' : ' (scarica)'}`);
     },
     'pf1-off-apri'(el) { officinaAperta = officinaAperta === el.dataset.off ? null : el.dataset.off; ctx.render(); },
     // Immagine dell'oggetto creato: scelta dal computer e ridotta (lato lungo 400 px)
@@ -8512,6 +8589,8 @@ window.creaPF1 = function creaPF1(ctx) {
     compagno: (p, x) => calcolaCompagno(dati(p), calcola(p, ctx.regDi(p)), x),
     abilDiClasse: (p) => abilDiClasse(dati(p)),
     sacerdoteDi: (p) => sacerdoteDi(dati(p)),
+    // Valori di un oggetto creato nell'officina (usato dalle prove)
+    creazione: (p, x) => calcolaCreazione(x, dati(p)),
     competenzaDaClasse: (p, lettera) => competenzaDaClasse(dati(p), lettera),
     slotFede: (p) => slotFede(dati(p)),
     attaccoFurtivoDadi: (p) => attaccoFurtivoDadi(dati(p)),
