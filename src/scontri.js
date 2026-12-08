@@ -206,7 +206,7 @@ window.creaScontri = function creaScontri(ctx, t) {
       if (s.nascosti) for (const cb of arrivi) cb.nascosto = true;
       const presenti = new Set(inc.combattenti.map((x) => x.pgId).filter(Boolean));
       for (const p of ctx.personaggiDi(c.id).filter((x) => !presenti.has(x.id) && scelta.chi.has(x.id) && (x.tipo === 'PG' || s.png.includes(x.id)))) {
-        arrivi.push({ id: uid(), pgId: p.id, iniz: '', modIniz: 0, ca: '', pfMax: '', pf: '', condizioni: [] });
+        arrivi.push(t.combattentePersonaggio(p));
         perRiga[p.id] = [arrivi.at(-1)];
       }
       if (!arrivi.length) { ctx.toast('Scegli prima chi mettere in campo', 'errore'); return; }

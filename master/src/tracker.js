@@ -21,6 +21,19 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     c.incontro.sistema = sistemaDi(c);
     return c.incontro;
   }
+  // Personaggio che entra nello scontro. Un PNG senza scheda compilata (es. PNG veloce) entra con i PF
+  // scritti alla creazione o sulla sua pagina («PF nello scontro»: numero o dadi, tirati ogni volta)
+  function pfDaTesto(espr) {
+    const e = String(espr ?? '').trim();
+    if (!e) return '';
+    if (/d/i.test(e)) { try { return Math.max(1, Dadi.tira(e).totale); } catch { return ''; } }
+    return Number.isFinite(Number(e)) ? Math.max(0, n(e)) : '';
+  }
+  function combattentePersonaggio(p) {
+    const cb = { id: uid(), pgId: p.id, iniz: '', modIniz: 0, ca: '', pfMax: '', pf: '', condizioni: [] };
+    if (p.tipo !== 'PG' && !info(cb).scheda) { const pf = pfDaTesto(p.pfScontro); cb.pfMax = pf; cb.pf = pf; }
+    return cb;
+  }
   function info(cb) {
     if (cb.pgId) {
       const p = ctx.personaggio(cb.pgId);
@@ -1370,7 +1383,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const inc = incontroDi(c);
       const presenti = new Set(inc.combattenti.map((x) => x.pgId));
       const pgs = ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PG' && !presenti.has(p.id) && (el.dataset.pg === '*' || p.id === el.dataset.pg));
-      for (const p of pgs) inc.combattenti.push({ id: uid(), pgId: p.id, iniz: '', modIniz: 0, ca: '', pfMax: '', pf: '', condizioni: [] });
+      for (const p of pgs) inc.combattenti.push(combattentePersonaggio(p));
       ordina(inc);
       ctx.salva();
       ctx.render();
@@ -1395,7 +1408,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const id = document.getElementById(`inc-png-${c.id}`)?.value;
       const p = id ? ctx.personaggio(id) : null;
       if (!p) return;
-      inc.combattenti.push({ id: uid(), pgId: p.id, iniz: '', modIniz: 0, ca: '', pfMax: '', pf: '', condizioni: [] });
+      inc.combattenti.push(combattentePersonaggio(p));
       if (inc.fase) annota(inc, `${p.nome} entra nello scontro`);
       ordina(inc);
       ctx.salva();
@@ -2200,7 +2213,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     ctx.render();
     [...document.querySelectorAll('.comb[data-cb]')].find((x) => x.dataset.cb === id)?.scrollIntoView({ block: 'start' });
   }
-  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, ordina, annota, suona, info, vaiA });
+  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, combattentePersonaggio, ordina, annota, suona, info, vaiA });
   Object.assign(azioni, scontri.azioni);
   Object.assign(moduli, scontri.moduli);
   // ---- Fine dello scontro: PE, bottino e diario (src/fine-scontro.js) ----

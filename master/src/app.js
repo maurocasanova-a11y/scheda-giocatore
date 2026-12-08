@@ -426,6 +426,7 @@
         <form class="riga-form" data-form="nuovo-personaggio" autocomplete="off">
           <input type="hidden" name="campagnaId" value="${c.id}"><input type="hidden" name="tipo" value="Mostro">
           <input name="nome" placeholder="${bestiario.length ? `Mostro dal bestiario (${bestiario.length}) o nome inventato` : 'Nome del mostro'}" list="bestiario-campagna" required>
+          <input name="pf" class="mini campo-pf-nuovo" placeholder="PF" title="PF nello scontro (facoltativo): un numero o dei dadi, es. 2d8+4. Vuoto = medi del bestiario. Si cambiano quando vuoi">
           ${window.MostriDnd?.scelta(pf1.sistemaDi(c)) || ''}
           <button class="primario">Aggiungi mostro</button>
           ${pf1.sistemaDi(c) === 'pf1' ? `<button type="button" data-azione="mostro-personalizzato" data-campagna="${c.id}" title="Un mostro nuovo con le regole di Creazione Mostri: GS, tipo, taglia, DV, statistiche confrontate con le medie">🛠 Crea mostro personalizzato</button>` : ''}
@@ -458,6 +459,7 @@
     const modulo = (tipo, testo, segnaposto) => `<form class="riga-form" data-form="nuovo-personaggio" autocomplete="off">
         <input type="hidden" name="campagnaId" value="${c.id}"><input type="hidden" name="tipo" value="${tipo}">
         <input name="nome" placeholder="${segnaposto}" required>
+        ${tipo === 'PG' ? '' : '<input name="pf" class="mini campo-pf-nuovo" placeholder="PF" title="PF nello scontro (facoltativo): un numero o dei dadi, es. 4d8+8. Per un PNG veloce, senza compilare la scheda. Si cambiano quando vuoi">'}
         <button class="primario">${testo}</button>
       </form>`;
     if (vista === 'png') {
@@ -1101,6 +1103,7 @@
               <label>Nome<input value="${esc(p.nome)}" ${b('nome', 'data-ridisegna')}></label>
               <label>Tipo<select ${b('tipo', 'data-ridisegna')}>${opzioni([['PG', 'PG'], ['PNG', 'PNG'], ['Mostro', 'Mostro']], p.tipo)}</select></label>
               ${p.tipo === 'PG' ? `<label>Giocatore<input value="${esc(p.giocatore || '')}" ${b('giocatore')}></label>` : `<label>Ruolo / chi è<input value="${esc(p.ruolo || '')}" placeholder="es. oste della Volpe Zoppa" ${b('ruolo')}></label>`}
+              ${p.tipo === 'PNG' ? `<label title="PF con cui entra nello scontro: un numero o dei dadi (es. 4d8+8, tirati ogni volta). Valgono finché non compili la scheda (almeno una classe): poi contano i PF della scheda">PF nello scontro<input value="${esc(p.pfScontro ?? '')}" placeholder="es. 25 o 4d8+8" ${b('pfScontro')}></label>` : ''}
               <label><span>Alias <small class="muto">(separati da virgola)</small></span><input value="${esc(p.alias || '')}" placeholder="es. il Rosso, Gerry" ${b('alias', 'data-ridisegna')}></label>
               ${campi}
             </div>
@@ -1790,6 +1793,8 @@
   }
 
   // ================= Azioni =================
+  // PF scritti a mano per mostri e PNG: un numero o dei dadi (25, 4d8+8, d6)
+  const PF_TESTO = /^\s*(\d+|\d*d\d+(\s*[+-]\s*\d+)?)\s*$/i;
   function nuovoPersonaggio(campagnaId, nome, tipo = 'PNG') {
     const p = { id: uid(), campagnaId, tipo, nome: nome.trim(), alias: '', ruolo: '', giocatore: '', campi: {}, caratteristiche: {}, abilita: {}, risorse: {}, note: '', creato: Date.now() };
     S.personaggi.push(p);
@@ -1993,7 +1998,10 @@
     'nuovo-personaggio'(d) {
       const nome = d.get('nome').trim();
       if (!nome) return;
+      const pf = String(d.get('pf') || '').trim();
+      if (pf && !PF_TESTO.test(pf)) { toast(`PF: «${esc(pf)}» non è un numero né dei dadi (es. 25 o 4d8+8)`, 'errore'); return; }
       const p = nuovoPersonaggio(d.get('campagnaId'), nome, d.get('tipo'));
+      if (pf) p.pfScontro = pf;
       if (p.tipo === 'Mostro') {
         // Mostro del bestiario: resta nell'elenco dei mostri (la scheda si apre dal nome)
         const m = pf1.mostroDi(nome, campagna(p.campagnaId));
