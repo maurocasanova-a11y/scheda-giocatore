@@ -816,8 +816,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <div class="comb-ca" title="${impr && caImpr !== '' ? `Impreparato: CA ${caImpr}` : 'Classe Armatura'}">${caCella}</div>
         <div class="comb-pf">
           <div class="barra-pf"><span style="width:${perc}%"></span></div>
-          ${i.psMax > 0 ? `<div class="muto">PS <b>${i.ps}</b> / ${i.psMax}</div>` : ''}${i.scheda && i.tipo !== 'PG'
-            ? `<div class="comb-pf-mod">${i.psMax > 0 ? 'PF ' : ''}<input type="number" class="mini" value="${i.pf}" data-pf-png="pf" data-cb="${cb.id}" ${attr} aria-label="PF attuali" title="PF attuali del PNG: scritti qui vanno sulla sua scheda"> / <input type="number" class="mini" min="1" value="${i.pfMax}" data-pf-png="pfMax" data-cb="${cb.id}" ${attr} aria-label="PF massimi" title="PF massimi del PNG: scritti qui vanno sulla sua scheda (se non è ferito, resta al massimo)"> ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`
+          ${i.psMax > 0 ? `<div class="muto">PS <b>${i.ps}</b> / ${i.psMax}</div>` : ''}${i.scheda && i.p
+            ? `<div class="comb-pf-mod">${i.psMax > 0 ? 'PF ' : ''}<input type="number" class="mini" value="${i.pf}" data-pf-png="pf" data-cb="${cb.id}" ${attr} aria-label="PF attuali" title="PF attuali ${i.tipo === 'PG' ? 'del PG' : 'del PNG'}: scritti qui vanno sulla sua scheda"> / <input type="number" class="mini" min="1" value="${i.pfMax}" data-pf-png="pfMax" data-cb="${cb.id}" ${attr} aria-label="PF massimi" title="PF massimi ${i.tipo === 'PG' ? 'del PG' : 'del PNG'}: scritti qui vanno sulla sua scheda come PF «varie» in più o in meno (se non è ferito, resta al massimo)"> ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`
             : modificabile
             ? `<div class="comb-pf-mod"><input type="number" class="mini" value="${esc(cb.pf ?? '')}" data-inc="combattenti#${cb.id}|pf" ${attr} data-tipo="numero" aria-label="PF attuali" title="PF attuali: scrivili a mano"> / <input type="number" class="mini" min="0" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero" aria-label="PF massimi" title="PF massimi: scrivili a mano (se non è ancora ferito, cambiano anche gli attuali)"> ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`
             : `<div>${i.psMax > 0 ? 'PF ' : ''}<b>${i.pf}</b> / ${i.pfMax || '?'} ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`}
@@ -2247,8 +2247,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   Object.assign(azioni, fine.azioni);
   Object.assign(moduli, fine.moduli);
 
-  // PNG con la scheda compilata: PF attuali e massimi scritti nel tracker finiscono sulla sua scheda
-  // (PF1: massimo scritto a mano al posto di quello calcolato; D&D, PF2 e Starfinder: la differenza va nei PF «varie»)
+  // PG e PNG con la scheda compilata: PF attuali e massimi scritti nel tracker finiscono sulla sua scheda
+  // (la differenza del massimo va nei PF «varie», così il calcolo automatico resta; PF1 col massimo a mano: cambia quello)
   // PF temporanei: di chi ha la scheda stanno sulla scheda (pf.temp, li scrive anche il giocatore), degli altri nel combattente
   function pfTempDi(cb, i = info(cb)) {
     return n(i.scheda && i.p ? i.p[i.scheda]?.pf?.temp : cb.pfTemp);
@@ -2266,12 +2266,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     d.pf = d.pf || {};
     // PF temporanei: per PG, PNG e compagni; vuoto o 0 li toglie
     if (campo === 'temp') { const t = Math.max(0, n(valore)); if (String(d.pf.temp ?? '') === String(t || '')) return false; d.pf.temp = t || ''; return true; }
-    if (i.tipo === 'PG' || String(valore).trim() === '') return false;
+    if (String(valore).trim() === '') return false;
     const v = Math.max(0, n(valore));
     if (campo === 'pf') d.pf.attuali = v;
     else if (campo === 'pfMax') {
       if (v < 1 || v === i.pfMax) return false;
-      if (i.scheda === 'pf1') { d.pfCalc = { ...(d.pfCalc || {}), auto: false }; d.pf.max = v; }
+      if (i.scheda === 'pf1' && d.pfCalc?.auto) d.pfCalc.varie = n(d.pfCalc.varie) + (v - i.pfMax) || '';
+      else if (i.scheda === 'pf1') d.pf.max = v;
       else d.pf.varie = n(d.pf.varie) + (v - i.pfMax);
     } else return false;
     return true;
