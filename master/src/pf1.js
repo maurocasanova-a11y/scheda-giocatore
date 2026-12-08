@@ -5163,16 +5163,17 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     const righe = filtrati.slice(0, MAX_TALENTI).map(([t, s]) => {
       const preso = presi.has(norm(t.nome));
+      const rip = preso ? puoRiprendere(d, t.nome) : null;
       const pre = s.req.length ? s.req.map((r) => `<span class="pre-${r.esito === true ? 'ok' : r.esito === false ? 'no' : 'forse'}">${esc(r.testo)}</span>`).join(', ') : '<span class="muto">nessuno</span>';
       const mancano = s.req.filter((r) => r.esito === false).map((r) => r.testo).join(', ');
       return `<div class="tal-riga tal-${s.stato}${preso ? ' presa' : ''}">
         <span class="tal-stato" title="${ICONA_STATO[s.stato][1]}">${ICONA_STATO[s.stato][0]}</span>
         <div class="tal-corpo">
-          <div><b>${esc(t.nome)}</b> ${t.en ? `<small class="muto">${esc(t.en)}</small>` : ''} <small class="tal-tipi">${esc(t.tipi.join(', '))}</small>${preso ? ' <small class="tal-preso">già preso</small>' : ''}</div>
+          <div><b>${esc(t.nome)}</b> ${t.en ? `<small class="muto">${esc(t.en)}</small>` : ''} <small class="tal-tipi">${esc(t.tipi.join(', '))}</small>${preso ? ` <small class="tal-preso">già preso${rip.volte > 1 ? ` ${rip.volte} volte` : ''}</small>${rip.ok && !talentoConScelta(t.nome) ? ` <small class="muto">· si può prendere più volte${rip.max ? ` (massimo ${rip.max})` : ''}</small>` : ''}` : ''}</div>
           <div class="tal-pre"><span class="muto">Prerequisiti:</span> ${pre}</div>
         </div>
         <button class="btn-mini" data-azione="pf1-info-talento" data-nome="${esc(t.nome)}" title="Descrizione dal wiki">i</button>
-        <button class="btn-piccolo" data-azione="pf1-prendi-talento" data-id="${p.id}" data-nome="${esc(t.nome)}" ${s.stato === 'no' ? `disabled title="Manca: ${esc(mancano)}"` : 'title="Aggiungi ai talenti del personaggio"'}>+ Prendi</button>
+        <button class="btn-piccolo" data-azione="pf1-prendi-talento" data-id="${p.id}" data-nome="${esc(t.nome)}" ${s.stato === 'no' ? `disabled title="Manca: ${esc(mancano)}"` : rip && !rip.ok ? `disabled title="${rip.max ? `Già preso ${rip.volte} volte: è il massimo` : 'Già preso: non si può prendere più di una volta'}"` : `title="${rip ? 'Prendilo ancora una volta' : 'Aggiungi ai talenti del personaggio'}"`}>+ Prendi${rip?.ok ? ' ancora' : ''}</button>
       </div>`;
     }).join('');
     const conta = `<p class="muto tal-conta">${filtrati.length} talenti${filtrati.length > MAX_TALENTI ? ` · ne mostro ${MAX_TALENTI}: restringi la ricerca` : ''}</p>`;
@@ -5413,19 +5414,59 @@ window.creaPF1 = function creaPF1(ctx) {
     apriInfo(s[0], `<div class="info-fatti">${fatto('Tipo', 'Scoperta arcana del mago, al posto di un talento')}${fatto('Prerequisiti', [`mago di ${s[2]}° livello`, ...s[3]].join(', '))}${fatto('Più volte', s[4] ? 'sì, su scelte diverse' : '')}${fatto('Manuale', 'Guida del Giocatore Avanzata')}</div>`,
       'Mago/Scoperte_Arcane', estraiScoperta(s[0]));
   }
+  // Talenti che si possono prendere più volte: quelli il cui testo su Golarion Insider (riga «Speciale») lo dice,
+  // tra cui quasi tutti gli «Extra» (Fattura, Ira, Ki, Bombe, Rivelazione…); Incanalare Extra per scelta del gruppo.
+  // Alcuni hanno un massimo. Per quelli con una scelta (Arma Focalizzata…) ogni volta va su una scelta diversa.
+  const TALENTI_RIPETIBILI = new Set([
+    "Abilità Focalizzata", "Addestramento Difensivo Contro Armi", "Adepto Parapsichico", "Affiliazioni Aggiuntive", "Agile", "Amplificazione Extra",
+    "Arma Focalizzata", "Arma Focalizzata Superiore", "Arma Specializzata", "Arma Specializzata Superiore", "Armatura Naturale Migliorata",
+    "Armonia con le Terre Selvagge", "Assalto Elementale Extra", "Attacco Naturale Migliorato", "Benedizione Rapida", "Bombe Extra",
+    "Bravura Aldori", "Bravura dell'Uccisore", "Capacità Focalizzata", "Capacità Magica Potenziata", "Capacità Magica Rapida",
+    "Capacità Magiche con Portata (Mostri)", "Capacità Magiche Debilitanti (Mostri)", "Capacità Magiche Disturbatrici (Mostri)",
+    "Capacità Magiche Durevoli (Mostri)", "Capacità Magiche Rafforzate (Mostri)", "Capacità Magiche Rimbalzanti (Mostri)",
+    "Capacità Magiche Spaventose (Mostri)", "Capacità Magiche Traumatiche (Mostri)", "Capacità Magiche Traumatizzanti (Mostri)", "Cascatore Lento",
+    "Colpo del Dominio", "Colpo della Fattura", "Colpo della Scuola", "Colpo Rivelante", "Colpo Stregonesco", "Compagno Evoluto",
+    "Competenza nelle Armi da Guerra", "Competenza nelle Armi Esotiche", "Critico Migliorato", "Difesa Prescelta", "Discepolo Parapsichico",
+    "Disposizione dell'Ambiente", "Dote da Investigatore Extra", "Dote da Ladro Babau", "Dote da Ladro Extra", "Dote da Predatore Extra",
+    "Dote Istintiva Extra", "Eleganza Extra", "Elemento Focalizzato", "Elemento Focalizzato Superiore", "Empatia Selvatica Superiore",
+    "Esibizione Bardica Extra", "Evocazioni Extra", "Exploit dell'Arcanista Extra", "Famiglio Senza Restrizioni", "Fantasma delle Ombre",
+    "Fattura Extra", "Felinide Esemplare", "Focalizzare Catalizzatore", "Geometria Sacra", "Giudizio Prescelto", "Grido del Berserker",
+    "Grinta Extra", "Guarigione Atea", "Imposizione delle Mani Extra", "Incanalare Allineamento", "Incanalare Elementale", "Incanalare Extra",
+    "Incantatore Sperimentale", "Incantesimi Aggiuntivi", "Incantesimi Elementali", "Incantesimi Focalizzati", "Incantesimi Focalizzati Superiore",
+    "Incantesimo Preferito", "Incantesimo Specializzato", "Indulgenza Extra", "Infondere Arma Migliorato", "Ira Extra", "Iracondo Esperto",
+    "Ispirazione Extra", "Ki Extra", "Maestria negli Incantesimi Maggiore", "Maestria negli Incantesimi Minore", "Maestria nelle Armi Orchesche",
+    "Metafocus Spontaneo", "Mostri Evocati Evoluti", "Nemesi Demoniaca", "Nemico Prescelto per gli Incantesimi", "Obbedienza Agonizzante",
+    "Occhiata Estesa", "Odio Immenso", "Orazioni o Trucchetti Extra", "Ottimo Compagno", "Padronanza degli Incantesimi Spontanei Extra",
+    "Palato Diverso", "Parola Extra", "Possessione Demoniaca", "Potere d'Ira Extra", "Potere di Focus Extra", "Potere Risonante Esteso",
+    "Preparazione Brillante degli Incantesimi", "Prodigio", "Profondo Legame con il Catalizzatore", "Radianza Paradisiaca", "Resistenza Ampliata",
+    "Resistenze Immonde Ampliate", "Retaggio Stregonesco Migliorato", "Riassegnazione Efficiente del Focus", "Riassegnazione Rapida del Focus",
+    "Ricarica Rapida", "Riserva Arcana Extra", "Rivelazione Extra", "Rivelazioni Abbondanti", "Sahir-Afiyun", "Scoperta Extra", "Scorta Extra",
+    "Scudo Specializzato", "Scudo Specializzato Superiore", "Segreto dello Spirito Frantuma-Acciaio", "Segreto Extra", "Stile Perfetto",
+    "Stirpe Manifesta", "Tattico Esperto", "Terzo Occhio", "Trucco con l'Equipaggiamento", "Trucco del Mesmerista Extra", "Versatilità Marziale",
+    "Vigoria Extra"
+  ].map(norm));
+  const MAX_RIPETIZIONI = { [norm('Vigoria Extra')]: 3, [norm("Disposizione dell'Ambiente")]: 4, [norm('Potere di Focus Extra')]: 7 };
+  // Quante altre volte si può ancora prendere un talento (0 = già preso e non ripetibile, o arrivato al massimo)
+  function puoRiprendere(d, nome) {
+    const b = norm(nome);
+    const volte = d.capacita.filter((x) => norm(x.nome || '') === b || baseTalento(x.nome || '') === b).length;
+    if (!volte || talentoConScelta(nome)) return { volte, ok: true };
+    if (!TALENTI_RIPETIBILI.has(b) && b !== norm(NOME_INC_AGGIUNTIVI)) return { volte, ok: false };
+    return { volte, ok: volte < (MAX_RIPETIZIONI[b] || Infinity), max: MAX_RIPETIZIONI[b] || 0 };
+  }
   function sceltaTalentoHtml(p, idSel, soloTipo = '') {
     const d = dati(p);
     const c = calcola(p, ctx.regDi(p));
-    // Incantesimi Aggiuntivi si può prendere più volte: resta nell'elenco anche se già preso
-    const presi = new Set(d.capacita.map((x) => norm(x.nome)).filter((x) => x !== norm(NOME_INC_AGGIUNTIVI)));
+    // I talenti ripetibili (Fattura Extra, Incantesimi Aggiuntivi…) restano nell'elenco anche se già presi
     const ok = [], forse = [];
     for (const t of TALENTI.voci) {
-      if (t.tipi.includes('Mitico') || presi.has(norm(t.nome))) continue;
+      if (t.tipi.includes('Mitico') || !puoRiprendere(d, t.nome).ok) continue;
       if (soloTipo && !t.tipi.includes(soloTipo)) continue;
       const s = statoTalento(t, p, d, c);
       if (s.stato === 'ok') ok.push(t); else if (s.stato === 'forse') forse.push(t);
     }
-    const opzioni = (l) => l.map((t) => `<option value="${esc(t.nome)}">${esc(t.nome)}${t.tipi.length ? ` (${esc(t.tipi.join(', '))})` : ''}</option>`).join('');
+    const giaVolte = (t) => { const v = talentoConScelta(t.nome) ? 0 : puoRiprendere(d, t.nome).volte; return v ? ` · già preso${v > 1 ? ` ${v} volte` : ''}` : ''; };
+    const opzioni = (l) => l.map((t) => `<option value="${esc(t.nome)}">${esc(t.nome)}${t.tipi.length ? ` (${esc(t.tipi.join(', '))})` : ''}${giaVolte(t)}</option>`).join('');
     return `<span class="tal-scelta"><select id="${idSel}"><option value="">— scegli tra ${ok.length + forse.length} talenti acquisibili —</option>
       ${ok.length ? `<optgroup label="Prerequisiti soddisfatti">${opzioni(ok)}</optgroup>` : ''}${forse.length ? `<optgroup label="Prerequisiti da verificare a mano">${opzioni(forse)}</optgroup>` : ''}${soloTipo ? '' : opzioniScoperteArcane(d)}</select>
       <button class="btn-mini" data-azione="pf1-talento-scelto" data-id="${p.id}" data-sel="${idSel}" title="Descrizione dal wiki" data-solo-info="1">i</button>
@@ -8018,6 +8059,8 @@ window.creaPF1 = function creaPF1(ctx) {
       const d = dati(p);
       const s = statoTalento(t, p, d, calcola(p, ctx.regDi(p)));
       if (s.stato === 'no') { ctx.toast(`Non puoi prendere <b>${esc(t.nome)}</b>: manca ${esc(s.req.filter((r) => r.esito === false).map((r) => r.testo).join(', '))}`, 'errore'); return; }
+      const rip = puoRiprendere(d, t.nome);
+      if (!rip.ok) { ctx.toast(rip.max ? `<b>${esc(t.nome)}</b> è già preso ${rip.volte} volte: è il massimo` : `<b>${esc(t.nome)}</b> è già tra i talenti e non si può prendere più di una volta`, 'errore'); return; }
       // Incantesimi Aggiuntivi: prima si sceglie cosa si aggiunge (classe, livello, incantesimi)
       if (norm(t.nome) === norm(NOME_INC_AGGIUNTIVI)) { apriIncAggiuntivi(p); return; }
       // Abilità Focalizzata: si chiede l'abilità (se non arriva già scelta, es. dai talenti della stirpe)
@@ -8029,6 +8072,7 @@ window.creaPF1 = function creaPF1(ctx) {
       d.capacita.push({ id: uid(), nome: t.nome, tipo: 'Talento', descrizione: '' });
       ctx.salva();
       ctx.render();
+      if (rip.volte) { ctx.toast(`🎖 <b>${esc(t.nome)}</b> preso di nuovo: ora ${rip.volte + 1} volte`); return; }
       const scelta = /\((?:arma|abilit|scuola|scelt)/i.test(t.prerequisiti) || (/Focalizzat|Specializzazione|Critico Migliorato|Competenza nelle Armi (?:da Guerra|Esotiche)/i.test(t.nome) && !/^Scudo Focalizzato/i.test(t.nome));
       ctx.toast(`🎖 <b>${esc(t.nome)}</b> aggiunto ai talenti${s.stato === 'forse' ? ' · controlla i prerequisiti in giallo' : ''}${scelta ? ' · scrivi la scelta tra parentesi, es. (spada lunga)' : ''}${/^doppio percorso/.test(norm(t.nome)) ? ' · scegli il secondo percorso nella sezione Mitico' : ''}`);
     },
