@@ -1845,6 +1845,18 @@ body.modo-schermo #contenuto > .schermo.tabellone { max-width: none; }
   .tabellone .sch-tiro { font-size: 15px; }
   .tabellone .sch-tiro b, .tabellone .sch-tiro:first-of-type b { font-size: 22px; }
 }
+/* Schermo dei giocatori su due colonne (segue il tasto «▥ Due colonne» del tracker) */
+.sch-lista.due-colonne { display: block; columns: 2; column-gap: 16px; }
+.sch-lista.due-colonne > .sch-carta { break-inside: avoid; margin-bottom: 8px; }
+.sch-lista.due-colonne > .sch-intest { display: none; }
+.tabellone .sch-lista.due-colonne .sch-carta { grid-template-columns: 52px 56px minmax(0, 1fr) minmax(110px, .8fr); grid-template-areas: "iniz img nome vita" "iniz img stato stato"; gap: 4px 14px; padding: 8px 14px; }
+.tabellone .sch-lista.due-colonne .sch-iniz { grid-area: iniz; }
+.tabellone .sch-lista.due-colonne .sch-img { grid-area: img; }
+.tabellone .sch-lista.due-colonne .sch-nome { grid-area: nome; }
+.tabellone .sch-lista.due-colonne .sch-col-vita { grid-area: vita; }
+.tabellone .sch-lista.due-colonne .sch-col-stato { grid-area: stato; }
+.tabellone .sch-lista.due-colonne .sch-col-stato:empty { display: none; }
+@media (max-width: 800px) { .sch-lista.due-colonne { columns: 1; } }
 /* Immagine di sfondo dello scontro: dietro il tracker e lo schermo dei giocatori, scurita per leggere bene */
 .con-sfondo { background-image: linear-gradient(rgba(10, 8, 6, .45), rgba(10, 8, 6, .6)), var(--sfondo); background-size: cover; background-position: center; background-attachment: fixed; border-radius: 12px; }
 .inc-con-sfondo { padding: 14px; }
