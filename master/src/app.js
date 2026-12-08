@@ -1103,7 +1103,7 @@
               <label>Nome<input value="${esc(p.nome)}" ${b('nome', 'data-ridisegna')}></label>
               <label>Tipo<select ${b('tipo', 'data-ridisegna')}>${opzioni([['PG', 'PG'], ['PNG', 'PNG'], ['Mostro', 'Mostro']], p.tipo)}</select></label>
               ${p.tipo === 'PG' ? `<label>Giocatore<input value="${esc(p.giocatore || '')}" ${b('giocatore')}></label>` : `<label>Ruolo / chi è<input value="${esc(p.ruolo || '')}" placeholder="es. oste della Volpe Zoppa" ${b('ruolo')}></label>`}
-              ${p.tipo === 'PNG' ? `<label title="PF con cui entra nello scontro: un numero o dei dadi (es. 4d8+8, tirati ogni volta). Valgono finché non compili la scheda (almeno una classe): poi contano i PF della scheda">PF nello scontro<input value="${esc(p.pfScontro ?? '')}" placeholder="es. 25 o 4d8+8" ${b('pfScontro')}></label>` : ''}
+              ${p.tipo === 'PNG' ? `<label title="PF con cui entra nello scontro: un numero o dei dadi (es. 4d8+8, tirati ogni volta). Se è vuoto contano i PF scritti nel riquadro «Punti ferita» della scheda. Con una classe nella scheda contano sempre quelli della scheda">PF nello scontro <small class="muto">(anche dadi)</small><input value="${esc(p.pfScontro ?? '')}" placeholder="es. 25 o 4d8+8" ${b('pfScontro')}></label>` : ''}
               <label><span>Alias <small class="muto">(separati da virgola)</small></span><input value="${esc(p.alias || '')}" placeholder="es. il Rosso, Gerry" ${b('alias', 'data-ridisegna')}></label>
               ${campi}
             </div>

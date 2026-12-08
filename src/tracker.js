@@ -29,9 +29,24 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (/d/i.test(e)) { try { return Math.max(1, Dadi.tira(e).totale); } catch { return ''; } }
     return Number.isFinite(Number(e)) ? Math.max(0, n(e)) : '';
   }
+  // PF scritti sulla scheda di un PNG senza classi (riquadro «Punti ferita»): massimo e attuali, se ci sono
+  function pfDallaScheda(p) {
+    try {
+      const r = ctx.regDi(p);
+      if (r.scheda === 'pf1') { const c = calcola(p, r); return { max: c.pfMax, att: c.pfAtt }; }
+      const mod = r.scheda === 'pf2' ? ctx.pf2?.() : r.scheda === 'dnd' ? ctx.dnd?.() : r.scheda === 'sf' ? ctx.sf?.() : null;
+      if (mod && p[r.scheda]) { const s = mod.infoCombattimento(p); return { max: s.pfMax, att: s.pfAtt }; }
+    } catch { /* scheda non leggibile: si scrivono nel tracker */ }
+    return null;
+  }
   function combattentePersonaggio(p) {
     const cb = { id: uid(), pgId: p.id, iniz: '', modIniz: 0, ca: '', pfMax: '', pf: '', condizioni: [] };
-    if (p.tipo !== 'PG' && !info(cb).scheda) { const pf = pfDaTesto(p.pfScontro); cb.pfMax = pf; cb.pf = pf; }
+    if (p.tipo !== 'PG' && !info(cb).scheda) {
+      // Prima «PF nello scontro» (anche dadi), se no i PF scritti sulla scheda
+      const pf = pfDaTesto(p.pfScontro);
+      const sch = pf === '' ? pfDallaScheda(p) : null;
+      if (pf !== '') { cb.pfMax = pf; cb.pf = pf; } else if (sch && sch.max > 0) { cb.pfMax = sch.max; cb.pf = Math.min(sch.att, sch.max); }
+    }
     return cb;
   }
   function info(cb) {

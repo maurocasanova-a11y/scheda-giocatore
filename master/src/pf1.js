@@ -1385,6 +1385,7 @@ window.creaPF1 = function creaPF1(ctx) {
   // =====================================================================
   // Calcoli
   // =====================================================================
+  const pngVeloce = (p, d) => !!p.tipo && p.tipo !== 'PG' && !(d.classi || []).length;
   function calcola(p, r) {
     const d = dati(p);
     // Ogni effetto ricorda da dove viene: serve alla regola "stessa fonte" e a mostrare cosa conta
@@ -1585,7 +1586,8 @@ window.creaPF1 = function creaPF1(ctx) {
     const pfMit = g * (PF_MITICI[d.mitico.percorso] || 0);
     const pfVar = n(pc.varie);
     const pfAuto = Math.max(liv, dadi + pfCos + pfPref + pfRob + pfMit + pfVar);
-    const pfMax = pc.auto ? pfAuto : n(d.pf.max);
+    // PNG o mostro senza classi (PNG veloce): niente dadi vita da cui calcolare, il massimo si scrive a mano
+    const pfMax = pc.auto && !pngVeloce(p, d) ? pfAuto : n(d.pf.max);
     const pfDett = [`dadi vita ${dadi}`, `COS ${segno(pfCos)}`, pfPref ? `classe preferita +${pfPref}` : '', pfRob ? `Robustezza +${pfRob}` : '',
       pfMit ? `mitico +${pfMit}` : '', pfVar ? `varie ${segno(pfVar)}` : ''].filter(Boolean).join(' · ');
     const pfAtt = d.pf.attuali === '' || d.pf.attuali == null ? pfMax : n(d.pf.attuali);
@@ -5845,10 +5847,10 @@ window.creaPF1 = function creaPF1(ctx) {
         <div class="pf-box">
           <div class="pf-etich">Punti ferita</div>
           <div class="pf-pf">${num('pf|attuali', d.pf.attuali, `class="pf-grande" placeholder="${esc(c.pfMax)}" title="Vuoto = al massimo"`)} <span class="muto">/</span>
-            ${pc.auto ? `<b class="pf-max">${k('pfmax')}</b>` : num('pf|max', d.pf.max, 'placeholder="max"')}</div>
+            ${pc.auto && !pngVeloce(p, d) ? `<b class="pf-max">${k('pfmax')}</b>` : num('pf|max', d.pf.max, `data-ridisegna-pf1 placeholder="max" title="PF massimi${pngVeloce(p, d) ? ' del PNG (senza classi si scrivono a mano)' : ''}"`)}</div>
           <div class="pf-mini"><label>Temporanei ${num('pf|temp', d.pf.temp)}</label><label>Non letali ${num('pf|nonLetali', d.pf.nonLetali)}</label></div>
-          <label class="pf-chk pf-mini">${chk('pfCalc|auto', pc.auto, 'data-ridisegna-pf1')} Calcola il massimo da solo</label>
-          ${pc.auto ? `<div class="pf-mini">
+          ${pngVeloce(p, d) ? '<p class="muto pf-mini">Senza classi i PF si scrivono qui (massimo a destra, attuali a sinistra: vuoto = al massimo). Con una classe si calcolano da soli.</p>' : `<label class="pf-chk pf-mini">${chk('pfCalc|auto', pc.auto, 'data-ridisegna-pf1')} Calcola il massimo da solo</label>`}
+          ${pc.auto && !pngVeloce(p, d) ? `<div class="pf-mini">
               <label>Dopo il 1° liv. ${sel('pfCalc|metodo', [['media', 'media (dado/2+1)'], ['massimo', 'massimo']], pc.metodo)}</label>
               <label title="Livelli in cui hai scelto +1 PF come bonus di classe preferita">Classe preferita ${num('pfCalc|preferita', pc.preferita, 'min="0"')}</label>
               <label class="pf-chk" title="Talento Robustezza: +3, o +1 per livello oltre il 3°">${chk('pfCalc|robustezza', pc.robustezza)} Robustezza</label>
