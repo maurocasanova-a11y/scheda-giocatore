@@ -8377,21 +8377,14 @@ window.creaPF1 = function creaPF1(ctx) {
   }
 
   // Mostro della campagna (scheda di tipo «Mostro») mandato nello scontro: dal bestiario, con il suo nome
-  function aggiungiMostro(c, p, qta = 1) {
+  // pf: numero o espressione di dadi (es. 2d8+4, tirata per ciascuno); vuoto = quelli fissati sulla scheda, se no i medi del bestiario
+  function aggiungiMostro(c, p, qta = 1, pf = '') {
     const inc = incontroDi(c);
-    const sistema = sistemaDi(c);
-    const m = sistema ? mostroDi(p.mostro || p.nome, sistema) : null;
-    const quanti = Math.min(30, Math.max(1, n(qta) || 1));
-    for (let i = 0; i < quanti; i++) {
-      const pf = m ? n(m[11]) : '';
-      inc.combattenti.push({
-        id: uid(), nome: quanti > 1 ? `${p.nome} ${i + 1}` : p.nome, mostro: m ? m[0] : '', sistema: m ? sistema : '', iniz: '',
-        modIniz: m ? n(m[6]) : 0, ca: m ? m[8] : '', pfMax: pf, pf, condizioni: [], schedaMostro: p.id,
-      });
-    }
+    const nuovi = tracker.creaMostri(c, { nome: p.mostro || p.nome, qta, pf, scheda: p.id, comeNome: p.nome, gia: inc.combattenti });
+    inc.combattenti.push(...nuovi);
     ordina(inc);
     ctx.salva();
-    return quanti;
+    return nuovi.length;
   }
 
   // ---- Tracker di combattimento (src/tracker.js): riceve da qui ciò che gli serve della scheda di Pathfinder 1 ----

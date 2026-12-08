@@ -1561,6 +1561,10 @@ input.mini { width: 54px; padding: 2px 5px; font-size: 13px; }
 .comb-ca input.mini { width: 52px; text-align: center; }
 .comb.plancia .comb-pf { font-size: 13px; }
 .comb.plancia .comb-pf b { font-size: 15px; }
+/* PF di mostri e PNG senza scheda: attuali e massimi si scrivono a mano */
+.comb-pf-mod { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.comb-pf-mod input { width: 58px; text-align: center; }
+.mostro-pf { width: 80px; }
 .comb.plancia .barra-pf { height: 8px; margin-bottom: 3px; }
 .comb-effetti { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
 .comb-effetti .chip { font-size: 12px; padding: 1px 7px; }

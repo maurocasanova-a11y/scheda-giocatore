@@ -788,7 +788,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <div class="comb-ca" title="${impr && caImpr !== '' ? `Impreparato: CA ${caImpr}` : 'Classe Armatura'}">${caCella}</div>
         <div class="comb-pf">
           <div class="barra-pf"><span style="width:${perc}%"></span></div>
-          ${i.psMax > 0 ? `<div class="muto">PS <b>${i.ps}</b> / ${i.psMax}</div>` : ''}<div>${i.psMax > 0 ? 'PF ' : ''}<b>${i.pf}</b> / ${i.pfMax || '?'} ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>
+          ${i.psMax > 0 ? `<div class="muto">PS <b>${i.ps}</b> / ${i.psMax}</div>` : ''}${modificabile
+            ? `<div class="comb-pf-mod"><input type="number" class="mini" value="${esc(cb.pf ?? '')}" data-inc="combattenti#${cb.id}|pf" ${attr} data-tipo="numero" aria-label="PF attuali" title="PF attuali: scrivili a mano"> / <input type="number" class="mini" min="0" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero" aria-label="PF massimi" title="PF massimi: scrivili a mano (se non è ancora ferito, cambiano anche gli attuali)"> ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`
+            : `<div>${i.psMax > 0 ? 'PF ' : ''}<b>${i.pf}</b> / ${i.pfMax || '?'} ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`}
         </div>
         <div class="comb-effetti">${condizioni}${suoiEffetti}${!aperto && cb.volo ? chipVolo(cb, inc) : ''}${condizioni || suoiEffetti || (!aperto && cb.volo) ? '' : '<span class="muto comb-vuoto">—</span>'}</div>
         <div class="comb-azioni">
@@ -2157,7 +2159,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const sistema = sistemaDi(c);
     const m = sistema ? mostroDi(nome, sistema) : null;
     const dadiVita = m?.[12] && /\d+d\d+/.test(m[12]) ? m[12].match(/\d+d\d+(?:\s*[+-]\s*\d+)?/)[0].replace(/\s/g, '') : '';
-    const espr = String(pfScritti ?? '').trim() || (m && tira && dadiVita ? dadiVita : '');
+    // PF: quelli scritti qui, se no quelli fissati sulla scheda del mostro della campagna, se no medi (o tirati) del bestiario
+    const pfScheda = schedaMostro ? String(ctx.personaggio?.(schedaMostro)?.pfScontro ?? '').trim() : '';
+    const espr = String(pfScritti ?? '').trim() || pfScheda || (m && tira && dadiVita ? dadiVita : '');
     const vuoto = (x) => x === '' || x == null;
     const base = comeNome || (m ? m[0] : nome);
     const numeri = gia.filter((x) => !x.pgId).map((x) => String(x.nome).match(/^(.*?)(?:\s+(\d+))?$/)).filter((x) => x && norm(x[1]) === norm(base)).map((x) => n(x[2]) || 1);
@@ -2207,9 +2211,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (!c) return;
     const t = trova(incontroDi(c), el.dataset.inc);
     if (!t) return;
+    const prima = t[0][t[1]];
     t[0][t[1]] = valoreDa(el);
-    // Cambiando i PF massimi di un mostro non ancora ferito, adegua anche quelli attuali
-    if (t[1] === 'pfMax' && (t[0].pf === '' || t[0].pf == null)) t[0].pf = t[0].pfMax;
+    // Cambiando i PF massimi di un mostro non ancora ferito (PF attuali vuoti o pari ai vecchi massimi), adegua anche quelli attuali
+    if (t[1] === 'pfMax' && (t[0].pf === '' || t[0].pf == null || String(t[0].pf) === String(prima))) t[0].pf = t[0].pfMax;
     ctx.salva();
   }
 
@@ -2218,7 +2223,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // =====================================================================
   return {
     // Usati dalla scheda: durata degli incantesimi lanciati, mostri creati messi nello scontro
-    effettoInRound, effettoLancio, incontroDi, sistemaDi, mostroDi, ordina,
+    effettoInRound, effettoLancio, incontroDi, sistemaDi, mostroDi, ordina, creaMostri,
     interfaccia: {
       bestiario: (c) => (sistemaDi(c) ? bestiario(sistemaDi(c)) : []),
       mostroDi: (nome, c) => (sistemaDi(c) ? mostroDi(nome, sistemaDi(c)) : null),

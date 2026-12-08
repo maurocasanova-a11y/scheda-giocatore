@@ -404,6 +404,7 @@
       <span class="mostro-azioni">
         ${m ? `<button class="btn-mini" data-azione="inc-info-mostro" data-nome="${esc(m[0])}" data-sistema="${esc(sis)}" title="Blocco statistiche dal wiki">i</button>` : ''}
         <input type="number" class="mini mostro-qta" min="1" max="30" value="1" aria-label="Quanti" title="Quanti nello scontro">
+        <input class="mini mostro-pf" value="${esc(p.pfScontro ?? '')}" ${bind('personaggio', p.id, 'pfScontro')} placeholder="PF" aria-label="PF nello scontro" title="PF con cui entra nello scontro: un numero o dei dadi (es. 2d8+4, tirati per ciascuno). Vuoto = ${m ? `medi del bestiario (${esc(m[11])})` : 'da scrivere nel tracker'}">
         <button class="btn-piccolo" data-azione="mostro-scontro" data-id="${p.id}" title="Aggiunge il mostro al tracker di combattimento">⚔ Allo scontro</button>
         <button class="btn-cestino" data-azione="elimina-personaggio" data-id="${p.id}" title="Elimina il mostro">🗑</button>
       </span>
@@ -972,6 +973,7 @@
     if (p.creatoMostro && sis === 'pf1') {
       return `<section class="pannello" data-blocco="bestiario"><h3>🛠 Mostro personalizzato</h3>
         <div class="pf-riga"><input type="number" class="mini mostro-qta" min="1" max="30" value="1" aria-label="Quanti">
+          <label title="PF con cui entra nello scontro: un numero o dei dadi (es. 2d8+4, tirati per ciascuno). Vuoto = quelli calcolati">PF nello scontro <input class="mini mostro-pf" value="${esc(p.pfScontro ?? '')}" ${bind('personaggio', p.id, 'pfScontro')} placeholder="calcolati"></label>
           <button class="btn-piccolo" data-azione="mostro-scontro" data-id="${p.id}">⚔ Allo scontro</button>
           <button class="btn-mini" data-azione="inc-info-mostro" data-nome="${esc(p.nome)}" data-sistema="pf1" title="Blocco statistiche">i</button>
           <button class="btn-piccolo pericolo-lieve" data-azione="mc-elimina" data-id="${p.id}" title="Torna a collegarlo al bestiario">Togli le statistiche create</button></div>
@@ -985,6 +987,7 @@
         ${window.MostriDnd?.scelta(sis) || ''}
         ${m ? `<button class="btn-mini" data-azione="inc-info-mostro" data-nome="${esc(m[0])}" data-sistema="${esc(sis)}" title="Blocco statistiche dal wiki">i</button>` : ''}
         <input type="number" class="mini mostro-qta" min="1" max="30" value="1" aria-label="Quanti">
+        <label title="PF con cui entra nello scontro: un numero o dei dadi (es. 2d8+4, tirati per ciascuno). Vuoto = ${m ? `medi del bestiario (${esc(m[11])})` : 'da scrivere nel tracker'}">PF nello scontro <input class="mini mostro-pf" value="${esc(p.pfScontro ?? '')}" ${bind('personaggio', p.id, 'pfScontro')} placeholder="${m ? esc(m[11]) : 'PF'}"></label>
         <button class="btn-piccolo" data-azione="mostro-scontro" data-id="${p.id}">⚔ Allo scontro</button>
       </div>
       ${bestiario.length ? `<datalist id="bestiario-mostro">${bestiario.map((x) => `<option value="${esc(x[0])}">${window.MostriDnd?.sotto(x) || ''}</option>`).join('')}</datalist>` : ''}
@@ -2124,8 +2127,11 @@
       const p = personaggio(el.dataset.id);
       const c = p && campagna(p.campagnaId);
       if (!c) return;
-      const qta = el.closest('.riga-mostro, .pannello')?.querySelector('.mostro-qta')?.value || 1;
-      const quanti = pf1.aggiungiMostro(c, p, qta);
+      const box = el.closest('.riga-mostro, .pannello');
+      const qta = box?.querySelector('.mostro-qta')?.value || 1;
+      const pfScritti = box?.querySelector('.mostro-pf')?.value ?? '';
+      let quanti;
+      try { quanti = pf1.aggiungiMostro(c, p, qta, pfScritti); } catch (e) { toast(esc(e.message), 'errore'); return; }
       toast(`⚔ ${quanti > 1 ? `${quanti} × ` : ''}<b>${esc(p.nome)}</b> nello scontro · <a href="#/campagna/${c.id}/combattimento">apri il combattimento</a>`);
     },
     'blocco-sposta'(el) { const p = personaggio(el.dataset.id); if (p) spostaBlocco(p, el.dataset.k, Number(el.dataset.d), el.dataset.indice === undefined); },
