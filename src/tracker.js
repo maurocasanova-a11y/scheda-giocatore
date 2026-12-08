@@ -864,6 +864,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         ${inc.scena ? `<button class="btn-piccolo" data-azione="inc-scena-x" ${attr} title="Togli l'immagine di scena">× scena</button>` : ''}
         <button data-azione="inc-sfondo" ${attr} title="Immagine di sfondo dietro il tracker e lo schermo dei giocatori (scurita per leggere bene)">🌄 ${inc.sfondo ? 'Cambia sfondo' : 'Immagine di sfondo'}</button>
         ${inc.sfondo ? `<button class="btn-piccolo" data-azione="inc-sfondo-x" ${attr} title="Togli l'immagine di sfondo">× sfondo</button>` : ''}
+        <button class="${inc.dueColonne ? 'acceso' : ''}" data-azione="inc-colonne" ${attr} title="${inc.dueColonne ? 'Torna a una colonna sola' : 'Mette i combattenti su due colonne, in forma compatta, quando sono tanti (l’ordine di iniziativa scende nella prima colonna e continua nella seconda)'}">${inc.dueColonne ? '▤ Una colonna' : '▥ Due colonne'}</button>
       </div>
       ${fine.sezione(c, inc, attr)}
       <div class="inc-barra inc-schermo-extra">
@@ -899,7 +900,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       </form>
       ${testoPe(inc.sistema, inc.combattenti.filter((cb) => cb.mostro).map((cb) => cb.mostro), inc.combattenti.filter((cb) => cb.pgId).map((cb) => ctx.personaggio(cb.pgId)))}
       ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}${sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
-      <div class="lista-comb">${righe ? `<div class="comb-testa" aria-hidden="true"><span>Iniz</span><span>Nome</span><span>CA</span><span>Punti ferita</span><span>Condizioni ed effetti</span><span>Danno / cura</span><span></span><span></span></div>` : ''}${righe ||'<p class="vuoto">Nessuno in combattimento. Aggiungi i PG e i mostri, poi tira l\'iniziativa.</p>'}</div>
+      <div class="lista-comb${inc.dueColonne && inc.combattenti.length > 1 ? ' due-colonne' : ''}">${righe ? `<div class="comb-testa" aria-hidden="true"><span>Iniz</span><span>Nome</span><span>CA</span><span>Punti ferita</span><span>Condizioni ed effetti</span><span>Danno / cura</span><span></span><span></span></div>` : ''}${righe ||'<p class="vuoto">Nessuno in combattimento. Aggiungi i PG e i mostri, poi tira l\'iniziativa.</p>'}</div>
       <datalist id="pf1-condizioni">${condizioniDi(inc.sistema).map((x) => `<option value="${x}">`).join('')}</datalist>`;
   }
 
@@ -1596,6 +1597,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     'inc-messaggio-x'(el) {
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
       delete inc.messaggio;
+      ctx.salva();
+      ctx.render();
+    },
+    'inc-colonne'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      inc.dueColonne = !inc.dueColonne;
       ctx.salva();
       ctx.render();
     },

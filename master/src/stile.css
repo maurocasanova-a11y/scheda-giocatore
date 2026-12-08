@@ -1595,6 +1595,15 @@ input.mini { width: 54px; padding: 2px 5px; font-size: 13px; }
   .comb-effetti:has(> .comb-vuoto:only-child) { display: none; }
 }
 
+/* Tracker su due colonne (tasto «▥ Due colonne»): righe compatte, l'ordine scende nella prima colonna e continua nella seconda */
+.lista-comb.due-colonne { display: block; columns: 2; column-gap: 12px; }
+.lista-comb.due-colonne > .comb { break-inside: avoid; margin-bottom: 8px; }
+.lista-comb.due-colonne > .comb-testa { display: none; }
+.lista-comb.due-colonne .comb.plancia { grid-template-columns: 48px minmax(0, 1fr) 56px 30px 30px; grid-template-areas: "iniz nome ca apri x" "pf pf pf pf pf" "eff eff eff eff eff" "azioni azioni azioni azioni azioni" "fer fer fer fer fer" "det det det det det"; gap: 6px 10px; }
+.lista-comb.due-colonne .comb-ca::before { content: 'CA'; display: block; font-size: 10px; letter-spacing: .1em; color: var(--muto); }
+.lista-comb.due-colonne .comb-effetti:has(> .comb-vuoto:only-child) { display: none; }
+@media (max-width: 800px) { .lista-comb.due-colonne { columns: 1; } }
+
 #avviso-grave { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: #7a1f1a; color: #fff; padding: 10px 20px; font-weight: 600; text-align: center; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); }
 
 @media (max-width: 1100px) {
