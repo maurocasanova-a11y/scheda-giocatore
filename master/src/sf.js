@@ -399,7 +399,7 @@ window.creaSF = function creaSF(ctx) {
     const chiave = chiaveDi(d);
     const bab = d.classi.reduce((a, cl) => a + valRiga(cl, 0), 0);
     // Salute e risolutezza
-    const pfMax = (razza ? n(razza.pf) : 0) + d.classi.reduce((a, cl) => a + n(D.classi[nomeClasse(cl.nome)]?.pf) * n(cl.livello), 0);
+    const pfMax = (razza ? n(razza.pf) : 0) + d.classi.reduce((a, cl) => a + n(D.classi[nomeClasse(cl.nome)]?.pf) * n(cl.livello), 0) + n(d.pf.varie); // varie: PF in più o in meno scritti dal master (es. dal tracker per un PNG)
     const psMax = Math.max(0, d.classi.reduce((a, cl) => a + (n(D.classi[nomeClasse(cl.nome)]?.ps) + m.COS) * n(cl.livello), 0));
     const prMax = liv ? Math.max(1, Math.floor(liv / 2)) + m[chiave] : 0;
     const pfAtt = d.pf.attuali === '' ? pfMax : n(d.pf.attuali);
@@ -624,7 +624,7 @@ window.creaSF = function creaSF(ctx) {
       <div class="pf-box"><div class="pf-etich">Punti Stamina</div><div class="pf-pf">${num('ps|attuali', d.ps.attuali, `class="pf-grande" placeholder="${c.psMax}"`)} <span class="muto">/</span> <b class="pf-max">${k('psmax')}</b></div>
         <div class="muto pf-mini">(PS di classe + COS) × livello</div></div>
       <div class="pf-box"><div class="pf-etich">Punti Ferita</div><div class="pf-pf">${num('pf|attuali', d.pf.attuali, `class="pf-grande" data-ridisegna-sf placeholder="${c.pfMax}"`)} <span class="muto">/</span> <b class="pf-max">${k('pfmax')}</b></div>
-        <div class="pf-mini"><label>Temporanei ${num('pf|temp', d.pf.temp)}</label></div><div class="muto pf-mini">PF razziali + PF di classe × livello</div></div>
+        <div class="pf-mini"><label>Temporanei ${num('pf|temp', d.pf.temp)}</label><label title="PF in più o in meno rispetto al calcolo (es. un PNG più robusto)">Varie ${num('pf|varie', d.pf.varie)}</label></div><div class="muto pf-mini">PF razziali + PF di classe × livello + varie</div></div>
       <div class="pf-box"><div class="pf-etich">Punti Risolutezza</div><div class="pf-pf"><b class="pf-grande">${Math.max(0, c.prMax - n(d.pr.usati))}</b> <span class="muto">/</span> <b class="pf-max">${k('prmax')}</b></div>
         <div class="pf-mini"><button class="btn-piccolo" data-azione="sf-pr" data-id="${id}" data-d="1">− usa 1</button><button class="btn-piccolo" data-azione="sf-pr" data-id="${id}" data-d="-1">+ recupera</button></div>
         <div class="muto pf-mini">½ livello (min 1) + mod. ${NOMI_CAR[c.chiave]}</div></div>

@@ -788,7 +788,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <div class="comb-ca" title="${impr && caImpr !== '' ? `Impreparato: CA ${caImpr}` : 'Classe Armatura'}">${caCella}</div>
         <div class="comb-pf">
           <div class="barra-pf"><span style="width:${perc}%"></span></div>
-          ${i.psMax > 0 ? `<div class="muto">PS <b>${i.ps}</b> / ${i.psMax}</div>` : ''}${modificabile
+          ${i.psMax > 0 ? `<div class="muto">PS <b>${i.ps}</b> / ${i.psMax}</div>` : ''}${i.scheda && i.tipo !== 'PG'
+            ? `<div class="comb-pf-mod">${i.psMax > 0 ? 'PF ' : ''}<input type="number" class="mini" value="${i.pf}" data-pf-png="pf" data-cb="${cb.id}" ${attr} aria-label="PF attuali" title="PF attuali del PNG: scritti qui vanno sulla sua scheda"> / <input type="number" class="mini" min="1" value="${i.pfMax}" data-pf-png="pfMax" data-cb="${cb.id}" ${attr} aria-label="PF massimi" title="PF massimi del PNG: scritti qui vanno sulla sua scheda (se non è ferito, resta al massimo)"> ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`
+            : modificabile
             ? `<div class="comb-pf-mod"><input type="number" class="mini" value="${esc(cb.pf ?? '')}" data-inc="combattenti#${cb.id}|pf" ${attr} data-tipo="numero" aria-label="PF attuali" title="PF attuali: scrivili a mano"> / <input type="number" class="mini" min="0" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero" aria-label="PF massimi" title="PF massimi: scrivili a mano (se non è ancora ferito, cambiano anche gli attuali)"> ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`
             : `<div>${i.psMax > 0 ? 'PF ' : ''}<b>${i.pf}</b> / ${i.pfMax || '?'} ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`}
         </div>
@@ -2206,6 +2208,23 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   Object.assign(azioni, fine.azioni);
   Object.assign(moduli, fine.moduli);
 
+  // PNG con la scheda compilata: PF attuali e massimi scritti nel tracker finiscono sulla sua scheda
+  // (PF1: massimo scritto a mano al posto di quello calcolato; D&D, PF2 e Starfinder: la differenza va nei PF «varie»)
+  function impostaPfPng(cb, campo, valore) {
+    const i = info(cb);
+    if (!i.scheda || i.tipo === 'PG' || String(valore).trim() === '') return false;
+    const d = i.p[i.scheda];
+    if (!d) return false;
+    d.pf = d.pf || {};
+    const v = Math.max(0, n(valore));
+    if (campo === 'pf') d.pf.attuali = v;
+    else if (campo === 'pfMax') {
+      if (v < 1 || v === i.pfMax) return false;
+      if (i.scheda === 'pf1') { d.pfCalc = { ...(d.pfCalc || {}), auto: false }; d.pf.max = v; }
+      else d.pf.varie = n(d.pf.varie) + (v - i.pfMax);
+    } else return false;
+    return true;
+  }
   function applicaIncontro(el) {
     const c = ctx.campagna(el.dataset.camp);
     if (!c) return;
@@ -2267,11 +2286,18 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       }
       if (el.dataset.musicaRipeti) { musicaDi(ctx.campagna(el.dataset.musicaRipeti)).ripeti = el.value; ctx.salva(); return true; }
       if (el.dataset.inc && el.dataset.camp) { applicaIncontro(el); return true; }
+      if (el.dataset.pfPng) return true; // si applica a campo finito (change)
       return false;
     },
     change(el) {
       if (scontri.change(el) || fine.change(el)) return true;
       if (el.dataset.musicaVolume || el.dataset.musicaRipeti) return true;
+      if (el.dataset.pfPng && el.dataset.camp) {
+        const cb = incontroDi(ctx.campagna(el.dataset.camp)).combattenti.find((x) => x.id === el.dataset.cb);
+        if (cb && impostaPfPng(cb, el.dataset.pfPng, el.value)) ctx.salva();
+        ctx.render();
+        return true;
+      }
       if (el.dataset.inc && el.dataset.camp) {
         if (el.dataset.inc.endsWith('|iniz')) { ordina(incontroDi(ctx.campagna(el.dataset.camp))); ctx.salva(); }
         // Altezza scritta a mano: entra nello storico del round e nel registro
