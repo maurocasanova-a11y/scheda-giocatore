@@ -257,8 +257,12 @@ window.creaPF1 = function creaPF1(ctx) {
     const arte = r.arte && !via.has(chiaveTratto("Amante dell'Arte"))
       ? ['Canto', 'Oratoria', d.razza.strumento].filter(Boolean).map((t) => ({ bersaglio: `abil:Intrattenere (${t})`, valore: 4, tipo: 'razziale', tratto: "Amante dell'Arte" }))
       : [];
-    return [...r.bonus.filter((b) => !via.has(chiaveTratto(b.tratto))), ...arte, ...alternativiScelti(d).flatMap((a) => a.bonus)];
+    const frammenti = frammentiPassato(d).map((a) => ({ bersaglio: 'abil:' + a, valore: 2, tipo: 'razziale', tratto: 'Frammenti del Passato' }));
+    return [...r.bonus.filter((b) => !via.has(chiaveTratto(b.tratto))), ...arte, ...frammenti, ...alternativiScelti(d).flatMap((a) => a.bonus)];
   };
+  // Frammenti del Passato (Samsaran): due abilità di Conoscenze a scelta, +2 razziale e sempre di classe
+  const haFrammenti = (d) => razzaDi(d)?.nome === 'Samsaran' && !sostituitiDa(d).has(chiaveTratto('Frammenti del Passato'));
+  const frammentiPassato = (d) => (haFrammenti(d) ? [...new Set([d.razza?.frammento1, d.razza?.frammento2].filter((x) => /^Conoscenze \(/.test(x || '')))] : []);
   // Amante dell'Arte (Celestiale): il beneficio vale per canto, poesia (Oratoria) e un tipo di strumento a scelta
   const STRUMENTI_ARTE = ['Strumenti a Corda', 'Strumenti a Fiato', 'Strumenti a Percussione', 'Strumenti a Tastiera'];
   // Velocità base della razza, tenendo conto dei tratti alternativi che la cambiano
@@ -1239,6 +1243,8 @@ window.creaPF1 = function creaPF1(ctx) {
     if (mis && d.classi.some((cl) => nomeClasse(cl.nome) === 'Oracolo')) {
       for (const a of mis.abil) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push('Mistero ' + mis.nome); }
     }
+    // Samsaran (Frammenti del Passato): le due Conoscenze scelte sono sempre di classe
+    for (const a of frammentiPassato(d)) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push('Frammenti del Passato'); }
     // Umani Azlanti (Linguista Dotato): Linguistica è sempre di classe
     if (razzaDi(d)?.nome === 'Umano Azlanti') { if (!mappa.has('Linguistica')) mappa.set('Linguistica', []); mappa.get('Linguistica').push('Linguista Dotato'); }
     // La stirpe dello stregone aggiunge un'abilità di classe ("Conoscenze (qualsiasi)": quella scelta nella sezione)
@@ -2303,6 +2309,12 @@ window.creaPF1 = function creaPF1(ctx) {
     return `<div><span class="muto">Soffio di Ashardalon</span> Nube Sacra (emanazione 9 m) ${k('soffio:nube')} sacri
       · Soffio Elettrico (linea 36 m) ${k('soffio:elettrico')} elettricità · Riflessi ${k('soffio:cd')} <small class="muto">(10 + ½ livello + COS)</small></div>`;
   }
+  function rigaFrammenti(p, d) {
+    const conoscenze = (ctx.regDi(p)?.abilita || []).map((a) => a.nome).filter((x) => /^Conoscenze \(/.test(x));
+    const sel = (k) => `<select data-pf1="razza|${k}" data-id="${p.id}" data-ridisegna-pf1><option value="">— Conoscenze a scelta —</option>${opz(conoscenze.map((x) => [x, x]), d.razza[k] || '')}</select>`;
+    return `<div><span class="muto">Frammenti del Passato</span> +2 razziale e sempre abilità di classe: ${sel('frammento1')} ${sel('frammento2')}
+      ${frammentiPassato(d).length < 2 ? '<small class="oltre">scegli due Conoscenze diverse</small>' : ''}</div>`;
+  }
   function rigaArte(p, d) {
     const voluti = ['Canto', 'Oratoria', d.razza.strumento].filter(Boolean);
     const presenti = d.sottoAbil?.Intrattenere || [];
@@ -2420,6 +2432,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${r.volo ? `<div><span class="muto">Volare</span> ${esc(r.volo)}</div>` : ''}
         ${r.tipo ? `<div><span class="muto">Tipo</span> ${esc(r.tipo)}</div>` : ''}
         ${r.arte ? rigaArte(p, d) : ''}
+        ${haFrammenti(d) ? rigaFrammenti(p, d) : ''}
         ${r.soffio === 'ashardalon' ? soffioAshardalon(d, c) : ''}
         <div><span class="muto">Tratti</span> ${tratti.join(', ')}</div>
       </div>
