@@ -65,9 +65,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return r >= 1 ? 'Illeso' : r > 0.5 ? 'Ferito' : r > 0.25 ? 'Gravemente ferito' : r > 0 ? 'In fin di vita' : 'A terra';
   }
   // ---- Schermo del tracker per i giocatori (seconda finestra, sola lettura) ----
+  // Immagine di un combattente-mostro: quella caricata sulla sua scheda della campagna (se c'è), poi quella presa dal wiki
+  function immagineMostroCb(cb) {
+    const sch = cb.schedaMostro && ctx.personaggio?.(cb.schedaMostro)?.immagine;
+    if (sch && /^data:image\//.test(sch)) return sch;
+    return cb.immagine && /^data:image\//.test(cb.immagine) ? cb.immagine : '';
+  }
   function immagineCb(cb, i) {
     if (i.p?.immagine && ctx.ritratto) return ctx.ritratto(i.p);
-    if (cb.immagine && /^data:image\//.test(cb.immagine)) return `<img src="${cb.immagine}" alt="">`;
+    if (immagineMostroCb(cb)) return `<img src="${immagineMostroCb(cb)}" alt="">`;
     const iniz = String(i.nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
     return `<span class="ritratto-iniziali">${cb.mostro ? '👹' : esc(iniz)}</span>`;
   }
@@ -546,7 +552,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   function caricaImmaginiMostri(c) {
     const inc = incontroDi(c);
     for (const cb of inc.combattenti) {
-      if (!cb.mostro || cb.immagine) continue;
+      if (!cb.mostro || immagineMostroCb(cb)) continue; // ha già un'immagine (sua o della scheda del mostro)
       const m = mostroDi(cb.mostro, cb.sistema);
       if (m?.personalizzato) continue; // i mostri creati non hanno una pagina nel wiki
       const chiave = `${cb.sistema || 'pf1'}:${m?.[0]}`;
@@ -554,7 +560,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       immagineMostro(m, cb.sistema).then((url) => {
         if (!url) return;
         let cambiato = false;
-        for (const x of inc.combattenti) if (x.mostro === m[0] && !x.immagine) { x.immagine = url; cambiato = true; }
+        for (const x of inc.combattenti) if (x.mostro === m[0] && !immagineMostroCb(x)) { x.immagine = url; cambiato = true; }
         if (!cambiato) return;
         ctx.salva();
         document.querySelectorAll(`[data-img-mostro="${CSS.escape(m[0])}"]`).forEach((el) => { el.innerHTML = `<img src="${url}" alt="">`; });
@@ -767,7 +773,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <input class="comb-iniz" type="number" value="${esc(cb.iniz ?? '')}" data-inc="combattenti#${cb.id}|iniz" ${attr} data-tipo="numero" title="Iniziativa" placeholder="—">
         <div class="comb-nome">
           ${i.pg ? `<div class="comb-nome-riga">${i.p?.immagine && ctx.ritratto ? `<span class="ritratto ritratto-mini">${ctx.ritratto(i.p)}</span>` : ''}<a href="#/personaggio/${cb.pgId}${i.scheda === 'pf1' ? '/tavolo' : ''}">${esc(i.nome)}</a> <span class="badge ${i.tipo === 'PG' ? 'badge-pg' : ''}">${i.tipo}</span>${(inc.collegati || []).includes(cb.pgId) ? '<span class="badge-remoto" title="Collegato dal vivo dalla sua scheda (tablet o telefono)">📡</span>' : ''}</div>`
-            : `<div class="comb-nome-riga">${cb.mostro ? `<span class="ritratto ritratto-mostro" data-img-mostro="${esc(cb.mostro)}">${cb.immagine && /^data:image\//.test(cb.immagine) ? `<img src="${cb.immagine}" alt="">` : '<span class="ritratto-iniziali">👹</span>'}</span>` : ''}<input value="${esc(cb.nome)}" data-inc="combattenti#${cb.id}|nome" ${attr} class="comb-nome-in"> <span class="badge badge-mostro">${cb.mostro ? 'Mostro' : 'PNG'}</span></div>`}
+            : `<div class="comb-nome-riga">${cb.mostro || immagineMostroCb(cb) ? `<span class="ritratto ritratto-mostro"${immagineMostroCb(cb) ? '' : ` data-img-mostro="${esc(cb.mostro)}"`}>${immagineMostroCb(cb) ? `<img src="${immagineMostroCb(cb)}" alt="">` : '<span class="ritratto-iniziali">👹</span>'}</span>` : ''}<input value="${esc(cb.nome)}" data-inc="combattenti#${cb.id}|nome" ${attr} class="comb-nome-in"> <span class="badge badge-mostro">${cb.mostro ? 'Mostro' : 'PNG'}</span></div>`}
           <div class="comb-sotto">${cb.tag ? `<span class="badge badge-tag" title="Tag sulla mappa">${esc(cb.tag)}</span>` : ''}${stati}
             <span class="comb-schermo">
               <button class="btn-mini${cb.nascosto ? ' acceso' : ''}" data-azione="inc-nascondi" ${attr} data-cb="${cb.id}" title="${cb.nascosto ? 'Nascosto: non compare sullo schermo dei giocatori. Clicca per rivelarlo' : 'Nascondilo dallo schermo dei giocatori (imboscata, invisibile)'}">${cb.nascosto ? '🙈 nascosto' : '👁'}</button>
