@@ -245,7 +245,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const r = i.pfMax > 0 ? i.pf / i.pfMax : null;
       const vita = i.pfMax > 0 && !inc.vitaNascosta && !cb.vitaNascosta ? {
         perc: i.pf <= 0 ? 100 : Math.max(3, Math.min(100, Math.round(r * 100))), colore: i.pf <= 0 ? 'nera' : r > 0.5 ? 'verde' : r > 0.25 ? 'gialla' : 'rossa',
-        titolo: salute(i), ps: i.psMax > 0 ? Math.max(0, Math.min(100, Math.round((i.ps / i.psMax) * 100))) : null,
+        titolo: salute(i), temp: pfTempDi(cb, i) > 0, ps: i.psMax > 0 ? Math.max(0, Math.min(100, Math.round((i.ps / i.psMax) * 100))) : null,
       } : null;
       const ignoto = !!cb.ignoto;
       return {
@@ -288,7 +288,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <span class="ritratto sch-img">${ritratto(x)}</span>
         <div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="badge ${x.pgId ? (x.badgePg ? 'badge-pg' : '') : 'badge-mostro'}">${esc(x.badge)}</span>${x.remoto ? '<span class="badge-remoto" title="Collegato dal vivo">📡</span>' : ''}
           ${x.sorpreso ? '<span class="badge badge-sorpreso">sorpreso</span>' : ''}${x.impreparato ? '<span class="badge badge-impreparato">impreparato</span>' : ''}${x.attesa ? '<span class="badge badge-attesa">⏸ in attesa</span>' : ''}</div>
-        <div class="sch-col-vita">${x.vita ? `${x.vita.ps != null ? `<div class="sch-vita sch-vita-ps" title="Stamina"><span style="width:${Number(x.vita.ps) || 0}%"></span></div>` : ''}<div class="sch-vita sch-vita-${['verde', 'gialla', 'rossa', 'nera'].includes(x.vita.colore) ? x.vita.colore : 'verde'}" title="${esc(x.vita.titolo)}"><span style="width:${Number(x.vita.perc) || 0}%"></span></div>` : ''}</div>
+        <div class="sch-col-vita">${x.vita ? `${x.vita.ps != null ? `<div class="sch-vita sch-vita-ps" title="Stamina"><span style="width:${Number(x.vita.ps) || 0}%"></span></div>` : ''}<div class="sch-vita sch-vita-${['verde', 'gialla', 'rossa', 'nera'].includes(x.vita.colore) ? x.vita.colore : 'verde'}" title="${esc(x.vita.titolo)}"><span style="width:${Number(x.vita.perc) || 0}%"></span></div>${x.vita.temp ? '<div class="sch-vita-scudo" title="Ha PF temporanei">🛡 PF temporanei</div>' : ''}` : ''}</div>
         <div class="sch-col-stato sch-chips">${fidato && x.voloHtml ? `<span class="sch-volo">${x.voloHtml}</span>` : ''}${(x.condizioni || []).map((k) => `<span class="chip sch-cond" title="${esc(k.titolo)}">${esc(k.nome)}${k.durata ? ` <b>${esc(k.durata)} r</b>` : ''}</span>`).join('')}${(x.effetti || []).map((ef) => `<span class="chip chip-effetto">✨ ${esc(ef.nome)}${ef.rimanenti ? ` <b>${esc(ef.rimanenti)} r</b>` : ''}</span>`).join('')}</div>
       </div>`).join('');
     const a = s.attivo;
@@ -821,6 +821,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
             : modificabile
             ? `<div class="comb-pf-mod"><input type="number" class="mini" value="${esc(cb.pf ?? '')}" data-inc="combattenti#${cb.id}|pf" ${attr} data-tipo="numero" aria-label="PF attuali" title="PF attuali: scrivili a mano"> / <input type="number" class="mini" min="0" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero" aria-label="PF massimi" title="PF massimi: scrivili a mano (se non è ancora ferito, cambiano anche gli attuali)"> ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`
             : `<div>${i.psMax > 0 ? 'PF ' : ''}<b>${i.pf}</b> / ${i.pfMax || '?'} ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`}
+          ${campoPfTemp(cb, i, attr)}
         </div>
         <div class="comb-effetti">${condizioni}${suoiEffetti}${!aperto && cb.volo ? chipVolo(cb, inc) : ''}${condizioni || suoiEffetti || (!aperto && cb.volo) ? '' : '<span class="muto comb-vuoto">—</span>'}</div>
         <div class="comb-azioni">
@@ -1939,14 +1940,23 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const q = n(el.dataset.quanti ?? el.closest('.comb')?.querySelector('.inc-quanti')?.value);
       if (!cb || !q) return;
       const i = info(cb);
-      const delta = Number(el.dataset.segno) * q;
+      let delta = Number(el.dataset.segno) * q;
       const nonLetale = !!el.dataset.nonletale;
+      // Senza scheda: il danno toglie prima i PF temporanei scritti nella riga (con la scheda ci pensa la scheda)
+      let assorbiti = 0;
+      if (!i.scheda && delta < 0 && n(cb.pfTemp) > 0) {
+        assorbiti = Math.min(n(cb.pfTemp), -delta);
+        cb.pfTemp = n(cb.pfTemp) - assorbiti || '';
+        delta += assorbiti;
+      }
+      const tempPrima = i.scheda ? pfTempDi(cb, i) : 0;
       let ferita = ''; // Starfinder: cosa succede a chi arriva (o è già) a 0 PF
       if (i.scheda === 'pf1') modificaPf(i.p, delta);
       // Starfinder: il danno toglie prima i Punti Stamina, poi i Punti Ferita; la cura va ai PF
       else if (i.scheda === 'sf') ferita = ctx.sf().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1, { nonLetale });
       else if (i.scheda === 'dnd') ferita = ctx.dnd().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
       else if (i.scheda === 'pf2') ctx.pf2().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
+      else if (!delta) { /* tutto assorbito dai PF temporanei */ }
       else if (inc.sistema === 'sf') ferita = dannoMostroSf(cb, i, inc, delta, nonLetale);
       else {
         let nuovo = i.pf + delta;
@@ -1955,9 +1965,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       }
       if (inc.fase) {
         const dopo = info(cb).pf;
-        annota(inc, `${i.nome} ${delta < 0 ? `subisce ${-delta} danni${nonLetale ? ' non letali' : ''}` : `recupera ${delta} PF`} (PF ${dopo}${i.pfMax ? '/' + i.pfMax : ''})${!ferita && dopo <= 0 && i.pf > 0 ? ' — a terra!' : ''}`);
+        const daTemp = assorbiti || Math.max(0, tempPrima - pfTempDi(cb));
+        annota(inc, `${i.nome} ${Number(el.dataset.segno) < 0 ? `subisce ${q} danni${nonLetale ? ' non letali' : ''}${daTemp ? ` (${daTemp} ai PF temporanei)` : ''}` : `recupera ${q} PF`} (PF ${dopo}${i.pfMax ? '/' + i.pfMax : ''})${!ferita && dopo <= 0 && i.pf > 0 ? ' — a terra!' : ''}`);
         if (ferita) annota(inc, ferita);
-        const conc = delta < 0 ? dannoConcentrato(inc, cb, -delta, dopo) : '';
+        const conc = Number(el.dataset.segno) < 0 ? dannoConcentrato(inc, cb, q, dopo) : '';
         if (conc) ctx.toast(`🧠 ${esc(conc)}`, 'errore');
       }
       // Chi cade mentre era in attesa torna nell'ordine dei turni (da morente deve perdere PR)
@@ -2238,12 +2249,24 @@ window.creaTracker = function creaTracker(ctx, scheda) {
 
   // PNG con la scheda compilata: PF attuali e massimi scritti nel tracker finiscono sulla sua scheda
   // (PF1: massimo scritto a mano al posto di quello calcolato; D&D, PF2 e Starfinder: la differenza va nei PF «varie»)
+  // PF temporanei: di chi ha la scheda stanno sulla scheda (pf.temp, li scrive anche il giocatore), degli altri nel combattente
+  function pfTempDi(cb, i = info(cb)) {
+    return n(i.scheda && i.p ? i.p[i.scheda]?.pf?.temp : cb.pfTemp);
+  }
+  function campoPfTemp(cb, i, attr) {
+    const val = i.scheda && i.p ? (i.p[i.scheda]?.pf?.temp ?? '') : (cb.pfTemp ?? '');
+    const dove = i.scheda && i.p ? `data-pf-png="temp" data-cb="${cb.id}"` : `data-inc="combattenti#${cb.id}|pfTemp" data-tipo="numero"`;
+    return `<label class="comb-pf-temp${n(val) > 0 ? ' attivi' : ''}" title="PF temporanei: il danno li toglie per primi${i.scheda ? ' (sono gli stessi della scheda)' : ''}">Temp. <input type="number" class="mini" min="0" placeholder="0" value="${esc(val)}" ${dove} ${attr} aria-label="PF temporanei"></label>`;
+  }
   function impostaPfPng(cb, campo, valore) {
     const i = info(cb);
-    if (!i.scheda || i.tipo === 'PG' || String(valore).trim() === '') return false;
+    if (!i.scheda || !i.p) return false;
     const d = i.p[i.scheda];
     if (!d) return false;
     d.pf = d.pf || {};
+    // PF temporanei: per PG, PNG e compagni; vuoto o 0 li toglie
+    if (campo === 'temp') { const t = Math.max(0, n(valore)); if (String(d.pf.temp ?? '') === String(t || '')) return false; d.pf.temp = t || ''; return true; }
+    if (i.tipo === 'PG' || String(valore).trim() === '') return false;
     const v = Math.max(0, n(valore));
     if (campo === 'pf') d.pf.attuali = v;
     else if (campo === 'pfMax') {
