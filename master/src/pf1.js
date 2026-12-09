@@ -1086,6 +1086,71 @@ window.creaPF1 = function creaPF1(ctx) {
     if (INQ_DIVINITA[dio.nome]) return INQ_DIVINITA[dio.nome].split(',');
     return Object.keys(INQUISIZIONI).filter((k) => /^qualsiasi/.test(INQUISIZIONI[k].divinita) && !(k === 'Eresia' && dio.nome === 'Irori'));
   }
+  // Inquisizione scelta dall'inquisitore (con il livello da inquisitore), o null
+  function inquisizioneScelta(d) {
+    const L = livelloClasse(d, 'Inquisitore');
+    if (!L) return null;
+    const sc = slotFede(d).find((x) => x.classe === 'Inquisitore' && inquisizioneDi(x.scelta.dominio));
+    return sc ? { nome: inquisizioneDi(sc.scelta.dominio), L } : null;
+  }
+  // Talenti bonus delle inquisizioni: [talento, livello da inquisitore]; contano come presi (prerequisiti e calcoli)
+  const TALENTI_INQ = {
+    Ammazzaincantesimi: [['Dirompente', 1]], Persistenza: [['Inseguire', 1]],
+    'Polvere Nera': [['Armaiolo', 1], ['Competenza nelle Armi Esotiche (Armi da Fuoco)', 1]],
+    Crimine: [['Rubare Migliorato', 8], ['Rubare Superiore', 8], ['Rubare Rapido', 8]],
+  };
+  function talentiConcessi(d) {
+    const iq = inquisizioneScelta(d);
+    return iq ? (TALENTI_INQ[iq.nome] || []).filter(([, l]) => iq.L >= l).map(([nome]) => ({ nome, fonte: `Inquisizione ${iq.nome}` })) : [];
+  }
+  // Abilità che usano un'altra caratteristica: Conversione ed Eresia usano la SAG al posto del CAR
+  const CAR_INQ = { Conversione: ['Diplomazia', 'Intimidire', 'Raggirare'], Eresia: ['Intimidire', 'Raggirare'] };
+  function carAbilita(d) {
+    const iq = inquisizioneScelta(d);
+    return Object.fromEntries((CAR_INQ[iq?.nome] || []).map((a) => [a, { car: 'SAG', fonte: `Inquisizione ${iq.nome}` }]));
+  }
+  // Giudizi dell'inquisitore (wiki «Inquisitore»): valore al livello L e cosa fa
+  const GIUDIZI = {
+    Distruzione: (L) => ({ bersaglio: 'danni', valore: 1 + Math.floor(L / 3), testo: `+${1 + Math.floor(L / 3)} ai danni con le armi` }),
+    Giustizia: (L) => ({ bersaglio: 'colpire', valore: 1 + Math.floor(L / 5), testo: `+${1 + Math.floor(L / 5)} ai tiri per colpire${L >= 10 ? ' (doppio per confermare i critici)' : ''}` }),
+    Guarigione: (L) => ({ testo: `guarigione rapida ${1 + Math.floor(L / 3)}` }),
+    Penetrante: (L) => ({ testo: `+${1 + Math.floor(L / 3)} a Concentrazione e alle prove di LI contro la RI` }),
+    Protezione: (L) => ({ bersaglio: 'ca', valore: 1 + Math.floor(L / 5), testo: `+${1 + Math.floor(L / 5)} alla CA${L >= 10 ? ' (doppio contro le conferme dei critici)' : ''}` }),
+    Punizione: (L) => ({ testo: `armi magiche contro la RD${L >= 6 ? ', anche di un allineamento dell’inquisitore' : ''}${L >= 10 ? ', e adamantine' : ''}` }),
+    Purezza: (L) => ({ bersaglio: 'ts', valore: 1 + Math.floor(L / 5), testo: `+${1 + Math.floor(L / 5)} ai tiri salvezza${L >= 10 ? ' (doppio contro maledizioni, malattie e veleni)' : ''}` }),
+    Recupero: (L) => ({ testo: `RD ${1 + Math.floor(L / 5)}/${L >= 10 ? 'allineamento opposto' : 'magia'}` }),
+    Resistenza: (L) => ({ testo: `resistenza ${2 + 2 * Math.floor(L / 3)} a un’energia scelta` }),
+  };
+  const giudiziMax = (L) => (L >= 16 ? 3 : L >= 8 ? 2 : 1);
+  const giudiziAlGiorno = (L) => 1 + Math.floor((L - 1) / 3);
+  const datiInq = (d) => (d.inquisitore = d.inquisitore || { giudizi: ['', '', ''], attivo: false, usati: 0, profano: false });
+  // Bonus dell'inquisitore sulla scheda: Sguardo Austero, Presenza del Torturatore, giudizi attivi
+  function effettiInquisitore(d) {
+    const L = livelloClasse(d, 'Inquisitore');
+    if (!L) return [];
+    const out = [];
+    if (haPrivilegio('Sguardo Austero', d) !== false) {
+      const v = Math.max(1, Math.floor(L / 2));
+      for (const a of ['Intimidire', 'Intuizione']) out.push({ ...E('abil:' + a, v, 'morale'), fonte: 'Sguardo Austero (inquisitore)' });
+    }
+    if (inquisizioneScelta(d)?.nome === 'Tortura') out.push({ ...E('abil:Intimidire', 2), fonte: 'Presenza del Torturatore (inquisizione)' });
+    const q = datiInq(d);
+    if (q.attivo) {
+      const tipo = q.profano ? 'profano' : 'sacro';
+      for (const g of [...new Set((q.giudizi || []).slice(0, giudiziMax(L)).filter((x) => GIUDIZI[x]))]) {
+        const v = GIUDIZI[g](L);
+        if (v.bersaglio) out.push({ ...E(v.bersaglio, v.valore, tipo), fonte: `Giudizio: ${g}` });
+      }
+    }
+    return out;
+  }
+  // Iniziativa: Iniziativa Astuta (mod. SAG dal 2°) e Concedere Iniziativa (inquisizione delle Tattiche, bonus SAG dall'8°)
+  function inizInquisitore(d, mSag) {
+    const L = livelloClasse(d, 'Inquisitore');
+    let v = L >= 2 && haPrivilegio('Iniziativa Astuta', d) !== false ? mSag : 0;
+    if (L >= 8 && inquisizioneScelta(d)?.nome === 'Tattiche') v += Math.max(0, mSag);
+    return v;
+  }
   // Classi per cui l'allineamento deve essere vicino a quello della divinità
   const CLASSI_ALLINEAMENTO = new Set(['Chierico', 'Inquisitore', 'Sacerdote Guerriero', 'Cavaliere Benedetto di Aroden']);
   const ALLINEAMENTI = { 'legale buono': 'LB', 'neutrale buono': 'NB', 'caotico buono': 'CB', 'legale neutrale': 'LN', 'neutrale': 'N', 'neutrale puro': 'N', 'caotico neutrale': 'CN', 'legale malvagio': 'LM', 'neutrale malvagio': 'NM', 'caotico malvagio': 'CM' };
@@ -1453,6 +1518,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiInvestigatore(d),
       ...effettiCacciatore(d),
       ...effettiFattucchiere(d, abilitaScheda(r, d)),
+      ...effettiInquisitore(d),
     ];
     const gradiGratis = gradiSegretiMS(d);
     const razza = razzaDi(d);
@@ -1525,7 +1591,8 @@ window.creaPF1 = function creaPF1(ctx) {
       });
       ts[k] = { base: b, car: m[car], bonus, varie: n(d.ts[k]?.varie), tot: fisso + bonus, cond };
     }
-    const init = m.DES + n(d.iniz.varie) + cumula(per('iniz')) + (pist?.iniziativa || 0); // Iniziativa del Pistolero con grinta ≥ 1
+    const init = m.DES + n(d.iniz.varie) + cumula(per('iniz')) + (pist?.iniziativa || 0) // Iniziativa del Pistolero con grinta ≥ 1
+      + inizInquisitore(d, m.SAG); // Iniziativa Astuta dell'inquisitore
     const bmc = bab + m.FOR + t[2] + n(d.bmc.varie) + cumula(per('bmc')) - apPen; // Attacco Poderoso: la penalità vale anche per le manovre
     const dmc = 10 + bab + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc')) + pugnoCA;
 
@@ -1536,6 +1603,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const abil = {};
     const diClasse = {};
     let gradiSpesi = 0;
+    const carSost = carAbilita(d);
     for (const a of abilitaScheda(r, d)) {
       const s = d.abil[a.nome] || {};
       gradiSpesi += n(s.gradi);
@@ -1543,7 +1611,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const gr = n(s.gradi) + (gradiGratis[a.nome] || 0);
       // Un tipo di Artigianato o Professione è di classe se lo è la famiglia (o se lo spunti tu)
       diClasse[a.nome] = !!s.classe || daClasse.has(a.nome) || (!!a.padre && (daClasse.has(a.padre) || !!d.abil[a.padre]?.classe));
-      abil[a.nome] = gr + (m[a.car] || 0) + (diClasse[a.nome] && gr > 0 ? 3 : 0) + n(s.varie)
+      abil[a.nome] = gr + (m[carSost[a.nome]?.car || a.car] || 0) + (diClasse[a.nome] && gr > 0 ? 3 : 0) + n(s.varie)
         - (a.car === 'FOR' || a.car === 'DES' ? penalita : 0) + cumula([...per('abilita', 'abil:' + a.nome), ...(gr ? [] : dilettante)])
         + (a.nome === 'Intimidire' && haTalento(d, 'Prodezza Intimidatrice') ? m.FOR : 0); // Prodezza Intimidatrice: anche la Forza
     }
@@ -3142,7 +3210,7 @@ window.creaPF1 = function creaPF1(ctx) {
     autosufficiente: ['Guarire', 'Sopravvivenza'], furtivo: ['Artista della Fuga', 'Furtività'], persuasivo: ['Diplomazia', 'Intimidire'],
     'vocazione magica': ['Sapienza Magica', 'Utilizzare Congegni Magici'],
   };
-  const haTalento = (d, nome) => d.capacita.some((x) => baseTalento(x.nome || '') === norm(nome));
+  const haTalento = (d, nome) => d.capacita.some((x) => baseTalento(x.nome || '') === norm(nome)) || talentiConcessi(d).some((t) => baseTalento(t.nome) === norm(nome) || norm(t.nome) === norm(nome));
   // Scelta tra parentesi di un talento (es. "Arma Focalizzata (spada lunga)" -> "spada lunga")
   const sceltaTalento = (nome) => (String(nome).match(/\(([^()]*(?:\([^()]*\))?[^()]*)\)\s*$/) || [])[1] || '';
   function effettiTalenti(d, abilita) {
@@ -3598,6 +3666,44 @@ window.creaPF1 = function creaPF1(ctx) {
       typeof iv.veleno === 'number' && iv.veleno ? { id: 'inv-veleno', testo: 'contro veleni', valore: iv.veleno, tipo: 'senza tipo', ts: 'tutti', tratto: 'Resistenza al Veleno (investigatore)' } : null,
       iv.percepire ? { id: 'inv-trappole', testo: 'contro trappole', valore: iv.percepire, tipo: 'senza tipo', ts: 'riflessi', tratto: 'Percepire Trappole (investigatore)' } : null,
     ].filter(Boolean);
+  }
+  // ---- Inquisitore: giudizi, privilegi con i loro valori, talenti concessi dall'inquisizione ----
+  function sezioneInquisitore(p, d, c) {
+    const id = p.id;
+    const L = livelloClasse(d, 'Inquisitore');
+    const q = datiInq(d);
+    const { chk } = aiutanti(p, c);
+    const usi = giudiziAlGiorno(L);
+    const quanti = giudiziMax(L);
+    const tipo = q.profano ? 'profano' : 'sacro';
+    const scelte = Array.from({ length: quanti }, (_, i) => `<label>${quanti > 1 ? `${i + 1}° giudizio` : 'Giudizio'} <select data-pf1="inquisitore|giudizi|${i}" data-id="${id}" data-ridisegna-pf1>
+        <option value="">— scegli —</option>${opz(Object.keys(GIUDIZI).map((g) => [g, `${g}: ${GIUDIZI[g](L).testo}`]), (q.giudizi || [])[i] || '')}</select></label>`).join('');
+    const iq = inquisizioneScelta(d);
+    const sag = c.m.SAG;
+    const priv = [
+      [1, 'Sguardo Austero', `+${Math.max(1, Math.floor(L / 2))} morale a Intimidire e Intuizione (già nelle abilità)`],
+      [1, 'Conoscenza dei Mostri', `+${sag} (mod. SAG) alle prove di Conoscenze per identificare i mostri`],
+      [2, 'Iniziativa Astuta', `+${sag} (mod. SAG) all'iniziativa (già calcolato)`],
+      [2, 'Individuazione dell\'Allineamento', 'bene, caos, legge o male a volontà, uno alla volta'],
+      [2, 'Seguire Tracce', `+${Math.floor(L / 2)} a Sopravvivenza per seguire o identificare tracce`],
+      [3, 'Talenti di Squadra', `${Math.floor(L / 3)} talenti bonus di squadra (si aggiungono tra i talenti); Tattiche Solitarie: gli alleati contano come se li avessero`],
+      [5, 'Anatema', `${L} round al giorno, azione veloce: l'arma diventa anatema contro un tipo di creatura${L >= 12 ? ' (+4d6, Anatema Maggiore)' : ' (+2d6)'}`],
+      [5, 'Rivela Bugie', `${L} round al giorno, azione immediata`],
+      [11, 'Prestante', 'TS di Tempra e Volontà superati contro effetti parziali: nessun effetto (armatura leggera, media o nessuna)'],
+      [14, 'Sfruttare Debolezze', 'i critici ignorano la RD e sospendono la rigenerazione'],
+      [17, 'Uccisore', 'un giudizio conta come di 5 livelli più alto'],
+      [20, 'Vero Giudizio', `Tempra CD ${10 + Math.floor(L / 2) + sag} o muore`],
+    ].filter(([lv, nome]) => L >= lv && haPrivilegio(nome, d) !== false);
+    const concessi = talentiConcessi(d);
+    return `<div class="pf-riga"><b>Giudizio</b> <span class="muto">${usi} al giorno · azione veloce · dura fino alla fine del combattimento${quanti > 1 ? ` · ${quanti} giudizi insieme` : ''}</span>
+        <span class="pf-pallini">${pallini(usi, Math.min(usi, n(q.usati)), `data-azione="pf1-inq-uso" data-id="${id}"`)}</span>
+        <button class="btn-piccolo${q.attivo ? ' acceso' : ''}" data-azione="pf1-inq-giudizio" data-id="${id}" title="${q.attivo ? 'Fine del combattimento: i bonus cessano' : 'Pronuncia il giudizio: usa un utilizzo e attiva i bonus sulla scheda'}">${q.attivo ? '⚖ Attivo · termina' : '⚖ Pronuncia il giudizio'}</button></div>
+      <div class="pf-riga">${scelte}
+        <label class="pf-chk" title="Gli inquisitori malvagi hanno bonus profani; i neutrali scelgono una volta per tutte">${chk('inquisitore|profano', q.profano, 'data-ridisegna-pf1')} bonus profani</label></div>
+      <p class="muto pf-aiuto">Con il giudizio attivo i bonus ${tipo === 'sacro' ? 'sacri' : 'profani'} di Distruzione, Giustizia, Protezione e Purezza entrano nella scheda; gli altri giudizi sono descritti accanto al nome. Si cambia giudizio con un'azione veloce.</p>
+      <ul class="fede-poteri">${priv.map(([, nome, testo]) => `<li><b>${esc(nome)}</b> <span class="muto">— ${esc(testo)}</span></li>`).join('')}</ul>
+      ${iq ? `<p><b>Inquisizione ${esc(iq.nome)}</b> <span class="muto">(si sceglie in Divinità e domini)</span>${CAR_INQ[iq.nome] ? ` · ${esc(CAR_INQ[iq.nome].join(', '))} con la SAG al posto del CAR` : ''}${iq.nome === 'Tortura' ? ' · +2 a Intimidire' : ''}${iq.nome === 'Tattiche' && L >= 8 ? ' · bonus SAG anche all\'iniziativa' : ''}</p>` : '<p class="muto pf-aiuto">Dominio o inquisizione si scelgono nella sezione Divinità e domini.</p>'}
+      ${concessi.length ? `<p>Talenti bonus concessi: ${concessi.map((t) => `<span class="chip" title="${esc(t.fonte)}: conta come preso per prerequisiti e calcoli">${esc(t.nome)}</span>`).join(' ')}</p>` : ''}`;
   }
   function sezioneInvestigatore(p, d, c) {
     const id = p.id;
@@ -6147,7 +6253,7 @@ window.creaPF1 = function creaPF1(ctx) {
       }
       return `<div class="pf-abil${a.padre ? ' abil-tipo' : ''}${a.famiglia ? ' abil-famiglia' : ''}">
         <label class="pf-chk">${a.padre ? (daCl ? '<input type="checkbox" checked disabled title="Di classe come la famiglia">' : spunta) : spunta}</label>
-        <span class="abil-nome">${a.padre ? `↳ ${esc(a.tipo)}` : esc(a.nome)} <small class="muto">${esc(a.car)}${a.famiglia && !a.nascosta && (d.sottoAbil?.[a.nome] || []).length ? ' · senza tipo' : ''}</small></span>
+        <span class="abil-nome">${a.padre ? `↳ ${esc(a.tipo)}` : esc(a.nome)} <small class="muto">${carAbilita(d)[a.nome] ? `<span title="${esc(carAbilita(d)[a.nome].fonte)}: usa la SAG al posto del ${esc(a.car)}">SAG ✦</span>` : esc(a.car)}${a.famiglia && !a.nascosta && (d.sottoAbil?.[a.nome] || []).length ? ' · senza tipo' : ''}</small></span>
         <b class="pf-tot">${k('abil:' + a.nome)}</b>
         <label title="Gradi">gr ${num(`abil|${a.nome}|gradi`, s.gradi, 'min="0"')}</label>
         <label title="Bonus vari">var ${num(`abil|${a.nome}|varie`, s.varie)}</label>
@@ -6458,6 +6564,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, CBA) ? sezione('aroden', 'Cavaliere Benedetto di Aroden', sezioneAroden(p, d)) : ''}
       ${livelloClasse(d, 'Sacerdote Guerriero') ? sezione('sacerdote', 'Sacerdote Guerriero: arma e armatura consacrate, privilegi', sezioneSacerdote(p, d, c)) : ''}
       ${livelloClasse(d, 'Cacciatore') ? sezione('cacciatore', 'Cacciatore: animale focalizzato, compagno e privilegi', sezioneCacciatore(p, d, c)) : ''}
+      ${livelloClasse(d, 'Inquisitore') ? sezione('inquisitore', 'Inquisitore: giudizi e privilegi', sezioneInquisitore(p, d, c)) : ''}
       ${livelloClasse(d, 'Investigatore') ? sezione('investigatore', 'Investigatore: ispirazione, combattimento studiato e doti', sezioneInvestigatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Guerriero') >= 3 ? sezione('guerriero', 'Guerriero: addestramento nelle armature e nelle armi', sezioneGuerriero(p, d, c)) : ''}
       ${livelloClasse(d, 'Pistolero') ? sezione('pistolero', 'Pistolero: grinta, gesta, leggiadria', sezionePistolero(p, d, c)) : ''}
@@ -6568,7 +6675,16 @@ window.creaPF1 = function creaPF1(ctx) {
         <button class="btn-piccolo no-stampa" data-azione="pf1-energia" data-id="${id}" data-chiave="${r.chiave}" data-modo="usa">🎲</button>
         ${r.incanalaDa ? `<button class="btn-piccolo no-stampa" data-azione="pf1-energia" data-id="${id}" data-chiave="${r.chiave}" data-modo="incanala" title="${esc(r.incanalaDa.nome)}">Incanala</button>` : ''}
       </div>`).join('') + (sg ? `<div class="tav-energia"><b>Benedizioni</b> <span class="muto">CD ${10 + Math.floor(sg.livello / 2) + c.m.SAG}</span>
-        <span class="pf-pallini">${pallini(3 + Math.floor(sg.livello / 2), n(d.fede.usiBenedizioni), `data-azione="pf1-uso-benedizione" data-id="${id}"`)}</span></div>` : '');
+        <span class="pf-pallini">${pallini(3 + Math.floor(sg.livello / 2), n(d.fede.usiBenedizioni), `data-azione="pf1-uso-benedizione" data-id="${id}"`)}</span></div>` : '')
+      + (() => {
+        const L = livelloClasse(d, 'Inquisitore');
+        if (!L) return '';
+        const q = datiInq(d);
+        const g = (q.giudizi || []).slice(0, giudiziMax(L)).filter((x) => GIUDIZI[x]);
+        return `<div class="tav-energia"><b>Giudizio</b> <span class="muto">${esc(g.map((x) => `${x} (${GIUDIZI[x](L).testo})`).join(' · ') || 'da scegliere')}</span>
+          <span class="pf-pallini">${pallini(giudiziAlGiorno(L), Math.min(giudiziAlGiorno(L), n(q.usati)), `data-azione="pf1-inq-uso" data-id="${id}"`)}</span>
+          <button class="btn-piccolo no-stampa${q.attivo ? ' acceso' : ''}" data-azione="pf1-inq-giudizio" data-id="${id}">${q.attivo ? '⚖ Attivo · termina' : '⚖ Pronuncia'}</button></div>`;
+      })();
 
     // Scuola arcana del mago, con gli usi dei poteri
     const livMago = livelloClasse(d, 'Mago');
@@ -6864,6 +6980,7 @@ window.creaPF1 = function creaPF1(ctx) {
       d.mitico.usati = 0;
       d.energia.usati = {};
       d.fede.usiBenedizioni = 0;
+      if (d.inquisitore) { d.inquisitore.usati = 0; d.inquisitore.attivo = false; }
       d.mago.usati = {};
       d.alchimista.bombeUsate = 0;
       // Arcanista: la Scorta Arcana torna a 3 + ½ livello (i punti avanzati si perdono), Consumare Incantesimi si ricarica
@@ -7190,6 +7307,27 @@ window.creaPF1 = function creaPF1(ctx) {
           ${fatto('Taglia', r.taglia)}${fatto('Velocità', String(r.velocita).replace('.', ',') + ' m')}
           ${r.testi ? r.testi.map(([t, x]) => fatto(t, x)).join('') : fatto('Tratti', r.tratti.join(', '))}
         </div>`, r.pagina, estraiRazza);
+    },
+    'pf1-inq-uso'(el) {
+      const q = datiInq(dati(ctx.personaggio(el.dataset.id)));
+      const i = Number(el.dataset.indice);
+      q.usati = n(q.usati) === i + 1 ? i : i + 1;
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-inq-giudizio'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = dati(p);
+      const q = datiInq(d);
+      if (q.attivo) { q.attivo = false; ctx.salva(); ctx.render(); ctx.toast('⚖ Giudizio terminato'); return; }
+      const L = livelloClasse(d, 'Inquisitore');
+      if (n(q.usati) >= giudiziAlGiorno(L)) { ctx.toast('Nessun giudizio rimasto oggi', 'errore'); return; }
+      if (!(q.giudizi || []).slice(0, giudiziMax(L)).some((g) => GIUDIZI[g])) { ctx.toast('Scegli prima il giudizio', 'errore'); return; }
+      q.usati = n(q.usati) + 1;
+      q.attivo = true;
+      ctx.salva();
+      ctx.render();
+      ctx.toast(`⚖ Giudizio: <b>${esc((q.giudizi || []).slice(0, giudiziMax(L)).filter((g) => GIUDIZI[g]).join(', '))}</b>`);
     },
     'pf1-uso-benedizione'(el) {
       const d = dati(ctx.personaggio(el.dataset.id));
