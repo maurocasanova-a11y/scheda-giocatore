@@ -1040,6 +1040,52 @@ window.creaPF1 = function creaPF1(ctx) {
     // Classe del master: domini fissi con il loro sottodominio
     'Cavaliere Benedetto di Aroden': { n: 2, tipo: 'dominio', incantesimi: true, fissi: [['Legge', 'Lealtà'], ['Protezione', 'Purezza']] },
   };
+  // Inquisizioni (wiki «Inquisitore/Inquisizioni»): l'inquisitore ne può scegliere una al posto del dominio.
+  // Nessun incantesimo di dominio; CD 10 + ½ livello da inquisitore + mod. SAG. Poteri: [nome, tipo, livello, riassunto]
+  const INQUISIZIONI = {
+    Ammazzaincantesimi: { divinita: 'qualsiasi, con l\'approvazione del master', poteri: [['Dirompente', 'talento bonus', 1, 'anche senza i prerequisiti'], ['Trionfo sugli incantatori', 'Str', 1, 'sconfitto un nemico: +2 sacro o profano alla CA per 1 min/livello; colpendo un incantatore arcano o chi usa capacità magiche si può terminare il bonus per renderlo barcollante (TS ogni turno)']] },
+    Collera: { divinita: 'Gorum, Rovagug', poteri: [['Replica Riprovevole', 'Str', 1, '1/giorno, azione immediata: colpito in mischia, si attacca subito chi ha colpito'], ['Collera Divina', 'Str', 6, 'ira come un barbaro di livello da inquisitore −3 (si somma ai livelli da barbaro), senza poteri d\'ira']] },
+    Conversione: { divinita: 'qualsiasi', poteri: [['Fascino della Saggezza', 'Str', 1, 'SAG al posto del CAR per Diplomazia, Intimidire e Raggirare'], ['Parola Influente', 'Mag', 8, '1/giorno: Dominare Persone per 1 minuto su una creatura che sente (Volontà nega)']] },
+    Crimine: { divinita: 'Calistria, Norgorber', poteri: [['Mente Criminale', 'Mag', 1, 'al tocco, come Crimine di Opportunità; chi cede all\'impulso ne è immune per 24 ore'], ['Anima da Ladro', 'Str', 8, 'Rubare Migliorato, Rubare Superiore e Rubare Rapido come talenti bonus']] },
+    Eresia: { divinita: 'qualsiasi tranne Irori', poteri: [['Giusta Infiltrazione', 'Str', 1, 'SAG al posto del CAR per Intimidire e Raggirare'], ['Infiltrazione Benedetta', 'Str', 4, 'Diplomazia, Furtività o Raggirare: si tira due volte e si tiene il migliore, mod. SAG volte al giorno'], ['Parola di Anatema', 'Mag', 8, '1/giorno: come Scagliare Maledizione per 1 minuto, −4 a tutto (Volontà nega)']] },
+    Fato: { divinita: 'Nethys, Norgorber, Pharasma', poteri: [['Presagio', 'Mag', 1, '1/giorno come capacità magica'], ['Agente del Fato', 'Sop', 8, 'dopo Presagio, un beneficio fino alla fine del prossimo combattimento secondo il responso']] },
+    Fervore: { divinita: 'Calistria, Cayden Cailean, Gozreh, Shelyn', poteri: [['Fuoco della Fede', 'Mag', 1, 'contatto a distanza entro 9 m: 1d6 fuoco + ½ livello, colpisce solo chi ha un allineamento diverso'], ['Azione Fervente', 'Str', 8, '1/giorno, azione veloce: un attacco, un movimento o un incantesimo rapido di livello inferiore al massimo']] },
+    Giustizia: { divinita: 'Iomedae, Pharasma', poteri: [['Forza della Giustizia', 'Sop', 1, 'azione immediata: +4 a confermare un critico per sé o alleati entro 3 m, bonus SAG volte al giorno'], ['Catene della Giustizia', 'Sop', 6, '1/giorno: lega un nemico entro 18 m, i danni subiti si dividono (Volontà nega)']] },
+    Illuminazione: { divinita: 'Desna, Erastil, Irori, Sarenrae', poteri: [['Tocco Illuminante', 'Mag', 1, 'al tocco: +½ livello a un TS o a una prova di Conoscenze, Intuizione o Percezione'], ['Aura di Illuminazione', 'Sop', 4, 'luce in 9 m, alleati +2 cognitivo alle prove di abilità, round al giorno pari al livello']] },
+    Imprigionamento: { divinita: 'Abadar, Asmodeus, Torag', poteri: [['Colpo Imprigionante', 'Sop', 1, 'confermato un critico, il bersaglio è intralciato 1d4 round (Tempra nega)'], ['Prigione Divina', 'Mag', 8, '1/giorno dopo un colpo in mischia: Blocca Mostri (Volontà nega)']] },
+    Oblio: { divinita: 'Desna, Lamashtu, Pharasma, Zon-Kuthon', poteri: [['Ancora Vitale', 'Sop', 1, 'aura di 3 m: chi è morente aggiunge il bonus SAG alle prove per stabilizzarsi'], ['Sguardo dell\'Oblio', 'Mag', 8, 'Regressione Mentale con lo sguardo per 1d4 round (Volontà nega), 1/giorno +1 ogni 4 livelli dopo l\'8°']] },
+    Ordine: { divinita: 'Abadar, Iomedae, Sarenrae', poteri: [['Manto Contro il Caos', 'Mag', 1, 'Protezione dal Caos, minuti al giorno pari al livello'], ['Ordine di Comando', 'Mag', 8, 'Comando Superiore su un solo bersaglio, 3 + bonus SAG volte al giorno']] },
+    Persistenza: { divinita: 'Asmodeus, Iomedae, Urgathoa', poteri: [['Inseguire', 'talento bonus', 1, ''], ['Passo Inesorabile', 'Str', 1, 'azione veloce: +3 m di velocità (potenziamento), 3 + bonus SAG round al giorno'], ['Forza Interiore', 'Sop', 6, '1/giorno, azione veloce: cura 1d6 ogni 2 livelli e toglie una condizione (abbagliato, accecato, assordato, barcollante, confuso, infermo, scosso, spaventato)']] },
+    'Polvere Nera': { divinita: 'qualsiasi, con l\'approvazione del master', poteri: [['Armaiolo e Competenza nelle Armi Esotiche (armi da fuoco)', 'talenti bonus', 1, ''], ['Colpo contro gli incantatori', 'Str', 1, 'colpendo con un\'arma da fuoco un incantatore arcano o chi usa capacità magiche: −4 alla Concentrazione per 1 round (Tempra nega)']] },
+    Segreti: { divinita: 'Calistria, Norgorber', poteri: [['Individuazione dei Segreti', 'Sop', 1, 'lanciando Individuazione delle Ansie, dei Desideri o dei Pensieri si può avere l\'effetto di uno degli altri due'], ['Libro Chiuso', 'Mag', 8, 'sempre sotto Anti-individuazione']] },
+    Tattiche: { divinita: 'Gorum, Irori, Torag', poteri: [['Guida dell\'Inquisitore', 'Sop', 1, 'rinunciando a tutte le azioni del round, un alleato entro 9 m ha Velocità per 1 round'], ['Concedere Iniziativa', 'Str', 8, 'l\'inquisitore e gli alleati entro 9 m aggiungono il bonus SAG all\'iniziativa']] },
+    Tortura: { divinita: 'Asmodeus, Calistria, Norgorber, Zon-Kuthon', poteri: [['Presenza del Torturatore', 'Str', 1, '+2 a Intimidire, si somma a Sguardo Austero'], ['Tocco del Torturatore', 'Mag', 1, 'Tocco di Affaticamento, 3 + mod. SAG round al giorno'], ['Critico Preciso', 'Str', 8, 'spendendo un uso del Tocco: +4 a confermare un critico']] },
+    Valore: { divinita: 'Cayden Cailean, Erastil, Iomedae, Sarenrae', poteri: [['Tocco di Fermezza', 'Mag', 1, 'Rimuovi Paura su una creatura, 3 + mod. SAG volte al giorno'], ['Temerarietà', 'Sop', 8, 'immune alla paura']] },
+    Vendetta: { divinita: 'Calistria, Lamashtu, Norgorber, Rovagug, Urgathoa', poteri: [['Castigo Divino', 'Mag', 1, 'una disgrazia colpisce una creatura entro 9 m: 1d6 + 1 ogni 2 livelli'], ['Vendetta Finale', 'Sop', 8, '1/giorno: un attacco in mischia contro chi sta per portarlo sotto 0 PF']] },
+    'Verità': { divinita: 'Iomedae, Pharasma, Sarenrae', poteri: [['Vero Corso della Giustizia', 'Mag', 1, 'al tocco: bonus cognitivo pari a ½ livello a una prova, un attacco o un TS entro il prossimo turno'], ['Stretta dell\'Onestà', 'Sop', 8, 'chi è in lotta o immobilizzato è in una Zona di Verità (Volontà nega), round al giorno pari al livello']] },
+    Zelo: { divinita: 'Erastil, Nethys', poteri: [['Impulso di Zelo', 'Mag', 1, '1/giorno, sceso a 0 PF o meno: cura livello + mod. SAG'], ['Flagello del Nemico', 'Str', 8, 'una religione rivale conta come nemico prescelto (+2, poi di più dal 13°)']] },
+  };
+  // Tabella del wiki: inquisizioni concesse dalle divinità principali di Golarion
+  const INQ_DIVINITA = {
+    Erastil: 'Ammazzaincantesimi,Conversione,Eresia,Illuminazione,Polvere Nera,Valore,Zelo', Iomedae: 'Ammazzaincantesimi,Conversione,Eresia,Giustizia,Ordine,Persistenza,Polvere Nera,Verità,Valore',
+    Torag: 'Ammazzaincantesimi,Conversione,Eresia,Imprigionamento,Polvere Nera,Tattiche', Sarenrae: 'Ammazzaincantesimi,Conversione,Eresia,Illuminazione,Ordine,Polvere Nera,Verità,Valore',
+    Shelyn: 'Ammazzaincantesimi,Conversione,Fervore,Eresia,Polvere Nera', 'Cayden Cailean': 'Ammazzaincantesimi,Conversione,Fervore,Polvere Nera,Valore',
+    Desna: 'Ammazzaincantesimi,Conversione,Eresia,Illuminazione,Oblio,Polvere Nera', Abadar: 'Ammazzaincantesimi,Conversione,Eresia,Imprigionamento,Ordine,Polvere Nera',
+    Irori: 'Ammazzaincantesimi,Conversione,Illuminazione,Polvere Nera,Tattiche', Gozreh: 'Ammazzaincantesimi,Conversione,Fervore,Eresia,Polvere Nera',
+    Nethys: 'Ammazzaincantesimi,Conversione,Fato,Eresia,Polvere Nera,Zelo', Pharasma: 'Ammazzaincantesimi,Conversione,Fato,Eresia,Giustizia,Oblio,Polvere Nera,Verità',
+    Calistria: 'Ammazzaincantesimi,Conversione,Crimine,Fervore,Eresia,Polvere Nera,Segreti,Tortura,Vendetta', Gorum: 'Ammazzaincantesimi,Collera,Conversione,Eresia,Polvere Nera,Tattiche',
+    Asmodeus: 'Ammazzaincantesimi,Conversione,Eresia,Imprigionamento,Persistenza,Polvere Nera,Tortura', 'Zon-Kuthon': 'Ammazzaincantesimi,Conversione,Eresia,Oblio,Polvere Nera,Tortura',
+    Norgorber: 'Ammazzaincantesimi,Conversione,Crimine,Fato,Eresia,Polvere Nera,Segreti,Tortura,Vendetta', Urgathoa: 'Ammazzaincantesimi,Conversione,Eresia,Persistenza,Polvere Nera,Vendetta',
+    Lamashtu: 'Ammazzaincantesimi,Conversione,Eresia,Oblio,Polvere Nera,Vendetta', Rovagug: 'Ammazzaincantesimi,Collera,Conversione,Eresia,Polvere Nera,Vendetta',
+  };
+  const PREF_INQ = 'Inquisizione: ';
+  const inquisizioneDi = (scelta) => (String(scelta || '').startsWith(PREF_INQ) ? String(scelta).slice(PREF_INQ.length) : '');
+  // Inquisizioni concesse: dalla tabella; per le altre divinità quelle per «qualsiasi» divinità; senza divinità tutte
+  function inquisizioniAmmesse(dio) {
+    if (!dio) return Object.keys(INQUISIZIONI);
+    if (INQ_DIVINITA[dio.nome]) return INQ_DIVINITA[dio.nome].split(',');
+    return Object.keys(INQUISIZIONI).filter((k) => /^qualsiasi/.test(INQUISIZIONI[k].divinita) && !(k === 'Eresia' && dio.nome === 'Irori'));
+  }
   // Classi per cui l'allineamento deve essere vicino a quello della divinità
   const CLASSI_ALLINEAMENTO = new Set(['Chierico', 'Inquisitore', 'Sacerdote Guerriero', 'Cavaliere Benedetto di Aroden']);
   const ALLINEAMENTI = { 'legale buono': 'LB', 'neutrale buono': 'NB', 'caotico buono': 'CB', 'legale neutrale': 'LN', 'neutrale': 'N', 'neutrale puro': 'N', 'caotico neutrale': 'CN', 'legale malvagio': 'LM', 'neutrale malvagio': 'NM', 'caotico malvagio': 'CM' };
@@ -1750,12 +1796,15 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   // Poteri effettivi: quelli del dominio, con le sostituzioni del sottodominio scelto
   function poteriSlot(sc) {
+    const iq = INQUISIZIONI[inquisizioneDi(sc.scelta.dominio)];
+    if (iq) return iq.poteri.map(([nome, tipo, livello, testo]) => ({ nome, tipo, livello, testo }));
     const dom = FEDE.domini[sc.scelta.dominio];
     if (!dom || sc.tipo !== 'dominio') return [];
     const sub = dom.sottodomini[sc.scelta.sotto];
     return dom.poteri.map((pt) => sub?.poteri.find((x) => x.sostituisce === pt.nome) || pt);
   }
   function incantesimiSlot(sc) {
+    if (inquisizioneDi(sc.scelta.dominio)) return [];
     const dom = FEDE.domini[sc.scelta.dominio];
     if (!dom || !sc.incantesimi) return [];
     const sub = dom.sottodomini[sc.scelta.sotto];
@@ -1855,14 +1904,22 @@ window.creaPF1 = function creaPF1(ctx) {
       const altri = slots.filter((o) => o.i !== sc.i && o.classe === sc.classe).map((o) => o.scelta.dominio);
       const ammessi = dominiAmmessi(sc, dio, altri);
       const correnti = [...new Set([...ammessi, ...(sc.scelta.dominio ? [sc.scelta.dominio] : [])])];
-      const opzDom = `<option value="">— scegli —</option>${opz(correnti.map((x) => [x, ammessi.includes(x) ? x : x + ' ⚠ non concesso']), sc.scelta.dominio)}`;
+      const inqScelta = inquisizioneDi(sc.scelta.dominio);
+      const conInq = sc.classe === 'Inquisitore';
+      const inqAmm = conInq ? inquisizioniAmmesse(dio) : [];
+      const inqTutte = [...new Set([...inqAmm, ...(inqScelta ? [inqScelta] : [])])];
+      const correntiDom = correnti.filter((x) => !inquisizioneDi(x));
+      const opzDom = conInq
+        ? `<option value="">— scegli —</option><optgroup label="Domini">${opz(correntiDom.map((x) => [x, ammessi.includes(x) ? x : x + ' ⚠ non concesso']), sc.scelta.dominio)}</optgroup>
+          <optgroup label="Inquisizioni (al posto del dominio)">${opz(inqTutte.map((x) => [PREF_INQ + x, `Inquisizione: ${x}${inqAmm.includes(x) ? '' : ' ⚠ non concessa'}`]), sc.scelta.dominio)}</optgroup>`
+        : `<option value="">— scegli —</option>${opz(correnti.map((x) => [x, ammessi.includes(x) ? x : x + ' ⚠ non concesso']), sc.scelta.dominio)}`;
       const base = `fede|slot|${sc.i}`;
       const sottos = sc.tipo === 'dominio' && sc.scelta.dominio ? sottodominiAmmessi(sc.scelta.dominio, dio) : [];
       const testa = `<div class="pf-riga">
-          <span class="fede-etich">${sc.tipo === 'benedizione' ? 'Benedizione' : 'Dominio'} · ${esc(sc.classe)} ${sc.livello}</span>
+          <span class="fede-etich">${sc.tipo === 'benedizione' ? 'Benedizione' : conInq ? 'Dominio o inquisizione' : 'Dominio'} · ${esc(sc.classe)} ${sc.livello}</span>
           ${sc.fisso ? `<b>${esc(sc.fisso[0])}</b> <span class="muto">sottodominio</span> <b>${esc(sc.fisso[1])}</b> <small class="muto">(fissi per la classe)</small>` : `<select data-pf1="${base}|dominio" data-id="${id}" data-ridisegna-pf1>${opzDom}</select>`}
           ${sottos.length && !sc.fisso ? `<label>Sottodominio <select data-pf1="${base}|sotto" data-id="${id}" data-ridisegna-pf1><option value="">— nessuno —</option>${opz(sottos.map((x) => [x, x]), sc.scelta.sotto)}</select></label>` : ''}
-          ${sc.scelta.dominio && sc.tipo === 'dominio' ? `<button class="btn-piccolo" data-azione="pf1-info-dominio" data-nome="${esc(sc.scelta.dominio)}" data-sotto="${esc(sc.scelta.sotto || '')}">📖 Testo dei poteri</button>` : ''}
+          ${sc.scelta.dominio && sc.tipo === 'dominio' ? `<button class="btn-piccolo" data-azione="${inqScelta ? 'pf1-info-inquisizione' : 'pf1-info-dominio'}" data-nome="${esc(inqScelta || sc.scelta.dominio)}" data-sotto="${esc(sc.scelta.sotto || '')}">📖 Testo dei poteri</button>` : ''}
           ${sc.scelta.dominio && sc.tipo === 'benedizione' ? `<button class="btn-piccolo" data-azione="pf1-info-benedizione" data-nome="${esc(sc.scelta.dominio)}">📖 Testo dei poteri</button>` : ''}
         </div>`;
       if (!sc.scelta.dominio) return `<div class="fede-slot">${testa}</div>`;
@@ -1877,7 +1934,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const poteri = poteriSlot(sc).map((pt) => `<li class="${pt.livello > sc.livello ? 'non-ancora' : ''}">
           <b>${esc(pt.nome)}</b> <small class="muto">(${esc(pt.tipo)})</small>
           ${pt.livello > 1 ? `<small>dal ${pt.livello}° livello</small>` : ''}
-          ${pt.sostituisce ? `<small class="muto">— sostituisce ${esc(pt.sostituisce)}</small>` : ''}</li>`).join('');
+          ${pt.sostituisce ? `<small class="muto">— sostituisce ${esc(pt.sostituisce)}</small>` : ''}${pt.testo ? `<div class="muto">${esc(pt.testo)}</div>` : ''}</li>`).join('');
       const caster = d.incantatori.find((x) => nomeClasse(x.classe) === sc.classe);
       const ciCaster = caster && c.incantatori.find((x) => x.id === caster.id);
       const maxLiv = ciCaster ? Math.max(0, ...ciCaster.livelli.filter((l) => l.base !== '' && !l.troppoAlto).map((l) => l.L)) : Math.ceil(sc.livello / 2);
@@ -1888,6 +1945,7 @@ window.creaPF1 = function creaPF1(ctx) {
           ${ok && caster ? `<button class="btn-mini" data-azione="pf1-prepara-dominio" data-id="${id}" data-classe="${esc(sc.classe)}" data-livello="${L}" data-nome="${esc(nome)}" title="Aggiungi agli incantesimi">+</button>` : ''}</div>`;
       }).join('');
       return `<div class="fede-slot">${testa}
+        ${inqScelta ? `<p class="muto pf-aiuto">Inquisizione al posto del dominio: niente incantesimi di dominio. CD dei poteri 10 + ½ livello da inquisitore + mod. SAG; LI delle capacità magiche pari al livello da inquisitore. Divinità: ${esc(INQUISIZIONI[inqScelta]?.divinita || '')}.</p>` : ''}
         <ul class="fede-poteri">${poteri}</ul>
         ${incantesimi ? `<div class="fede-inc-lista"><span class="muto">Incantesimi di dominio${caster ? ' (+ li aggiunge agli incantesimi)' : ''}:</span>${incantesimi}</div>` : ''}
       </div>`;
@@ -6493,8 +6551,9 @@ window.creaPF1 = function creaPF1(ctx) {
         const poteri = sc.tipo === 'benedizione'
           ? (ben ? [ben.minore, ...(sc.livello >= 10 ? [ben.maggiore] : [])].map(esc).join(', ') : '')
           : poteriSlot(sc).filter((pt) => pt.livello <= sc.livello).map((pt) => esc(pt.nome)).join(', ');
-        return `<div class="tav-cap"><b>${sc.tipo === 'benedizione' ? 'Benedizione' : 'Dominio'} ${esc(sc.scelta.dominio)}${sc.scelta.sotto ? ' (' + esc(sc.scelta.sotto) + ')' : ''}:</b> ${poteri || '<span class="muto">—</span>'}
-          ${sc.tipo === 'dominio' ? `<button class="btn-piccolo no-stampa" data-azione="pf1-info-dominio" data-nome="${esc(sc.scelta.dominio)}" data-sotto="${esc(sc.scelta.sotto || '')}">📖</button>` : ''}</div>`;
+        const iq = inquisizioneDi(sc.scelta.dominio);
+        return `<div class="tav-cap"><b>${iq ? `Inquisizione ${esc(iq)}` : `${sc.tipo === 'benedizione' ? 'Benedizione' : 'Dominio'} ${esc(sc.scelta.dominio)}`}${sc.scelta.sotto && !iq ? ' (' + esc(sc.scelta.sotto) + ')' : ''}:</b> ${poteri || '<span class="muto">—</span>'}
+          ${sc.tipo === 'dominio' ? `<button class="btn-piccolo no-stampa" data-azione="${iq ? 'pf1-info-inquisizione' : 'pf1-info-dominio'}" data-nome="${esc(iq || sc.scelta.dominio)}" data-sotto="${esc(sc.scelta.sotto || '')}">📖</button>` : ''}</div>`;
       }).join('')
       + (() => {
         const o = d.oracolo;
@@ -7718,6 +7777,21 @@ window.creaPF1 = function creaPF1(ctx) {
           ${fatto('Colori sacri', dio.colori)}${fatto('Dimora', dio.dimora)}
         </div>`, dio.pagina, estraiDivinita);
     },
+    'pf1-info-inquisizione'(el) {
+      const nome = el.dataset.nome;
+      const iq = INQUISIZIONI[nome];
+      if (!iq) return;
+      apriInfo(`Inquisizione: ${nome}`, `<div class="info-fatti">
+          ${fatto('Divinità', iq.divinita)}
+          ${fatto('Poteri', iq.poteri.map(([pn, tipo, liv]) => `${pn} (${tipo}${liv > 1 ? ', dal ' + liv + '°' : ''})`).join(' · '))}
+        </div>`, 'Inquisitore/Inquisizioni', (doc) => {
+        const r = blocchiTesto(doc);
+        const i = r.findIndex((x) => /^Inquisizione\b/i.test(x) && norm(x).endsWith(norm(nome)));
+        if (i < 0) return '';
+        const j = r.findIndex((x, k) => k > i && (/^Inquisizione\b/i.test(x) || /^Fonte\s*:/i.test(x)));
+        return r.slice(i + 1, j < 0 ? i + 8 : j).join('\n\n');
+      });
+    },
     'pf1-info-dominio'(el) {
       const dom = FEDE.domini[el.dataset.nome];
       if (!dom) return;
@@ -8593,6 +8667,7 @@ window.creaPF1 = function creaPF1(ctx) {
     creazione: (p, x) => calcolaCreazione(x, dati(p)),
     competenzaDaClasse: (p, lettera) => competenzaDaClasse(dati(p), lettera),
     slotFede: (p) => slotFede(dati(p)),
+    poteriFede: (p) => slotFede(dati(p)).map((sc) => poteriSlot(sc)),
     attaccoFurtivoDadi: (p) => attaccoFurtivoDadi(dati(p)),
     // Prerequisiti di un talento per un personaggio: { stato: 'ok' | 'forse' | 'no', req } (usato dalle prove)
     statoTalento: (nome, p) => { const t = TALENTI.talento(nome); return t ? statoTalento(t, p, dati(p), calcola(p, ctx.regDi(p))) : null; },
