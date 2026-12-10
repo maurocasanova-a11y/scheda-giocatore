@@ -112,6 +112,8 @@ label.in-linea { display: flex; align-items: center; gap: 8px; font-size: 13px; 
 .riga-campi .largo input { width: 100%; font-size: 18px; }
 
 /* ---------- Schede (card) ---------- */
+.fonti-elenco { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.fonti-credits, .fonti-credits + .pannello { margin-top: 14px; }
 .griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .scheda { background: var(--pannello); border: 1px solid var(--bordo); border-radius: var(--raggio); padding: 16px; display: flex; flex-direction: column; gap: 6px; color: var(--testo); }
 .scheda:hover { border-color: var(--oro-scuro); text-decoration: none; }

@@ -1157,6 +1157,37 @@
       <div class="griglia">${schede}</div>`;
   }
 
+  // Wiki di riferimento usati per le regole e ringraziamenti (voce «Wiki e credits» del menu)
+  const WIKI_FONTI = [
+    ['Pathfinder 1ª edizione', [['Golarion Insider', 'https://golarion.altervista.org/wiki/Pagina_principale', 'regole, classi, talenti, incantesimi e mostri in italiano'],
+      ['Archives of Nethys', 'https://aonprd.com/', 'regole ufficiali in inglese non ancora tradotte (opzioni delle classi preferite, scoperte)'],
+      ['d20pfsrd', 'https://www.d20pfsrd.com/', 'archetipi e mostri non presenti sul wiki italiano, tradotti']]],
+    ['Pathfinder 2ª edizione', [['Golarion Insider · Pathfinder Wiki', 'https://selven.altervista.org/wiki/Pagina_principale', 'regole, incantesimi, talenti e mostri in italiano']]],
+    ['Starfinder', [['Absalom Outsider', 'https://starfinder.altervista.org/wiki/Pagina_principale', 'classi, razze, incantesimi, alieni e astronavi in italiano']]],
+    ['Dungeons & Dragons 5ª edizione', [['Dungeons & Dragons Wiki (Fandom)', 'https://dungeonsanddragons.fandom.com/it/wiki/Dungeons_%26_Dragons_Wiki', 'incantesimi, Artefice e pagine collegate dalla scheda'],
+      ['Dungeon e Draghi', 'https://dungeonedraghi.it/', 'descrizioni degli incantesimi delle regole libere (SRD)'],
+      ['Labirinti e Draghi', 'https://labirintiedraghi.miraheze.org/', 'condizioni collegate dalle schede dei mostri']]],
+  ];
+  function vistaFonti() {
+    const link = ([nome, url, cosa]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener"><b>${esc(nome)}</b> ↗</a><div class="muto">${esc(cosa)}</div></li>`;
+    const wiki = WIKI_FONTI.map(([gioco, l]) => `<section class="pannello"><h3>${esc(gioco)}</h3><ul class="fonti-elenco">${l.map(link).join('')}</ul></section>`).join('');
+    return `<header class="intest"><h1>Wiki e credits</h1>
+        <div class="intest-sotto">I wiki da cui vengono le regole della scheda, i link «📖» e le pagine aperte dall'app.</div></header>
+      <div class="griglia">${wiki}</div>
+      <section class="pannello fonti-credits">
+        <h3>Credits</h3>
+        <p><b>Cronache del Master 2.0</b>, programmata con l'aiuto di Claude (Anthropic).</p>
+        <p>Un grazie agli autori e ai volontari dei wiki qui sopra, che traducono e tengono in ordine le regole.</p>
+        <p class="muto">Pathfinder e Starfinder sono marchi di Paizo Inc.; Dungeons & Dragons è un marchio di Wizards of the Coast.
+          Quest'app non è ufficiale né approvata da loro. I mostri di D&D vengono dal System Reference Document 5.1 (licenza Creative Commons Attribuzione 4.0).</p>
+        <p class="muto">Software: Electron, PDF.js (Mozilla), mammoth, word-extractor, Capacitor per il tablet, Firebase per la copia online.
+          Caratteri: Alegreya, Cinzel, Exo 2 e Orbitron (SIL Open Font License).</p>
+      </section>
+      <section class="pannello"><h3>Regolamenti delle schede</h3>
+        <p class="muto">I campi delle schede generiche e i regolamenti personalizzati.</p>
+        <a class="btn-piccolo" href="#/regolamenti">Apri i regolamenti →</a></section>`;
+  }
+
   function vistaRegolamento(id) {
     const r = regolamento(id);
     if (!r) return nonTrovato();
@@ -1451,6 +1482,7 @@
       case 'mappa': html = vistaMappaGiocatore(); break;
       case 'schermo-vivo': html = vistaSchermoGiocatore(); break;
       case 'regolamenti': html = vistaRegolamenti(); break;
+      case 'fonti': html = vistaFonti(); break;
       case 'regolamento': html = vistaRegolamento(p[1]); break;
       case 'dadi': html = vistaDadi(); break;
       case 'cerca': html = vistaCerca(q.get('q') || ''); break;
@@ -1694,7 +1726,7 @@
       $('#barra-campagne').innerHTML = `<a href="#/giocatore" class="${p[0] !== 'personaggio' ? 'attiva' : ''}">◆ I miei personaggi</a>${miei.map((x) => `<a href="#/personaggio/${x.id}" class="${p[0] === 'personaggio' && p[1] === x.id ? 'attiva' : ''}">${esc(x.nome)}</a>`).join('')}<a href="#/dadi" class="${p[0] === 'dadi' ? 'attiva' : ''}">🎲 Tiradadi</a>`;
       return;
     }
-    const sez = { campagna: 'campagne', sessione: 'campagne', personaggio: 'campagne', regolamento: 'regolamenti' }[p[0]] || p[0] || 'campagne';
+    const sez = { campagna: 'campagne', sessione: 'campagne', personaggio: 'campagne', regolamento: 'fonti', regolamenti: 'fonti' }[p[0]] || p[0] || 'campagne';
     document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('attiva', a.dataset.nav === sez));
     let cid = null;
     if (p[0] === 'campagna') cid = p[1];
