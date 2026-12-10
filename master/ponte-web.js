@@ -48,8 +48,7 @@
     },
   };
   document.documentElement.classList.add('app-tablet');
-  const sicuro = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  if (sicuro && 'serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  // Il service worker si registra in aggiorna.js (scritto da kit-web.js), con l’aggiornamento automatico della versione
   // Chiede al browser di non cancellare i dati quando manca spazio
   navigator.storage?.persist?.().catch(() => {});
 })();
