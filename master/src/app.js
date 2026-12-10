@@ -41,6 +41,7 @@
     d20mod: 'd20 — si annotano direttamente i modificatori',
     percentuale: 'd100 — tiro percentuale sotto il valore',
     pool: 'Riserva di d10 — successi con 6 o più',
+    storyteller: 'Riserva di d10 Storyteller — difficoltà, gli 1 annullano i successi, fallimento critico',
     nessuna: 'Nessun tiro dalla scheda',
   };
 
@@ -49,6 +50,7 @@
   let timerSalva = null;
   let ultimoHash = null;
   let attributoRiserva = null; // attributo scelto per i tiri di abilità in modalità riserva
+  const riservaTiradadi = { dadi: 5, diff: 6, spec: false }; // riquadro «Riserva» del Tiradadi
 
   const statoIniziale = () => ({
     versione: 1,
@@ -70,6 +72,11 @@
     // Pathfinder 2 precaricato: scheda con calcoli automatici (src/pf2.js)
     for (const r of d.regolamenti) if (r.id === 'pf2' && !r.scheda) r.scheda = 'pf2';
     for (const r of d.regolamenti) if (r.scheda === 'pf2') pf2.migraRegolamento(r);
+    // Vampiri: Secoli Bui (src/vsb.js): si aggiunge anche ai dati già esistenti, se non è stato eliminato
+    d.tolti = Array.isArray(d.tolti) ? d.tolti : [];
+    const vsbPredefinito = window.REGOLAMENTI_PREDEFINITI.find((r) => r.id === 'vsb');
+    if (vsbPredefinito && !d.regolamenti.some((r) => r.id === 'vsb') && !d.tolti.includes('vsb')) d.regolamenti.push(JSON.parse(JSON.stringify(vsbPredefinito)));
+    for (const r of d.regolamenti) if (r.scheda === 'vsb') vsb.migraRegolamento(r);
     // Vampiri e Cthulhu non sono più tra i regolamenti precaricati: si tolgono se nessuna campagna li usa
     d.regolamenti = d.regolamenti.filter((r) => !['vampiri-v5', 'coc7'].includes(r.id) || d.campagne.some((c) => c.regolamentoId === r.id));
     return d;
@@ -262,7 +269,9 @@
     try { r = Dadi.tira(espr); } catch (e) { toast(`<b>${esc(e.message)}</b>`, 'errore'); return null; }
     const tiro = { ...r, id: uid(), etichetta, quando: Date.now() };
     if (opz.soglia !== undefined) { tiro.soglia = opz.soglia; tiro.esito = esitoPercentuale(r.totale, opz.soglia); }
-    if (r.riserva) {
+    // Riserva Storyteller (Vampiri: Secoli Bui): grado di successo, fallimento o fallimento critico
+    if (r.storyteller) tiro.esito = vsb.esitoTiro(r);
+    else if (r.riserva) {
       const dieci = r.parti.filter((p) => p.tipo === 'dadi' && p.facce === 10).flatMap((p) => p.valori).filter((x) => x.v === 10).length;
       if (dieci >= 2) tiro.nota = `${Math.floor(dieci / 2)} coppia/e di 10`;
     }
@@ -290,7 +299,7 @@
       return `${s}${p.n}d${p.facce}${esc(p.mod)} <span class="dadi">${d}</span>`;
     }).join('');
     const totale = t.riserva ? `${t.totale} success${t.totale === 1 ? 'o' : 'i'}` : t.totale;
-    const esito = t.esito ? `<span class="esito esito-${norm(t.esito).replace(/\s+/g, '-')}">${esc(t.esito)} <small>(su ${t.soglia})</small></span>` : '';
+    const esito = t.esito ? `<span class="esito esito-${norm(t.esito).replace(/\s+/g, '-')}">${esc(t.esito)}${t.soglia !== undefined ? ` <small>(su ${t.soglia})</small>` : t.storyteller ? ` <small>(${t.storyteller.successi} success${t.storyteller.successi === 1 ? 'o' : 'i'}, ${t.storyteller.uni} «1», diff. ${t.storyteller.diff})</small>` : ''}</span>` : '';
     return `<div class="tiro${compatto ? ' compatto' : ''}${grafica ? ' con-grafica' : ''}${grafica && lancio ? ' lancio' : ''}">
       <div class="tiro-testa">${t.etichetta ? `<span class="tiro-etichetta">${esc(t.etichetta)}</span>` : ''}<code>${esc(t.espr)}</code>${compatto ? '' : `<span class="tiro-ora">${new Date(t.quando).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>`}</div>
       <div class="tiro-corpo"><span class="tiro-totale">${totale}</span><span class="tiro-dettaglio">${parti}</span></div>
@@ -307,6 +316,7 @@
     else if (r.modalita === 'd20mod') eseguiTiro('1d20' + fmtMod(v), et);
     else if (r.modalita === 'percentuale') eseguiTiro('1d100', et, { soglia: v });
     else if (r.modalita === 'pool') eseguiTiro(`${Math.max(1, v)}d10>=6`, et);
+    else if (r.modalita === 'storyteller') eseguiTiro(`${Math.max(1, v)}d10s6`, et);
   }
   function tiroAbilita(p, nome) {
     const r = regDi(p);
@@ -316,10 +326,10 @@
     const et = `${p.nome} · ${a.nome}`;
     if (r.modalita === 'd20' || r.modalita === 'd20mod') eseguiTiro('1d20' + fmtMod(v), et);
     else if (r.modalita === 'percentuale') eseguiTiro('1d100', et, { soglia: v });
-    else if (r.modalita === 'pool') {
+    else if (r.modalita === 'pool' || r.modalita === 'storyteller') {
       const k = r.caratteristiche.find((x) => x.sigla === attributoRiserva) || r.caratteristiche[0];
       const va = k ? numero(valore(p, 'caratteristiche', k.sigla, k.predefinito)) : 0;
-      eseguiTiro(`${Math.max(1, va + v)}d10>=6`, `${et}${k ? ' + ' + k.nome : ''}`);
+      eseguiTiro(`${Math.max(1, va + v)}d10${r.modalita === 'storyteller' ? 's6' : '>=6'}`, `${et}${k ? ' + ' + k.nome : ''}`);
     }
   }
 
@@ -540,11 +550,11 @@
   let loreModifica = null; // id della pagina in modifica
 
   // Dati della scheda di un regolamento (pf1, dnd, pf2, sf) di un personaggio
-  const datiSistema = (pid, sistema) => (['pf1', 'dnd', 'pf2', 'sf'].includes(sistema) ? personaggio(pid)?.[sistema] || null : null);
+  const datiSistema = (pid, sistema) => (['pf1', 'dnd', 'pf2', 'sf', 'vsb'].includes(sistema) ? personaggio(pid)?.[sistema] || null : null);
 
   // ---- Ordine dei blocchi della scheda personaggio (Dati, sezioni del regolamento, Note, Documenti) ----
   // Ogni personaggio ricorda il suo ordine (p.ordineBlocchi); i blocchi nuovi o non elencati restano vicini a dove sono di base.
-  const SCHEDA_SISTEMA = '[data-pf1-scheda], [data-dnd-scheda], [data-pf2-scheda], [data-sf-scheda]';
+  const SCHEDA_SISTEMA = '[data-pf1-scheda], [data-dnd-scheda], [data-pf2-scheda], [data-sf-scheda], [data-vsb-scheda]';
   function blocchiScheda(radice) {
     const col = $('.colonna-scheda', radice);
     if (!col) return null;
@@ -960,6 +970,7 @@
       else if (r.scheda === 'sf') { valore = `<span data-sfcalc="iniz">${esc(sg(sf.calcola(p).iniz))}</span>`; tasto = dado('sf-tira', 'iniz'); }
       else if (r.scheda === 'dnd') { valore = `<span data-dndcalc="iniz">${esc(sg(dnd.infoCombattimento(p).modIniz))}</span>`; tasto = dado('dnd-tira', 'iniz'); }
       else if (r.scheda === 'pf2') { valore = `<span data-pf2calc="iniz">${esc(sg(pf2.infoCombattimento(p).modIniz))}</span>`; tasto = dado('pf2-tira', 'iniz'); nota = 'con la Percezione'; }
+      else if (r.scheda === 'vsb') { valore = `<span data-vsbcalc="iniz">${esc(sg(vsb.infoCombattimento(p).modIniz))}</span>`; tasto = dado('vsb-tira', 'iniz'); nota = 'più 1d10'; }
     } catch { valore = null; }
     if (valore == null) {
       valore = `<input type="number" class="intest-iniz-in" value="${esc(p.iniziativa ?? '')}" placeholder="+0" ${bind('personaggio', p.id, 'iniziativa', 'data-tipo="numero"')} aria-label="Bonus di iniziativa">`;
@@ -1026,6 +1037,7 @@
 
   // Riga d'identità: razza/stirpe, classi e livello dalla scheda automatica (o dai campi di testo)
   function identita(p, r) {
+    if (r.scheda === 'vsb') return vsb.identita(p);
     const k = p.campi || {};
     const sch = p.pf1 || p.sf || p.dnd;
     const classiSch = r.scheda !== 'pf2' && sch?.classi?.filter((x) => x.nome).map((x) => `${x.nome} ${x.livello}`).join(' / ');
@@ -1048,7 +1060,8 @@
     const schedaSf = r.scheda === 'sf';
     const schedaDnd = r.scheda === 'dnd';
     const schedaPf2 = r.scheda === 'pf2';
-    const campi = r.campi.filter((k) => (!schedaPf1 || !pf1.CAMPI_CALCOLATI.has(k)) && (!schedaSf || !sf.CAMPI_CALCOLATI.has(k)) && (!schedaDnd || !dnd.CAMPI_CALCOLATI.has(k)) && (!schedaPf2 || !pf2.CAMPI_CALCOLATI.has(k))).map((k) => `<label>${esc(k)}<input value="${esc(valore(p, 'campi', k))}" ${bs('campi', k)}></label>`).join('');
+    const schedaVsb = r.scheda === 'vsb';
+    const campi = r.campi.filter((k) => (!schedaPf1 || !pf1.CAMPI_CALCOLATI.has(k)) && (!schedaSf || !sf.CAMPI_CALCOLATI.has(k)) && (!schedaDnd || !dnd.CAMPI_CALCOLATI.has(k)) && (!schedaPf2 || !pf2.CAMPI_CALCOLATI.has(k)) && (!schedaVsb || !vsb.CAMPI_CALCOLATI.has(k))).map((k) => `<label>${esc(k)}<input value="${esc(valore(p, 'campi', k))}" ${bs('campi', k)}></label>`).join('');
     const car = r.caratteristiche.map((k) => {
       const v = valore(p, 'caratteristiche', k.sigla, k.predefinito);
       return `<div class="car">
@@ -1113,7 +1126,7 @@
               ${campi}
             </div>
           </section>
-          ${p.tipo === 'Mostro' ? pannelloMostro(p, c) : schedaPf1 ? pf1.vistaScheda(p, r) : schedaSf ? sf.vistaScheda(p, r) : schedaDnd ? dnd.vistaScheda(p, r) : schedaPf2 ? pf2.vistaScheda(p, r) : `
+          ${p.tipo === 'Mostro' ? pannelloMostro(p, c) : schedaPf1 ? pf1.vistaScheda(p, r) : schedaSf ? sf.vistaScheda(p, r) : schedaDnd ? dnd.vistaScheda(p, r) : schedaPf2 ? pf2.vistaScheda(p, r) : schedaVsb ? vsb.vistaScheda(p, r) : `
           ${r.caratteristiche.length ? `<section class="pannello" data-blocco="caratteristiche"><h3>Caratteristiche</h3><div class="griglia-car">${car}</div></section>` : ''}
           ${r.risorse.length ? `<section class="pannello" data-blocco="risorse"><h3>Risorse</h3><div class="griglia-risorse">${ris}</div></section>` : ''}
           ${r.abilita.length ? `<section class="pannello" data-blocco="abilita"><div class="pannello-testa"><h3>Abilità</h3>${sceltaAttr}</div><div class="griglia-abil">${abil}</div></section>` : ''}`}
@@ -1241,8 +1254,16 @@
         <button class="primario">Tira</button>
       </form>
       <div class="dadi-rapidi">${rapidi}<span class="separatore"></span>${preset}</div>
+      <form class="riga-form dadi-riserva" data-form="riserva" autocomplete="off" title="Riserva di d10 dello Storyteller System (Vampiri: Secoli Bui)">
+        <b>Riserva</b>
+        <label>Dadi <input name="dadi" type="number" min="1" max="200" value="${esc(riservaTiradadi.dadi)}" required></label>
+        <label>Difficoltà <input name="diff" type="number" min="2" max="10" value="${esc(riservaTiradadi.diff)}" required></label>
+        <label class="in-linea"><input name="spec" type="checkbox" ${riservaTiradadi.spec ? 'checked' : ''}> specializzazione</label>
+        <label class="in-linea"><input name="vol" type="checkbox"> +1 Volontà</label>
+        <button class="primario">Tira la riserva</button>
+      </form>
       <details class="aiuto"><summary>Notazione</summary>
-        <p><code>2d6+3</code> somma dadi e costanti · <code>d%</code> equivale a <code>d100</code> · <code>4d6kh3</code> tiene i 3 più alti (<code>kl</code> i più bassi) · <code>6d10>=6</code> conta i successi (riserve alla Vampiri).</p>
+        <p><code>2d6+3</code> somma dadi e costanti · <code>d%</code> equivale a <code>d100</code> · <code>4d6kh3</code> tiene i 3 più alti (<code>kl</code> i più bassi) · <code>6d10>=6</code> conta i successi (riserve alla Vampiri) · <code>6d10s6</code> riserva Storyteller a difficoltà 6: ogni 1 annulla un successo, senza successi e con un 1 è un fallimento critico (<code>6d10s6x</code> con la specializzazione: i 10 valgono 2).</p>
       </details>
       ${S.tiri[0] ? `<div class="dadi-tavolo">${htmlTiro(S.tiri[0], false, Date.now() - S.tiri[0].quando < 1500)}</div>` : ''}
       <div class="pannello-testa"><h2>Cronologia</h2>${S.tiri.length ? '<button class="btn-piccolo" data-azione="svuota-tiri">Svuota</button>' : ''}</div>
@@ -1512,6 +1533,7 @@
     document.body.classList.toggle('tema-pf1', schedaTema === 'pf1'); // Rovine di Thassilon
     document.body.classList.toggle('tema-dnd', schedaTema === 'dnd'); // Grimorio arcano
     document.body.classList.toggle('tema-pf2', schedaTema === 'pf2'); // Cremisi e oro
+    document.body.classList.toggle('tema-vsb', schedaTema === 'vsb'); // Vampiri: Secoli Bui, pergamena e sangue
     if (GIOCATORE && p[0] === 'personaggio' && personaggio(p[1])) html = barraGiocatore(personaggio(p[1])) + html;
     // Master: PG collegato dal vivo (le modifiche fatte qui arrivano al telefono del giocatore)
     else if (!GIOCATORE && !SCHERMO && p[0] === 'personaggio' && dvM.codice && Object.values(dvM.giocatori).some((g) => g.pgId === p[1])) {
@@ -1987,6 +2009,7 @@
     sf: () => sf,
     dnd: () => dnd,
     pf2: () => pf2,
+    vsb: () => vsb,
     urlMusica: (b) => urlMusica(b),
     pannelloDalVivo: (c) => pannelloDalVivo(c),
     daAnnullare: (id) => annullaTracker.prossima(id),
@@ -2071,6 +2094,16 @@
     personaggio: (id) => personaggio(id),
   });
 
+  // Modulo Vampiri: Secoli Bui (src/vsb.js)
+  const vsb = window.creaVSB({
+    esc, uid,
+    salva: () => salva(),
+    render: () => render(),
+    toast: (h, t, extra) => toast(h, t, extra),
+    eseguiTiro: (e, et, o) => eseguiTiro(e, et, o),
+    personaggio: (id) => personaggio(id),
+  });
+
   // Immagini e documenti delle sessioni del diario (src/allegati.js)
   const allegati = window.creaAllegati({ esc, uid, sessione, riduciImmagine, salva: () => salva(), toast: (h, t) => toast(h, t) });
   // Pagina «Prima della sessione» (src/prima.js)
@@ -2135,6 +2168,14 @@
     },
     tiro(d) {
       if (eseguiTiro(d.get('espr'), d.get('etichetta').trim())) { render(); $('#espr-dado')?.select(); }
+    },
+    // Riserva dello Storyteller System dal Tiradadi: dadi, difficoltà, specializzazione, successo della Volontà
+    riserva(d) {
+      riservaTiradadi.dadi = Math.max(1, Math.min(200, Number(d.get('dadi')) || 1));
+      riservaTiradadi.diff = Math.max(2, Math.min(10, Number(d.get('diff')) || 6));
+      riservaTiradadi.spec = !!d.get('spec');
+      const espr = `${riservaTiradadi.dadi}d10s${riservaTiradadi.diff}${riservaTiradadi.spec ? 'x' : ''}${d.get('vol') ? '+1' : ''}`;
+      if (eseguiTiro(espr, `Riserva · diff. ${riservaTiradadi.diff}`)) render();
     },
   };
   Object.assign(moduli, mp.moduli, prima.moduli);
@@ -2466,6 +2507,7 @@
       if (usato.length) { toast(`Non puoi eliminarlo: è usato da ${usato.map((c) => esc(c.nome)).join(', ')}.`, 'errore'); return; }
       if (!confirm(`Eliminare definitivamente il regolamento "${r.nome}"?`)) return;
       S.regolamenti = S.regolamenti.filter((x) => x !== r);
+      if (r.id === 'vsb') S.tolti = [...new Set([...(S.tolti || []), 'vsb'])]; // non torna al prossimo avvio
       salva();
       location.hash = '#/regolamenti';
     },
@@ -3411,6 +3453,7 @@
   Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni);
   Object.assign(azioni, dnd.azioni);
   Object.assign(azioni, pf2.azioni);
+  Object.assign(azioni, vsb.azioni);
   Object.assign(azioni, window.Lancio.azioni(azioni, (h, t) => toast(h, t)));
   Object.assign(moduli, sf.moduli);
 
@@ -3505,6 +3548,7 @@
     if (sf.input(el)) return;
     if (dnd.input(el)) return;
     if (pf2.input(el)) return;
+    if (vsb.input(el)) return;
     if (el.id === 'testo-sessione') aggiornaSuggerimenti(el);
     if (el.id === 'filtro-png') {
       const q = norm(el.value.trim());
@@ -3524,6 +3568,7 @@
     if (sf.change(el)) return;
     if (dnd.change(el)) return;
     if (pf2.change(el)) return;
+    if (vsb.change(el)) return;
     if (el.dataset.lista) applicaBind(el);
     if (el.id === 'attributo-riserva') attributoRiserva = el.value;
     if (el.dataset.ridisegna !== undefined) {

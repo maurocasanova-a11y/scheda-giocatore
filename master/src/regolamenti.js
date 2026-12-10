@@ -63,5 +63,18 @@
       risorse: ris('Stamina;Punti Ferita;Punti Determinazione'),
       note: 'Prova: 1d20 + gradi + modificatore + bonus contro CD.\nI danni intaccano prima la Stamina, poi i Punti Ferita.',
     },
+    {
+      id: 'vsb',
+      nome: 'Vampiri: Secoli Bui',
+      scheda: 'vsb',
+      modalita: 'storyteller',
+      dado: '1d10',
+      descrizione: 'Vampiri: Secoli Bui, edizione 20° anniversario (Storyteller System).',
+      campi: lista('Clan;Generazione;Sentiero;Natura;Carattere;Concetto;Sire'),
+      caratteristiche: car('FOR|Forza|1;DES|Destrezza|1;COS|Costituzione|1;CAR|Carisma|1;PER|Persuasione|1;ASP|Aspetto|1;PCZ|Percezione|1;INT|Intelligenza|1;PRO|Prontezza|1'),
+      abilita: abil('Atletica;Autorità;Consapevolezza;Empatia;Espressività;Intimidire;Rapidità di Mano;Rissa;Sesto Senso;Sotterfugio;Affinità Animale;Armi da Mischia;Cavalcare;Commercio;Espressione Artistica;Furtività;Galateo;Manualità;Sopravvivenza;Tiro con l’Arco;Accademiche;Enigmi;Governo Domestico;Investigare;Legge;Medicina;Occulto;Politica;Saggezza Popolare;Teologia'),
+      risorse: [],
+      note: 'Tiro: riserva di d10 pari ad Attributo + Abilità contro una difficoltà (di solito 6).\nOgni dado pari o sopra la difficoltà è un successo; ogni 1 ne annulla uno. Senza successi e con almeno un 1: fallimento critico.\nSpecializzazione (da 4 pallini): ogni 10 vale 2 successi. 1 punto Volontà = 1 successo automatico.\nIniziativa: 1d10 + Destrezza + Prontezza (+ Velocità), meno le penalità delle ferite.',
+    },
   ];
 })();

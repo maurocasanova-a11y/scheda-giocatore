@@ -19,6 +19,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   function incontroDi(c) {
     if (!c.incontro) c.incontro = { round: 0, attivo: null, combattenti: [] };
     c.incontro.sistema = sistemaDi(c);
+    // Vampiri: Secoli Bui: iniziativa con 1d10 anche per chi non ha la scheda
+    if (ctx.regDi({ campagnaId: c.id }).scheda === 'vsb') c.incontro.dadoIniz = '1d10'; else delete c.incontro.dadoIniz;
     return c.incontro;
   }
   // Personaggio che entra nello scontro. Un PNG senza scheda compilata (es. PNG veloce) entra con i PF
@@ -34,7 +36,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     try {
       const r = ctx.regDi(p);
       if (r.scheda === 'pf1') { const c = calcola(p, r); return { max: c.pfMax, att: c.pfAtt }; }
-      const mod = r.scheda === 'pf2' ? ctx.pf2?.() : r.scheda === 'dnd' ? ctx.dnd?.() : r.scheda === 'sf' ? ctx.sf?.() : null;
+      const mod = r.scheda === 'pf2' ? ctx.pf2?.() : r.scheda === 'dnd' ? ctx.dnd?.() : r.scheda === 'sf' ? ctx.sf?.() : r.scheda === 'vsb' ? ctx.vsb?.() : null;
       if (mod && p[r.scheda]) { const s = mod.infoCombattimento(p); return { max: s.pfMax, att: s.pfAtt }; }
     } catch { /* scheda non leggibile: si scrivono nel tracker */ }
     return null;
@@ -67,6 +69,11 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           const s = ctx.pf2().infoCombattimento(p);
           return { nome: p.nome, pg: true, tipo, scheda: 'pf2', p, s, modIniz: s.modIniz, ca: s.ca, pfMax: s.pfMax, pf: s.pfAtt };
         }
+        // Vampiri: Secoli Bui: i «PF» sono i 7 livelli di salute; iniziativa Destrezza + Prontezza + Velocità meno le ferite (src/vsb.js)
+        if (r.scheda === 'vsb' && ctx.vsb && (tipo === 'PG' || p.vsb)) {
+          const s = ctx.vsb().infoCombattimento(p);
+          return { nome: p.nome, pg: true, tipo, scheda: 'vsb', p, s, modIniz: s.modIniz, ca: '', pfMax: s.pfMax, pf: s.pfAtt };
+        }
         if (r.scheda === 'dnd' && ctx.dnd && (tipo === 'PG' || p.dnd?.classi?.length)) {
           const s = ctx.dnd().infoCombattimento(p);
           return { nome: p.nome, pg: true, tipo, scheda: 'dnd', p, s, modIniz: s.modIniz, ca: s.ca, pfMax: s.pfMax, pf: s.pfAtt };
@@ -85,7 +92,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Starfinder («Ferite e Morte»): i PG sono morenti, privi di sensi o morti; mostri e PNG senza PR a 0 PF muoiono, salvo danno non letale
   const FERITE_MOSTRO = { morto: 'Morto', svenuto: 'Privo di sensi', agonia: 'In agonia' };
   const feritaMostro = (i, cb, inc) => (inc.sistema === 'sf' && !i.scheda && i.pf <= 0 && cb.pf !== '' && cb.pf != null ? (FERITE_MOSTRO[cb.ferite] ? cb.ferite : 'morto') : '');
-  const statoPf = (i, cb, inc) => (i.scheda === 'sf' ? i.s.ferito?.nome || '' : inc.sistema === 'sf' ? FERITE_MOSTRO[feritaMostro(i, cb, inc)] || '' : i.pf <= 0 && (i.pfMax > 0 || cb.pf !== '') ? (i.scheda || i.tipo === 'PG' ? (i.pf === 0 ? 'Inabile' : 'Morente') : 'Sconfitto') : '');
+  const statoPf = (i, cb, inc) => (i.scheda === 'vsb' ? i.s.stato : i.scheda === 'sf' ? i.s.ferito?.nome || '' : inc.sistema === 'sf' ? FERITE_MOSTRO[feritaMostro(i, cb, inc)] || '' : i.pf <= 0 && (i.pfMax > 0 || cb.pf !== '') ? (i.scheda || i.tipo === 'PG' ? (i.pf === 0 ? 'Inabile' : 'Morente') : 'Sconfitto') : '');
   // Salute "a parole" per lo schermo dei giocatori (i PF dei mostri restano segreti)
   function salute(i) {
     if (!(i.pfMax > 0)) return '';
@@ -432,6 +439,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Iniziativa: modificatore e, in D&D, vantaggio o svantaggio
   function tiraIniz(inc, cb, i) {
     const v = i.scheda ? null : variazioni(inc, cb);
+    if (i.scheda === 'vsb' || inc.dadoIniz) return Dadi.tira(inc.dadoIniz || '1d10').totale + i.modIniz + (v?.iniz || 0);
     return Dadi.tira(CMo.tiro('1d20', v?.modo.iniz || i.s?.inizModo || 0).espr).totale + i.modIniz + (v?.iniz || 0);
   }
   // Danni a ogni turno di una condizione (sanguinante, in fiamme): dado o numero, '' se non ne fa o non sono scritti
@@ -491,6 +499,18 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return pe ? `<p class="muto inc-pe">${titolo}: <b>${pe.toLocaleString('it-IT')}</b>${pers.length ? ` · a testa (${pers.length} PG): <b>${Math.floor(pe / pers.length).toLocaleString('it-IT')}</b>` : ''}</p>` : '';
   }
   // Pathfinder 2 nel tracker: CA, TS, colpi con i tre attacchi del turno, Morente e Ferito, tutti tirabili
+  // Vampiri: Secoli Bui nel tracker: livello di salute e penalità, tipo del prossimo danno, Volontà, sangue, tiri
+  function schedaVsbCombattimento(i, cb, attr) {
+    const { p, s } = i;
+    const tipo = cb.tipoDanno || 'L';
+    const tasto = (tiro, testo, titolo) => `<button class="btn-piccolo comb-tiro" data-azione="vsb-tira" data-id="${p.id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)}">${testo}</button>`;
+    const tipi = [['C', '/ contundente'], ['L', 'X letale'], ['A', '✱ aggravato']].map(([k, t]) => `<button class="btn-piccolo${tipo === k ? ' attivo' : ''}" data-azione="inc-vsb-tipo" ${attr} data-cb="${cb.id}" data-tipo="${k}" aria-pressed="${tipo === k}" title="Il danno del tasto − sarà ${esc(t.slice(2))}">${esc(t)}</button>`).join('');
+    return `<div class="comb-scheda">
+      <span class="muto">Salute</span> <b class="${s.stato ? 'oltre' : ''}">${esc(s.salute)}</b>${s.penalita ? ` <small class="muto">${s.penalita} ai dadi</small>` : ''} <small class="muto">Assorbimento ${s.assorbimento}</small>
+      <span class="comb-gruppo"><small class="muto">Danno:</small> ${tipi}</span>
+      <span class="comb-gruppo"><small class="muto">Volontà ${s.volontaAtt}/${s.volonta} · Sangue ${s.sangueAtt === '' ? '—' : s.sangueAtt}/${s.sangueMax} (${s.sanguePerTurno} per turno)</small> ${tasto('riserva', '🎲 tiro', 'la riserva scelta nella scheda')}${tasto('volonta', 'Volontà', 'Volontà')}</span>
+    </div>`;
+  }
   function schedaPf2Combattimento(i) {
     const { p, s } = i;
     const tasto = (tiro, testo, titolo) => `<button class="btn-piccolo comb-tiro" data-azione="pf2-tira" data-id="${p.id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)}">${testo}</button>`;
@@ -848,7 +868,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <div class="comb-ca" title="${impr && caImpr !== '' ? `Impreparato: CA ${caImpr}` : 'Classe Armatura'}">${caCella}</div>
         <div class="comb-pf">
           <div class="barra-pf pf-${coloreVita}"><span style="width:${perc}%"></span></div>
-          ${i.psMax > 0 ? `<div class="muto">PS <b>${i.ps}</b> / ${i.psMax}</div>` : ''}${i.scheda && i.p
+          ${i.psMax > 0 ? `<div class="muto">PS <b>${i.ps}</b> / ${i.psMax}</div>` : ''}${i.scheda === 'vsb'
+            ? `<div title="Livelli di salute liberi su 7 (Vampiri: Secoli Bui); si segnano anche dalla scheda">Salute <b>${i.pf}</b> / 7 · ${esc(i.s.salute)}${i.s.penalita ? ` <small>${i.s.penalita}</small>` : ''}${stato ? ` <b class="stato-pf">${esc(stato)}</b>` : ''}</div>`
+            : i.scheda && i.p
             ? `<div class="comb-pf-mod">${i.psMax > 0 ? 'PF ' : ''}<input type="number" class="mini" value="${i.pf}" data-pf-png="pf" data-cb="${cb.id}" ${attr} aria-label="PF attuali" title="PF attuali ${i.tipo === 'PG' ? 'del PG' : 'del PNG'}: scritti qui vanno sulla sua scheda"> / <input type="number" class="mini" min="1" value="${i.pfMax}" data-pf-png="pfMax" data-cb="${cb.id}" ${attr} aria-label="PF massimi" title="PF massimi ${i.tipo === 'PG' ? 'del PG' : 'del PNG'}: scritti qui vanno sulla sua scheda come PF «varie» in più o in meno (se non è ferito, resta al massimo)"> ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`
             : modificabile
             ? `<div class="comb-pf-mod"><input type="number" class="mini" value="${esc(cb.pf ?? '')}" data-inc="combattenti#${cb.id}|pf" ${attr} data-tipo="numero" aria-label="PF attuali" title="PF attuali: scrivili a mano"> / <input type="number" class="mini" min="0" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero" aria-label="PF massimi" title="PF massimi: scrivili a mano (se non è ancora ferito, cambiano anche gli attuali)"> ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`
@@ -870,7 +892,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           <div class="comb-sotto comb-schermo"><span>Schermo dei giocatori:</span>${tastiSchermo(true)}</div>
           ${pfTemp ? '' : `<div class="comb-sotto">${campoPfTemp(cb, i, attr)}</div>`}
           ${modificabile ? `<div class="comb-sotto">Mod. iniziativa <input type="number" class="mini" value="${esc(cb.modIniz ?? '')}" data-inc="combattenti#${cb.id}|modIniz" ${attr} data-tipo="numero"> · PF max <input type="number" class="mini" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero"></div>` : `<div class="comb-sotto">Mod. iniziativa <b>${segno(i.modIniz)}</b>${i.scheda === 'sf' ? ` · CAE <b>${i.ca}</b> / CAC <b>${i.cac}</b>` : ''}</div>`}
-          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'pf2' ? schedaPf2Combattimento(i) : cb.mostro && mo ? schedaMostro(cb, mo, v, inc, attr) : ''}
+          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'pf2' ? schedaPf2Combattimento(i) : i.scheda === 'vsb' ? schedaVsbCombattimento(i, cb, attr) : cb.mostro && mo ? schedaMostro(cb, mo, v, inc, attr) : ''}
           ${v?.cambia ? riepilogoCondizioni(v, mo, cb) : ''}
           ${inc.fase ? pulsantiAzioni(inc, cb, attr) : ''}
           ${voloTracker(cb, inc, attr)}
@@ -1032,6 +1054,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     else if (i.scheda === 'sf') ferita = ctx.sf().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1, { nonLetale });
     else if (i.scheda === 'dnd') ferita = ctx.dnd().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
     else if (i.scheda === 'pf2') ctx.pf2().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
+    else if (i.scheda === 'vsb') ctx.vsb().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1, cb.tipoDanno || 'L');
     else if (!delta) { /* tutto assorbito dai PF temporanei */ }
     else if (inc.sistema === 'sf') ferita = dannoMostroSf(cb, i, inc, delta, nonLetale);
     else {
@@ -1196,7 +1219,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return out.slice(0, quanti);
   }
   // In D&D non esiste la condizione di impreparato (la sorpresa fa saltare il primo turno)
-  const impreparato = (inc, cb) => !!inc.fase && !cb.agito && inc.sistema !== 'dnd' && inc.sistema !== 'pf2';
+  const impreparato = (inc, cb) => !!inc.fase && !cb.agito && inc.sistema !== 'dnd' && inc.sistema !== 'pf2' && !inc.dadoIniz; // in Vampiri non esiste
   function tiraIniziative(inc) {
     const tirati = [];
     for (const cb of inc.combattenti) {
@@ -2321,6 +2344,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const aperto = el.getAttribute('aria-expanded') === 'true';
       if (id === inc.attivo) { if (aperto) dettagliChiusi.add(id); else dettagliChiusi.delete(id); }
       if (aperto) dettagliAperti.delete(id); else dettagliAperti.add(id);
+      ctx.render();
+    },
+    // Vampiri: Secoli Bui: tipo del danno che il tasto − segna sui livelli di salute
+    'inc-vsb-tipo'(el) {
+      const { cb } = cbDa(el);
+      if (!cb) return;
+      cb.tipoDanno = el.dataset.tipo;
+      ctx.salva();
       ctx.render();
     },
     'inc-cond-x'(el) {

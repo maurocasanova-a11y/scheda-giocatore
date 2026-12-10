@@ -2010,3 +2010,39 @@ html.scrittura-dim textarea:not(.mono), html.scrittura-dim .lore-testo, html.scr
 .help-gruppo h2 { margin: 0 0 4px; font-size: 17px; }
 .help-tasti { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 8px 0 0; }
 .help-tasti dt, .help-tasti dd { margin: 0; }
+
+/* ---- Scheda di Vampiri: Secoli Bui (src/vsb.js) ---- */
+.vsb-colonne { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 18px; }
+.vsb-colonne h4 { margin: 6px 0 4px; }
+.vsb-riga { display: flex; align-items: center; gap: 6px; min-height: 28px; flex-wrap: wrap; }
+.vsb-riga.scelto .vsb-nome { color: var(--oro-chiaro); font-weight: 600; }
+.vsb-nome { flex: 1 1 8em; min-width: 8em; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: default; }
+button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.vsb-pallini { display: inline-flex; gap: 3px; }
+.vsb-p { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--oro-scuro, #8a6d3b); background: transparent; padding: 0; display: inline-block; }
+.vsb-pallini.attivi .vsb-p { cursor: pointer; }
+.vsb-pallini.attivi .vsb-p:hover { border-color: var(--oro-chiaro, #e8cf96); }
+.vsb-p.pieno { background: var(--oro, #c9a35a); }
+.vsb-p.pieno.liberi { background: var(--rosso, #e0605a); }
+.vsb-p.pieno.px { background: var(--viola, #b48ad8); }
+.vsb-spec { width: 9em; font-size: 12px; }
+.vsb-val { color: var(--oro-chiaro); margin-left: 6px; }
+.vsb-passi { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.vsb-passi button.attivo { background: var(--oro-scuro, #87672c); color: var(--testo); }
+.vsb-prio, .vsb-budget { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0; }
+.vsb-conta { font-weight: 600; padding: 0 4px; border-radius: 4px; }
+.vsb-conta.ok { color: var(--verde, #8fd49a); }
+.vsb-conta.troppo, .vsb-troppo { color: var(--rosso, #ff7a72); }
+.vsb-guida-piede { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.vsb-clan { margin: 8px 0 0; }
+.vsb-peccati { border-collapse: collapse; margin-top: 6px; }
+.vsb-peccati td, .vsb-peccati th { padding: 2px 10px; border-bottom: 1px solid var(--bordo); text-align: left; }
+.vsb-peccati tr.attuale { background: var(--pannello-2); font-weight: 600; }
+.vsb-peccati tr.oltre { opacity: .55; }
+.vsb-salute .vsb-nome small { color: var(--muto); }
+.vsb-box { width: 22px; height: 22px; padding: 0; border: 1.5px solid var(--oro-scuro, #87672c); background: transparent; color: var(--testo); font-weight: 700; line-height: 1; cursor: pointer; }
+.vsb-box.tipo-L, .vsb-box.tipo-A { color: var(--rosso, #e0605a); }
+.vsb-oltre { color: var(--rosso, #e0605a); font-weight: 600; }
+.vsb-tiro-riga { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: flex-end; }
+.dadi-riserva { flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.dadi-riserva input[type="number"] { width: 4.5em; }

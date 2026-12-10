@@ -1043,3 +1043,30 @@
   body.tema-pf2 .sch-scena img { border-radius: 0; border-color: var(--oro-scuro); }
 }
 /* ---- fine tema Cremisi e oro ---- */
+
+/* =====================================================================
+   Tema «Sangue e pergamena»: solo per le campagne di Vampiri: Secoli Bui (body.tema-vsb)
+   Nero di candela, rosso sangue rappreso, testo color pergamena.
+   ===================================================================== */
+@media screen {
+  body.tema-vsb {
+    --sfondo: #0d0708;
+    --barra: #120a0b;
+    --pannello: #1a0e0f;
+    --pannello-2: #241314;
+    --bordo: #4a1d1f;
+    --bordo-chiaro: #742b2e;
+    --testo: #eee2cc;
+    --muto: #b39d88;
+    --oro: #c9a35a;
+    --oro-chiaro: #e8cf96;
+    --oro-scuro: #87672c;
+    --rosso: #e0605a;
+    --sangue: #9e1b22;
+    background: radial-gradient(ellipse at 50% -10%, rgba(158, 27, 34, .18), transparent 60%), var(--sfondo);
+    background-attachment: fixed;
+  }
+  body.tema-vsb h1 { color: var(--oro-chiaro); letter-spacing: .06em; text-shadow: 0 0 20px rgba(158, 27, 34, .35); }
+  body.tema-vsb h3 { color: var(--oro); letter-spacing: .12em; text-transform: uppercase; }
+}
+/* ---- fine tema Sangue e pergamena ---- */

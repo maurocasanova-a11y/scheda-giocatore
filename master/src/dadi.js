@@ -5,6 +5,8 @@
 //   2d6r2      ripeti una volta i dadi con risultato fino a 2 (vale il nuovo)
 //   2d6m2      i dadi con risultato sotto 2 contano 2
 //   6d10>=6    riserva: conta i dadi con risultato >= 6
+//   6d10s6     riserva Storyteller (Vampiri: Secoli Bui): successi >= 6, ogni 1 ne annulla uno;
+//              nessun successo e almeno un 1 = fallimento critico. «6d10s6x» = specializzazione (i 10 valgono 2)
 (function () {
   function casuale(facce) {
     // Estrazione senza sbilanciamento tramite il generatore crittografico.
@@ -26,10 +28,11 @@
     const parti = [];
     let totale = 0;
     let riserva = false;
+    let storyteller = null;
     for (const t of termini) {
       const segno = t[0] === '-' ? -1 : 1;
       const corpo = t.slice(1);
-      const m = corpo.match(/^(\d*)d(\d+)(?:(kh|kl)(\d+)|>=(\d+)|r(\d+)|m(\d+))?$/);
+      const m = corpo.match(/^(\d*)d(\d+)(?:(kh|kl)(\d+)|>=(\d+)|r(\d+)|m(\d+)|s(\d+)(x?))?$/);
       if (m) {
         const n = m[1] === '' ? 1 : parseInt(m[1], 10);
         const facce = parseInt(m[2], 10);
@@ -51,6 +54,19 @@
           sub = valori.filter((x) => x.successo).length;
           mod = '>=' + soglia;
           riserva = true;
+        } else if (m[8]) {
+          const diff = parseInt(m[8], 10);
+          if (diff < 2 || diff > facce) throw new Error(`Difficoltà da 2 a ${facce}`);
+          const spec = m[9] === 'x';
+          valori.forEach((x) => { x.successo = x.v >= diff; x.uno = x.v === 1; if (spec && x.v === 10 && x.successo) x.doppio = true; });
+          const successi = valori.reduce((a, x) => a + (x.successo ? (x.doppio ? 2 : 1) : 0), 0);
+          const uni = valori.filter((x) => x.uno).length;
+          sub = Math.max(0, successi - uni);
+          mod = 's' + diff + (spec ? 'x' : '');
+          riserva = true;
+          const st = storyteller || { successi: 0, uni: 0, diff, spec };
+          st.successi += successi; st.uni += uni;
+          storyteller = st;
         } else {
           if (m[6]) { mod = 'r' + m[6]; for (const x of valori) if (x.v <= parseInt(m[6], 10)) { x.prima = x.v; x.v = casuale(facce); } }
           if (m[7]) { mod = 'm' + m[7]; for (const x of valori) x.v = Math.max(x.v, Math.min(facce, parseInt(m[7], 10))); }
@@ -67,7 +83,14 @@
         throw new Error(`Termine non valido: «${corpo}»`);
       }
     }
-    return { espr: String(input).trim(), totale, parti, riserva };
+    const out = { espr: String(input).trim(), totale, parti, riserva };
+    if (storyteller) {
+      // Fallimento critico: nessun successo tirato e almeno un 1 (un successo automatico della Volontà lo evita)
+      storyteller.critico = storyteller.successi === 0 && storyteller.uni > 0 && totale <= 0;
+      out.totale = Math.max(0, totale);
+      out.storyteller = storyteller;
+    }
+    return out;
   }
 
   window.Dadi = { tira };
