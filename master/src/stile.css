@@ -285,6 +285,41 @@ mark { background: rgba(212, 173, 90, .35); color: inherit; border-radius: 2px; 
 .esito-successo, .esito-successo-difficile, .esito-successo-estremo, .esito-successo-critico { color: var(--verde); }
 .esito-fallimento, .esito-disastro { color: var(--rosso); }
 
+/* ---------- Dadi disegnati (src/dadi-grafica.js): forma del dado, colori del tema, lancio animato ---------- */
+.dadi-grafici { gap: 4px; align-items: center; }
+.dado { --dado-dim: 34px; display: inline-flex; gap: 1px; vertical-align: middle; }
+.toast .dado { --dado-dim: 42px; }
+.dadi-tavolo .dado { --dado-dim: 64px; }
+.dado-svg { width: var(--dado-dim); height: var(--dado-dim); overflow: visible; }
+.dado-corpo > * { fill: var(--pannello-2); stroke: var(--oro); stroke-width: 2.5; stroke-linejoin: round; }
+.dado-facce { fill: none; stroke: var(--oro-scuro); stroke-width: 1.2; stroke-linejoin: round; opacity: .55; }
+.dado-svg text { fill: var(--testo); font-family: inherit; font-weight: 700; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--pannello-2); stroke-width: 3px; }
+.dado.massimo .dado-corpo > * { stroke: var(--verde); }
+.dado.massimo text { fill: var(--verde); }
+.dado.minimo .dado-corpo > * { stroke: var(--rosso); }
+.dado.minimo text { fill: var(--rosso); }
+.dado.successo .dado-corpo > * { fill: color-mix(in srgb, var(--verde) 22%, var(--pannello-2)); stroke: var(--verde); }
+.dado.scartato { opacity: .35; }
+.dado.scartato text { text-decoration: line-through; }
+.dado-d20.massimo .dado-svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--verde) 70%, transparent)); }
+.tiro.con-grafica .tiro-dettaglio { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dadi-tavolo { margin: 18px 0 22px; }
+.dadi-tavolo .tiro { padding: 16px 20px; }
+.dadi-tavolo .tiro-totale { font-size: 44px; min-width: 70px; }
+.dadi-tavolo .tiro-dettaglio { font-size: 15px; }
+body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--oro) 45%, transparent)); }
+/* Lancio: i dadi arrivano rotolando, uno dopo l'altro; il totale compare quando si fermano */
+.tiro.lancio .dado { animation: dado-rotola .7s cubic-bezier(.2, .8, .3, 1.1) both; animation-delay: calc(min(var(--i, 0), 10) * 45ms); }
+.tiro.lancio .tiro-totale { animation: dado-totale .35s ease-out both; animation-delay: .6s; }
+@keyframes dado-rotola {
+  0% { transform: translate(-40px, -18px) rotate(-260deg) scale(.6); opacity: 0; }
+  55% { transform: translate(4px, 3px) rotate(18deg) scale(1.08); opacity: 1; }
+  75% { transform: translate(-2px, 0) rotate(-8deg) scale(.97); }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes dado-totale { from { transform: scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tiro.lancio .dado, .tiro.lancio .tiro-totale { animation: none; } }
+
 /* ---------- Suggerimenti @ ---------- */
 #suggerimenti { position: fixed; z-index: 50; background: var(--barra); border: 1px solid var(--oro-scuro); border-radius: var(--raggio); min-width: 260px; max-width: 380px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); overflow: hidden; }
 #suggerimenti[hidden] { display: none; }

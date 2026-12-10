@@ -274,19 +274,24 @@
     if (!GIOCATORE && !SCHERMO) pf1.tiroSulloSchermo(S.campagne, tiro); // «tiri sullo schermo» del tracker
     if (GIOCATORE) dvGTiro(tiro); // dal vivo il risultato arriva al master
     salva();
-    toast(htmlTiro(tiro, true));
+    toast(htmlTiro(tiro, true, true));
+    setTimeout(() => window.DadiGrafica?.anima(document), 0); // dopo il ridisegno della pagina (Tiradadi)
     return tiro;
   }
-  function htmlTiro(t, compatto = false) {
+  // Tiro disegnato: con pochi dadi (src/dadi-grafica.js) ogni dado ha la sua forma; «lancio» = appena tirato, con l'animazione
+  function htmlTiro(t, compatto = false, lancio = false) {
+    const grafica = window.DadiGrafica?.daDisegnare(t);
+    let nDado = 0;
     const parti = t.parti.map((p, i) => {
       const s = i === 0 && p.segno > 0 ? '' : p.segno > 0 ? ' + ' : ' − ';
       if (p.tipo === 'num') return `${s}${p.v}`;
+      if (grafica) { const g = DadiGrafica.svgParte(p, nDado); nDado += p.valori.length; return `${s}${p.n}d${p.facce}${esc(p.mod)} <span class="dadi dadi-grafici">${g}</span>`; }
       const d = p.valori.map((x) => `<span class="d${x.scartato ? ' scartato' : ''}${x.successo ? ' successo' : ''}${x.max ? ' massimo' : ''}${x.min ? ' minimo' : ''}">${x.v}</span>`).join('');
       return `${s}${p.n}d${p.facce}${esc(p.mod)} <span class="dadi">${d}</span>`;
     }).join('');
     const totale = t.riserva ? `${t.totale} success${t.totale === 1 ? 'o' : 'i'}` : t.totale;
     const esito = t.esito ? `<span class="esito esito-${norm(t.esito).replace(/\s+/g, '-')}">${esc(t.esito)} <small>(su ${t.soglia})</small></span>` : '';
-    return `<div class="tiro${compatto ? ' compatto' : ''}">
+    return `<div class="tiro${compatto ? ' compatto' : ''}${grafica ? ' con-grafica' : ''}${grafica && lancio ? ' lancio' : ''}">
       <div class="tiro-testa">${t.etichetta ? `<span class="tiro-etichetta">${esc(t.etichetta)}</span>` : ''}<code>${esc(t.espr)}</code>${compatto ? '' : `<span class="tiro-ora">${new Date(t.quando).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>`}</div>
       <div class="tiro-corpo"><span class="tiro-totale">${totale}</span><span class="tiro-dettaglio">${parti}</span></div>
       ${esito || t.nota ? `<div class="tiro-piede">${esito}${t.nota ? `<span class="esito">${esc(t.nota)}</span>` : ''}</div>` : ''}
@@ -1231,8 +1236,9 @@
       <details class="aiuto"><summary>Notazione</summary>
         <p><code>2d6+3</code> somma dadi e costanti · <code>d%</code> equivale a <code>d100</code> · <code>4d6kh3</code> tiene i 3 più alti (<code>kl</code> i più bassi) · <code>6d10>=6</code> conta i successi (riserve alla Vampiri).</p>
       </details>
+      ${S.tiri[0] ? `<div class="dadi-tavolo">${htmlTiro(S.tiri[0], false, Date.now() - S.tiri[0].quando < 1500)}</div>` : ''}
       <div class="pannello-testa"><h2>Cronologia</h2>${S.tiri.length ? '<button class="btn-piccolo" data-azione="svuota-tiri">Svuota</button>' : ''}</div>
-      <div class="cronologia">${S.tiri.map((t) => htmlTiro(t)).join('') || '<p class="muto">Nessun tiro ancora.</p>'}</div>`;
+      <div class="cronologia">${S.tiri.slice(1).map((t) => htmlTiro(t)).join('') || (S.tiri.length ? '' : '<p class="muto">Nessun tiro ancora.</p>')}</div>`;
   }
 
   function vistaCerca(q) {
