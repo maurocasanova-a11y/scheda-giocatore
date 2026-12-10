@@ -245,7 +245,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const carte = [...inc.combattenti.filter((cb) => visibile(cb) && !giu(cb)), ...inc.combattenti.filter((cb) => visibile(cb) && giu(cb))].map((cb) => {
       const i = info(cb);
       const r = i.pfMax > 0 ? i.pf / i.pfMax : null;
-      const vita = i.pfMax > 0 && !inc.vitaNascosta && !cb.vitaNascosta ? {
+      const vita = i.pfMax > 0 && !inc.vitaNascosta && !vitaNascostaDi(cb) ? {
         perc: i.pf <= 0 ? 100 : Math.max(3, Math.min(100, Math.round(r * 100))), colore: i.pf <= 0 ? 'nera' : r > 0.5 ? 'verde' : r > 0.25 ? 'gialla' : 'rossa',
         titolo: salute(i), temp: pfTempDi(cb, i) > 0, ps: i.psMax > 0 ? Math.max(0, Math.min(100, Math.round((i.ps / i.psMax) * 100))) : null,
       } : null;
@@ -408,6 +408,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Da che parte sta: PG e compagni da una parte, mostri del bestiario e personaggi di tipo «Mostro» dall'altra.
   // I PNG li sceglie il master (🤝 alleato / ⚔ nemico, cb.parte): finché non lo fa sono alleati dei PG
   const ePng = (cb) => !!cb.pgId && !cb.compagnoId && !['PG', 'Mostro'].includes(ctx.personaggio(cb.pgId)?.tipo);
+  // Barra della vita sullo schermo dei giocatori: di base nascosta per i nemici, visibile per PG, compagni e PNG alleati;
+  // il master la cambia combattente per combattente (cb.vitaNascosta true/false)
+  const vitaNascostaDi = (cb) => (typeof cb.vitaNascosta === 'boolean' ? cb.vitaNascosta : parteDi(cb) === 'mostro');
   const parteDi = (cb) => {
     if (cb.compagnoId) return 'pg';
     if (!cb.pgId) return 'mostro';
@@ -819,8 +822,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         [true, 'inc-nascondi', cb.nascosto, cb.nascosto ? '🙈 nascosto' : '👁 visibile', cb.nascosto ? 'Nascosto: non compare sullo schermo dei giocatori. Clicca per rivelarlo' : 'Nascondilo dallo schermo dei giocatori (imboscata, invisibile)'],
         [ePng(cb), 'inc-parte', cb.parte === 'mostro', cb.parte === 'mostro' ? '⚔ nemico' : '🤝 alleato', cb.parte === 'mostro' ? 'PNG nemico dei PG: gli incantesimi come Preghiera lo trattano da nemico. Clicca per farlo alleato' : 'PNG alleato dei PG: gli incantesimi come Preghiera lo trattano da alleato. Clicca per farlo nemico'],
         [!i.pg, 'inc-ignoto', cb.ignoto, cb.ignoto ? '❓ sconosciuto' : '❓ identificato', cb.ignoto ? 'Sullo schermo compare come «Creatura misteriosa». Clicca quando i personaggi lo identificano' : 'Mostralo come «Creatura misteriosa» finché non viene identificato'],
-        [true, 'inc-vita-schermo', cb.vitaNascosta || (tutti && inc.vitaNascosta), cb.vitaNascosta ? '💔 vita nascosta' : '❤ vita visibile', inc.vitaNascosta ? 'La salute è nascosta per tutti (menu «Schermo giocatori» in alto)' : cb.vitaNascosta ? 'Barra della vita nascosta sullo schermo dei giocatori. Clicca per mostrarla' : 'Nascondi la sua barra della vita sullo schermo dei giocatori'],
-      ].filter(([si, , acceso]) => si && (tutti || acceso))
+        [true, 'inc-vita-schermo', vitaNascostaDi(cb) || (tutti && inc.vitaNascosta), vitaNascostaDi(cb) ? '💔 vita nascosta' : '❤ vita visibile', inc.vitaNascosta ? 'La salute è nascosta per tutti (menu «Schermo giocatori» in alto)' : vitaNascostaDi(cb) ? 'Barra della vita nascosta sullo schermo dei giocatori. Clicca per mostrarla' : 'Nascondi la sua barra della vita sullo schermo dei giocatori'],
+      ].filter(([si, az, acceso]) => si && (tutti || (az === 'inc-vita-schermo' ? vitaNascostaDi(cb) !== (parteDi(cb) === 'mostro') : acceso)))
         .map(([, az, acceso, testo, titolo]) => `<button class="btn-mini${acceso ? ' acceso' : ''}" data-azione="${az}" ${attr} data-cb="${cb.id}" title="${titolo}">${testo}</button>`).join('');
       const pfTemp = pfTempDi(cb, i) > 0;
       const areaQui = area?.camp === c.id;
@@ -910,7 +913,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         ${inc.scena ? `<button class="btn-piccolo" data-azione="inc-scena-x" ${attr} title="Togli l’immagine di scena">× scena</button>` : ''}
         <button class="btn-piccolo" data-azione="inc-sfondo" ${attr} title="Immagine di sfondo dietro il tracker e lo schermo dei giocatori (scurita per leggere bene)">🌄 ${inc.sfondo ? 'Cambia sfondo' : 'Immagine di sfondo'}</button>
         ${inc.sfondo ? `<button class="btn-piccolo" data-azione="inc-sfondo-x" ${attr} title="Togli l’immagine di sfondo">× sfondo</button>` : ''}
-        <button class="btn-piccolo${inc.vitaNascosta ? '' : ' acceso'}" data-azione="inc-vita-schermo" ${attr} title="Barre della vita sullo schermo dei giocatori: spegnile per tutti, oppure nascondile una per una dai dettagli (▾) di ogni riga">❤ Salute sullo schermo: <b>${inc.vitaNascosta ? 'no' : 'sì'}</b></button>
+        <button class="btn-piccolo${inc.vitaNascosta ? '' : ' acceso'}" data-azione="inc-vita-schermo" ${attr} title="Barre della vita sullo schermo dei giocatori: spegnile per tutti. Di base quelle dei nemici sono nascoste: le mostri (o nascondi) una per una dai dettagli (▾) di ogni riga">❤ Salute sullo schermo: <b>${inc.vitaNascosta ? 'no' : 'sì'}</b></button>
         <button class="btn-piccolo${inc.tiriPubblici ? ' acceso' : ''}" data-azione="inc-tiri-pubblici" ${attr} title="Durante lo scontro i tiri che fai (anche dei mostri) compaiono sullo schermo dei giocatori">🎲 Tiri sullo schermo: <b>${inc.tiriPubblici ? 'sì' : 'no'}</b></button>
         <span class="inc-msg-campo"><input id="inc-msg-${c.id}" class="pf-largo" value="${esc(inc.messaggio || '')}" placeholder="Messaggio da mostrare (es. «Il ponte crolla tra 2 round!»)">
         <button class="btn-piccolo" data-azione="inc-messaggio" ${attr}>📢 Mostra</button></span>
@@ -2073,7 +2076,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
       if (el.dataset.cb) {
         const cb = inc.combattenti.find((x) => x.id === el.dataset.cb);
-        if (cb) cb.vitaNascosta = !cb.vitaNascosta;
+        if (cb) cb.vitaNascosta = !vitaNascostaDi(cb);
       } else inc.vitaNascosta = !inc.vitaNascosta;
       ctx.salva();
       ctx.render();
