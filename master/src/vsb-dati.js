@@ -59,6 +59,42 @@
     'Veri Brujah': C(['Ascendente', 'Potenza', 'Temporis'], '+2 alla difficoltà dei tiri di Coscienza e Convinzione (massimo 9).', 106, { linea: true }),
   };
 
+  // Descrizione dei clan e delle linee di sangue: soprannomi e un ritratto breve scritto da noi (i dettagli sono nel manuale, alla pagina del clan)
+  const DESCRIZIONI_CLAN = {
+    Assamiti: ['Figli di Haqim, Saraceni', 'Si considerano i giudici dei Cainiti e i custodi della legge del loro Fondatore. Guerrieri, visir e stregoni vivono nelle terre arabe e guardano agli altri clan con sospetto, pronti a punire chi trasgredisce; con i secoli la loro pelle si scurisce sempre di più.'],
+    Brujah: ['Zeloti, Re-Filosofi, Feccia', 'Eredi di un sogno perduto, quello di una città dove Cainiti e mortali convivevano, vivono di ideali e di passione. Scelgono infanti forti e istruiti, amano la folla e i dibattiti e trascinano gli altri con la parola o con la forza; la loro rabbia è sempre vicina alla superficie.'],
+    Cappadoci: ['Clan della Morte', 'Studiosi della morte in tutte le sue forme, la contemplano come la più grande delle domande. Pallidi come cadaveri, frequentano cripte, monasteri e ossari e cercano nelle ossa e negli spiriti dei morti le risposte sull’anima e sulla dannazione.'],
+    Gangrel: ['Fuorilegge, Teste di Lupo', 'Vivono ai margini della civiltà e rifiutano le aspettative degli altri, parlando e cacciando solo come vogliono loro. Pratici e diretti, dormono in capanni, avamposti o nella terra stessa, e ogni frenesia lascia su di loro un segno della bestia che portano dentro.'],
+    Lasombra: ['Magister', 'Un clan potente e diviso tra fedi diverse, che tira le fila della Chiesa e delle corti dall’ombra. Eleganti e ambiziosi, vestono le stoffe più ricche e nascondono la loro natura dietro famiglie, possedimenti e congregazioni; non hanno riflesso e il buio risponde al loro comando.'],
+    Malkavi: ['Cassandra, Figli di Malkav, Veggenti', 'La follia del sangue li ha toccati tutti, ma dietro la follia vedono ciò che sfugge agli altri. Imparano presto a sembrare del tutto normali e si nascondono nei luoghi più ordinari, mentre presagi e intuizioni li guidano verso verità che nessuno vuole sentire.'],
+    Nosferatu: ['Priori', 'Il sangue li ha resi mostruosi, e ogni Nosferatu porta una deformità tutta sua. Vivono in fogne, catacombe e rovine dimenticate, raccolgono segreti, voci e documenti e li scambiano come la più preziosa delle monete.'],
+    Ravnos: ['Cercatori, Ciarlatani, Indesiderati, Modellatori, Vagabondi', 'Viaggiatori senza un posto nel mondo, credono di vedere oltre l’illusione della realtà e la piegano ai loro scopi. Si spostano con le carovane e di locanda in locanda, trattati da criminali ovunque arrivino, e la loro famiglia vendica chi li tratta troppo male.'],
+    'Seguaci di Set': ['Setiti, Serpenti', 'Sostengono di discendere dal dio egizio Set e non da Caino, e vogliono riportarne il culto nel mondo minando le fedi cristiana e islamica. Sono in gran parte egiziani o nordafricani, si radunano in templi sotterranei e caverne e conoscono bene i vizi di chi vogliono corrompere.'],
+    Toreador: ['Artigiani, Esteti, Vanitas', 'Mecenati e collezionisti, inseguono la bellezza che non possono più creare come un tempo. Abbracciano artisti, amanti e muse, vivono circondati di opere preziose e restano vicini al mondo dei mortali, ma la loro passione è volubile quanto intensa.'],
+    Tremere: ['Usurpatori, Tremori', 'Un clan nato da poco da maghi mortali che hanno rubato l’immortalità con la magia del sangue. Pochi e senza veri alleati, si affidano a una gerarchia rigida e ai patti con altri clan, soprattutto i Ventrue; studiano nelle città universitarie o viaggiano vestiti da monaci, e sono in guerra con gli Tzimisce.'],
+    Tzimisce: ['Demoni', 'Signori delle montagne della Transilvania, legati alla loro terra e alle famiglie di ghoul che servono da generazioni. Modellano la carne propria e altrui con la Vicissitudine, si presentano come sovrani e osservano l’antica tradizione dell’ospitalità, mentre la guerra preme sui loro confini.'],
+    Ventrue: ['Detentori del Potere, Ambitiones, Patrizi', 'Si considerano i fratelli maggiori di tutti i Cainiti e i loro capi naturali. Nobili, ricchi e orgogliosi, governano feudi e corti, vivono dove c’è molta gente da comandare e possono nutrirsi solo di un tipo preciso di mortale.'],
+    Ahrimane: ['Valchirie', 'Una linea di sangue tutta femminile, nata da una vendetta e legata agli spiriti della natura. Vivono come preferiscono, lontane dalle regole degli altri clan.'],
+    Anda: ['Tartari', 'Cainiti al seguito dell’Orda mongola, vicini per sangue ai Gangrel. Proteggono le loro famiglie e seguono con onore il codice dello Yasa.'],
+    Baali: ['Diavoli', 'Seguaci di un male antico, precedente perfino a Satana. Si nascondono e tentano gli altri a peccare, servendo forze che preferiscono restino senza nome.'],
+    Bonsam: ['Inosservati, Predatori', 'Cacciatori solitari nati dalla disperazione e dalle tenebre, che sopportano a fatica qualunque compagnia. Nella loro vera forma terrorizzano i mortali.'],
+    Danava: ['Figli di Danu', 'Portano nelle vene il potere di un’antica dea indiana e ne traggono una magia del sangue impressionante.'],
+    'Figli di Osiride': ['Penitenti, Faraoni', 'Cainiti di clan diversi che hanno abbracciato gli insegnamenti di Osiride per redimersi. Sono capi naturali e guidano i loro seguaci, ma non sempre con mezzi puri; dopo l’iniziazione non possono più Abbracciare.'],
+    Gargoyle: ['Grotesque', 'Creature di pietra e sangue create dalla magia dei Tremere come prima linea nella guerra contro gli Tzimisce. Forti e fedeli, alcuni iniziano a desiderare una vita propria.'],
+    Giovani: ['Giovanotti', 'Discendenti dei Cappadoci, invece di contemplare la morte cercano di dominarla. Famiglia di mercanti e banchieri veneziani, usano la Necromanzia e le ricchezze per crescere in potere.'],
+    Impundulu: ['Stregati, Famigli', 'Vivono legati a una stirpe di streghe africane, che li sostiene e li comanda. Isolati dal resto dei Cainiti, cominciano a cercare altrove come sopravvivere.'],
+    Kiasyd: ['Eccentrici, Bizzarri, Farfalle Spezzate', 'Un incrocio tra Cainiti e creature fatate, alti e pallidi, studiosi di cose strane. Sopravvivono rendendosi utili agli altri vampiri; il ferro freddo li ferisce.'],
+    Lamie: ['Gorgoni, Lilin', 'Una linea di sangue femminile che venera Lilith, fatta di guerriere e sacerdotesse. Proteggono i Cappadoci, con cui hanno un legame antico.'],
+    Lhiannan: ['Streghe', 'Rinunciano alla violenza per vivere in solitudine tra boschi e luoghi antichi, custodi di una magia celtica che passa da sire a infante.'],
+    Nagaraja: ['Divoratori di Carne', 'Si nutrono di carne oltre che di sangue e tramano con i morti per raccogliere l’antico sapere di Nod.'],
+    Niktuku: ['Gli Affamati', 'Legati alla strega Baba Yaga, possono saziarsi davvero solo del sangue di altri Cainiti.'],
+    Ramanga: ['Burattinai, Sanguisughe', 'Figli dell’ambizione e di consigli demoniaci, preferiscono comandare restando dietro le quinte.'],
+    'Salubri (Casta dei Guaritori)': ['Unicorni, Pastori, Divoratori di Anime', 'Una delle tre caste morenti dei Salubri, dedicata a curare corpo e anima. Portano un terzo occhio sulla fronte e sono cacciati come demoni.'],
+    'Salubri (Casta dei Guerrieri)': ['Ciclopi, Uccisori di Fratelli, Divoratori di Anime', 'La casta guerriera dei Salubri, che difende i fratelli e combatte il male con la spada. Anche loro portano il terzo occhio.'],
+    'Salubri (Casta degli Osservatori)': ['', 'La casta che osserva dall’ombra, studia e protegge i segreti dei Salubri. Il loro Valeren serve a vedere e a disinnescare il pericolo.'],
+    'Veri Brujah': ['Sapienti, Accademici', 'Sopravvissuti alla caduta di Cartagine, freddi e razionali al contrario degli Zeloti. Vogliono riprendersi il posto che spetta loro tra i grandi clan.'],
+  };
+
   // Sentieri e Vie: le due Virtù (la terza è sempre Coraggio), aura, gerarchia dei peccati riassunta (dal punteggio 10 in giù).
   // Le Vie minori danno solo i peccati che cambiano ({ punteggio: peccato }): gli altri sono quelli della Via principale del Sentiero.
   const V = (virtu, peccati = []) => ({ virtu, peccati });
@@ -153,6 +189,7 @@
   const SALUTE = [['Contuso', 0], ['Graffiato', -1], ['Leso', -1], ['Ferito', -2], ['Straziato', -2], ['Menomato', -5], ['Inabilitato', null]];
 
   window.VSB_DATI = {
+    DESCRIZIONI_CLAN,
     ATTRIBUTI, ABILITA, DISCIPLINE, BACKGROUND, ARCHETIPI, CLAN, SENTIERI, GENERAZIONI, SALUTE,
     // Creazione del personaggio (pag. 152-156)
     CREAZIONE: { attributi: [7, 5, 3], abilita: [13, 9, 5], maxAbilita: 3, discipline: 4, background: 5, virtu: 7, liberi: 15, maxDifetti: 7 },

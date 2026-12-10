@@ -2106,6 +2106,9 @@
     personaggiDi: (cid) => personaggiDi(cid),
     nuovoPersonaggio: (cid, nome, tipo) => nuovoPersonaggio(cid, nome, tipo),
     apri: (id) => { location.hash = `#/personaggio/${id}`; },
+    // Immagini dei clan scelte dall'utente: stanno nel regolamento di Vampiri: Secoli Bui, cioè nei suoi dati
+    immaginiClan: () => { const r = S.regolamenti.find((x) => x.scheda === 'vsb'); return r ? (r.immaginiClan = r.immaginiClan || {}) : {}; },
+    scegliImmagine: (lato) => scegliImmagine(lato),
   });
 
   // Immagini e documenti delle sessioni del diario (src/allegati.js)

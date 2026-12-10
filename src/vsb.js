@@ -279,6 +279,7 @@ window.creaVSB = function creaVSB(ctx) {
   }
 
   // ---- Tiri ----
+  const vistaClan = {}; // per personaggio: clan mostrato nella descrizione
   const sceltaTiro = {}; // per personaggio: attributo, abilità, difficoltà, specializzazione, Volontà, dadi in più
   const tiroDi = (id) => (sceltaTiro[id] = sceltaTiro[id] || { attr: 'DES', abil: '', diff: 6, spec: false, vol: false, ferite: false, mod: 0 });
   function tira(p, chiave) {
@@ -525,7 +526,28 @@ window.creaVSB = function creaVSB(ctx) {
         <button class="primario" data-azione="vsb-nuovo-sottoposto" data-id="${id}">+ Crea</button></div>
       <p class="muto">Diventa un PNG della campagna legato a ${esc(p.nome)} (Vincolo al 3° sorso) e si apre la sua scheda con la creazione guidata: per i ghoul ${S.CREAZIONE.attributi.join('/')} negli Attributi, ${S.CREAZIONE.abilita.join('/')} nelle Abilità, ${S.CREAZIONE.background} Background, ${S.CREAZIONE.virtu} Virtù e ${S.CREAZIONE.liberi} punti liberi (valori dei mortali della V20: il manuale non li dà). Gli animali partono in modifica libera; il vampiro sottomesso si crea come un vampiro.</p>` : ''}`);
 
-    return `<div class="vsb-scheda" data-vsb-scheda="${id}">${guida}${tiro}${concetto}${attributi}${abilita}${vantaggi}${sentiero}${risorse}${sottoposti}${altro}</div>`;
+    // Descrizione dei clan e delle linee di sangue (si sfogliano tutti; di base quello del personaggio). Le immagini le sceglie l’utente
+    const nomeVisto = [vistaClan[id], d.clan, ctx.personaggio(d.domitor) ? dati(ctx.personaggio(d.domitor)).clan : ''].find((k) => k && D.CLAN[k]) || Object.keys(D.CLAN)[0];
+    const cv = D.CLAN[nomeVisto];
+    const info = D.DESCRIZIONI_CLAN[nomeVisto] || ['', ''];
+    const immagini = ctx.immaginiClan ? ctx.immaginiClan() : null;
+    const img = immagini?.[nomeVisto];
+    const gruppo = (linea) => Object.keys(D.CLAN).filter((k) => !!D.CLAN[k].linea === linea).map((k) => `<option value="${esc(k)}" ${k === nomeVisto ? 'selected' : ''}>${esc(k)}</option>`).join('');
+    const descrClan = sezione('clan-info', 'Clan e linee di sangue', `
+      <label>Mostra<select data-vsb-vedi-clan data-id="${id}"><optgroup label="Clan">${gruppo(false)}</optgroup><optgroup label="Linee di sangue">${gruppo(true)}</optgroup></select></label>
+      <div class="vsb-clan-info">
+        ${immagini ? `<figure class="vsb-clan-img">${img && /^data:image\//.test(img) ? `<img src="${img}" alt="${esc(nomeVisto)}">` : '<span class="muto">Nessuna immagine</span>'}
+          <figcaption><button class="btn-piccolo" data-azione="vsb-clan-img" data-clan="${esc(nomeVisto)}">🖼 ${img ? 'Cambia' : 'Scegli'} immagine</button>${img ? ` <button class="btn-mini" data-azione="vsb-clan-img-togli" data-clan="${esc(nomeVisto)}" title="Togli l’immagine">×</button>` : ''}</figcaption></figure>` : ''}
+        <div class="vsb-clan-testo">
+          <h4>${esc(nomeVisto)}${cv.linea ? ' <small class="muto">(linea di sangue)</small>' : ''}</h4>
+          ${info[0] ? `<p><b>Soprannomi:</b> ${esc(info[0])}</p>` : ''}
+          <p>${esc(info[1])}</p>
+          <p><b>Discipline:</b> ${esc(cv.disc.join(', '))}${cv.liberi ? ', più due del clan d’origine' : ''}</p>
+          <p><b>Debolezza:</b> ${esc(cv.debolezza)}</p>
+          <p class="muto">Descrizione completa nel manuale, p. ${cv.pag}.</p>
+        </div>
+      </div>`);
+    return `<div class="vsb-scheda" data-vsb-scheda="${id}">${guida}${tiro}${concetto}${descrClan}${attributi}${abilita}${vantaggi}${sentiero}${risorse}${sottoposti}${altro}</div>`;
   }
 
   // ---- Azioni ----
@@ -594,6 +616,23 @@ window.creaVSB = function creaVSB(ctx) {
       fatto(p);
     },
     'vsb-oltre'(el) { const p = ctx.personaggio(el.dataset.id); if (!p) return; dati(p).oltre = ''; fatto(p); },
+    // Immagine di un clan: la sceglie l’utente e resta nei suoi dati (nel regolamento), non nel programma
+    'vsb-clan-img'(el) {
+      if (!ctx.immaginiClan || !ctx.scegliImmagine) return;
+      const nome = el.dataset.clan;
+      return ctx.scegliImmagine(480).then((img) => {
+        if (!img) return;
+        ctx.immaginiClan()[nome] = img;
+        ctx.salva();
+        ctx.render();
+      }, (e) => ctx.toast(ctx.esc(e.message), 'errore'));
+    },
+    'vsb-clan-img-togli'(el) {
+      if (!ctx.immaginiClan) return;
+      delete ctx.immaginiClan()[el.dataset.clan];
+      ctx.salva();
+      ctx.render();
+    },
     'vsb-sangue'(el) {
       const p = ctx.personaggio(el.dataset.id);
       if (!p) return;
@@ -722,11 +761,12 @@ window.creaVSB = function creaVSB(ctx) {
         t[el.dataset.vsbTiro] = el.type === 'checkbox' ? el.checked : el.dataset.vsbTiro === 'abil' || el.dataset.vsbTiro === 'attr' ? el.value : n(el.value);
         return true;
       }
-      if (el.dataset.vsbDisc !== undefined || el.dataset.vsbNuovo !== undefined || el.dataset.vsbPd !== undefined) return true;
+      if (el.dataset.vsbDisc !== undefined || el.dataset.vsbVediClan !== undefined || el.dataset.vsbNuovo !== undefined || el.dataset.vsbPd !== undefined) return true;
       if (el.dataset.vsb) { applica(el); return true; }
       return false;
     },
     change(el) {
+      if (el.dataset.vsbVediClan !== undefined) { vistaClan[el.dataset.id] = el.value; ctx.render(); return true; }
       if (el.dataset.vsbTiro) { if (el.tagName === 'SELECT' || el.type === 'checkbox') ctx.render(); return true; }
       if (el.dataset.vsbDisc !== undefined) {
         const p = ctx.personaggio(el.dataset.id);
