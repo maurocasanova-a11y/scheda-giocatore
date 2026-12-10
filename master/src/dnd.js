@@ -34,7 +34,7 @@ window.creaDND = function creaDND(ctx) {
   };
   // Fatti del regolamento base (2014) usati dove il wiki è incompleto o formattato in modo irregolare
   const BASE = {
-    Artefice: { dado: 8, ts: ['COS', 'INT'], inc: 'INT', tipo: 'mezzo-su', sotto: 3 },
+    Artefice: { dado: 8, ts: ['COS', 'INT'], inc: 'INT', tipo: 'mezzo-su', sotto: 3, sottoclassi: ['Alchimista', 'Armaiolo', 'Artigliere', 'Fabbro da Battaglia'] },
     Barbaro: { dado: 12, ts: ['FOR', 'COS'], sotto: 3 },
     Bardo: { dado: 8, ts: ['DES', 'CAR'], inc: 'CAR', tipo: 'pieno', abil: ABILITA, quante: 3, sotto: 3 },
     Chierico: { dado: 8, ts: ['SAG', 'CAR'], inc: 'SAG', tipo: 'pieno', sotto: 1 },
@@ -107,6 +107,8 @@ window.creaDND = function creaDND(ctx) {
     [/Dominio della (Guerra|Tempesta)/i, { armi: ['guerra'], armature: ['pesante'] }],
     [/Dominio della (Vita|Natura)/i, { armi: [], armature: ['pesante'] }],
     [/Collegio del Valore/i, { armi: ['guerra'], armature: ['media', 'scudo'] }],
+    [/Armaiolo/i, { armi: [], armature: ['pesante'] }], // Artefice (wiki): Strumenti del Mestiere
+    [/Fabbro da Battaglia/i, { armi: ['guerra'], armature: [] }], // Artefice: Pronto alla Battaglia
   ];
   const sottoclasse = (d, classe, re) => d.classi.some((cl) => classeDi(cl.nome)?.nome === classe && re.test(cl.sottoclasse || ''));
   // ---- Talenti e privilegi delle sottoclassi (src/dnd-privilegi.js) ----
@@ -131,6 +133,8 @@ window.creaDND = function creaDND(ctx) {
   }
   // Elenchi di incantesimi tra cui scegliere in un privilegio
   const ELENCHI_INC = {
+    mago12: () => INCANTESIMI.filter((v) => (v.livello === 1 || v.livello === 2) && v.classi.includes('Mago')),
+    mago3: () => INCANTESIMI.filter((v) => v.livello === 3 && v.classi.includes('Mago')),
     trucchetti: () => INCANTESIMI.filter((v) => v.livello === 0), rituali1: () => INCANTESIMI.filter((v) => v.rituale && v.livello === 1),
     rituali: (L) => INCANTESIMI.filter((v) => v.rituale && v.livello >= 1 && v.livello <= Math.ceil(L / 2)),
   };
@@ -228,7 +232,9 @@ window.creaDND = function creaDND(ctx) {
   // Equipaggiamento del Manuale del Giocatore (src/dnd-equip.js): [gruppo, nome, costo, peso in kg, dettagli, valore in mo]
   const CATALOGO_DND = window.DND_EQUIP?.catalogo || [];
   const GRUPPI_DND = [...new Set(CATALOGO_DND.map((x) => x[0]))];
-  const INCANTESIMI = C.incantesimi.map(([nome, livello, scuola, tempo, gittata, componenti, durata, conc, rituale, classi, wiki]) => ({ nome, livello, scuola, tempo, gittata, componenti, durata, conc, rituale, classi: classi.split(','), wiki: wiki === undefined ? nome : wiki }));
+  // Lista degli incantesimi dell'Artefice (wiki Fandom, pagina «Incantesimi Artefice 5e»): quelli presenti nel catalogo
+  const ARTEFICE_INC = new Set(["Dardo di Fuoco", "Fiotto Acido", "Frusta di Spine", "Guida", "Lama Verdefiamma", "Luce", "Luci Danzanti", "Mano Magica", "Messaggio", "Prestidigitazione", "Raggio di Gelo", "Resistenza", "Riparare", "Salvare i Morenti", "Spruzzo Velenoso", "Stretta Folgorante", "Allarme", "Caduta Morbida", "Camuffare Se Stesso", "Cura Ferite", "Identificare", "Individuazione del Magico", "Luminescenza", "Passo Veloce", "Purificare Cibo e Bevande", "Ritirata Rapida", "Saltare", "Santuario", "Unto", "Vita Falsata", "Aiuto", "Alterare Se Stesso", "Arma Magica", "Bocca Magica", "Caratteristica Potenziata", "Fiamma Perenne", "Ingrandire/Ridurre", "Invisibilità", "Levitazione", "Movimenti del Ragno", "Protezione dai Veleni", "Ragnatela", "Riscaldare il Metallo", "Ristorare Inferiore", "Scurovisione", "Serratura Arcana", "Sfocatura", "Trucco della Corda", "Vedere Invisibilità", "Arma Elementale", "Camminare sull'Acqua", "Creare Cibo e Acqua", "Dissolvi Magie", "Glifo di Interdizione", "Intermittenza", "Protezione dall'Energia", "Fabbricare", "Libertà di Movimento", "Occhio Arcano", "Pelle di Pietra", "Santuario Privato di Mordenkainen", "Scolpire Pietra", "Scrigno Segreto di Leomund", "Segugio Fedele di Mordenkainen", "Sfera Elastica di Otiluke", "Animare Oggetti", "Creazione", "Mano di Bigby", "Muro di Pietra", "Ristorare Superiore"]);
+  const INCANTESIMI = C.incantesimi.map(([nome, livello, scuola, tempo, gittata, componenti, durata, conc, rituale, classi, wiki]) => ({ nome, livello, scuola, tempo, gittata, componenti, durata, conc, rituale, classi: [...classi.split(','), ...(ARTEFICE_INC.has(nome) ? ['Artefice'] : [])], wiki: wiki === undefined ? nome : wiki }));
   // Incantesimi senza pagina sul wiki Fandom ma con la descrizione su Dungeon e Draghi (dungeonedraghi.it, regole libere SRD):
   // indirizzo della pagina, con il nome SRD dove è diverso da quello del Manuale. Controllato sull'elenco completo del sito (307 incantesimi).
   const DUNGEONEDRAGHI = 'https://dungeonedraghi.it/compendio/incantesimi/';
@@ -247,7 +253,7 @@ window.creaDND = function creaDND(ctx) {
   const incantesimoDi = (nome) => INCANTESIMI.find((x) => norm(x.nome) === norm(nome || '')) || null;
   // Lista di incantesimi usata da una classe (Cavaliere Mistico e Mistificatore Arcano usano quella del mago)
   const terzoDi = (cl) => !!cl.terzo || /Cavaliere Mistico|Mistificatore Arcano/i.test(cl.sottoclasse || '');
-  const listaDi = (cl) => { const k = classeDi(cl.nome)?.nome; return k === 'Artefice' ? '' : BASE[k]?.inc ? k : terzoDi(cl) ? 'Mago' : ''; };
+  const listaDi = (cl) => { const k = classeDi(cl.nome)?.nome; return BASE[k]?.inc ? k : terzoDi(cl) ? 'Mago' : ''; };
   // Incantatori che preparano gli incantesimi ogni giorno (gli altri li conoscono)
   const PREPARANO = { Chierico: 1, Druido: 1, Mago: 1, Paladino: 0.5, Artefice: 0.5 };
   // [nome, categoria, danni, tipo di danno, proprietà]
@@ -617,6 +623,8 @@ window.creaDND = function creaDND(ctx) {
     const F = formaDi(d); // Forma Selvatica
     const comp = competenza(liv) + mag.somma('comp');
     const base = {}, punteggio = {}, m = {}, naturale = {}, maxCar = {};
+    // Campione Primordiale (barbaro 20°): +4 a Forza e Costituzione, massimo 24
+    const campioneP = d.classi.filter((cl) => classeDi(cl.nome)?.nome === 'Barbaro').reduce((a, cl) => a + n(cl.livello), 0) >= 20;
     for (const s of CARS) {
       const v = p.caratteristiche?.[s];
       base[s] = v === '' || v == null ? 10 : n(v);
@@ -624,11 +632,12 @@ window.creaDND = function creaDND(ctx) {
       punteggio[s] = Math.min(30, base[s] + mr);
       // +1 dei talenti, fino a un massimo di 20
       for (const y of talentiDi(d)) if (y.t.car && y.x.car === s && y.t.car.includes(s) && punteggio[s] < 20) punteggio[s]++;
+      if (campioneP && (s === 'FOR' || s === 'COS')) punteggio[s] = Math.min(24, punteggio[s] + 4);
       // Oggetti: manuali e tomi (alzano anche il massimo), poi i +2 fino a 20, poi i punteggi fissi se più alti, infine il Martello dei Fulmini
       const piu = mag.piu.filter((y) => y.x.piu[s]);
       const libri = piu.filter((y) => y.x.libro).length;
       punteggio[s] = Math.min(30, punteggio[s] + 2 * libri);
-      naturale[s] = punteggio[s]; maxCar[s] = 20 + 2 * libri;
+      naturale[s] = punteggio[s]; maxCar[s] = (campioneP && (s === 'FOR' || s === 'COS') ? 24 : 20) + 2 * libri;
       for (const y of piu) if (!y.x.max) punteggio[s] = Math.max(punteggio[s], Math.min(20, punteggio[s] + y.x.piu[s]));
       for (const y of mag.voci) punteggio[s] = Math.max(punteggio[s], n(y.x.punt?.[s]));
       for (const y of piu) if (y.x.max && !y.x.libro) punteggio[s] = Math.min(y.x.max, punteggio[s] + y.x.piu[s]);
@@ -649,7 +658,7 @@ window.creaDND = function creaDND(ctx) {
     const aura = livDi('Paladino') >= 6 ? Math.max(1, m.CAR) : 0;
     const ts = {};
     for (const s of CARS) {
-      const auto = !!prima?.ts.includes(s) || animaAdamantina || talentiDi(d).some((y) => y.nome === 'Resiliente' && y.x.car === s) || (s === 'COS' && pietra === 'TS Costituzione');
+      const auto = !!prima?.ts.includes(s) || animaAdamantina || (s === 'SAG' && livDi('Ladro') >= 15) || talentiDi(d).some((y) => y.nome === 'Resiliente' && y.x.car === s) || (s === 'COS' && pietra === 'TS Costituzione');
       const c = auto || !!d.ts[s]?.comp;
       const mio = m[s] + (c ? comp : 0); // in Forma Selvatica vale anche la competenza della bestia, se dà di più
       ts[s] = { comp: c, auto, tot: (F && F.ts[s] > F.mod[s] ? Math.max(mio, m[s] + comp, F.ts[s]) : mio) + aura + mag.somma('ts') + n(d.ts[s]?.varie) + E.v(['ts', 'ts' + s]), dado: E.dado(['ts', 'ts' + s]) };

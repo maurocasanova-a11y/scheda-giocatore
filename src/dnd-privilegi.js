@@ -113,7 +113,61 @@
   // Antenato draconico: il tipo di danno
   const DRAGHI = { Argento: { r: 'freddo' }, Bianco: { r: 'freddo' }, Blu: { r: 'fulmine' }, Bronzo: { r: 'fulmine' }, Nero: { r: 'acido' }, Oro: { r: 'fuoco' }, Ottone: { r: 'fuoco' }, Rame: { r: 'acido' }, Rosso: { r: 'fuoco' }, Verde: { r: 'veleno' } };
 
+  // Infusioni dell'Artefice (Tasha, riassunte): livello minimo, oggetto e cosa fa
+  const INFUSIONI = {
+    'Arma Incantata': { l: 2, r: (x) => `Arma semplice o da guerra: +${x.L >= 10 ? 2 : 1} ai tiri per colpire e per i danni.` },
+    'Arma Ritornante': { l: 2, r: 'Arma semplice o da guerra con la proprietà lancio: +1 a colpire e ai danni, torna in mano dopo il lancio.' },
+    'Colpo a Ripetizione': { l: 2, r: 'Arma con munizioni: +1 a colpire e ai danni a distanza, ignora ricarica e crea da sola le munizioni.' },
+    'Difesa Incantata': { l: 2, r: (x) => `Armatura o scudo: +${x.L >= 10 ? 2 : 1} alla CA.` },
+    'Focus Arcano Incantato': { l: 2, r: (x) => `Verga, bastone o bacchetta (sintonia): +${x.L >= 10 ? 2 : 1} agli attacchi con incantesimo, che ignorano la mezza copertura.` },
+    'Mente Aguzza': { l: 2, r: 'Armatura o veste, 4 cariche: fallito il TS per la concentrazione, 1 carica lo trasforma in successo; 1d4 cariche all’alba.' },
+    'Replicare Oggetto Magico': { l: 2, r: 'Crea uno degli oggetti magici replicabili del tuo livello; si può imparare più volte, un oggetto ogni volta.' },
+    'Servitore Omuncolo': { l: 2, r: (x) => `Gemma o cristallo da 100 mo: un omuncolo che agisce dopo di te (PF ${1 + x.m.INT + x.L}).` },
+    'Anello Restituisci Incantesimi': { l: 6, r: 'Anello (sintonia): una volta al giorno recuperi uno slot di 3° livello o inferiore.' },
+    'Arma Radiante': { l: 6, r: 'Arma semplice o da guerra (sintonia): +1, luce a comando; 4 cariche per accecare chi ti colpisce (TS Costituzione).' },
+    'Armatura Resistente': { l: 6, r: 'Armatura (sintonia): resistenza a un tipo di danno scelto infondendola.' },
+    'Scudo Repulsivo': { l: 6, r: 'Scudo (sintonia): +1 alla CA; 4 cariche per respingere di 4,5 m chi ti colpisce in mischia.' },
+    'Stivali del Sentiero Tortuoso': { l: 6, r: 'Stivali (sintonia): azione bonus, ti teletrasporti fino a 4,5 m in uno spazio occupato nel turno.' },
+    'Armatura della Forza Magica': { l: 10, r: 'Armatura (sintonia), 6 cariche: + mod. INT alle prove e ai TS di Forza, o reazione per non cadere prono.' },
+    'Elmo della Consapevolezza': { l: 10, r: 'Elmo (sintonia): vantaggio all’iniziativa e non puoi essere sorpreso se non incapacitato.' },
+    'Armatura Propulsiva Arcana': { l: 14, r: 'Armatura (sintonia): +1,5 m di velocità, guanti come armi da mischia (1d8 forza, lancio 6/18 m), sostituisce gli arti mancanti.' },
+  };
   const SOTTO = {
+    Artefice: {
+      Alchimista: { re: /alchimist/i, inc: { 3: ['Parola Guaritrice', 'Raggio di Infermità'], 5: ['Freccia Acida di Melf', 'Sfera Infuocata'], 9: ['Forma Gassosa', 'Parola Guaritrice di Massa'], 13: ['Inaridire', 'Interdizione alla Morte'], 17: ['Nube Mortale', 'Rianimare Morti'] }, priv: [
+        { l: 3, n: 'Competenza negli Strumenti', r: 'Scorte da alchimista (o un altro strumento da artigiano se l’avevi già).' },
+        { l: 3, n: 'Elisir Sperimentale', r: (x) => `Dopo un riposo lungo crei ${x.L >= 15 ? 3 : x.L >= 6 ? 2 : 1} elisir (tira 1d6: guarigione 2d4 + ${x.m.INT}, rapidità +3 m, resilienza +1 CA, coraggio +1d4, volo 3 m, trasformazione). Altri spendendo uno slot.`, dadi: '1d6', et: 'elisir' },
+        { l: 5, n: 'Alchemico Sapiente', r: (x) => `Con le scorte da alchimista come focus: +${Math.max(1, x.m.INT)} a un tiro di cure o di danni da acido, fuoco, necrotici o veleno.` },
+        { l: 9, n: 'Reagenti Ristorativi', r: (x) => `Chi beve un tuo elisir ottiene 2d6 + ${Math.max(1, x.m.INT)} PF temporanei. Ristorare Inferiore senza slot.`, ris: { k: 'reagenti', nome: 'Ristorare Inferiore (Reagenti Ristorativi)', max: (x) => Math.max(1, x.m.INT), riposo: 'lungo' } },
+        { l: 15, n: 'Maestria nella Chimica', r: 'Resistenza ad acido e veleno, immune ad avvelenato. Ristorare Superiore e Guarigione una volta ciascuno per riposo lungo, senza slot.' },
+      ] },
+      Armaiolo: { re: /armaiol/i, inc: { 3: ['Dardo Incantato', 'Onda Tonante'], 5: ['Frantumare', 'Immagine Speculare'], 9: ['Fulmine', 'Trama Ipnotica'], 13: ['Invisibilità Superiore', 'Scudo di Fuoco'], 17: ['Muro di Forza', 'Passapareti'] }, priv: [
+        { l: 3, n: 'Strumenti del Mestiere', r: 'Armature pesanti (già contate) e strumenti da fabbro.' },
+        { l: 3, n: 'Armatura Arcana', r: 'Azione: l’armatura indossata diventa arcana: niente requisito di Forza, focus da incantatore, non si toglie contro la tua volontà.' },
+        { l: 3, n: 'Modello di Armatura', r: (x) => `Guardiano: guanti del tuono 1d8 tuono (svantaggio agli attacchi contro altri), Campo Difensivo azione bonus ${x.L} PF temporanei. Infiltrato: lanciatore di fulmini 1d6 fulmine (27/90 m, +1d6 una volta per turno), +1,5 m di velocità, vantaggio a Furtività. Attacchi con INT.`,
+          ris: { k: 'campo-difensivo', nome: 'Campo Difensivo (Guardiano)', max: (x) => x.comp, riposo: 'lungo' }, temp: (x) => x.L },
+        { l: 5, n: 'Attacco Extra', r: 'Due attacchi con l’azione di Attacco.' },
+        { l: 9, n: 'Modifiche all’Armatura', r: 'L’armatura conta come quattro oggetti per le infusioni (corazza, stivali, elmo, arma) e due infusioni in più, solo su di essa.' },
+        { l: 15, n: 'Armatura Perfezionata', r: (x) => `Guardiano: reazione, attiri fino a 9 m una creatura Grande o più piccola (TS Forza CD ${x.cd('INT')}) e la attacchi. Infiltrato: chi è colpito dal lanciatore di fulmini brilla e ha svantaggio contro di te; il prossimo attacco contro di lui ha vantaggio e +1d6 fulmine.` },
+      ] },
+      Artigliere: { re: /artiglier/i, inc: { 3: ['Onda Tonante', 'Scudo'], 5: ['Frantumare', 'Raggio Rovente'], 9: ['Muro di Vento', 'Palla di Fuoco'], 13: ['Muro di Fuoco', 'Tempesta di Ghiaccio'], 17: ['Cono di Freddo', 'Muro di Forza'] }, priv: [
+        { l: 3, n: 'Competenza negli Strumenti', r: 'Strumenti da intagliatore.' },
+        { l: 3, n: 'Cannone Occulto', r: (x) => `Azione: crei un cannone (CA 18, ${5 * x.L} PF) per 1 ora; azione bonus per attivarlo. Balista della Forza: attacco con incantesimo ${x.L >= 9 ? '3d8' : '2d8'} forza e spinge 1,5 m. Lanciafiamme: cono 4,5 m, TS Destrezza CD ${x.cd('INT')}, ${x.L >= 9 ? '3d8' : '2d8'} fuoco. Protettore: 1d8 + ${Math.max(1, x.m.INT)} PF temporanei entro 3 m. Altri cannoni spendendo uno slot.`,
+          ris: { k: 'cannone', nome: 'Cannone Occulto (senza slot)', max: 1, riposo: 'lungo' } },
+        { l: 5, n: 'Arma da Fuoco Arcana', r: 'Bacchetta, bastone o verga incisa: +1d8 a un tiro di danni degli incantesimi da artefice lanciati con essa.' },
+        { l: 9, n: 'Cannone Esplosivo', r: (x) => `I danni del cannone salgono di 1d8 (già scritti). Azione: lo fai esplodere entro 18 m, TS Destrezza CD ${x.cd('INT')}, 3d8 forza entro 6 m.` },
+        { l: 15, n: 'Posizione Fortificata', r: 'Mezza copertura entro 3 m dal cannone; puoi avere due cannoni e attivarli con la stessa azione bonus.' },
+      ] },
+      'Fabbro da Battaglia': { re: /fabbro/i, inc: { 3: ['Eroismo', 'Scudo'], 5: ['Punizione Marchiante', 'Vincolo di Interdizione'], 9: ['Aura di Vitalità', 'Evoca Raffica'], 13: ['Aura di Purezza', 'Scudo di Fuoco'], 17: ['Punizione Esiliante', 'Cura Ferite di Massa'] }, priv: [
+        { l: 3, n: 'Competenza negli Strumenti', r: 'Strumenti da fabbro.' },
+        { l: 3, n: 'Pronto alla Battaglia', r: 'Armi da guerra (già contate); con le armi magiche usi INT per colpire e per i danni.' },
+        { l: 3, n: 'Difensore d’Acciaio', r: (x) => `Costrutto Medio, agisce dopo di te: CA 15, ${2 + x.m.INT + 5 * x.L} PF, Squarcio Potenziato 1d8 + ${x.comp} forza (attacco +${x.comp + x.m.INT}), reazione per dare svantaggio a un attacco vicino, ripara 2d8 + ${x.comp} PF tre volte al giorno.` },
+        { l: 5, n: 'Attacco Extra', r: 'Due attacchi con l’azione di Attacco.' },
+        { l: 9, n: 'Scarica Arcana', r: (x) => `Colpendo con un’arma magica (tua o del difensore): ${x.L >= 15 ? '4d6' : '2d6'} danni da forza, oppure curi una creatura entro 9 m dal bersaglio di ${x.L >= 15 ? '4d6' : '2d6'}.`,
+          ris: { k: 'scarica-arcana', max: (x) => Math.max(1, x.m.INT), riposo: 'lungo' }, dadi: (x) => (x.L >= 15 ? '4d6' : '2d6'), et: 'forza o cure' },
+        { l: 15, n: 'Difensore Migliorato', r: 'Scarica Arcana a 4d6 (già scritto); il difensore ha +2 alla CA e la sua reazione infligge 1d4 + INT forza a chi attacca.' },
+      ] },
+    },
     Barbaro: {
       'Cammino del Berserker': { re: /berserker/i, priv: [
         { l: 3, n: 'Frenesia', r: 'Entrando in ira puoi entrare in frenesia: un attacco in mischia come azione bonus in ogni turno; quando l\'ira finisce, un livello di indebolimento.' },
@@ -485,6 +539,56 @@
 
   // ---- Privilegi di classe con una scelta o un pulsante. se = condizione; x.patto e x.suppliche = scelte del warlock, x.scelte(k) = le altre ----
   const PER_CLASSE = {
+    Artefice: [
+      { l: 1, n: 'Invenzione Magica', r: (x) => `Azione: dai a un oggetto minuscolo una proprietà (luce, messaggio, odore o suono, immagine); fino a ${Math.max(1, x.m.INT)} oggetti alla volta.` },
+      { l: 2, n: 'Infondere negli Oggetti', r: (x) => `Dopo un riposo lungo infondi fino a ${x.L >= 18 ? 6 : x.L >= 14 ? 5 : x.L >= 10 ? 4 : x.L >= 6 ? 3 : 2} oggetti, una infusione per oggetto; svaniscono ${Math.max(1, x.m.INT)} giorni dopo la tua morte.`,
+        scelta: { k: 'infusioni', et: 'Infusioni conosciute', quante: (x) => (x.L >= 18 ? 12 : x.L >= 14 ? 10 : x.L >= 10 ? 8 : x.L >= 6 ? 6 : 4), da: INFUSIONI } },
+      { l: 3, n: 'Lo Strumento Più Adatto', r: 'Con 1 ora di lavoro (anche durante un riposo) crei un set di strumenti da artigiano.' },
+      { l: 6, n: 'Maestria negli Strumenti', r: 'Bonus di competenza doppio nelle prove con gli strumenti in cui sei competente.' },
+      { l: 7, n: 'Lampo di Genio', r: (x) => `Reazione: +${Math.max(1, x.m.INT)} a una prova di caratteristica o a un TS tuo o di una creatura entro 9 m.`, ris: { k: 'lampo-genio', max: (x) => Math.max(1, x.m.INT), riposo: 'lungo' } },
+      { l: 10, n: 'Adepto degli Oggetti Magici', r: 'Sintonia con 4 oggetti; oggetti comuni e non comuni in un quarto del tempo e a metà prezzo.' },
+      { l: 11, n: 'Oggetto che Custodisce Incantesimi', r: (x) => `Dopo un riposo lungo metti un incantesimo da artefice di 1° o 2° (azione) in un’arma o un focus: chi lo tiene lo lancia con la tua caratteristica, ${2 * Math.max(1, x.m.INT)} volte.`,
+        ris: { k: 'custodisce', nome: 'Oggetto che Custodisce Incantesimi', max: (x) => 2 * Math.max(1, x.m.INT), riposo: 'lungo' } },
+      { l: 14, n: 'Sapiente degli Oggetti Magici', r: 'Sintonia con 5 oggetti; ignori i requisiti di classe, razza, incantesimo e livello degli oggetti magici.' },
+      { l: 18, n: 'Maestro degli Oggetti Magici', r: 'Sintonia con 6 oggetti.' },
+      { l: 20, n: 'Anima dell’Artificio', r: '+1 ai TS per ogni oggetto in sintonia. A 0 PF, reazione: termini un’infusione e resti a 1 PF.' },
+    ],
+    Barbaro: [
+      { l: 11, n: 'Ira Implacabile', r: 'In ira, sceso a 0 PF senza morire: TS Costituzione per restare a 1 PF. CD 10, +5 per ogni uso successivo; torna 10 con un riposo breve o lungo.',
+        ris: { k: 'implacabile', nome: 'Ira Implacabile (usi dall’ultimo riposo)', max: 6, riposo: 'breve', nota: 'CD 10 + 5 per ogni uso già segnato' } },
+      { l: 18, n: 'Potenza Indomabile', r: 'Se il totale di una prova di Forza è inferiore al tuo punteggio di Forza, puoi usare il punteggio.' },
+      { l: 20, n: 'Campione Primordiale', r: '+4 a Forza e Costituzione, fino a un massimo di 24: già nei punteggi.' },
+    ],
+    Bardo: [
+      { l: 20, n: 'Ispirazione Superiore', r: 'Tirando l’iniziativa senza usi di Ispirazione Bardica rimasti, ne recuperi uno.' },
+    ],
+    Ladro: [
+      { l: 11, n: 'Dote Affidabile', r: 'Nelle prove di abilità in cui hai competenza, un 9 o meno sul d20 conta come 10.' },
+      { l: 14, n: 'Percezione Cieca', r: 'Sai dove si trova una creatura nascosta o invisibile entro 3 m, se puoi sentire.' },
+      { l: 15, n: 'Mente Sfuggente', r: 'Competenza nei tiri salvezza di Saggezza: già nei TS.' },
+      { l: 18, n: 'Inafferrabile', r: 'Nessun tiro per colpire ha vantaggio contro di te, finché non sei incapacitato.' },
+      { l: 20, n: 'Colpo di Fortuna', r: 'Un attacco mancato contro un bersaglio entro portata diventa un colpo, oppure una prova di caratteristica fallita diventa un 20.', ris: { k: 'colpo-fortuna', max: 1, riposo: 'breve' } },
+    ],
+    Monaco: [
+      { l: 3, n: 'Deviare Proiettili', r: (x) => `Reazione a un attacco con arma a distanza che ti colpisce: riduci i danni di 1d10 + ${x.m.DES + x.L}. Se arrivano a 0 e hai una mano libera lo afferri; con 1 ki lo rilanci subito (attacco con competenza, gittata 6/18 m).`,
+        dadi: (x) => `1d10+${x.m.DES + x.L}`, et: 'danni evitati' },
+      { l: 5, n: 'Colpo Stordente', r: (x) => `Colpito un bersaglio con un attacco in mischia con un'arma: 1 ki, TS Costituzione CD ${x.cd('SAG')} o è stordito fino alla fine del tuo prossimo turno.`, usa: ['ki', 1] },
+      { l: 7, n: 'Mente Lucida', r: 'Azione: termini un effetto che ti affascina o ti spaventa.' },
+      { l: 10, n: 'Purezza del Corpo', r: 'Immune alle malattie e al veleno.' },
+      { l: 15, n: 'Corpo Senza Tempo', r: 'Non subisci gli effetti dell’età e non hai bisogno di cibo né d’acqua.' },
+      { l: 18, n: 'Corpo Vuoto', r: '4 ki: invisibile per 1 minuto e resistenza a tutti i danni tranne forza. 8 ki: proiezione astrale su te stesso, senza componenti.', usa: ['ki', 4] },
+      { l: 20, n: 'Perfezione Interiore', r: 'Tirando l’iniziativa senza punti ki, ne recuperi 4.' },
+    ],
+    Paladino: [
+      { l: 14, n: 'Tocco Purificatore', r: 'Azione: termini un incantesimo su te stesso o su una creatura consenziente che tocchi.', ris: { k: 'tocco-purificatore', max: (x) => Math.max(1, x.m.CAR), riposo: 'lungo' } },
+      { l: 18, n: 'Aure Migliorate', r: 'Le aure del paladino arrivano a 9 m.' },
+    ],
+    Mago: [
+      { l: 18, n: 'Maestria negli Incantesimi', r: 'Un incantesimo di 1° e uno di 2° del libro, da preparati, si lanciano al loro livello senza spendere slot, quante volte vuoi. Con 8 ore di studio li cambi.',
+        scelta: { k: 'maestria-inc', et: 'Incantesimi (uno di 1° e uno di 2°)', quante: 2, da: 'mago12' } },
+      { l: 20, n: 'Incantesimi Personali', r: 'Due incantesimi di 3° del libro sempre preparati, che non contano tra i preparati; ognuno si lancia una volta al 3° livello senza slot, di nuovo dopo un riposo breve o lungo.',
+        scelta: { k: 'personali', et: 'Incantesimi di 3°', quante: 2, da: 'mago3' }, ris: { k: 'personali', nome: 'Incantesimi Personali (lanci senza slot)', max: 2, riposo: 'breve', muto: true } },
+    ],
     Ranger: [
       { l: 1, n: 'Nemico Prescelto', r: 'Vantaggio alle prove di Sopravvivenza per seguirne le tracce e a quelle di Intelligenza per ricordare cose su di lui; per ogni nemico, un linguaggio che parla.', tiri: 'nemico', nota: 'razze di umanoidi e linguaggi',
         scelta: { k: 'nemico', et: 'Nemici', quante: (x) => (x.L >= 14 ? 3 : x.L >= 6 ? 2 : 1), da: ['Aberrazioni', 'Bestie', 'Celestiali', 'Costrutti', 'Draghi', 'Elementali', 'Folletti', 'Giganti', 'Immondi', 'Melme', 'Mostruosità', 'Non morti', 'Umanoidi (due razze)', 'Vegetali'] } },
@@ -524,5 +628,5 @@
     const x = t.trim() && (l.find(([k]) => pulito(k) === pulito(t)) || l.find(([, v]) => v.re.test(t)));
     return x ? { nome: x[0], ...x[1] } : null;
   }
-  window.DndPrivilegi = { ABILITA, TALENTI, SOTTO, MANOVRE, DISCIPLINE, DRAGHI, TERZO, SUPPLICHE, PATTI, METAMAGIA, CREA_SLOT, PER_CLASSE, talento, sottoclasse };
+  window.DndPrivilegi = { INFUSIONI, ABILITA, TALENTI, SOTTO, MANOVRE, DISCIPLINE, DRAGHI, TERZO, SUPPLICHE, PATTI, METAMAGIA, CREA_SLOT, PER_CLASSE, talento, sottoclasse };
 })();
