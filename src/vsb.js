@@ -334,7 +334,7 @@ window.creaVSB = function creaVSB(ctx) {
   const esitoTiro = (r) => (r?.storyteller ? (r.storyteller.critico ? 'Fallimento critico' : r.totale ? `${D.GRADI[Math.min(5, r.totale) - 1]}` : 'Fallimento') : '');
 
   // ---- Vista ----
-  const chiuse = new Set();
+  const chiuse = new Set(['storia']); // la Storia dei Cainiti parte chiusa
   document.addEventListener('toggle', (e) => {
     const el = e.target;
     if (el.classList?.contains('vsb-sez')) { if (el.open) chiuse.delete(el.dataset.sez); else chiuse.add(el.dataset.sez); }
@@ -547,7 +547,9 @@ window.creaVSB = function creaVSB(ctx) {
           <p class="muto">Descrizione completa nel manuale, p. ${cv.pag}.</p>
         </div>
       </div>`);
-    return `<div class="vsb-scheda" data-vsb-scheda="${id}">${guida}${tiro}${concetto}${descrClan}${attributi}${abilita}${vantaggi}${sentiero}${risorse}${sottoposti}${altro}</div>`;
+    const storia = sezione('storia', 'Storia dei Cainiti', `<p class="muto">Da Caino alla Guerra dei Principi, in breve: il racconto completo è nel capitolo uno del manuale.</p>
+      <ol class="vsb-storia">${D.STORIA.map(([titolo, testo, pag]) => `<li><h4>${esc(titolo)} <small class="muto">p. ${pag}</small></h4><p>${esc(testo)}</p></li>`).join('')}</ol>`);
+    return `<div class="vsb-scheda" data-vsb-scheda="${id}">${guida}${tiro}${concetto}${descrClan}${storia}${attributi}${abilita}${vantaggi}${sentiero}${risorse}${sottoposti}${altro}</div>`;
   }
 
   // ---- Azioni ----

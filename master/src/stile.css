@@ -2057,3 +2057,7 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .vsb-clan-img > .muto { display: block; padding: 2rem .5rem; border: 1px dashed currentColor; border-radius: 6px; margin-bottom: .3rem; }
 .vsb-clan-testo { flex: 1; min-width: 16rem; }
 .vsb-clan-testo h4 { margin: 0 0 .3rem; }
+.vsb-storia { margin: .5rem 0 0; padding-left: 1.4rem; }
+.vsb-storia li { margin-bottom: .6rem; }
+.vsb-storia h4 { margin: 0 0 .2rem; }
+.vsb-storia p { margin: 0; }

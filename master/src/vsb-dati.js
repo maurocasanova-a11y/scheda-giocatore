@@ -59,6 +59,20 @@
     'Veri Brujah': C(['Ascendente', 'Potenza', 'Temporis'], '+2 alla difficoltà dei tiri di Coscienza e Convinzione (massimo 9).', 106, { linea: true }),
   };
 
+  // Storia dei Cainiti, da Caino alla Guerra dei Principi: riassunto scritto da noi (il racconto completo è nel manuale, capitolo uno)
+  const STORIA = [
+    ['Caino, il primo assassino', 'Le leggende cainite partono dal racconto biblico: Caino uccide il fratello Abele e viene maledetto da Dio. Esiliato nella terra di Nod, vaga solo e soffre, condannato a temere il sole e il fuoco e a nutrirsi di sangue. Diventa così il primo vampiro, il Terzo Mortale, l’Oscuro Padre di tutti i Cainiti. Le storie su di lui sono raccolte nel Libro di Nod, di cui circolano molte versioni che non concordano su nulla.', 32],
+    ['Enoch, la Prima Città', 'Caino fonda una grande città, Enoch, e vi accoglie i suoi infanti: secondo i più erano tre, la Seconda Generazione. Questi a loro volta Abbracciano la Terza Generazione, gli Antidiluviani, fondatori dei tredici clan. Da qui vengono le Tradizioni che regolano ancora oggi la società dei Dannati. Presto la città si riempie di invidie e faide di sangue, forse con i primi casi di Morte Ultima e di amaranto.', 33],
+    ['Il Diluvio', 'Il Diluvio spazza via Enoch. Molti credono che la Seconda Generazione sia morta allora, altrimenti oggi sarebbe una forza inimmaginabile. Gli Antidiluviani sopravvivono, si disperdono e fondano una Seconda Città, che però cade a sua volta tra tradimenti e ribellioni. Caino si ritira e di lui si perdono le tracce: si dice che dorma e che si risveglierà alla fine del mondo.', 33],
+    ['La Guerra dei Secoli', 'Da allora gli Antidiluviani si combattono di nascosto, usando come pedine i propri discendenti, i clan, le città e i regni mortali. Nessuno sa quanti siano ancora in vita: forse dormono, forse sono solo leggenda, ma ogni sventura dei Cainiti viene attribuita ai loro piani. Sotto di loro muovono i Matusalemme di Quarta e Quinta Generazione, i loro strumenti più potenti.', 33],
+    ['Cartagine e Roma', 'Nel mondo antico i Cainiti seguono gli imperi dei mortali. A Cartagine i Brujah tentano di ricreare il sogno della Prima Città, una società in cui vampiri e mortali convivono; la città cade sotto Roma, e con essa i loro ideali. I Ventrue si legano a Roma e al suo potere, mentre i Veri Brujah, sopravvissuti alla caduta, rivendicano ancora il nome del clan.', 44],
+    ['La Lunga Notte', 'Dopo la caduta di Roma l’Europa entra in un periodo buio e relativamente tranquillo per i Cainiti, che chiamano Lunga Notte. Gli anziani si nascondono tra nobili, chiese e monasteri e tirano le fila da lontano; l’Eresia Cainita si diffonde nella Chiesa. Molte stirpi si perdono o si confondono, e i Salubri, che fondavano la loro autorità sul mito di Caino, cominciano a declinare.', 36],
+    ['La Crociata Amara', 'La Quarta Crociata, con il sacco di Costantinopoli nel 1204, sconvolge anche il mondo dei Cainiti e chiude la Lunga Notte. Gli equilibri saltano e gli anziani tornano allo scoperto per contendersi le province.', 36],
+    ['La Guerra dei Principi', 'È il tempo del gioco. I Principi e i lord combattono per territori, greggi, prestigio e talvolta per noia, Abbracciando infanti solo per mandarli a morire contro quelli dei rivali. I Tremere, clan giovane nato dalla magia rubata all’immortalità, sono in guerra con gli Tzimisce e danno la caccia ai Salubri; Lasombra e Ventrue si contendono la Chiesa e le corti. Alcuni giovani rifiutano l’autorità degli anziani e si radunano in segreto.', 24],
+    ['Le età dei Cainiti', 'I novellini sono ancora sotto la tutela del sire; i neonati sono liberati ma sacrificabili; gli ancillae hanno uno o due secoli e fame di potere; gli anziani superano i duecento anni e governano i domini, per lo più di Sesta e Settima Generazione; i Matusalemme sono i più antichi ancora attivi. Oltre la Dodicesima Generazione si parla di Sangue Debole, a stento vampiri.', 25],
+    ['Leggende e paure', 'La Gehenna sono le Ultime Notti, quando Caino e gli Antidiluviani si risveglieranno per divorare i loro figli. La Golconda è la pace leggendaria tra l’anima e la Bestia, che libererebbe dalla fame e dal sole. Il Wassail è la frenesia ultima di chi si arrende del tutto alla Bestia. L’amaranto, il bere l’anima di un altro Cainita, è il peccato più temuto di tutti.', 35],
+  ];
+
   // Descrizione dei clan e delle linee di sangue: soprannomi e un ritratto breve scritto da noi (i dettagli sono nel manuale, alla pagina del clan)
   const DESCRIZIONI_CLAN = {
     Assamiti: ['Figli di Haqim, Saraceni', 'Si considerano i giudici dei Cainiti e i custodi della legge del loro Fondatore. Guerrieri, visir e stregoni vivono nelle terre arabe e guardano agli altri clan con sospetto, pronti a punire chi trasgredisce; con i secoli la loro pelle si scurisce sempre di più.'],
@@ -189,7 +203,7 @@
   const SALUTE = [['Contuso', 0], ['Graffiato', -1], ['Leso', -1], ['Ferito', -2], ['Straziato', -2], ['Menomato', -5], ['Inabilitato', null]];
 
   window.VSB_DATI = {
-    DESCRIZIONI_CLAN,
+    DESCRIZIONI_CLAN, STORIA,
     ATTRIBUTI, ABILITA, DISCIPLINE, BACKGROUND, ARCHETIPI, CLAN, SENTIERI, GENERAZIONI, SALUTE,
     // Creazione del personaggio (pag. 152-156)
     CREAZIONE: { attributi: [7, 5, 3], abilita: [13, 9, 5], maxAbilita: 3, discipline: 4, background: 5, virtu: 7, liberi: 15, maxDifetti: 7 },
