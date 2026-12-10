@@ -1985,3 +1985,28 @@ html.scrittura-dim textarea:not(.mono), html.scrittura-dim .lore-testo, html.scr
 /* Riepilogo dell'avanzamento: menu per spostare un talento nel livello in cui è stato preso */
 .av-talento { white-space: nowrap; }
 .av-sposta { font-size: 0.8em; padding: 0 2px; margin-left: 2px; max-width: 9em; }
+/* Sconfitti in fondo al tracker, compressi su una riga */
+.comb-sep { margin: 8px 0 2px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muto); border-top: 1px dashed var(--bordo); padding-top: 6px; break-after: avoid; }
+.lista-comb .comb.plancia.comb-compatto { display: flex; align-items: center; gap: 8px; padding: 3px 10px; opacity: .7; filter: grayscale(.6); }
+.lista-comb .comb.plancia.comb-compatto:hover { opacity: 1; }
+.comb-compatto .comb-iniz-mini { min-width: 28px; text-align: center; color: var(--muto); font-weight: 700; }
+.comb-compatto .comb-nome-mini { font-weight: 600; text-decoration: line-through; text-decoration-color: rgba(224, 113, 106, .6); }
+.comb-compatto .stato-pf { font-size: 12px; }
+.comb.sconfitto:not(.comb-compatto) { opacity: .85; }
+.inc-poi { font-size: 12px; margin-top: 2px; }
+.inc-round .inc-poi { font-family: inherit; text-transform: none; letter-spacing: 0; font-size: 12px; }
+.inc-poi-nome { font-weight: 600; color: var(--testo); }
+.sch-carta.sch-sconfitta { display: flex; align-items: center; gap: 12px; padding: 4px 12px; opacity: .55; filter: grayscale(.8); }
+.sch-carta.sch-sconfitta .sch-iniz { width: auto; height: auto; min-width: 32px; font-size: 14px; }
+.sch-carta.sch-sconfitta .sch-nome-testo { text-decoration: line-through; }
+/* Riepilogo di fine scontro */
+.fs-danni { border-collapse: collapse; margin: 6px 0; font-size: 13px; width: auto; }
+.fs-danni th, .fs-danni td { padding: 3px 12px; border-bottom: 1px solid var(--bordo); text-align: right; }
+.fs-danni th:first-child, .fs-danni td:first-child { text-align: left; }
+/* Pagina Help e riquadro «?» del tracker */
+.tasti-box h4 { margin: 10px 0 6px; font-size: 13px; color: var(--muto); }
+.tasti-box { max-height: 85vh; overflow: auto; }
+.help-gruppo { margin-bottom: 14px; }
+.help-gruppo h2 { margin: 0 0 4px; font-size: 17px; }
+.help-tasti { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 8px 0 0; }
+.help-tasti dt, .help-tasti dd { margin: 0; }

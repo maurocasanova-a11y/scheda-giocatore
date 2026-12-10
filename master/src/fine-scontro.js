@@ -28,6 +28,21 @@ window.creaFineScontro = function creaFineScontro(ctx, t) {
     return { sis, presenti, lista, calcolati, totale, testa: E.aTesta(sis, totale, presenti.length), parti: E.dividi(sis, st.borsa, presenti.length) };
   }
 
+  // Riepilogo: round, danni fatti e subiti dai PG, sconfitti, PE (testo per il diario e riquadro del pannello)
+  function riepilogo(c, inc, k) {
+    const r = t.riepilogo(c);
+    const sconfitti = mostri(inc, false).map((x) => x.nome || x.mostro).filter(Boolean);
+    return { ...r, sconfitti, pe: k.sis && st.usaPe ? { totale: k.totale, testa: k.testa } : null };
+  }
+  function testoRiepilogo(c, inc, k) {
+    const r = riepilogo(c, inc, k);
+    const righe = [`📊 Riepilogo dello scontro${inc.nome ? ` «${inc.nome}»` : ''}`, `Round giocati: ${r.round}${r.sorpresa ? ' (più il round di sorpresa)' : ''}`];
+    if (r.pg.length) righe.push('Danni dei PG:', ...r.pg.map((p) => `- ${p.nome}: ${num(p.fatti)} fatti, ${num(p.subiti)} subiti`));
+    righe.push(`Nemici sconfitti: ${r.sconfitti.length ? elenco(r.sconfitti) : 'nessuno'}`);
+    if (r.pe) righe.push(`Punti esperienza: ${num(r.pe.totale)} in tutto, ${num(r.pe.testa)} a testa`);
+    return righe.join('\n');
+  }
+
   // L'elenco del catalogo può avere migliaia di voci: si crea una volta sola, fuori dalla pagina che si ridisegna
   function listaCatalogo(sis) {
     const id = `fs-catalogo-${sis}`;
@@ -71,7 +86,15 @@ window.creaFineScontro = function creaFineScontro(ctx, t) {
     const bloccoMonete = !k.sis ? '' : `<div class="fs-blocco"><b>Monete</b><div class="pf-riga">${E.monete(k.sis).map((m) => `<label>${m === 'crediti' ? 'Crediti' : m} <input type="number" min="0" class="pf-corto" value="${esc(st.borsa[m] ?? '')}" ${campo(`borsa|${m}`)}></label>`).join('')}
         <label>A <select ${campo('aChi')}>${opz([['', 'divise tra i presenti'], ...pg.map((p) => [p.id, p.nome])], st.aChi)}</select></label>
         ${unaParte ? `<span>a testa <b>${unaParte}</b>${diverse ? ' <small class="muto">(il resto ai primi)</small>' : ''}</span>` : ''}</div></div>`;
+    const rie = riepilogo(c, inc, k);
+    const bloccoRiepilogo = `<div class="fs-blocco fs-riepilogo"><b>📊 Riepilogo</b>
+      <div class="pf-riga"><span>Round giocati <b>${rie.round}</b>${rie.sorpresa ? ' <small class="muto">+ sorpresa</small>' : ''}</span>
+        <span>Nemici sconfitti <b>${rie.sconfitti.length}</b>${rie.sconfitti.length ? ` <small class="muto">(${esc(elenco(rie.sconfitti))})</small>` : ''}</span>
+        ${rie.pe ? `<span>PE <b>${num(rie.pe.totale)}</b> <small class="muto">(${num(rie.pe.testa)} a testa)</small></span>` : ''}</div>
+      ${rie.pg.length ? `<table class="fs-danni"><thead><tr><th>PG</th><th>Danni fatti</th><th>Danni subiti</th></tr></thead><tbody>${rie.pg.map((p) => `<tr><td>${esc(p.nome)}</td><td>${num(p.fatti)}</td><td>${num(p.subiti)}</td></tr>`).join('')}</tbody></table>` : ''}
+      <div class="pf-piede"><button class="btn-piccolo" data-azione="fs-riepilogo-diario" ${attr} title="Aggiunge questo riepilogo al diario della sessione">📝 Aggiungi il riepilogo al diario</button></div></div>`;
     return `<div class="pannello inc-prepara fs-pannello"><h3>🏁 Fine dello scontro</h3>
+      ${bloccoRiepilogo}
       <div class="fs-blocco"><b>Chi c'era</b><div class="riv-griglia">${pg.map((p) => `<label class="riv"><input type="checkbox" data-azione="fs-presente" ${attr} data-pg="${p.id}" ${st.presenti.has(p.id) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') || '<span class="muto">Nessun PG nella campagna.</span>'}</div></div>
       ${bloccoPe}${bloccoMonete}
       <div class="fs-blocco"><b>Oggetti trovati</b>${righe}
@@ -117,6 +140,13 @@ window.creaFineScontro = function creaFineScontro(ctx, t) {
     'fs-presente'(el) { if (!st) return; const id = el.dataset.pg; if (st.presenti.has(id)) st.presenti.delete(id); else st.presenti.add(id); ctx.render(); },
     'fs-oggetto-x'(el) { if (!st) return; st.righe = st.righe.filter((o) => o.id !== el.dataset.riga); ctx.render(); },
     'fs-torna'() { st = null; ctx.render(); },
+    'fs-riepilogo-diario'(el) {
+      const c = ctx.campagna(el.dataset.camp);
+      if (!st || !c || st.camp !== c.id) return;
+      const inc = t.incontroDi(c);
+      const s = ctx.aggiungiAlDiario(c.id, testoRiepilogo(c, inc, conti(c, inc)));
+      ctx.toast(`📊 Riepilogo aggiunto al diario della sessione <b>${esc(s.nome)}</b>`);
+    },
     'fs-chiudi'(el) {
       const c = ctx.campagna(el.dataset.camp);
       if (!st || !c || st.camp !== c.id) return;
@@ -157,7 +187,7 @@ window.creaFineScontro = function creaFineScontro(ctx, t) {
     else if (['pe', 'aChi'].includes(k)) st[k] = el.value;
   }
   return {
-    apri, sezione, azioni, moduli,
+    apri, sezione, azioni, moduli, testoRiepilogo,
     input(el) { if (!el.dataset.fs) return false; scrivi(el); return true; },
     change(el) { if (!el.dataset.fs) return false; scrivi(el); ctx.render(); return true; },
   };

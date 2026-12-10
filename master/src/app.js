@@ -1173,6 +1173,14 @@
       ['Dungeon e Draghi', 'https://dungeonedraghi.it/', 'descrizioni degli incantesimi delle regole libere (SRD)'],
       ['Labirinti e Draghi', 'https://labirintiedraghi.miraheze.org/', 'condizioni collegate dalle schede dei mostri']]],
   ];
+  // Pagina Help: le scorciatoie da tastiera di tutta l'app (src/scorciatoie.js, le stesse del riquadro «?» del tracker)
+  function vistaHelp() {
+    const gruppi = window.SCORCIATOIE || [];
+    return `<header class="intest"><h1>Help</h1><div class="intest-sotto">Scorciatoie da tastiera</div></header>
+      <p class="muto">Con la tastiera si fa prima, soprattutto al tavolo durante il combattimento. Nel tracker premi <kbd>?</kbd> per vedere l’elenco senza uscire dallo scontro.</p>
+      ${gruppi.map((g) => `<section class="pannello help-gruppo"><h2>${esc(g.dove)}</h2>${g.nota ? `<p class="muto">${esc(g.nota)}</p>` : ''}
+        <dl class="help-tasti">${g.tasti.map(([k, d]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(d)}</dd>`).join('')}</dl></section>`).join('')}`;
+  }
   function vistaFonti() {
     const link = ([nome, url, cosa]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener"><b>${esc(nome)}</b> ↗</a><div class="muto">${esc(cosa)}</div></li>`;
     const wiki = WIKI_FONTI.map(([gioco, l]) => `<section class="pannello"><h3>${esc(gioco)}</h3><ul class="fonti-elenco">${l.map(link).join('')}</ul></section>`).join('');
@@ -1489,6 +1497,7 @@
       case 'schermo-vivo': html = vistaSchermoGiocatore(); break;
       case 'regolamenti': html = vistaRegolamenti(); break;
       case 'fonti': html = vistaFonti(); break;
+      case 'help': html = vistaHelp(); break;
       case 'regolamento': html = vistaRegolamento(p[1]); break;
       case 'dadi': html = vistaDadi(); break;
       case 'cerca': html = vistaCerca(q.get('q') || ''); break;

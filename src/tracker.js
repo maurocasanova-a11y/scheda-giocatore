@@ -239,8 +239,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const attivoTutto = inc.combattenti.find((x) => x.id === inc.attivo);
     const attivo = visibile(attivoTutto) ? attivoTutto : null;
     const iA = attivo ? ordine.indexOf(attivo) : -1;
-    const prossimo = attivo ? ordine.slice(iA + 1).find((x) => !x.ritardo) || ordine.find((x) => !x.ritardo && x !== attivo) : null;
-    const carte = inc.combattenti.filter(visibile).map((cb) => {
+    const prossimo = attivo ? prossimi(inc, 1, ordine)[0] || null : null;
+    // Chi è fuori combattimento scende in fondo, compresso
+    const giu = (cb) => fuoriGioco(cb, inc);
+    const carte = [...inc.combattenti.filter((cb) => visibile(cb) && !giu(cb)), ...inc.combattenti.filter((cb) => visibile(cb) && giu(cb))].map((cb) => {
       const i = info(cb);
       const r = i.pfMax > 0 ? i.pf / i.pfMax : null;
       const vita = i.pfMax > 0 && !inc.vitaNascosta && !cb.vitaNascosta ? {
@@ -252,7 +254,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         id: cb.id, pgId: cb.pgId || '', iniz: cb.iniz === '' || cb.iniz == null ? '' : String(cb.iniz), nome: nomeVisto(cb, i),
         badge: i.pg ? i.tipo : ignoto ? '?' : cb.mostro ? 'Mostro' : 'PNG', badgePg: i.pg && i.tipo === 'PG',
         img: immagini && !ignoto ? immagineCb(cb, i) : '', iniziali: ignoto ? '❓' : cb.mostro ? '👹' : String(i.nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join(''),
-        attivo: cb.id === inc.attivo, aTerra: !!statoPf(i, cb, inc), sorpreso: inc.fase === 'sorpresa' && cb.consapevole === false, impreparato: impreparato(inc, cb), attesa: !!cb.ritardo, remoto: !!(cb.pgId && (inc.collegati || []).includes(cb.pgId)),
+        attivo: cb.id === inc.attivo, aTerra: !!statoPf(i, cb, inc), sconfitto: giu(cb), stato: giu(cb) ? statoPf(i, cb, inc) : '', sorpreso: inc.fase === 'sorpresa' && cb.consapevole === false, impreparato: impreparato(inc, cb), attesa: !!cb.ritardo, remoto: !!(cb.pgId && (inc.collegati || []).includes(cb.pgId)),
         // Starfinder: morente, privo di sensi o morto si vede anche sullo schermo dei giocatori
         condizioni: [...(inc.sistema === 'sf' && statoPf(i, cb, inc) ? [{ nome: statoPf(i, cb, inc) }] : []), ...(cb.condizioni || [])].map((x) => ({ nome: String(x.nome), durata: x.durata === '' || x.durata == null ? '' : String(x.durata),
           titolo: cosaComporta(inc.sistema, x.nome) })),
@@ -284,14 +286,16 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const imgScena = fidato ? s.scena : scena && RE_IMMAGINE.test(scena) ? scena : '';
     const imgSfondo = fidato ? (s.sfondo && RE_IMMAGINE.test(s.sfondo) ? s.sfondo : '') : sfondo && RE_IMMAGINE.test(sfondo) ? sfondo : '';
     const ritratto = (x) => (fidato && x.img ? x.img : `<span class="ritratto-iniziali">${esc(x.iniziali || '?')}</span>`);
-    const carte = (s.carte || []).map((x) => `<div class="sch-carta${x.attivo ? ' attivo' : ''}${x.attesa ? ' in-attesa' : ''}${x.aTerra ? ' a-terra' : ''}${x.sorpreso ? ' sorpreso' : ''}${mioPg && x.pgId === mioPg ? ' mio' : ''}">
+    const carte = (s.carte || []).map((x) => (x.sconfitto === true ? `<div class="sch-carta sch-sconfitta${x.attivo ? ' attivo' : ''}">
+        <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div><div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="muto">${esc(x.stato || 'fuori combattimento')}</span></div>
+      </div>` : `<div class="sch-carta${x.attivo ? ' attivo' : ''}${x.attesa ? ' in-attesa' : ''}${x.aTerra ? ' a-terra' : ''}${x.sorpreso ? ' sorpreso' : ''}${mioPg && x.pgId === mioPg ? ' mio' : ''}">
         <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div>
         <span class="ritratto sch-img">${ritratto(x)}</span>
         <div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="badge ${x.pgId ? (x.badgePg ? 'badge-pg' : '') : 'badge-mostro'}">${esc(x.badge)}</span>${x.remoto ? '<span class="badge-remoto" title="Collegato dal vivo">📡</span>' : ''}
           ${x.sorpreso ? '<span class="badge badge-sorpreso">sorpreso</span>' : ''}${x.impreparato ? '<span class="badge badge-impreparato">impreparato</span>' : ''}${x.attesa ? '<span class="badge badge-attesa">⏸ in attesa</span>' : ''}</div>
         <div class="sch-col-vita">${x.vita ? `${x.vita.ps != null ? `<div class="sch-vita sch-vita-ps" title="Stamina"><span style="width:${Number(x.vita.ps) || 0}%"></span></div>` : ''}<div class="sch-vita sch-vita-${['verde', 'gialla', 'rossa', 'nera'].includes(x.vita.colore) ? x.vita.colore : 'verde'}" title="${esc(x.vita.titolo)}"><span style="width:${Number(x.vita.perc) || 0}%"></span></div>${x.vita.temp ? '<div class="sch-vita-scudo" title="Ha PF temporanei">🛡 PF temporanei</div>' : ''}` : ''}</div>
         <div class="sch-col-stato sch-chips">${fidato && x.voloHtml ? `<span class="sch-volo">${x.voloHtml}</span>` : ''}${(x.condizioni || []).map((k) => `<span class="chip sch-cond" title="${esc(k.titolo)}">${esc(k.nome)}${k.durata ? ` <b>${esc(k.durata)} r</b>` : ''}</span>`).join('')}${(x.effetti || []).map((ef) => `<span class="chip chip-effetto">✨ ${esc(ef.nome)}${ef.rimanenti ? ` <b>${esc(ef.rimanenti)} r</b>` : ''}</span>`).join('')}</div>
-      </div>`).join('');
+      </div>`)).join('');
     const a = s.attivo;
     const tiri = (s.tiri || []).length ? `<aside class="sch-tiri"><h3>🎲 Tiri</h3>${s.tiri.map((t) => `<div class="sch-tiro"><span>${esc(t.etichetta || t.espr)}</span><b>${esc(t.totale)}</b></div>`).join('')}</aside>` : '';
     // Fuori dallo scontro: modalità scena (immagine a tutto schermo) o attesa
@@ -771,7 +775,19 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const presenti = new Set(inc.combattenti.map((x) => x.pgId).filter(Boolean));
     const daAggiungere = ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PG' && !presenti.has(p.id));
     const attr = `data-camp="${c.id}"`;
-    const righe = inc.combattenti.map((cb) => {
+    const giu = new Set(inc.combattenti.filter((cb) => fuoriGioco(cb, inc)).map((cb) => cb.id));
+    const inVista = [...inc.combattenti.filter((cb) => !giu.has(cb.id)), ...inc.combattenti.filter((cb) => giu.has(cb.id))];
+    const righe = inVista.map((cb, k) => {
+      const sconf = giu.has(cb.id);
+      const sep = sconf && (k === 0 || !giu.has(inVista[k - 1].id)) ? `<div class="comb-sep">💀 Fuori combattimento <small>(${giu.size})</small></div>` : '';
+      const tastiSconfitto = (apri) => `<button class="btn-mini" data-azione="inc-sconfitto-apri" ${attr} data-cb="${cb.id}" title="${apri ? 'Mostra tutta la riga' : 'Comprimi la riga'}">${apri ? '▾ riapri' : '▴ comprimi'}</button><button class="btn-mini" data-azione="inc-sconfitto-ordine" ${attr} data-cb="${cb.id}" title="Riportalo al suo posto nell’ordine di iniziativa: i turni non lo saltano più">↺ nell’ordine</button>`;
+      if (sconf && !sconfittiAperti.has(cb.id)) {
+        const ic = info(cb);
+        return `${sep}<div class="comb plancia comb-compatto sconfitto${cb.id === inc.attivo ? ' attivo' : ''}" data-cb="${cb.id}">
+          <span class="comb-iniz-mini" title="Iniziativa">${esc(cb.iniz ?? '—')}</span><span class="comb-nome-mini">${esc(ic.nome)}</span><b class="stato-pf">${esc(statoPf(ic, cb, inc))}</b>
+          <span class="muto">PF ${ic.pf}${ic.pfMax ? `/${ic.pfMax}` : ''}</span><span class="inc-barra-spazio"></span>${tastiSconfitto(true)}
+          <button class="btn-x" data-azione="inc-rimuovi" ${attr} data-cb="${cb.id}" title="Togli dal combattimento">×</button></div>`;
+      }
       const i = info(cb);
       const perc = i.pfMax > 0 ? Math.max(0, Math.min(100, (i.pf / i.pfMax) * 100)) : 0;
       const stato = statoPf(i, cb, inc);
@@ -816,12 +832,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           ${inArea ? `<span class="comb-area-quanto" data-ts="${tsArea}">${quantoArea(area.danno, tsArea)}</span>` : ''}
         </div>` : '';
       const coloreVita = i.pfMax > 0 ? (perc > 50 ? 'verde' : perc > 25 ? 'gialla' : 'rossa') : 'verde';
-      return `<div class="comb plancia${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
+      return `${sep}<div class="comb plancia${sconf ? ' sconfitto' : ''}${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
         <input class="comb-iniz" type="number" value="${esc(cb.iniz ?? '')}" data-inc="combattenti#${cb.id}|iniz" ${attr} data-tipo="numero" title="Iniziativa" placeholder="—">
         <div class="comb-nome">
           ${i.pg ? `<div class="comb-nome-riga">${i.p?.immagine && ctx.ritratto ? `<span class="ritratto ritratto-mini">${ctx.ritratto(i.p)}</span>` : ''}<a href="#/personaggio/${cb.pgId}${i.scheda === 'pf1' ? '/tavolo' : ''}">${esc(i.nome)}</a> <span class="badge ${i.tipo === 'PG' ? 'badge-pg' : ''}">${i.tipo}</span>${(inc.collegati || []).includes(cb.pgId) ? '<span class="badge-remoto" title="Collegato dal vivo dalla sua scheda (tablet o telefono)">📡</span>' : ''}</div>`
             : `<div class="comb-nome-riga">${cb.mostro || immagineMostroCb(cb) ? `<span class="ritratto ritratto-mostro"${immagineMostroCb(cb) ? '' : ` data-img-mostro="${esc(cb.mostro)}"`}>${immagineMostroCb(cb) ? `<img src="${immagineMostroCb(cb)}" alt="">` : '<span class="ritratto-iniziali">👹</span>'}</span>` : ''}<input value="${esc(cb.nome)}" data-inc="combattenti#${cb.id}|nome" ${attr} class="comb-nome-in"> <span class="badge badge-mostro">${cb.mostro ? 'Mostro' : 'PNG'}</span></div>`}
-          <div class="comb-sotto">${attivoOra && inc.fase && !cb.ritardo ? '<span class="badge badge-turno">▶ di turno</span>' : ''}${cb.tag ? `<span class="badge badge-tag" title="Tag sulla mappa">${esc(cb.tag)}</span>` : ''}${stati}${tastiSchermo(false)}
+          <div class="comb-sotto">${sconf ? tastiSconfitto(false) : cb.inOrdine && statoPf(i, cb, inc) ? `<span class="badge" title="Riportato nell’ordine dal master">↺ nell’ordine</span>` : ''}${attivoOra && inc.fase && !cb.ritardo ? '<span class="badge badge-turno">▶ di turno</span>' : ''}${cb.tag ? `<span class="badge badge-tag" title="Tag sulla mappa">${esc(cb.tag)}</span>` : ''}${stati}${tastiSchermo(false)}
             ${cb.ritardo ? `<span class="badge badge-attesa" title="Ha ritardato l'iniziativa: i turni lo saltano finché non rientra">⏸ in attesa</span><button class="btn-piccolo primario" data-azione="inc-rientra" ${attr} data-cb="${cb.id}" title="Rientra adesso: agisce subito, e la sua iniziativa diventa quella del momento in cui rientra">▶ Agisce ora</button>` : ''}
             ${attivoOra && inc.fase && !cb.ritardo ? `<button class="primario btn-fine-turno" data-azione="inc-turno" ${attr} title="Finisce il turno di ${esc(nomeCb(cb))} e passa al prossimo (come «Turno successivo» in cima)">⏭ Fine turno</button>` : ''}
             ${attivoOra && inc.fase && !cb.ritardo ? `<button class="btn-piccolo" data-azione="inc-ritarda" ${attr} data-cb="${cb.id}" title="Ritarda l'iniziativa: resta in attesa e il turno passa al prossimo; rientra quando vuoi con «▶ Agisce ora»">⏸ Ritarda</button>` : ''}</div>
@@ -838,7 +854,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         </div>
         <div class="comb-effetti">${condizioni}${suoiEffetti}${!aperto && cb.volo ? chipVolo(cb, inc) : ''}${condizioni || suoiEffetti || (!aperto && cb.volo) ? '' : '<span class="muto comb-vuoto">—</span>'}</div>
         <div class="comb-azioni">
-          <input type="number" class="inc-quanti mini" min="0" placeholder="0" aria-label="Quantità">
+          <input type="text" inputmode="text" class="inc-quanti mini" placeholder="−12 / +8" aria-label="Danno o cura" title="Scrivi −12 per un danno o +8 per una cura e premi Invio (senza segno è un danno); oppure scrivi il numero e usa − o +">
           <button data-azione="inc-pf" data-segno="-1" ${attr} data-cb="${cb.id}" title="Danno: toglie i PF scritti a sinistra (tasto D per chi è di turno)" aria-label="Danno">−</button>
           ${inc.sistema === 'sf' ? `<button data-azione="inc-pf" data-segno="-1" data-nonletale="1" ${attr} data-cb="${cb.id}" title="Danno non letale: a 0 PF resta privo di sensi ma stabile" aria-label="Danno non letale">− NL</button>` : ''}
           <button data-azione="inc-pf" data-segno="1" ${attr} data-cb="${cb.id}" title="Cura: aggiunge i PF scritti a sinistra (tasto C per chi è di turno)" aria-label="Cura">+</button>
@@ -875,7 +891,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const dalVivo = ctx.pannelloDalVivo ? ctx.pannelloDalVivo(c) : '';
     const dalVivoAperto = /dv-master aperta/.test(dalVivo);
     return `${notaBozza}<div class="inc-barra">
-        <div class="inc-round">${inc.fase === 'sorpresa' ? '<b>Round di sorpresa</b>' : `Round <b>${inc.round || '—'}</b>`}${attivo ? `<div class="muto inc-turno-di">turno di <b>${esc(nomeCb(attivo))}</b></div>` : ''}</div>
+        <div class="inc-round">${inc.fase === 'sorpresa' ? '<b>Round di sorpresa</b>' : `Round <b>${inc.round || '—'}</b>`}${attivo ? `<div class="muto inc-turno-di">turno di <b>${esc(nomeCb(attivo))}</b></div>` : ''}${inc.fase && attivo ? (() => { const p = prossimi(inc); return p.length ? `<div class="muto inc-poi" title="Chi viene dopo, in ordine di iniziativa (saltando chi ritarda o è fuori combattimento)">poi ${p.map((x) => `<span class="inc-poi-nome">${esc(nomeCb(x))}</span>`).join(' · ')}</div>` : ''; })() : ''}</div>
         ${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr} title="Passa a chi viene dopo (Spazio o N)">Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}
         <button data-azione="inc-iniziativa" ${attr} title="Tira l’iniziativa di chi non ce l’ha ancora (I)"${mancaIniz ? '' : ' disabled'}>🎲 Tira iniziativa mancanti</button>
         ${(() => { const da = ctx.daAnnullare?.(c.id) || ''; return `<button data-azione="inc-annulla" ${attr} title="${da ? `Annulla: ${esc(da)} (Ctrl+Z)` : 'Niente da annullare'}" ${da ? '' : 'disabled'}>↩ Annulla</button>`; })()}
@@ -945,7 +961,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}${sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
       ${aiutoTasti ? `<div class="tasti-fondo" data-azione="inc-tasti" ${attr}><div class="tasti-box" role="dialog" aria-label="Scorciatoie da tastiera">
         <h3>⌨ Scorciatoie del tracker</h3>
-        <dl>${TASTI.map(([k, d]) => `<dt><kbd>${k}</kbd></dt><dd>${d}</dd>`).join('')}</dl>
+        ${gruppiTasti().map((g) => `<h4>${esc(g.dove)}</h4><dl>${g.tasti.map(([k, d]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(d)}</dd>`).join('')}</dl>`).join('')}
+        <p class="muto"><a href="#/help">Tutte le scorciatoie dell’app</a></p>
         <p class="muto">Non valgono mentre scrivi in un campo. Clicca o premi Esc per chiudere.</p></div></div>` : ''}
       <datalist id="pf1-condizioni">${condizioniDi(inc.sistema).map((x) => `<option value="${x}">`).join('')}</datalist>`;
   }
@@ -1027,6 +1044,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const conc = segno < 0 ? dannoConcentrato(inc, cb, q, dopo) : '';
       if (conc) avvisi.push([`🧠 ${esc(conc)}`, 'errore']);
     }
+    // Danni fatti e subiti, per il riepilogo di fine scontro: li fa chi è di turno (se non è il bersaglio)
+    if (inc.fase && segno < 0 && q > 0) {
+      const st = (inc.statistiche = inc.statistiche || {});
+      const conta = (id, k) => { st[id] = st[id] || { fatti: 0, subiti: 0 }; st[id][k] += q; };
+      conta(cb.id, 'subiti');
+      if (inc.attivo && inc.attivo !== cb.id && inc.combattenti.some((x) => x.id === inc.attivo)) conta(inc.attivo, 'fatti');
+    }
+    if (segno > 0 && cb.inOrdine && info(cb).pf > 0) delete cb.inOrdine;
     // Chi cade mentre era in attesa torna nell'ordine dei turni (da morente deve perdere PR)
     if (ferita && cb.ritardo && info(cb).pf <= 0) cb.ritardo = false;
     if (ferita) avvisi.push([esc(ferita), /^(🩸|☠)/.test(ferita) ? 'errore' : undefined]);
@@ -1050,8 +1075,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   let preparaScontro = null; // id della campagna con il pannello "Inizia lo scontro" aperto
 
   // ---- Scorciatoie da tastiera del tracker (solo nella vista dell'incontro, mai mentre si scrive in un campo) ----
-  const TASTI = [['Spazio · N', 'Turno successivo'], ['Ctrl+Z', 'Annulla l’ultima azione'], ['I', 'Tira le iniziative mancanti'], ['D', 'Danno a chi è di turno: scrivi i PF e premi Invio'],
-    ['C', 'Cura a chi è di turno: scrivi i PF e premi Invio'], ['A', 'Apre o chiude il danno ad area'], ['Esc', 'Chiude il pannello aperto'], ['?', 'Questo elenco']];
+  // Elenco dei tasti: src/scorciatoie.js, lo stesso della pagina Help
+  const gruppiTasti = () => (window.SCORCIATOIE || []).filter((g) => g.id === 'tracker' || g.id === 'riga');
+  // Danno o cura scritti nel campo della riga: «-12» danno, «+8» cura, «12» = predef (danno, o cura se aperto con C). null se non è un numero
+  function leggiQuanti(testo, predef = -1) {
+    const m = String(testo ?? '').trim().replace(/^[−–]/, '-').match(/^([+-])?\s*(\d+)$/);
+    if (!m || !(Number(m[2]) > 0)) return null;
+    return { segno: m[1] === '+' ? 1 : m[1] === '-' ? -1 : predef < 0 ? -1 : 1, q: Number(m[2]) };
+  }
   // Quale scorciatoia è il tasto premuto ('' = nessuna)
   function scorciatoia(e) {
     const t = e.target || {};
@@ -1083,11 +1114,17 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (!c) return false;
     const inc = incontroDi(c);
     const t = e.target || {};
-    // Nel campo aperto con D o C: Invio applica alla riga, Esc lascia perdere
-    if (t.classList?.contains('inc-quanti') && t.dataset?.tasto) {
+    // Nel campo della riga: Invio applica «-12» (danno), «+8» (cura) o il numero (danno, o cura se aperto con C); Esc lascia perdere
+    if (t.classList?.contains('inc-quanti')) {
       const riga = t.closest('.comb');
-      if (e.key === 'Enter') { e.preventDefault(); esegui('inc-pf', { camp: campId, cb: riga?.dataset.cb, segno: t.dataset.tasto, quanti: t.value }); return true; }
-      if (e.key === 'Escape') { delete t.dataset.tasto; riga?.classList.remove('tasto-danno', 'tasto-cura'); t.blur(); return true; }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const v = leggiQuanti(t.value, Number(t.dataset?.tasto) || -1);
+        if (!v) { if (String(t.value).trim()) ctx.toast('Scrivi un numero: −12 per un danno, +8 per una cura', 'errore'); return true; }
+        esegui('inc-pf', { camp: campId, cb: riga?.dataset.cb, segno: String(v.segno), quanti: String(v.q) });
+        return true;
+      }
+      if (e.key === 'Escape' && t.dataset?.tasto) { delete t.dataset.tasto; riga?.classList.remove('tasto-danno', 'tasto-cura'); t.blur(); return true; }
       return false;
     }
     const k = scorciatoia(e);
@@ -1119,6 +1156,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const dettagliChiusi = new Set();
   // Campagne con il menu «Schermo giocatori» del tracker aperto (non si salva)
   const menuSchermo = new Set();
+  // Sconfitti con la riga riaperta (non si salva)
+  const sconfittiAperti = new Set();
   // Danno ad area (non si salva): campagna, danno scritto e, per chi è nell'area, com'è andato il tiro salvezza
   let area = null; // { camp, danno, tiri: Map(id combattente → 'fallito' | 'superato' | 'nessuno') }
   const TS_AREA = [['fallito', 'TS fallito', 'danno intero'], ['superato', 'TS superato', 'metà danno, per difetto'], ['nessuno', 'nessun danno', 'evita del tutto il danno']];
@@ -1134,6 +1173,25 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   // Nel round di sorpresa agiscono solo i consapevoli
   const ordineTurno = (inc) => (inc.fase === 'sorpresa' ? inc.combattenti.filter((cb) => cb.consapevole !== false) : inc.combattenti);
+  // Fuori combattimento: nemici e PNG a 0 PF (o morti, privi di sensi), PG morti. I PG morenti restano al loro posto (TS contro la morte),
+  // e così i mostri di Starfinder in agonia. Il master può riportarne uno nell'ordine (cb.inOrdine)
+  function fuoriGioco(cb, inc) {
+    if (!cb || cb.inOrdine) return false;
+    const i = info(cb);
+    const stato = statoPf(i, cb, inc);
+    if (!stato) return false;
+    if (i.pg && i.tipo === 'PG') return /morto/i.test(stato);
+    return stato !== FERITE_MOSTRO.agonia;
+  }
+  // I prossimi a cui tocca dopo chi è di turno, saltando chi ritarda o è fuori combattimento (anche nel round dopo)
+  function prossimi(inc, quanti = 3, tutti = inc.combattenti) {
+    const ok = (x) => !x.ritardo && !fuoriGioco(x, inc) && tutti.includes(x);
+    const lista = ordineTurno(inc);
+    const i = lista.findIndex((x) => x.id === inc.attivo);
+    const out = lista.slice(i + 1).filter(ok);
+    for (const x of inc.combattenti) if (out.length < quanti && ok(x) && !out.includes(x) && x.id !== inc.attivo) out.push(x);
+    return out.slice(0, quanti);
+  }
   // In D&D non esiste la condizione di impreparato (la sorpresa fa saltare il primo turno)
   const impreparato = (inc, cb) => !!inc.fase && !cb.agito && inc.sistema !== 'dnd' && inc.sistema !== 'pf2';
   function tiraIniziative(inc) {
@@ -1898,6 +1956,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       for (const cb of inc.combattenti) { cb.agito = false; delete cb.ritardo; delete cb.scarto; cb.azioni = nuoveAzioni({ sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2', sistemaSf: inc.sistema === 'sf' }); delete cb.sorpresoDnd; }
       if (inc.sistema === 'sf') for (const cb of inc.combattenti) { const i = info(cb); if (i.scheda === 'sf') ctx.sf().nuovoScontro(i.p); }
       inc.registro = [];
+      inc.statistiche = {}; // danni fatti e subiti, per il riepilogo di fine scontro
       inc.avviato = Date.now(); // distingue uno scontro dall'altro per la bozza del diario
       inc.avvisi = [];
       inc.effetti = inc.effetti || [];
@@ -1945,7 +2004,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const lista = ordineTurno(inc);
       const i = lista.findIndex((x) => x.id === inc.attivo);
       // Chi ha ritardato l'iniziativa è in attesa: si salta finché il master non lo fa rientrare
-      let prossimo = lista.slice(i + 1).find((x) => !x.ritardo);
+      let prossimo = lista.slice(i + 1).find((x) => !x.ritardo && !fuoriGioco(x, inc));
       if (!inc.combattenti.some((x) => !x.ritardo)) { ctx.toast('Sono tutti in attesa: fai rientrare qualcuno con «▶ Agisce ora»', 'errore'); return; }
       // D&D: finito il turno da sorpreso, la reazione torna disponibile
       const prec = lista[i];
@@ -1966,7 +2025,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         inc.round = inc.fase === 'sorpresa' ? 1 : n(inc.round) + 1;
         inc.fase = 'normale';
         annota(inc, `— Inizia il round ${inc.round} —`);
-        prossimo = inc.combattenti.find((x) => !x.ritardo);
+        prossimo = inc.combattenti.find((x) => !x.ritardo && !fuoriGioco(x, inc)) || inc.combattenti.find((x) => !x.ritardo);
       }
       avviaTurno(inc, prossimo);
       ctx.salva();
@@ -2107,7 +2166,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     'inc-pf'(el) {
       const { inc, cb } = cbDa(el);
       // la quantità arriva dal campo della riga, o già scritta nel pulsante (Stream Deck)
-      const q = n(el.dataset.quanti ?? el.closest('.comb')?.querySelector('.inc-quanti')?.value);
+      // (nel campo: «12», «-12» o «+8»; il segno lo decide il pulsante)
+      const q = el.dataset.quanti != null ? Math.abs(n(el.dataset.quanti)) : leggiQuanti(el.closest('.comb')?.querySelector('.inc-quanti')?.value)?.q || 0;
       if (!cb || !q) return;
       for (const [h, tipo] of dannoCura(inc, cb, Number(el.dataset.segno), q, { nonLetale: !!el.dataset.nonletale })) ctx.toast(h, tipo);
       ctx.salva();
@@ -2191,6 +2251,16 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const pf2 = el.dataset.sistema === 'pf2';
       const breve = pf2 ? '' : EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '';
       apriInfo(nome, breve ? `<div class="info-fatti">${fatto('In breve', breve)}</div>` : '', paginaWiki(pf2 ? String(nome).replace(/\s+\d+$/, '') : paginaCondizione(nome)), estraiIncantesimo, pf2 ? 'pf2' : 'pf1');
+    },
+    'inc-sconfitto-apri'(el) { const id = el.dataset.cb; if (sconfittiAperti.has(id)) sconfittiAperti.delete(id); else sconfittiAperti.add(id); ctx.render(); },
+    'inc-sconfitto-ordine'(el) {
+      const { inc, cb } = cbDa(el);
+      if (!cb) return;
+      cb.inOrdine = true;
+      sconfittiAperti.delete(cb.id);
+      annota(inc, `${nomeCb(cb)} torna nell’ordine di iniziativa`);
+      ctx.salva();
+      ctx.render();
     },
     'inc-tasti'() { aiutoTasti = !aiutoTasti; ctx.render(); },
     'inc-area'(el) {
@@ -2303,6 +2373,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
 
   const sconfitto = (cb, inc) => !!statoPf(info(cb), cb, inc);
+  // Per il riepilogo di fine scontro: round giocati e danni fatti e subiti da ogni PG (contati da dannoCura)
+  function riepilogoScontro(c) {
+    const inc = incontroDi(c);
+    const st = inc.statistiche || {};
+    const pg = inc.combattenti.filter((cb) => { const i = info(cb); return i.pg && i.tipo === 'PG'; })
+      .map((cb) => ({ nome: info(cb).nome, fatti: st[cb.id]?.fatti || 0, subiti: st[cb.id]?.subiti || 0 }));
+    return { round: inc.fase === 'sorpresa' ? 0 : n(inc.round), sorpresa: (inc.registro || []).some((x) => x.round === 0) || inc.fase === 'sorpresa', pg };
+  }
   // Lo scontro finisce: condizioni ed effetti lasciano le schede e il tracker torna vuoto
   function chiudiScontro(c, diario = false, ricompense = []) {
     const inc = incontroDi(c);
@@ -2429,7 +2507,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   Object.assign(azioni, scontri.azioni);
   Object.assign(moduli, scontri.moduli);
   // ---- Fine dello scontro: PE, bottino e diario (src/fine-scontro.js) ----
-  const fine = window.creaFineScontro(ctx, { n, opz, incontroDi, sistemaDi, peDi, sconfitto, info, chiudi: chiudiScontro });
+  const fine = window.creaFineScontro(ctx, { n, opz, incontroDi, sistemaDi, peDi, sconfitto, info, riepilogo: riepilogoScontro, chiudi: chiudiScontro });
   Object.assign(azioni, fine.azioni);
   Object.assign(moduli, fine.moduli);
 
