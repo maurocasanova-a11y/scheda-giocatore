@@ -59,7 +59,8 @@
     'Veri Brujah': C(['Ascendente', 'Potenza', 'Temporis'], '+2 alla difficoltà dei tiri di Coscienza e Convinzione (massimo 9).', 106, { linea: true }),
   };
 
-  // Sentieri e Vie: le due Virtù (la terza è sempre Coraggio), aura, gerarchia dei peccati riassunta (dal punteggio 10 in giù)
+  // Sentieri e Vie: le due Virtù (la terza è sempre Coraggio), aura, gerarchia dei peccati riassunta (dal punteggio 10 in giù).
+  // Le Vie minori danno solo i peccati che cambiano ({ punteggio: peccato }): gli altri sono quelli della Via principale del Sentiero.
   const V = (virtu, peccati = []) => ({ virtu, peccati });
   const CI = ['Convinzione', 'Istinto'];
   const CA = ['Convinzione', 'Autocontrollo'];
@@ -68,32 +69,83 @@
     'Sentiero della Bestia': { pag: 115, aura: 'Minaccia', vie: {
       'Via Bestiae': V(CI, ['Mettere a rischio la propria vita', 'Riconoscere un capo', 'Uccidere per divertimento', 'Preferire l’ordine al caos', 'Crudeltà gratuita',
         'Fare qualcosa senza averne nulla in cambio', 'Non uccidere quando è in gioco la sopravvivenza', 'Non difendere ciò che è tuo', 'Non avere nulla di tuo', 'Rifiutare il nutrimento quando si ha fame']),
-      'Via del Cacciatore': V(CI), 'Via della Liberazione': V(CI), 'Via dei Viaggi': V(CA) } },
-    'Sentiero di Lilith': { pag: 119, aura: 'Incisa e sanguinante', vie: { 'Derech Lilit': V(CI), 'Via delle Spine': V(CI), 'Via dei Veli': V(CI), 'Via della Creazione': V(CI) } },
+      'Via del Cacciatore': V(CI, { 8: 'Ignorare le minacce alla propria caccia', 7: 'Agire senza un piano', 2: 'Cacciare senza prepararsi con il rituale' }),
+      'Via della Liberazione': V(CI, { 8: 'Non far capire a qualcuno una verità scomoda', 6: 'Agire senza un piano', 1: 'Cacciare senza prepararsi con il rituale' }),
+      'Via dei Viaggi': V(CA, { 8: 'Rinunciare a esplorare', 6: 'Legarsi a un territorio o a un popolo' }) } },
+    'Sentiero di Lilith': { pag: 119, aura: 'Incisa e sanguinante', vie: { 'Derech Lilit': V(CI),
+      'Via delle Spine': V(CI, { 9: 'Entrare in una comunità di folli', 5: 'Prendere uno studente alla prima occasione', 2: 'Anteporre lo studio altrui al proprio' }),
+      'Via dei Veli': V(CI, { 9: 'Accettare una legge di Caino o di Dio', 8: 'Non distruggere le opere dei mentitori noddisti', 4: 'Soffocare chi vuole ardere più forte' }),
+      'Via della Creazione': V(CI, { 10: 'Rifiutare ciò che offrono i demoni', 7: 'Abbandonare qualcosa perché brutto o spaventoso', 5: 'Lasciare ai profani un segreto divino della creazione', 1: 'Rifiutare ciò che offrono gli angeli' }) } },
     'Sentiero della Metamorfosi': { pag: 122, aura: 'Disumana', vie: {
       'Via Mutationis': V(CI, ['Non riuscire a uscire dalla frenesia', 'Offrire conoscenze non richieste', 'Lasciarsi distrarre da emozioni o piaceri', 'Cercare il sapere negli altri',
         'Negarsi il nutrimento', 'Piegarsi alla morale comune quando c’è da imparare', 'Anteporre gli altri alla propria ricerca', 'Rinunciare a un esperimento per pietà o per paura',
-        'Amare qualcuno', 'Trascurare di modificare il proprio corpo']) } },
+        'Amare qualcuno', 'Trascurare di modificare il proprio corpo']),
+      'Via della Carne': V(CI, {}), 'Via dello Spirito': V(CI, {}) } },
     'Sentiero del Paradiso': { pag: 124, aura: 'Sacralità', vie: {
-      'Via Caeli': V(COA, ['Tacere davanti alla corruzione e al peccato', 'Cedere a orgoglio, avidità, lussuria o altri impulsi', 'Dire il falso', 'Nuocere a una persona pia',
-        'Nutrirsi di un innocente senza permesso', 'Blasfemia o eresia', 'Uccidere degli innocenti', 'Adorare falsi idoli', 'Aiutare demoni o forze maligne']) } },
+      'Via di Cristo': V(COA, ['Tacere davanti alla corruzione e al peccato', 'Cedere a orgoglio, avidità, lussuria o altri impulsi', 'Dire il falso', 'Nuocere a una persona pia',
+        'Nutrirsi di un innocente senza permesso', 'Blasfemia o eresia', 'Uccidere degli innocenti', 'Adorare falsi idoli', 'Aiutare demoni o forze maligne', 'Non diffondere il Vangelo']),
+      'Derech Chaim': V(COA, ['Perdere la purezza rituale', 'Frequentare senza bisogno chi non è ebreo', 'Non cercare il giudizio di un rabbino o non rispettarlo',
+        'Violare leggi e usanze della comunità ebraica', 'Perdere il legame con la comunità ebraica', 'Bere sangue proibito', 'Adorare idoli', 'Violenza sessuale',
+        'Omicidio', 'Mettere in pericolo la comunità ebraica']),
+      'Via del Profeta': V(COA, ['Mancare di rispetto agli anziani', 'Non curarsi degli indifesi', 'Essere disonesti o ingiusti negli accordi', 'Rompere una promessa',
+        'Arroganza o vanagloria', 'Nutrirsi di un non musulmano', 'Uccidere ingiustamente', 'Riconoscere un dio diverso da Allah', 'Spezzare l’unità dell’islam',
+        'Non sottomettersi alla volontà di Allah']) } },
     'Sentiero del Peccato': { pag: 126, aura: 'Tentazione', vie: {
       'Via Peccati': V(CI, ['Riconoscere un’autorità sopra la propria', 'Negarsi un desiderio nuovo', 'Trattenersi dalla frenesia', 'Rinunciare a piaceri duraturi per piaceri brevi',
         'Mettere i bisogni altrui davanti ai propri piaceri', 'Fare un giuramento', 'Non reagire a chi vuole vincolarti', 'Rifiutare di nutrirsi o di uccidere quando serve',
         'Sostenere i princìpi di un altro Sentiero', 'Agire contro il proprio interesse']),
-      'Via del Piacere': V(CI), 'Via del Diavolo': V(CA), 'Via delle Urla': V(CI) } },
+      'Via del Piacere': V(CI, ['Vergognarsi delle proprie azioni', 'Negarsi un desiderio nuovo', 'Trattenersi dalla frenesia', 'Mostrare modestia',
+        'Mettere i bisogni altrui davanti ai propri piaceri', 'Fare un giuramento', 'Legarsi a chi non dà piacere', 'Rifiutare di nutrirsi o di uccidere quando serve',
+        'Sostenere i princìpi di un altro Sentiero', 'Agire contro il proprio interesse']),
+      'Via del Diavolo': V(CA, ['Riconoscere le leggi di Dio o degli uomini', 'Negarsi un desiderio nuovo', 'Trattenersi dalla frenesia', 'Non aiutare un’anima perduta e bisognosa',
+        'Rinunciare a un piacere che non nuoce a nessuno', 'Fare un giuramento', 'Non reagire a chi vuole vincolarti', 'Rifiutare di nutrirsi o di uccidere quando serve',
+        'Cercare il guadagno a scapito di scopi più alti', 'Sostenere le false virtù o chi le serve']),
+      'Via delle Urla': V(CI, ['Riconoscere una legge che non sia dell’Inferno', 'Negarsi un desiderio nuovo', 'Trattenersi dalla frenesia', 'Rifiutare di nutrirsi o di uccidere quando serve',
+        'Impedire che qualcuno si ferisca', 'Mostrare pietà o misericordia', 'Non agire in nome dell’Inferno', 'Gesti altruisti', 'Agire contro i servitori dell’Inferno',
+        'Sostenere la virtù o chi la serve']) } },
     'Sentiero dei Re': { pag: 130, aura: 'Comando', vie: {
       'Via Regalis': V(CA, ['Trascurare i propri doveri', 'Mancare di rispetto a un pari', 'Anteporre i propri desideri al dovere', 'Trattare un inferiore da pari', 'Uccidere senza motivo',
         'Mostrarsi deboli davanti agli inferiori', 'Non raccogliere una sfida al proprio onore', 'Mancare di rispetto a un superiore', 'Non mantenere la parola data', 'Cedere alla Bestia']),
-      'Via della Cavalleria': V(COA), 'Via del Devaraja': V(CA), 'Via del Daena': V(CA) } },
+      'Via della Cavalleria': V(COA, ['Venire meno ai propri doveri', 'Atti disonorevoli (tradimento, omicidio…)', 'Mancare di rispetto a qualcuno', 'Comportarsi ingiustamente',
+        'Non aiutare chi ne ha bisogno', 'Mancare di rispetto ai superiori', 'Anteporre i propri desideri al dovere', 'Non raccogliere una sfida al proprio onore',
+        'Non mantenere la parola data', 'Rompere un giuramento']),
+      'Via del Devaraja': V(CA, ['Non riconoscere il divino', 'Trascurare i propri doveri', 'Mancare di rispetto a qualcuno', 'Trattare un inferiore da pari',
+        'Anteporre i propri desideri al dovere', 'Non prendere il potere quando si può', 'Non raccogliere una sfida al proprio onore', 'Uccidere senza motivo',
+        'Non mantenere la parola o un giuramento', 'Cedere alla Bestia']),
+      'Via del Daena': V(CA, ['Venire meno ai propri doveri', 'Violare la legge', 'Mancare di rispetto a qualcuno', 'Comportarsi ingiustamente', 'Uccidere senza motivo',
+        'Non aiutare chi ne ha bisogno', 'Mancare di rispetto a un superiore', 'Non far rispettare la legge', 'Non mantenere la parola o un giuramento', 'Cedere alla Bestia']) } },
     'Sentiero dell’Umanità': { pag: 134, aura: 'Punti luminosi tremolanti', vie: {
       'Via Humanitas': V(COA, ['Pensieri egoisti', 'Piccoli gesti egoisti', 'Ferire qualcuno', 'Rubare', 'Ferire qualcuno per sbaglio', 'Distruzione gratuita',
         'Ferire qualcuno con passione', 'Ferire qualcuno a sangue freddo', 'Ferire qualcuno senza motivo', 'Gli atti più mostruosi']),
-      'Via della Comunità': V(COA), 'Via dell’Illuminazione': V(COA), 'Via del Respiro': V(CA) } },
-    'Sentiero del Servizio': { pag: 139, aura: '', vie: { 'Sentiero del Servizio': V(CI) } },
-    'Sentiero delle Ossa': { pag: 139, aura: 'Silenzio', vie: { 'Sentiero delle Ossa': V(CA) } },
-    'Sentiero dello Yasa': { pag: 141, aura: '', vie: { 'Sentiero dello Yasa': V(CA) } },
+      'Via della Comunità': V(COA, { 7: 'Distruggere per sbaglio beni comuni', 4: 'Rubare', 1: 'Minacciare la sopravvivenza o la crescita di una comunità' }),
+      'Via dell’Illuminazione': V(COA, { 10: 'Fermarsi dove il viaggio non trae vantaggio', 7: 'Impedire a un Cainita di seguirti nel viaggio', 1: 'Lasciar vincere le tenebre, accettare il Male' }),
+      'Via del Respiro': V(CA, { 10: 'Pensare o agire da vampiro', 7: 'Lasciar soffrire un umano di proposito', 1: 'Passare una notte senza contatti umani' }),
+      'Via dell’Ottuplice Ruota': V(COA, ['Non passare un po’ di tempo da solo nella natura', 'Tradire un segreto', 'Non curarsi dei deboli e dei malati', 'Lasciare che l’orgoglio vinca sulla giustizia',
+        'Non onorare gli spiriti della natura', 'Non onorare gli dèi', 'Rompere una promessa', 'Turbare l’equilibrio della natura', 'Comportarsi senza onore', 'Non cercare di conoscere se stessi']),
+      'Via degli Dèi Guardiani': V(COA, ['Trascurare i sacrifici', 'Mentire', 'Offendere dèi o spiriti con la violenza', 'Agire senza onore', 'Rubare offerte o sacrifici',
+        'Non onorare i sacerdoti', 'Uccidere un animale sacro', 'Profanare un luogo consacrato', 'Rovinare un’immagine degli dèi', 'Oltraggiare gli dèi']) } },
+    'Sentiero del Servizio': { pag: 139, aura: '', vie: { 'Sentiero del Servizio': V(CI, ['Disobbedire a un ordine diretto della Grande Madre', 'Disobbedire a un ordine diretto di un altro creatore',
+      'Disobbedire a un ordine diretto di un padrone Tremere', 'Stravolgere il senso di un ordine', 'Disobbedire a un padrone', 'Non punire un insulto a un padrone',
+      'Non vendicare un crimine contro un padrone', 'Far notare gli errori dei padroni', 'Esitare per paura di essere feriti', 'Esitare per paura di morire']) } },
+    'Sentiero delle Ossa': { pag: 139, aura: 'Silenzio', vie: { 'Sentiero delle Ossa': V(CA, ['Negare il sapere a chi lo merita', 'Distruzione e crudeltà gratuite',
+      'Rifiutarsi di uccidere quando serve', 'Farsi guidare dalle emozioni', 'Cedere alla frenesia', 'Cercare potere, prestigio o beni invece del sapere',
+      'Lasciarsi muovere da compassione o pietà', 'Impedire una morte senza motivo', 'Mostrare paura della morte', 'Distruggere una fonte di sapere insostituibile']),
+      'Via dell’Accademico': V(CA, {}), 'Via della Morte e dell’Anima': V(CA, {}) } },
+    'Sentiero dello Yasa': { pag: 141, aura: 'Fiducia', vie: { 'Sentiero dello Yasa': V(CA, ['Ignorare un insulto', 'Insultare qualcuno che non lo merita', 'Mentire a chi è stato onesto',
+      'Maltrattare il proprio gregge', 'Avere pietà di chi non si è sottomesso', 'Perdere una battaglia per orgoglio', 'Colpire in frenesia famiglia, altri Anda, gregge o alleati',
+      'Disobbedire al proprio noyan', 'Tradire la propria famiglia', 'Tradire i Fratelli di Sangue']) } },
   };
+
+  // Vie minori: i peccati mancanti sono quelli della prima Via del Sentiero ('' se il manuale non ne dà una)
+  for (const s of Object.values(SENTIERI)) {
+    const base = Object.values(s.vie).find((v) => Array.isArray(v.peccati) && v.peccati.length)?.peccati || [];
+    for (const v of Object.values(s.vie)) {
+      if (Array.isArray(v.peccati)) continue;
+      const mod = v.peccati;
+      v.cambia = Object.keys(mod).map(Number);
+      v.peccati = base.length || v.cambia.length ? Array.from({ length: 10 }, (_, i) => mod[10 - i] || base[i] || '') : [];
+    }
+  }
 
   // Generazione: [Caratteristica massima, Punti Sangue massimi, Punti Sangue spendibili per turno] (pag. 342)
   const GENERAZIONI = { 4: [9, 50, 10], 5: [8, 40, 8], 6: [7, 30, 6], 7: [6, 20, 4], 8: [5, 15, 3], 9: [5, 14, 2], 10: [5, 13, 1], 11: [5, 12, 1], 12: [5, 11, 1], 13: [5, 10, 1] };

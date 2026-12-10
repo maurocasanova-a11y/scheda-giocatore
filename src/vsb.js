@@ -38,6 +38,7 @@ window.creaVSB = function creaVSB(ctx) {
     const base = predefiniti();
     for (const k of Object.keys(base)) if (d[k] === undefined) d[k] = base[k];
     for (const s of ['crea', 'liberi', 'px']) for (const k of Object.keys(base[s])) if (d[s][k] === undefined) d[s][k] = base[s][k];
+    if (d.via === 'Via Caeli') d.via = 'Via di Cristo'; // nome delle versioni precedenti
     const L = livelli(d).length;
     if (!Array.isArray(d.salute) || d.salute.length !== L) d.salute = [...(d.salute || []).filter(Boolean), ...Array(L).fill('')].slice(0, L);
     return d;
@@ -279,7 +280,7 @@ window.creaVSB = function creaVSB(ctx) {
 
   // ---- Tiri ----
   const sceltaTiro = {}; // per personaggio: attributo, abilità, difficoltà, specializzazione, Volontà, dadi in più
-  const tiroDi = (id) => (sceltaTiro[id] = sceltaTiro[id] || { attr: 'DES', abil: '', diff: 6, spec: false, vol: false, mod: 0 });
+  const tiroDi = (id) => (sceltaTiro[id] = sceltaTiro[id] || { attr: 'DES', abil: '', diff: 6, spec: false, vol: false, ferite: false, mod: 0 });
   function tira(p, chiave) {
     const d = dati(p);
     const c = calcola(p);
@@ -292,6 +293,11 @@ window.creaVSB = function creaVSB(ctx) {
     if (tipo === 'virtu' || tipo === 'volonta' || tipo === 'sentiero') {
       dadi = tipo === 'virtu' ? val(d, 'virtu', arg) : tipo === 'volonta' ? c.volonta : c.sentiero;
       etichetta = tipo === 'virtu' ? c.virtuNomi[arg] : tipo === 'volonta' ? 'Volontà' : 'Sentiero';
+      // Autocontrollo e Istinto non tirano più dadi dei Punti Sangue che il vampiro ha in corpo (p. 340)
+      if (tipo === 'virtu' && !c.ghoul && ['Autocontrollo', 'Istinto'].includes(etichetta) && c.sangueAtt !== '' && c.sangueAtt < dadi) {
+        dadi = c.sangueAtt;
+        etichetta += ` (limitata dai ${c.sangueAtt} Punti Sangue)`;
+      }
     } else {
       if (c.inabilitato || d.oltre) { ctx.toast(`<b>${esc(p.nome)}</b> è ${esc(c.statoSalute)}: non può agire`, 'errore'); return null; }
       const va = val(d, 'attr', t.attr);
@@ -299,8 +305,18 @@ window.creaVSB = function creaVSB(ctx) {
       // Senza pallini: le Capacità si tirano a difficoltà +1, le Conoscenze non si tirano
       if (t.abil && !vb && catAbil(t.abil) === 'Conoscenze') { ctx.toast(`Senza pallini in <b>${esc(t.abil)}</b> (Conoscenza) non si può tirare`, 'errore'); return null; }
       if (t.abil && !vb && catAbil(t.abil) === 'Capacità') diff = Math.min(10, diff + 1);
-      dadi = va + vb + n(t.mod) + c.penalita;
-      etichetta = `${nomeAttr(t.attr)}${t.abil ? ` + ${t.abil}` : ''}${n(t.mod) ? ` ${n(t.mod) > 0 ? '+' : '−'}${Math.abs(n(t.mod))}` : ''}${c.penalita ? ` (ferite ${c.penalita})` : ''}`;
+      // 1 Punto Volontà fa ignorare le penalità delle ferite per un turno (p. 339); si spende 1 sola Volontà per turno
+      const ignora = t.ferite && c.penalita < 0;
+      if (ignora && t.vol) { ctx.toast('Si può spendere 1 solo punto Volontà per turno: scegli il successo o le ferite', 'errore'); return null; }
+      if (ignora) {
+        if (c.volontaAtt <= 0) { ctx.toast('Non ci sono punti Volontà da spendere', 'errore'); return null; }
+        d.volontaAtt = c.volontaAtt - 1;
+        t.ferite = false;
+        ctx.salva();
+      }
+      const pen = ignora ? 0 : c.penalita;
+      dadi = va + vb + n(t.mod) + pen;
+      etichetta = `${nomeAttr(t.attr)}${t.abil ? ` + ${t.abil}` : ''}${n(t.mod) ? ` ${n(t.mod) > 0 ? '+' : '−'}${Math.abs(n(t.mod))}` : ''}${pen ? ` (ferite ${pen})` : ''}${ignora ? ' (ferite ignorate con la Volontà)' : ''}`;
     }
     if (dadi <= 0) { ctx.toast('Riserva di dadi vuota: niente da tirare', 'errore'); return null; }
     let vol = '';
@@ -440,7 +456,7 @@ window.creaVSB = function creaVSB(ctx) {
     const sentiero = sezione('sentiero', `${esc(d.via || d.sentiero || 'Sentiero')} <span class="vsb-val" data-vsbcalc="sentiero">${c.sentiero}</span>`, `
       <div class="vsb-riga">${barra(c.sentiero)}${piuMeno('sentiero')}${dado('sentiero', 'Sentiero')}</div>
       ${c.aura ? `<p class="vsb-clan"><b>${esc(c.aura.nome)}</b>: ${c.aura.mod ? `difficoltà ${c.aura.mod > 0 ? '+' : '−'}${Math.abs(c.aura.mod)}` : 'nessun modificatore'} nei tiri in cui conta l’aura (Sentiero ${c.sentiero})</p>` : ''}
-      ${peccati.length ? `<table class="vsb-peccati"><thead><tr><th>Punteggio</th><th>Peccato minimo</th></tr></thead><tbody>${peccati.map((x, i) => `<tr class="${10 - i === c.sentiero ? 'attuale' : 10 - i > c.sentiero ? 'oltre' : ''}"><td>${10 - i}</td><td>${esc(x)}</td></tr>`).join('')}</tbody></table>`
+      ${peccati.length ? `<table class="vsb-peccati"><thead><tr><th>Punteggio</th><th>Peccato minimo</th></tr></thead><tbody>${peccati.map((x, i) => `<tr class="${10 - i === c.sentiero ? 'attuale' : 10 - i > c.sentiero ? 'oltre' : ''}"><td>${10 - i}</td><td>${x ? esc(x) : '<span class="muto">— (non indicato dal manuale)</span>'}${via.cambia?.includes(10 - i) ? ' <small class="muto">(propria della Via)</small>' : ''}</td></tr>`).join('')}</tbody></table>`
         : `<label>Gerarchia dei peccati <small class="muto">(dal manuale${sent ? `, p. ${sent.pag}` : ''})</small><textarea rows="4" data-vsb="peccati" data-id="${id}">${esc(d.peccati || '')}</textarea></label>`}`);
     const risorse = sezione('risorse', 'Volontà, sangue e salute', `<div class="vsb-colonne">
         <div><h4>Volontà <span class="vsb-val">${c.volonta}</span></h4><div class="vsb-riga">${barra(c.volonta)}${piuMeno('volonta')}${dado('volonta', 'Volontà')}</div>
@@ -463,9 +479,10 @@ window.creaVSB = function creaVSB(ctx) {
         <label>Dadi ±<input type="number" data-vsb-tiro="mod" data-id="${id}" value="${esc(t.mod || 0)}" style="width:4em"></label>
         <label class="in-linea"><input type="checkbox" data-vsb-tiro="spec" data-id="${id}" ${t.spec ? 'checked' : ''}> specializzazione (10 = 2 successi)</label>
         <label class="in-linea"><input type="checkbox" data-vsb-tiro="vol" data-id="${id}" ${t.vol ? 'checked' : ''}> spendi 1 Volontà (+1 successo)</label>
+        ${c.penalita < 0 ? `<label class="in-linea" title="Non vale da Inabilitato o in torpore"><input type="checkbox" data-vsb-tiro="ferite" data-id="${id}" ${t.ferite ? 'checked' : ''}> spendi 1 Volontà per ignorare le ferite (${c.penalita}) in questo turno</label>` : ''}
         <button class="primario" data-azione="vsb-tira" data-id="${id}" data-tiro="riserva">🎲 Tira</button>
       </div>
-      <p class="muto">Riserva: ${Math.max(0, val(d, 'attr', t.attr) + (t.abil ? val(d, 'abil', t.abil) : 0) + n(t.mod) + c.penalita)} dadi${c.penalita ? ` (ferite ${c.penalita})` : ''}. Ogni dado pari o sopra la difficoltà è un successo, ogni 1 ne toglie uno; senza successi e con almeno un 1 è un fallimento critico.</p>
+      <p class="muto">Riserva: ${Math.max(0, val(d, 'attr', t.attr) + (t.abil ? val(d, 'abil', t.abil) : 0) + n(t.mod) + (t.ferite ? 0 : c.penalita))} dadi${c.penalita && !t.ferite ? ` (ferite ${c.penalita})` : ''}. Ogni dado pari o sopra la difficoltà è un successo, ogni 1 ne toglie uno; senza successi e con almeno un 1 è un fallimento critico.</p>
     </section>`;
 
     // Esperienza, Pregi e Difetti, note
