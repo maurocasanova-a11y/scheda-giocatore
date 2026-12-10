@@ -202,6 +202,19 @@
       { nome: 'Aura Debole', tipo: 'A', cat: 'Soprannaturali', punti: [2], pag: 429, effetto: 'L’aura del Sentiero si vede poco. Pregio con Sentiero 4 o meno, Difetto con 5 o più.', pregioSe: (s) => s <= 4, aura: (s) => (s >= 9 ? 1 : s >= 3 ? 0 : -1) },
       { nome: 'Aura Potente', tipo: 'A', cat: 'Soprannaturali', punti: [3], pag: 429, effetto: 'L’aura del Sentiero è forte e si fa notare. Pregio con Sentiero 5 o più, Difetto con 4 o meno.', pregioSe: (s) => s >= 5, aura: (s) => (s >= 10 ? -3 : s >= 8 ? -2 : s >= 6 ? -1 : s === 5 ? 0 : s >= 3 ? 1 : s === 2 ? 2 : 3) },
     ],
+    // Cosa chiedere nel campo di dettaglio di un Pregio o Difetto (gli altri hanno un campo libero generico)
+    NOTE_PD: {
+      'Lingua Straniera': 'quali lingue', 'Dipendenza': 'quale vizio', 'Senso Alterato': 'quale senso', 'Sporco': 'com’è il tuo aspetto',
+      'Esclusione di Preda': 'quale preda escludi', 'Divieto Etico': 'cosa non puoi fare', 'Vendicativo': 'contro chi e perché', 'Amnesia': 'cosa hai dimenticato',
+      'In Compagnia di Santi ed Eroi': 'quali figure conosci', 'Sire Prestigioso': 'chi è il tuo sire', 'Debito di Gratitudine': 'quale anziano e quale debito',
+      'Protettore': 'chi ti protegge', 'Identità Scambiata': 'chi ti somiglia', 'Risentimento del Sire': 'perché ti odia', 'Segreto Oscuro': 'quale segreto',
+      'Sire Famigerato': 'chi è e cosa ha fatto', 'Straniero': 'da dove vieni', 'Nemico': 'chi è il nemico', 'Rivalità': 'chi è il rivale',
+      'Apostata': 'quale Sentiero hai lasciato', 'Territoriale': 'quale territorio', 'Apertamente Eretico': 'quale eresia', 'Cacciato': 'chi ti caccia',
+      'Condannato a Morte': 'quale corte e perché', 'Traditore': 'chi hai tradito', 'Apostata del Clan': 'quale Disciplina diventa Daimonion',
+      'Medium': 'quali spiriti ti parlano', 'Capacità Oracolare': 'quale divinazione', 'Spirito Guida': 'chi è lo spirito', 'Vero Amore': 'chi ami',
+      'Maledetto': 'quale maledizione e chi l’ha lanciata', 'Perseguitato da un Demone': 'quale demone', 'Infestato': 'quale fantasma', 'Destino Segnato': 'quale destino',
+      'Iniziato del Sentiero': 'quale Sentiero hai lasciato', 'Repulsione per l’Aglio': 'quanto è forte', 'Fortunato': 'ritiri usati oggi',
+    },
     // Sottoposti di un vampiro: ghoul (pag. 399), animali ghoul (pag. 395 e 399), ritornanti Tzimisce (pag. 453) e vampiri vincolati
     SOTTOPOSTI: {
       TIPI: [['ghoul', 'Ghoul'], ['animale', 'Animale ghoul'], ['ritornante', 'Ritornante'], ['vampiro', 'Vampiro sottomesso']],

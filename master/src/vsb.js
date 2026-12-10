@@ -475,6 +475,7 @@ window.creaVSB = function creaVSB(ctx) {
         ? `<select data-tipo="numero" data-vsb="${lista}#${x.id}|punti" data-id="${id}" data-ridisegna-vsb aria-label="Punti">${opz(m.punti.map((v) => [v, `${v} pt`]), n(x.punti))}</select>`
         : `<input type="number" min="0" data-tipo="numero" data-vsb="${lista}#${x.id}|punti" data-id="${id}" data-ridisegna-vsb value="${esc(x.punti)}" style="width:4em" aria-label="Punti">`;
       return `<div class="vsb-pd"><div class="vsb-riga"><input data-vsb="${lista}#${x.id}|nome" data-id="${id}" data-ridisegna-vsb list="vsb-pd-${lista}" value="${esc(x.nome)}" placeholder="nome">${punti}<button class="btn-x" data-azione="vsb-rimuovi" data-id="${id}" data-lista="${lista}" data-elem="${x.id}" title="Rimuovi">×</button></div>
+        <input class="vsb-pd-nota" data-vsb="${lista}#${x.id}|nota" data-id="${id}" value="${esc(x.nota || '')}" placeholder="${esc(D.NOTE_PD[x.nome] || 'dettagli (facoltativo)')}" aria-label="Dettagli di ${esc(x.nome || (lista === 'pregi' ? 'questo Pregio' : 'questo Difetto'))}">
         ${m ? `<p class="muto vsb-pd-effetto">${esc(m.effetto)} <small>(${esc(m.cat.toLowerCase())}, p. ${m.pag})</small></p>` : ''}</div>`;
     };
     // Menu del manuale, per categoria: i Pregi (e gli ambivalenti) o i Difetti (e gli ambivalenti)
