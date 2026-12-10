@@ -1827,9 +1827,28 @@ input.mini { width: 54px; padding: 2px 5px; font-size: 13px; }
   font-size: clamp(36px, 8vw, 110px); font-weight: 800; color: var(--oro, #d4af37); text-shadow: 0 0 30px rgba(0, 0, 0, .9), 0 0 60px rgba(212, 175, 55, .5);
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, .75), rgba(0, 0, 0, .35)); animation: sch-annuncio 3.2s ease forwards; }
 @keyframes sch-annuncio { 0% { opacity: 0; transform: scale(.85); } 12% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
-.comb-schermo { display: inline-flex; gap: 4px; margin-left: 6px; }
+.comb-dettagli > .comb-schermo { gap: 4px 6px; }
 .btn-mini.acceso, .btn-piccolo.acceso { border-color: var(--oro); color: var(--oro); background: rgba(212, 175, 55, .12); }
-.inc-schermo-extra { margin-top: 6px; }
+/* Tracker snellito: barra in alto con il menu «Schermo giocatori», lista subito sotto, aggiunte in fondo */
+.inc-barra-spazio { flex: 1 1 0; }
+.inc-schermo-extra { margin: -6px 0 14px; padding: 8px 10px; gap: 6px 8px; border: 1px dashed var(--bordo); border-radius: var(--raggio); }
+.inc-msg-campo { display: inline-flex; gap: 6px; align-items: center; flex: 1 1 320px; min-width: 0; }
+.inc-msg-campo input { flex: 1 1 auto; min-width: 0; }
+.inc-msg-ora { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inc-aggiungi { margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--bordo); }
+.inc-sotto-titolo { margin: 0 0 8px; font-size: 14px; letter-spacing: .06em; color: var(--muto); font-weight: 600; }
+.lista-comb { margin-bottom: 4px; }
+.badge-turno { background: var(--oro); color: #1b1408; font-weight: 700; }
+.comb.attivo { background: linear-gradient(90deg, rgba(212, 173, 90, .16), rgba(212, 173, 90, .04) 55%), var(--pannello); }
+.comb.a-terra { filter: grayscale(.6); }
+body .comb .barra-pf.pf-verde span { background-color: #4f9a4c; }
+body .comb .barra-pf.pf-gialla span { background-color: #c9a22c; }
+body .comb .barra-pf.pf-rossa span { background-color: #c2412f; }
+.comb-nome-riga { gap: 4px; min-width: 0; }
+.comb-nome-riga .comb-nome-in { field-sizing: content; min-width: 6ch; max-width: 100%; width: auto; flex: 0 1 auto; }
+.comb.plancia .comb-azioni button[data-segno] { min-width: 32px; font-size: 15px; font-weight: 700; padding: 2px 8px; }
+.comb.plancia > .btn-x { opacity: .55; }
+.comb.plancia > .btn-x:hover, .comb.plancia > .btn-x:focus-visible { opacity: 1; }
 @media (max-width: 700px) {
   .sch-corpo-lista { grid-template-columns: minmax(0, 1fr); }
   .schermo, .sch-lista, .sch-carta { min-width: 0; }
