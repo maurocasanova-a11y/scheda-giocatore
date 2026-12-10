@@ -869,7 +869,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <div class="comb-pf">
           <div class="barra-pf pf-${coloreVita}"><span style="width:${perc}%"></span></div>
           ${i.psMax > 0 ? `<div class="muto">PS <b>${i.ps}</b> / ${i.psMax}</div>` : ''}${i.scheda === 'vsb'
-            ? `<div title="Livelli di salute liberi su 7 (Vampiri: Secoli Bui); si segnano anche dalla scheda">Salute <b>${i.pf}</b> / 7 · ${esc(i.s.salute)}${i.s.penalita ? ` <small>${i.s.penalita}</small>` : ''}${stato ? ` <b class="stato-pf">${esc(stato)}</b>` : ''}</div>`
+            ? `<div title="Livelli di salute liberi (Vampiri: Secoli Bui); si segnano anche dalla scheda">Salute <b>${i.pf}</b> / ${i.pfMax} · ${esc(i.s.salute)}${i.s.penalita ? ` <small>${i.s.penalita}</small>` : ''}${stato ? ` <b class="stato-pf">${esc(stato)}</b>` : ''}</div>`
             : i.scheda && i.p
             ? `<div class="comb-pf-mod">${i.psMax > 0 ? 'PF ' : ''}<input type="number" class="mini" value="${i.pf}" data-pf-png="pf" data-cb="${cb.id}" ${attr} aria-label="PF attuali" title="PF attuali ${i.tipo === 'PG' ? 'del PG' : 'del PNG'}: scritti qui vanno sulla sua scheda"> / <input type="number" class="mini" min="1" value="${i.pfMax}" data-pf-png="pfMax" data-cb="${cb.id}" ${attr} aria-label="PF massimi" title="PF massimi ${i.tipo === 'PG' ? 'del PG' : 'del PNG'}: scritti qui vanno sulla sua scheda come PF «varie» in più o in meno (se non è ferito, resta al massimo)"> ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`
             : modificabile

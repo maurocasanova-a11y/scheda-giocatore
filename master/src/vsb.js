@@ -29,6 +29,8 @@ window.creaVSB = function creaVSB(ctx) {
     pxTotali: '', spec: {}, discExtra: [], pregi: [], difetti: [],
     volontaAtt: '', sangueAtt: '', salute: ['', '', '', '', '', '', ''], oltre: '',
     alienazioni: '', peccati: '',
+    // Sottoposti: tipo (vampiro, ghoul, animale, ritornante), domitor (id del vampiro), Vincolo di Sangue (sorsi)
+    razza: 'vampiro', domitor: '', genDomitor: '', vincolo: 0, famiglia: '', sangueAnimale: 10,
   });
   function dati(p) {
     if (!p.vsb) p.vsb = predefiniti();
@@ -36,24 +38,52 @@ window.creaVSB = function creaVSB(ctx) {
     const base = predefiniti();
     for (const k of Object.keys(base)) if (d[k] === undefined) d[k] = base[k];
     for (const s of ['crea', 'liberi', 'px']) for (const k of Object.keys(base[s])) if (d[s][k] === undefined) d[s][k] = base[s][k];
-    if (!Array.isArray(d.salute) || d.salute.length !== 7) d.salute = [...(d.salute || []), '', '', '', '', '', '', ''].slice(0, 7);
+    const L = livelli(d).length;
+    if (!Array.isArray(d.salute) || d.salute.length !== L) d.salute = [...(d.salute || []).filter(Boolean), ...Array(L).fill('')].slice(0, L);
     return d;
   }
 
-  const clanDi = (d) => D.CLAN[d.clan] || null;
+  const S = D.SOTTOPOSTI;
+  // Pregi e Difetti del manuale; ha(d, nome) dice se il personaggio ne ha uno
+  const PD = Object.fromEntries(D.PREGI_DIFETTI.map((x) => [x.nome, x]));
+  const ha = (d, nome) => (d.pregi || []).some((x) => x.nome === nome) || (d.difetti || []).some((x) => x.nome === nome);
+  // Livelli di salute: Robusto aggiunge un Contuso
+  const livelli = (d) => (ha(d, 'Robusto') ? [['Contuso', 0], ...D.SALUTE] : D.SALUTE);
+  const SOCIALI = new Set(D.ATTRIBUTI.Sociali.map(([s]) => s));
+  const eGhoul = (d) => d.razza === 'ghoul' || d.razza === 'animale' || d.razza === 'ritornante';
+  const nomeTipo = (d) => (S.TIPI.find(([k]) => k === d.razza) || S.TIPI[3])[1];
+  const domitorDi = (d) => { const q = d.domitor && ctx.personaggio(d.domitor); return q && q.vsb && q.vsb !== d ? q : null; };
+  const genDomitor = (d) => { const q = domitorDi(d); return q ? generazione(dati(q)) : n(d.genDomitor) || 12; };
+  const famigliaDi = (d) => (d.razza === 'ritornante' ? S.RITORNANTI[d.famiglia] || null : null);
+  const crz = (d) => (eGhoul(d) ? S.CREAZIONE : D.CREAZIONE);
+  const clanDomitor = (d) => { const q = domitorDi(d); return q ? D.CLAN[dati(q).clan] || null : null; };
+  // Discipline che un ghoul può imparare: Potenza, Robustezza e Velocità; più quelle che il domitor conosce (non gli animali) e quelle della famiglia; null = nessun limite
+  function discPermesse(d) {
+    if (!eGhoul(d)) return null;
+    const q = domitorDi(d);
+    if (d.razza !== 'animale' && !q) return null;
+    const dq = q ? dati(q) : null;
+    const delDomitor = d.razza === 'animale' || !dq ? [] : D.DISCIPLINE.filter((k) => val(dq, 'disc', k) > 0);
+    return [...new Set([...S.discSempre, ...(famigliaDi(d)?.disc || []), ...delDomitor])];
+  }
+  const sangueGhoul = (d) => (d.razza === 'animale' ? n(d.sangueAnimale) || S.sangue : famigliaDi(d)?.sangue || S.sangue);
+  const clanDi = (d) => (eGhoul(d) ? null : D.CLAN[d.clan] || null);
   const sentieroDi = (d) => D.SENTIERI[d.sentiero] || null;
   const viaDi = (d) => sentieroDi(d)?.vie[d.via] || null;
   // Le due Virtù del Sentiero (la terza è sempre il Coraggio)
   const nomiVirtu = (d) => { const v = viaDi(d)?.virtu || ['Coscienza', 'Autocontrollo']; return { v1: v[0], v2: v[1], cor: 'Coraggio' }; };
-  const aspettoZero = (d) => !!clanDi(d)?.aspettoZero;
-  const baseDi = (d, sez, k) => (sez === 'attr' ? (k === 'ASP' && aspettoZero(d) ? 0 : 1) : sez === 'virtu' ? 1 : 0);
+  const aspettoZero = (d) => !!clanDi(d)?.aspettoZero || ha(d, 'Mostruoso');
+  // Base: 1 negli Attributi (Aspetto 0 per i Nosferatu, niente Sociali per gli animali) e nelle Virtù; i ghoul hanno Potenza 1 dal primo sorso
+  const baseDi = (d, sez, k) => (sez === 'attr' ? ((k === 'ASP' && aspettoZero(d)) || (d.razza === 'animale' && SOCIALI.has(k)) ? 0 : 1)
+    : sez === 'virtu' ? 1 : sez === 'disc' && k === 'Potenza' && (d.razza === 'ghoul' || d.razza === 'animale') ? 1 : 0);
   const strati = (d, sez, k) => n(d.crea[sez][k]) + n(d.liberi[sez][k]) + n(d.px[sez][k]);
-  const val = (d, sez, k) => baseDi(d, sez, k) + strati(d, sez, k);
+  // Aspetto resta 0 per Nosferatu e Mostruoso, anche se prima c'erano pallini
+  const val = (d, sez, k) => (sez === 'attr' && k === 'ASP' && aspettoZero(d) ? 0 : baseDi(d, sez, k) + strati(d, sez, k));
   // Valore prima dell'esperienza (le Caratteristiche derivate dalle Virtù non crescono con i PE)
   const valSenzaPx = (d, sez, k) => baseDi(d, sez, k) + n(d.crea[sez][k]) + n(d.liberi[sez][k]);
-  const generazione = (d) => 12 - Math.min(5, val(d, 'bg', 'Generazione'));
+  const generazione = (d) => (ha(d, 'Tredicesima Generazione') ? 13 : 12 - Math.min(5, val(d, 'bg', 'Generazione')));
   const datiGen = (d) => D.GENERAZIONI[generazione(d)] || D.GENERAZIONI[12];
-  const discClan = (d) => clanDi(d)?.disc || [];
+  const discClan = (d) => (eGhoul(d) ? famigliaDi(d)?.disc || [] : clanDi(d)?.disc || []);
   const somma = (o) => Object.values(o || {}).reduce((a, x) => a + n(x), 0);
 
   // Costo in PE di un pallino che porta il valore da v a v+1
@@ -61,6 +91,7 @@ window.creaVSB = function creaVSB(ctx) {
     const C = D.COSTI_PX;
     if (sez === 'attr') return v * C.attr;
     if (sez === 'abil') return v === 0 ? C.nuovaAbil : v * C.abil;
+    if (sez === 'disc' && eGhoul(d)) return v === 0 ? S.px.nuovaDisc : v * ((clanDomitor(d)?.disc || []).includes(k) ? S.px.discDomitor : S.px.disc);
     if (sez === 'disc') return v === 0 ? C.nuovaDisc : v * (discClan(d).includes(k) ? C.discClan : C.disc);
     if (sez === 'virtu') return v * C.virtu;
     if (sez === 'volonta') return v * C.volonta;
@@ -70,8 +101,10 @@ window.creaVSB = function creaVSB(ctx) {
 
   function calcola(p) {
     const d = dati(p);
-    const gen = generazione(d);
-    const [maxTratto, sangueMax, sanguePerTurno] = datiGen(d);
+    const ghoul = eGhoul(d);
+    const gen = ghoul ? null : generazione(d);
+    const [maxTratto, sangueMax, sanguePerTurno] = ghoul ? [5, sangueGhoul(d), 1] : datiGen(d);
+    const maxDisc = ghoul && d.razza !== 'ritornante' ? S.maxDisc(genDomitor(d)) : maxTratto;
     const virtuNomi = nomiVirtu(d);
     const sentieroBase = valSenzaPx(d, 'virtu', 'v1') + valSenzaPx(d, 'virtu', 'v2');
     const sentiero = Math.max(0, Math.min(10, sentieroBase + n(d.liberi.sentiero) + n(d.px.sentiero)));
@@ -79,19 +112,19 @@ window.creaVSB = function creaVSB(ctx) {
     const volonta = Math.max(0, Math.min(10, volontaBase + n(d.liberi.volonta) + n(d.px.volonta)));
     // Creazione: pallini spesi per categoria e budget secondo la priorità
     const crea = {
-      attr: CAT_ATTR.map((cat) => ({ cat, spesi: ATTR.filter((a) => a.cat === cat).reduce((s, a) => s + n(d.crea.attr[a.sigla]), 0), budget: D.CREAZIONE.attributi[d.prioAttr.indexOf(cat)] ?? 0, prio: PRIORITA[d.prioAttr.indexOf(cat)] })),
-      abil: CAT_ABIL.map((cat) => ({ cat, spesi: ABIL.filter((a) => a.cat === cat).reduce((s, a) => s + n(d.crea.abil[a.nome]), 0), budget: D.CREAZIONE.abilita[d.prioAbil.indexOf(cat)] ?? 0, prio: PRIORITA[d.prioAbil.indexOf(cat)] })),
-      disc: { spesi: somma(d.crea.disc), budget: D.CREAZIONE.discipline },
-      bg: { spesi: somma(d.crea.bg), budget: D.CREAZIONE.background },
-      virtu: { spesi: somma(d.crea.virtu), budget: D.CREAZIONE.virtu },
+      attr: CAT_ATTR.map((cat) => ({ cat, spesi: ATTR.filter((a) => a.cat === cat).reduce((s, a) => s + n(d.crea.attr[a.sigla]), 0), budget: crz(d).attributi[d.prioAttr.indexOf(cat)] ?? 0, prio: PRIORITA[d.prioAttr.indexOf(cat)] })),
+      abil: CAT_ABIL.map((cat) => ({ cat, spesi: ABIL.filter((a) => a.cat === cat).reduce((s, a) => s + n(d.crea.abil[a.nome]), 0), budget: crz(d).abilita[d.prioAbil.indexOf(cat)] ?? 0, prio: PRIORITA[d.prioAbil.indexOf(cat)] })),
+      disc: { spesi: somma(d.crea.disc), budget: crz(d).discipline },
+      bg: { spesi: somma(d.crea.bg), budget: crz(d).background },
+      virtu: { spesi: somma(d.crea.virtu), budget: crz(d).virtu },
     };
     // Punti liberi: 15, più i Difetti (fino a 7), meno i Pregi
     const L = D.COSTI_LIBERI;
     const liberiSpesi = somma(d.liberi.attr) * L.attr + somma(d.liberi.abil) * L.abil + somma(d.liberi.disc) * L.disc + somma(d.liberi.bg) * L.bg
       + somma(d.liberi.virtu) * L.virtu + n(d.liberi.sentiero) * L.sentiero + n(d.liberi.volonta) * L.volonta;
-    const difetti = Math.min(D.CREAZIONE.maxDifetti, d.difetti.reduce((a, x) => a + n(x.punti), 0));
+    const difetti = Math.min(crz(d).maxDifetti, d.difetti.reduce((a, x) => a + n(x.punti), 0));
     const pregi = d.pregi.reduce((a, x) => a + n(x.punti), 0);
-    const liberiBudget = D.CREAZIONE.liberi + difetti - pregi;
+    const liberiBudget = crz(d).liberi + difetti - pregi;
     // Esperienza spesa: ogni pallino dello strato «px» costa secondo il valore che aveva prima
     let pxSpesi = 0;
     for (const sez of SEZ) for (const [k, q] of Object.entries(d.px[sez])) {
@@ -103,14 +136,18 @@ window.creaVSB = function creaVSB(ctx) {
       for (let i = 0; i < n(d.px[sez]); i++, v++) pxSpesi += costoPx(d, sez, '', v);
     }
     // Salute: livelli segnati (C contundente, L letale, A aggravato) e penalità del peggiore
+    const LIV = livelli(d);
     const danni = d.salute.filter(Boolean).length;
-    const livello = danni ? D.SALUTE[danni - 1] : null;
-    const inabilitato = danni >= 7;
+    const livello = danni ? LIV[danni - 1] : null;
+    const inabilitato = danni >= LIV.length;
+    // Aura Debole o Potente: modificatore secondo il Sentiero
+    const conAura = [...d.pregi, ...d.difetti].map((x) => PD[x.nome]).find((x) => x?.aura);
     const penalita = inabilitato ? 0 : livello ? livello[1] : 0;
     const statoSalute = d.oltre === 'morte' ? 'Morte Ultima' : d.oltre === 'torpore' ? 'Torpore' : livello ? livello[0] : 'Illeso';
     const inizBase = val(d, 'attr', 'DES') + val(d, 'attr', 'PRO') + val(d, 'disc', 'Velocità');
     return {
-      gen, maxTratto, sangueMax, sanguePerTurno, virtuNomi, sentiero, volonta, crea, liberiSpesi, liberiBudget, pregi, difetti,
+      livelli: LIV, aura: conAura ? { nome: conAura.nome, mod: conAura.aura(sentiero) } : null,
+      gen, maxTratto, maxDisc, ghoul, sangueMax, sanguePerTurno, virtuNomi, sentiero, volonta, crea, liberiSpesi, liberiBudget, pregi, difetti,
       pxSpesi, pxTot: n(d.pxTotali), pxResto: n(d.pxTotali) - pxSpesi, danni, penalita, inabilitato, statoSalute,
       inizBase, iniz: inizBase + penalita, assorbimento: val(d, 'attr', 'COS') + val(d, 'disc', 'Robustezza'),
       volontaAtt: d.volontaAtt === '' ? volonta : Math.min(volonta, n(d.volontaAtt)),
@@ -123,13 +160,34 @@ window.creaVSB = function creaVSB(ctx) {
     const d = dati(p);
     const c = calcola(p);
     const out = [];
-    if (!d.clan) out.push('Scegli il clan');
+    if (!eGhoul(d) && !d.clan) out.push('Scegli il clan');
+    if (eGhoul(d) && !domitorDi(d) && !n(d.genDomitor)) out.push('Scegli il domitor (o scrivi la sua generazione)');
+    if (d.razza === 'ritornante' && !famigliaDi(d)) out.push('Scegli la famiglia del ritornante');
     if (!d.via) out.push('Scegli il Sentiero e la Via');
     if (!d.natura || !d.carattere) out.push('Scegli Natura e Carattere');
     for (const x of c.crea.attr) if (x.spesi !== x.budget) out.push(`Attributi ${x.cat}: ${x.spesi} pallini su ${x.budget}`);
     for (const x of c.crea.abil) if (x.spesi !== x.budget) out.push(`Abilità (${x.cat}): ${x.spesi} pallini su ${x.budget}`);
     for (const k of ['disc', 'bg', 'virtu']) if (c.crea[k].spesi !== c.crea[k].budget) out.push(`${{ disc: 'Discipline', bg: 'Background', virtu: 'Virtù' }[k]}: ${c.crea[k].spesi} pallini su ${c.crea[k].budget}`);
     if (c.liberiSpesi !== c.liberiBudget) out.push(`Punti liberi: ${c.liberiSpesi} spesi su ${c.liberiBudget}`);
+    return [...out, ...avvisiPD(p)];
+  }
+  // Controlli dei Pregi e Difetti presi dal manuale: lista giusta, punti, clan, esclusioni
+  function avvisiPD(p) {
+    const d = dati(p);
+    const c = calcola(p);
+    const out = [];
+    for (const lista of ['pregi', 'difetti']) for (const x of d[lista]) {
+      const m = PD[x.nome];
+      if (!m) continue;
+      const pregio = m.tipo === 'A' ? m.pregioSe(c.sentiero) : m.tipo === 'P';
+      if (pregio !== (lista === 'pregi')) out.push(`${m.nome} ${m.tipo === 'A' ? `con Sentiero ${c.sentiero} ` : ''}è un ${pregio ? 'Pregio' : 'Difetto'}`);
+      if (!m.punti.includes(n(x.punti))) out.push(`${m.nome} vale ${m.punti.join(' o ')} punt${m.punti.length === 1 && m.punti[0] === 1 ? 'o' : 'i'}`);
+      if (m.soloClan && !m.soloClan.some((k) => (d.clan || '').startsWith(k))) out.push(`${m.nome} è solo per ${m.soloClan.join(' e ')}`);
+      if (m.vietato && m.vietato.some((k) => (d.clan || '').startsWith(k))) out.push(`${m.nome} non è permesso ai ${m.vietato.join(', ')}`);
+      for (const k of m.esclude || []) if (ha(d, k)) out.push(`${m.nome} comprende già ${k}: togli ${k}`);
+    }
+    if (ha(d, 'Invincolabile') && n(d.vincolo)) out.push('Invincolabile: non può avere un Vincolo di Sangue');
+    if (ha(d, 'Aura Debole') && ha(d, 'Aura Potente')) out.push('Aura Debole e Aura Potente si escludono');
     return out;
   }
 
@@ -156,11 +214,17 @@ window.creaVSB = function creaVSB(ctx) {
     if (!delta) return '';
     const corrente = sez === 'volonta' || sez === 'sentiero' ? n(d[st][sez]) : n(d[st][sez][k]);
     if (corrente + delta < 0) return st === 'px' ? 'Si possono togliere solo i pallini comprati con l’esperienza' : st === 'liberi' ? 'Si possono togliere solo i pallini comprati con i punti liberi' : 'Questi pallini vengono da un altro passo';
-    const max = sez === 'volonta' || sez === 'sentiero' ? 10 : sez === 'bg' || sez === 'virtu' ? 5 : c.maxTratto;
-    if (nuovo > max) return `Massimo ${max}${sez === 'attr' || sez === 'abil' || sez === 'disc' ? ` alla ${c.gen}ª generazione` : ''}`;
+    const maxDiscQui = sez === 'disc' && c.ghoul && !discClan(d).includes(k) ? c.maxDisc : c.maxTratto;
+    let max = sez === 'volonta' || sez === 'sentiero' ? 10 : sez === 'bg' || sez === 'virtu' ? 5 : sez === 'disc' ? maxDiscQui : c.maxTratto;
+    if (sez === 'disc' && !c.ghoul && ha(d, 'Sangue Debole') && nuovo > 4 && max > 4) return 'Con Sangue Debole le Discipline arrivano al massimo a 4';
+    if (sez === 'attr' && (k === 'FOR' || k === 'COS') && ha(d, 'Bambino') && nuovo > 2) return 'Bambino: Forza e Costituzione al massimo 2';
+    if (nuovo > max) return `Massimo ${max}${sez === 'disc' && c.ghoul && maxDiscQui !== c.maxTratto ? ` per un ghoul con il domitor di ${genDomitor(d)}ª generazione` : !c.ghoul && (sez === 'attr' || sez === 'abil' || sez === 'disc') ? ` alla ${c.gen}ª generazione` : ''}`;
+    const permesse = sez === 'disc' && delta > 0 ? discPermesse(d) : null;
+    if (permesse && !permesse.includes(k)) return d.razza === 'animale' ? 'Un animale ghoul impara solo Potenza, Robustezza e Velocità' : `Questo ghoul può imparare solo ${permesse.join(', ')} (le Discipline del domitor e quelle fisiche)`;
+    if (sez === 'attr' && d.razza === 'animale' && SOCIALI.has(k) && nuovo > 0) return 'Gli animali non hanno Attributi Sociali';
     if (sez === 'attr' && k === 'ASP' && aspettoZero(d) && nuovo > 0) return 'I Nosferatu hanno Aspetto 0';
     if (st === 'crea' && !d.libero) {
-      if (sez === 'abil' && n(d.crea.abil[k]) + delta > D.CREAZIONE.maxAbilita) return `Alla creazione al massimo ${D.CREAZIONE.maxAbilita} pallini in un’Abilità`;
+      if (sez === 'abil' && n(d.crea.abil[k]) + delta > crz(d).maxAbilita) return `Alla creazione al massimo ${crz(d).maxAbilita} pallini in un’Abilità`;
       if (sez === 'disc' && !clanDi(d)?.liberi && !discClan(d).includes(k) && delta > 0) return 'Alla creazione si scelgono solo le Discipline del clan (le altre con i punti liberi)';
     }
     const vecchio = corrente;
@@ -184,7 +248,7 @@ window.creaVSB = function creaVSB(ctx) {
 
   // ---- Salute ----
   const GRAV = { C: 1, L: 2, A: 3 };
-  const ordinaSalute = (d) => { d.salute = d.salute.filter(Boolean).sort((a, b) => GRAV[b] - GRAV[a]).concat(Array(7).fill('')).slice(0, 7); };
+  const ordinaSalute = (d) => { const L = d.salute.length; d.salute = d.salute.filter(Boolean).sort((a, b) => GRAV[b] - GRAV[a]).concat(Array(L).fill('')).slice(0, L); };
   // Danno: riempie i livelli (aggravati in alto); a salute piena il danno peggiora i livelli: oltre Inabilitato c’è il Torpore, con gli aggravati la Morte Ultima
   function applicaDanno(p, q, modo, tipo = 'L') {
     const d = dati(p);
@@ -295,11 +359,11 @@ window.creaVSB = function creaVSB(ctx) {
       <div class="pannello-testa"><h3>Creazione guidata</h3><label class="in-linea muto"><input type="checkbox" data-vsb="libero" data-id="${id}" data-ridisegna-vsb ${d.libero ? 'checked' : ''}> modifica libera (senza conteggi)</label></div>
       <div class="vsb-passi">${PASSI.map((x, i) => `<button class="${d.passo === i + 1 ? 'attivo' : ''}" data-azione="vsb-passo" data-id="${id}" data-passo="${i + 1}">${i + 1}. ${esc(x)}</button>`).join('')}</div>
       <p class="muto">${esc([
-        'Scegli concetto, clan, Sentiero (con la sua Via), Natura e Carattere.',
-        `Metti in ordine le tre categorie e distribuisci ${D.CREAZIONE.attributi.join(', ')} pallini (ogni Attributo parte da 1).`,
-        `Metti in ordine le tre categorie e distribuisci ${D.CREAZIONE.abilita.join(', ')} pallini, al massimo ${D.CREAZIONE.maxAbilita} in un’Abilità.`,
-        `${D.CREAZIONE.discipline} pallini nelle Discipline del clan, ${D.CREAZIONE.background} nei Background, ${D.CREAZIONE.virtu} nelle Virtù (ognuna parte da 1).`,
-        `Spendi ${D.CREAZIONE.liberi} punti liberi: Attributo ${D.COSTI_LIBERI.attr}, Abilità ${D.COSTI_LIBERI.abil}, Disciplina ${D.COSTI_LIBERI.disc}, Background ${D.COSTI_LIBERI.bg}, Virtù ${D.COSTI_LIBERI.virtu}, Sentiero ${D.COSTI_LIBERI.sentiero}, Volontà ${D.COSTI_LIBERI.volonta} per pallino. I Difetti danno fino a ${D.CREAZIONE.maxDifetti} punti in più.`,
+        eGhoul(d) ? `Scegli concetto, domitor${d.razza === 'ritornante' ? ', famiglia' : ''}, Sentiero (con la sua Via), Natura e Carattere.` : 'Scegli concetto, clan, Sentiero (con la sua Via), Natura e Carattere.',
+        `Metti in ordine le tre categorie e distribuisci ${crz(d).attributi.join(', ')} pallini (ogni Attributo parte da 1).`,
+        `Metti in ordine le tre categorie e distribuisci ${crz(d).abilita.join(', ')} pallini, al massimo ${crz(d).maxAbilita} in un’Abilità.`,
+        `${eGhoul(d) ? `Nessun pallino di Disciplina alla creazione${d.razza === 'ritornante' ? '' : ' (Potenza 1 viene dal sangue del domitor)'}: si comprano con i punti liberi o con i PE` : `${crz(d).discipline} pallini nelle Discipline del clan`}, ${crz(d).background} nei Background, ${crz(d).virtu} nelle Virtù (ognuna parte da 1).`,
+        `Spendi ${crz(d).liberi} punti liberi: Attributo ${D.COSTI_LIBERI.attr}, Abilità ${D.COSTI_LIBERI.abil}, Disciplina ${D.COSTI_LIBERI.disc}, Background ${D.COSTI_LIBERI.bg}, Virtù ${D.COSTI_LIBERI.virtu}, Sentiero ${D.COSTI_LIBERI.sentiero}, Volontà ${D.COSTI_LIBERI.volonta} per pallino. I Difetti danno fino a ${crz(d).maxDifetti} punti in più.`,
       ][d.passo - 1])}</p>
       ${d.passo === 2 ? `<div class="vsb-prio">${c.crea.attr.map((x, i) => `<label>${esc(PRIORITA[i])} ${sel(`prioAttr|${i}`, CAT_ATTR.map((k) => [k, k]), d.prioAttr[i], 'data-ridisegna-vsb')}</label>`).join('')}</div><div class="vsb-budget">${c.crea.attr.map((x) => `<span>${esc(x.cat)} ${conta(x)}</span>`).join('')}</div>` : ''}
       ${d.passo === 3 ? `<div class="vsb-prio">${c.crea.abil.map((x, i) => `<label>${esc(PRIORITA[i])} ${sel(`prioAbil|${i}`, CAT_ABIL.map((k) => [k, k]), d.prioAbil[i], 'data-ridisegna-vsb')}</label>`).join('')}</div><div class="vsb-budget">${c.crea.abil.map((x) => `<span>${esc(x.cat)} ${conta(x)}</span>`).join('')}</div>` : ''}
@@ -314,22 +378,41 @@ window.creaVSB = function creaVSB(ctx) {
 
     // Concetto
     const sentieri = Object.keys(D.SENTIERI);
-    const concetto = sezione('concetto', 'Concetto e clan', `<div class="modulo">
+    const ghoul = eGhoul(d);
+    const dom = domitorDi(d);
+    const vampiri = ctx.personaggiDi ? ctx.personaggiDi(p.campagnaId).filter((q) => q.id !== id && q.vsb && !eGhoul(q.vsb)) : [];
+    const clanDom = clanDomitor(d);
+    const fam = famigliaDi(d);
+    const legame = `<label>Tipo${sel('razza', S.TIPI.map(([k, t]) => [k, k === 'vampiro' ? 'Vampiro' : t]), d.razza, 'data-ridisegna-vsb')}</label>
+        <label>${ghoul ? 'Domitor' : 'Regnante (Vincolo)'}<select data-vsb="domitor" data-id="${id}" data-ridisegna-vsb><option value="">— nessuno o fuori dalla campagna —</option>${opz(vampiri.map((q) => [q.id, q.nome]), d.domitor)}</select></label>
+        ${ghoul && !dom ? `<label>Generazione del domitor${num('genDomitor', d.genDomitor, 'min="3" max="13" placeholder="12" data-ridisegna-vsb')}</label>` : ''}
+        ${ghoul || d.domitor ? `<label>Vincolo di Sangue${sel('vincolo', S.VINCOLO.map((x, i) => [i, i ? `${i}° sorso` : 'nessuno']), n(d.vincolo), 'data-ridisegna-vsb')}</label>` : ''}
+        ${d.razza === 'ritornante' ? `<label>Famiglia${sel('famiglia', [['', '—'], ...Object.keys(S.RITORNANTI).map((k) => [k, k])], d.famiglia, 'data-ridisegna-vsb')}</label>` : ''}
+        ${d.razza === 'animale' ? `<label>Punti Sangue massimi${num('sangueAnimale', d.sangueAnimale, `min="1" max="30" list="vsb-sangue-animali-${id}" data-ridisegna-vsb`)}<datalist id="vsb-sangue-animali-${id}">${S.sangueAnimali.map(([t, v]) => `<option value="${v}">${esc(t)}</option>`).join('')}</datalist></label>` : ''}`;
+    const notaGhoul = ghoul ? `<p class="vsb-clan"><b>${esc(nomeTipo(d))}${fam ? ` ${esc(d.famiglia)}` : ''}</b>: fino a ${c.sangueMax} Punti Sangue, 1 per turno; non invecchia finché ha vitae in corpo; si cura con il sangue come un Cainita; non assorbe il danno letale.
+        ${d.razza === 'ritornante' ? '' : `Discipline: ${d.razza === 'animale' ? 'solo Potenza, Robustezza e Velocità' : `Potenza, Robustezza, Velocità${dom ? ' e quelle di ' + esc(dom.nome) : ' e quelle del domitor'}`}, al massimo ${c.maxDisc} pallin${c.maxDisc === 1 ? 'o' : 'i'} (domitor di ${genDomitor(d)}ª generazione); nuova 20 PE, poi 25 × il punteggio (15 × per quelle del clan del domitor).`}
+        ${fam ? `<br><b>Discipline di famiglia</b>: ${esc(fam.disc.join(', '))}<br><b>Debolezza</b>: ${esc(fam.debolezza)} <small class="muto">(manuale p. 453)</small>` : ''}
+        ${clanDom ? `<br><b>Debolezza del clan del domitor</b> (${esc(dati(dom).clan)}), se ha in corpo almeno 5 Punti Sangue suoi: ${esc(clanDom.debolezza)}` : ''}
+        <br>Può andare in frenesia (difficoltà −2 per resistere). <small class="muto">(manuale p. 399)</small></p>` : '';
+    const notaVincolo = n(d.vincolo) && (ghoul || d.domitor) ? `<p class="vsb-clan"><b>Vincolo di Sangue${dom ? ` con ${esc(dom.nome)}` : ''}</b>: ${esc(S.VINCOLO[n(d.vincolo)])} <small class="muto">(manuale p. 342)</small></p>` : '';
+    const concetto = sezione('concetto', ghoul ? 'Concetto e domitor' : 'Concetto e clan', `<div class="modulo">
         <label>Concetto${campo('concetto', d.concetto, 'placeholder="es. monaco copista"')}</label>
-        <label>Clan<select data-vsb="clan" data-id="${id}" data-ridisegna-vsb><option value="">—</option>
+        ${legame}
+        ${ghoul ? '' : `<label>Clan<select data-vsb="clan" data-id="${id}" data-ridisegna-vsb><option value="">—</option>
           <optgroup label="Clan">${opz(Object.keys(D.CLAN).filter((k) => !D.CLAN[k].linea).map((k) => [k, k]), d.clan)}</optgroup>
           <optgroup label="Linee di sangue">${opz(Object.keys(D.CLAN).filter((k) => D.CLAN[k].linea).map((k) => [k, k]), d.clan)}</optgroup></select></label>
-        <label>Sire${campo('sire', d.sire)}</label>
+        <label>Sire${campo('sire', d.sire)}</label>`}
         <label>Sentiero${sel('sentiero', [['', '—'], ...sentieri.map((k) => [k, k])], d.sentiero, 'data-ridisegna-vsb')}</label>
         <label>Via${sel('via', [['', '—'], ...(sent ? Object.keys(sent.vie).map((k) => [k, k]) : [])], d.via, 'data-ridisegna-vsb')}</label>
         <label>Natura${sel('natura', [['', '—'], ...D.ARCHETIPI.map((k) => [k, k])], d.natura)}</label>
         <label>Carattere${sel('carattere', [['', '—'], ...D.ARCHETIPI.map((k) => [k, k])], d.carattere)}</label>
       </div>
       ${clan ? `<p class="vsb-clan"><b>Discipline di clan</b>: ${esc(clan.disc.join(', '))}${clan.liberi ? ` più ${clan.liberi} del clan d’origine` : ''}<br><b>Debolezza</b>: ${esc(clan.debolezza)} <small class="muto">(manuale p. ${clan.pag})</small></p>` : ''}
+      ${notaGhoul}${notaVincolo}
       ${sent ? `<p class="vsb-clan"><b>${esc(d.via || d.sentiero)}</b>: Virtù ${esc(c.virtuNomi.v1)} e ${esc(c.virtuNomi.v2)}${sent.aura ? ` · aura «${esc(sent.aura)}»` : ''} <small class="muto">(manuale p. ${sent.pag})</small></p>` : ''}`);
 
     // Attributi
-    const attributi = sezione('attributi', 'Attributi', `<div class="vsb-colonne">${CAT_ATTR.map((cat) => `<div><h4>${esc(cat)}${d.passo <= 5 ? ` <small class="muto">${esc(PRIORITA[d.prioAttr.indexOf(cat)] || '')}</small>` : ''}</h4>
+    const attributi = sezione('attributi', 'Attributi', `<div class="vsb-colonne">${CAT_ATTR.filter((cat) => d.razza !== 'animale' || cat !== 'Sociali').map((cat) => `<div><h4>${esc(cat)}${d.passo <= 5 ? ` <small class="muto">${esc(PRIORITA[d.prioAttr.indexOf(cat)] || '')}</small>` : ''}</h4>
         ${ATTR.filter((a) => a.cat === cat).map((a) => { const v = val(d, 'attr', a.sigla); return `<div class="vsb-riga${t.attr === a.sigla ? ' scelto' : ''}">
           <button class="vsb-nome" data-azione="vsb-tira" data-id="${id}" data-tiro="attr:${a.sigla}" title="Usa ${esc(a.nome)} nel prossimo tiro">${esc(a.nome)}</button>${pallini('attr', a.sigla)}${spec(a.nome, v)}</div>`; }).join('')}</div>`).join('')}</div>`);
 
@@ -340,10 +423,11 @@ window.creaVSB = function creaVSB(ctx) {
 
     // Vantaggi: Discipline, Background, Virtù
     const discElenco = [...new Set([...discClan(d), ...Object.keys(d.crea.disc), ...Object.keys(d.liberi.disc), ...Object.keys(d.px.disc), ...d.discExtra])];
-    const altreDisc = D.DISCIPLINE.filter((x) => !discElenco.includes(x));
-    const bgElenco = D.BACKGROUND;
+    const permesse = discPermesse(d);
+    const altreDisc = D.DISCIPLINE.filter((x) => !discElenco.includes(x) && (!permesse || permesse.includes(x)));
+    const bgElenco = ghoul ? D.BACKGROUND.filter((k) => k !== 'Generazione') : D.BACKGROUND;
     const vantaggi = sezione('vantaggi', 'Vantaggi', `<div class="vsb-colonne">
-        <div><h4>Discipline</h4>${discElenco.map((k) => `<div class="vsb-riga"><span class="vsb-nome">${esc(k)}${discClan(d).includes(k) ? ' <small class="muto">clan</small>' : ''}</span>${pallini('disc', k)}${!discClan(d).includes(k) && !val(d, 'disc', k) ? `<button class="btn-x" data-azione="vsb-togli-disc" data-id="${id}" data-k="${esc(k)}" title="Togli">×</button>` : ''}</div>`).join('') || '<p class="muto">Scegli il clan.</p>'}
+        <div><h4>Discipline</h4>${discElenco.map((k) => `<div class="vsb-riga"><span class="vsb-nome">${esc(k)}${discClan(d).includes(k) ? ` <small class="muto">${ghoul ? 'famiglia' : 'clan'}</small>` : ''}</span>${pallini('disc', k)}${!discClan(d).includes(k) && !val(d, 'disc', k) ? `<button class="btn-x" data-azione="vsb-togli-disc" data-id="${id}" data-k="${esc(k)}" title="Togli">×</button>` : ''}</div>`).join('') || `<p class="muto">${ghoul ? 'Nessuna Disciplina.' : 'Scegli il clan.'}</p>`}
           <select data-azione-sel="vsb-aggiungi-disc" data-vsb-disc data-id="${id}"><option value="">+ altra Disciplina…</option>${opz(altreDisc.map((k) => [k, k]), '')}</select></div>
         <div><h4>Background</h4>${bgElenco.map((k) => `<div class="vsb-riga"><span class="vsb-nome">${esc(k)}</span>${pallini('bg', k)}</div>`).join('')}</div>
         <div><h4>Virtù</h4>${['v1', 'v2', 'cor'].map((k) => `<div class="vsb-riga"><span class="vsb-nome">${esc(c.virtuNomi[k])}</span>${pallini('virtu', k)}${dado(`virtu:${k}`, c.virtuNomi[k])}</div>`).join('')}</div>
@@ -355,24 +439,25 @@ window.creaVSB = function creaVSB(ctx) {
     const peccati = via?.peccati || [];
     const sentiero = sezione('sentiero', `${esc(d.via || d.sentiero || 'Sentiero')} <span class="vsb-val" data-vsbcalc="sentiero">${c.sentiero}</span>`, `
       <div class="vsb-riga">${barra(c.sentiero)}${piuMeno('sentiero')}${dado('sentiero', 'Sentiero')}</div>
+      ${c.aura ? `<p class="vsb-clan"><b>${esc(c.aura.nome)}</b>: ${c.aura.mod ? `difficoltà ${c.aura.mod > 0 ? '+' : '−'}${Math.abs(c.aura.mod)}` : 'nessun modificatore'} nei tiri in cui conta l’aura (Sentiero ${c.sentiero})</p>` : ''}
       ${peccati.length ? `<table class="vsb-peccati"><thead><tr><th>Punteggio</th><th>Peccato minimo</th></tr></thead><tbody>${peccati.map((x, i) => `<tr class="${10 - i === c.sentiero ? 'attuale' : 10 - i > c.sentiero ? 'oltre' : ''}"><td>${10 - i}</td><td>${esc(x)}</td></tr>`).join('')}</tbody></table>`
         : `<label>Gerarchia dei peccati <small class="muto">(dal manuale${sent ? `, p. ${sent.pag}` : ''})</small><textarea rows="4" data-vsb="peccati" data-id="${id}">${esc(d.peccati || '')}</textarea></label>`}`);
     const risorse = sezione('risorse', 'Volontà, sangue e salute', `<div class="vsb-colonne">
         <div><h4>Volontà <span class="vsb-val">${c.volonta}</span></h4><div class="vsb-riga">${barra(c.volonta)}${piuMeno('volonta')}${dado('volonta', 'Volontà')}</div>
           <label class="in-linea">Punti attuali ${num('volontaAtt', d.volontaAtt === '' ? c.volonta : d.volontaAtt, `min="0" max="${c.volonta}"`)} / ${c.volonta}</label></div>
-        <div><h4>Punti Sangue</h4><p class="muto">${c.gen}ª generazione · massimo ${c.sangueMax} · ${c.sanguePerTurno} per turno</p>
+        <div><h4>Punti Sangue</h4><p class="muto">${ghoul ? esc(nomeTipo(d)) : `${c.gen}ª generazione`} · massimo ${c.sangueMax} · ${c.sanguePerTurno} per turno</p>
           <label class="in-linea">Attuali ${num('sangueAtt', d.sangueAtt, `min="0" max="${c.sangueMax}"`)} / ${c.sangueMax}</label>
-          <button class="btn-piccolo" data-azione="vsb-sangue" data-id="${id}" title="1d10 + Dominio + Gregge, fino al massimo">🎲 Sangue iniziale</button></div>
+          ${ghoul ? '' : `<button class="btn-piccolo" data-azione="vsb-sangue" data-id="${id}" title="1d10 + Dominio + Gregge, fino al massimo">🎲 Sangue iniziale</button>`}</div>
         <div><h4>Salute <span class="vsb-val" data-vsbcalc="salute">${esc(c.statoSalute)}</span></h4>
-          ${D.SALUTE.map(([nome, pen], i) => `<div class="vsb-riga vsb-salute"><span class="vsb-nome">${esc(nome)}${pen ? ` <small>${pen}</small>` : ''}</span><button class="vsb-box tipo-${d.salute[i] || 'vuoto'}" data-azione="vsb-salute" data-id="${id}" data-i="${i}" title="Clic: contundente → letale → aggravato → vuoto">${{ C: '/', L: 'X', A: '✱' }[d.salute[i]] || ''}</button></div>`).join('')}
+          ${c.livelli.map(([nome, pen], i) => `<div class="vsb-riga vsb-salute"><span class="vsb-nome">${esc(nome)}${pen ? ` <small>${pen}</small>` : ''}</span><button class="vsb-box tipo-${d.salute[i] || 'vuoto'}" data-azione="vsb-salute" data-id="${id}" data-i="${i}" title="Clic: contundente → letale → aggravato → vuoto">${{ C: '/', L: 'X', A: '✱' }[d.salute[i]] || ''}</button></div>`).join('')}
           ${d.oltre ? `<p class="vsb-oltre">${esc(c.statoSalute)} <button class="btn-mini" data-azione="vsb-oltre" data-id="${id}">annulla</button></p>` : ''}
-          <p class="muto">Penalità ai dadi: ${c.penalita} · Assorbimento ${c.assorbimento}</p></div>
+          <p class="muto">Penalità ai dadi: ${c.penalita} · Assorbimento ${c.assorbimento}${ghoul ? ' (solo contundente)' : ''}</p></div>
       </div>`);
 
     // Tiro
     const tiro = `<section class="pannello vsb-tiro" data-blocco="tiro"><div class="pannello-testa"><h3>Tiro</h3></div>
       <div class="vsb-tiro-riga">
-        <label>Attributo<select data-vsb-tiro="attr" data-id="${id}">${opz(ATTR.map((a) => [a.sigla, `${a.nome} (${val(d, 'attr', a.sigla)})`]), t.attr)}</select></label>
+        <label>Attributo<select data-vsb-tiro="attr" data-id="${id}">${opz(ATTR.filter((a) => d.razza !== 'animale' || a.cat !== 'Sociali').map((a) => [a.sigla, `${a.nome} (${val(d, 'attr', a.sigla)})`]), t.attr)}</select></label>
         <label>Abilità<select data-vsb-tiro="abil" data-id="${id}"><option value="">— nessuna —</option>${opz(ABIL.map((a) => [a.nome, `${a.nome} (${val(d, 'abil', a.nome)})`]), t.abil)}</select></label>
         <label>Difficoltà<select data-vsb-tiro="diff" data-id="${id}">${opz(D.DIFFICOLTA.map(([v, nome]) => [v, `${v} · ${nome}`]), t.diff)}</select></label>
         <label>Dadi ±<input type="number" data-vsb-tiro="mod" data-id="${id}" value="${esc(t.mod || 0)}" style="width:4em"></label>
@@ -384,18 +469,45 @@ window.creaVSB = function creaVSB(ctx) {
     </section>`;
 
     // Esperienza, Pregi e Difetti, note
-    const riga = (lista, x) => `<div class="vsb-riga"><input data-vsb="${lista}#${x.id}|nome" data-id="${id}" value="${esc(x.nome)}" placeholder="nome"><input type="number" data-tipo="numero" data-vsb="${lista}#${x.id}|punti" data-id="${id}" data-ridisegna-vsb value="${esc(x.punti)}" style="width:4em"><button class="btn-x" data-azione="vsb-rimuovi" data-id="${id}" data-lista="${lista}" data-elem="${x.id}" title="Rimuovi">×</button></div>`;
+    const riga = (lista, x) => {
+      const m = PD[x.nome];
+      const punti = m && m.punti.length > 1
+        ? `<select data-tipo="numero" data-vsb="${lista}#${x.id}|punti" data-id="${id}" data-ridisegna-vsb aria-label="Punti">${opz(m.punti.map((v) => [v, `${v} pt`]), n(x.punti))}</select>`
+        : `<input type="number" min="0" data-tipo="numero" data-vsb="${lista}#${x.id}|punti" data-id="${id}" data-ridisegna-vsb value="${esc(x.punti)}" style="width:4em" aria-label="Punti">`;
+      return `<div class="vsb-pd"><div class="vsb-riga"><input data-vsb="${lista}#${x.id}|nome" data-id="${id}" data-ridisegna-vsb list="vsb-pd-${lista}" value="${esc(x.nome)}" placeholder="nome">${punti}<button class="btn-x" data-azione="vsb-rimuovi" data-id="${id}" data-lista="${lista}" data-elem="${x.id}" title="Rimuovi">×</button></div>
+        ${m ? `<p class="muto vsb-pd-effetto">${esc(m.effetto)} <small>(${esc(m.cat.toLowerCase())}, p. ${m.pag})</small></p>` : ''}</div>`;
+    };
+    // Menu del manuale, per categoria: i Pregi (e gli ambivalenti) o i Difetti (e gli ambivalenti)
+    const catalogo = (lista) => `<select data-vsb-pd="${lista}" data-id="${id}" aria-label="Aggiungi dal manuale"><option value="">+ ${lista === 'pregi' ? 'Pregio' : 'Difetto'} dal manuale…</option>${['Fisici', 'Mentali', 'Sociali', 'Soprannaturali'].map((cat) => `<optgroup label="${cat}">${opz(D.PREGI_DIFETTI.filter((x) => x.cat === cat && (x.tipo === 'A' || x.tipo === (lista === 'pregi' ? 'P' : 'D')) && !ha(d, x.nome)).map((x) => [x.nome, `${x.nome} (${x.punti.join('/')})`]), '')}</optgroup>`).join('')}</select>
+      <datalist id="vsb-pd-${lista}">${D.PREGI_DIFETTI.filter((x) => x.tipo === 'A' || x.tipo === (lista === 'pregi' ? 'P' : 'D')).map((x) => `<option value="${esc(x.nome)}">`).join('')}</datalist>`;
+    const pdAvvisi = avvisiPD(p);
     const altro = sezione('altro', 'Esperienza, Pregi e Difetti', `<div class="vsb-colonne">
         <div><h4>Esperienza</h4><label class="in-linea">PE guadagnati ${num('pxTotali', d.pxTotali, 'min="0" data-ridisegna-vsb')}</label>
           <p>Spesi <b data-vsbcalc="pxSpesi">${c.pxSpesi}</b> · restano <b class="${c.pxResto < 0 ? 'vsb-troppo' : ''}">${c.pxResto}</b></p>
           <p class="muto">${d.passo >= 6 ? 'Clicca i pallini per comprarli con i PE: ' : 'Dopo la creazione i pallini si comprano con i PE: '}Attributo ×${D.COSTI_PX.attr}, Abilità ×${D.COSTI_PX.abil} (nuova ${D.COSTI_PX.nuovaAbil}), Disciplina di clan ×${D.COSTI_PX.discClan}, altra ×${D.COSTI_PX.disc} (nuova ${D.COSTI_PX.nuovaDisc}), Virtù ×${D.COSTI_PX.virtu}, Volontà ×${D.COSTI_PX.volonta}, Sentiero ×${D.COSTI_PX.sentiero} il punteggio attuale.</p>
           ${d.passo >= 6 ? `<button class="btn-piccolo" data-azione="vsb-passo" data-id="${id}" data-passo="5" title="Riapre la creazione guidata (i PE spesi restano)">↺ Riapri la creazione</button>` : ''}</div>
-        <div><h4>Pregi <small class="muto">costano punti liberi</small></h4>${d.pregi.map((x) => riga('pregi', x)).join('')}<button class="btn-piccolo" data-azione="vsb-aggiungi" data-id="${id}" data-lista="pregi">+ Pregio</button></div>
-        <div><h4>Difetti <small class="muto">fino a ${D.CREAZIONE.maxDifetti} punti liberi</small></h4>${d.difetti.map((x) => riga('difetti', x)).join('')}<button class="btn-piccolo" data-azione="vsb-aggiungi" data-id="${id}" data-lista="difetti">+ Difetto</button></div>
+        <div><h4>Pregi <small class="muto">costano punti liberi · ${c.pregi}</small></h4>${d.pregi.map((x) => riga('pregi', x)).join('')}${catalogo('pregi')}<button class="btn-piccolo" data-azione="vsb-aggiungi" data-id="${id}" data-lista="pregi" title="Un Pregio scritto da te">+ altro</button></div>
+        <div><h4>Difetti <small class="muto">danno punti liberi, al massimo ${crz(d).maxDifetti} · ${d.difetti.reduce((a, x) => a + n(x.punti), 0)}</small></h4>${d.difetti.map((x) => riga('difetti', x)).join('')}${catalogo('difetti')}<button class="btn-piccolo" data-azione="vsb-aggiungi" data-id="${id}" data-lista="difetti" title="Un Difetto scritto da te">+ altro</button></div>
       </div>
+      ${pdAvvisi.length ? `<div class="pf-da-completare"><b>Pregi e Difetti da sistemare</b><ul>${pdAvvisi.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      <p class="muto">Pregi e Difetti sono facoltativi: il Narratore decide quali usare. In gioco si prendono o si perdono solo per la storia; se il Narratore vuole farli pagare, costano PE come un Background (p. 419).</p>
       <label>Alienazioni<textarea rows="2" data-vsb="alienazioni" data-id="${id}">${esc(d.alienazioni)}</textarea></label>`);
 
-    return `<div class="vsb-scheda" data-vsb-scheda="${id}">${guida}${tiro}${concetto}${attributi}${abilita}${vantaggi}${sentiero}${risorse}${altro}</div>`;
+    // Ghoul e sottomessi: i PNG della campagna che hanno questo vampiro come domitor (o regnante), e il modulo per crearne uno
+    const suoi = ghoul || !ctx.personaggiDi ? [] : ctx.personaggiDi(p.campagnaId).filter((q) => q.id !== id && q.vsb && q.vsb.domitor === id);
+    const sottoposti = ghoul ? '' : sezione('sottoposti', `Ghoul e sottomessi${suoi.length ? ` <small class="muto">${suoi.length}</small>` : ''}`, `
+      ${suoi.map((q) => { const cq = calcola(q); const dq = dati(q); return `<div class="vsb-riga vsb-sottoposto">
+        <a class="vsb-nome" href="#/personaggio/${q.id}">${esc(q.nome)}</a><span class="muto">${esc(identita(q))}</span>
+        <span title="Punti Sangue">🩸 ${cq.sangueAtt === '' ? '—' : cq.sangueAtt}/${cq.sangueMax}</span><span title="Salute">${esc(cq.statoSalute)}</span>
+        <label class="in-linea" title="Vincolo di Sangue con ${esc(p.nome)}">Vincolo<select data-vsb="vincolo" data-id="${q.id}" data-ridisegna-vsb>${opz(S.VINCOLO.map((x, i) => [i, i ? `${i}° sorso` : 'nessuno']), n(dq.vincolo))}</select></label></div>`; }).join('') || '<p class="muto">Nessun ghoul o sottomesso.</p>'}
+      ${ctx.nuovoPersonaggio ? `<div class="vsb-nuovo riga-form">
+        <input data-vsb-nuovo="nome" placeholder="Nome" aria-label="Nome del nuovo sottoposto">
+        <select data-vsb-nuovo="razza" aria-label="Tipo">${opz(S.TIPI, 'ghoul')}</select>
+        <select data-vsb-nuovo="famiglia" aria-label="Famiglia dei ritornanti"><option value="">famiglia (ritornanti)</option>${opz(Object.keys(S.RITORNANTI).map((k) => [k, k]), '')}</select>
+        <button class="primario" data-azione="vsb-nuovo-sottoposto" data-id="${id}">+ Crea</button></div>
+      <p class="muto">Diventa un PNG della campagna legato a ${esc(p.nome)} (Vincolo al 3° sorso) e si apre la sua scheda con la creazione guidata: per i ghoul ${S.CREAZIONE.attributi.join('/')} negli Attributi, ${S.CREAZIONE.abilita.join('/')} nelle Abilità, ${S.CREAZIONE.background} Background, ${S.CREAZIONE.virtu} Virtù e ${S.CREAZIONE.liberi} punti liberi (valori dei mortali della V20: il manuale non li dà). Gli animali partono in modifica libera; il vampiro sottomesso si crea come un vampiro.</p>` : ''}`);
+
+    return `<div class="vsb-scheda" data-vsb-scheda="${id}">${guida}${tiro}${concetto}${attributi}${abilita}${vantaggi}${sentiero}${risorse}${sottoposti}${altro}</div>`;
   }
 
   // ---- Azioni ----
@@ -489,6 +601,27 @@ window.creaVSB = function creaVSB(ctx) {
       if (i >= 0) arr.splice(i, 1);
       fatto(p);
     },
+    'vsb-nuovo-sottoposto'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      if (!p || !ctx.nuovoPersonaggio) return;
+      const box = el.closest?.('.vsb-nuovo');
+      const leggi = (k) => box?.querySelector(`[data-vsb-nuovo="${k}"]`)?.value ?? el.dataset[k] ?? '';
+      const nome = String(leggi('nome')).trim();
+      if (!nome) { ctx.toast('Scrivi il nome del ghoul o del sottomesso', 'errore'); return; }
+      const razza = S.TIPI.some(([k]) => k === leggi('razza')) ? leggi('razza') : 'ghoul';
+      const q = ctx.nuovoPersonaggio(p.campagnaId, nome, 'PNG');
+      const dq = dati(q);
+      Object.assign(dq, { razza, domitor: p.id, vincolo: 3, libero: razza === 'animale' });
+      if (razza === 'ritornante') dq.famiglia = S.RITORNANTI[leggi('famiglia')] ? leggi('famiglia') : Object.keys(S.RITORNANTI)[0];
+      if (razza === 'vampiro') dq.sire = p.nome;
+      if (eGhoul(dq)) dq.sentiero = 'Sentiero dell’Umanità', dq.via = Object.keys(D.SENTIERI['Sentiero dell’Umanità']?.vie || {})[0] || '';
+      q.ruolo = `${nomeTipo(dq)} di ${p.nome}`;
+      aggiornaCampi(q);
+      q.modificato = Date.now();
+      ctx.salva();
+      ctx.toast(`🩸 <b>${esc(nome)}</b>: ${esc(q.ruolo)}`);
+      if (ctx.apri) ctx.apri(q.id); else ctx.render();
+    },
     'vsb-togli-disc'(el) {
       const p = ctx.personaggio(el.dataset.id);
       if (!p) return;
@@ -498,6 +631,20 @@ window.creaVSB = function creaVSB(ctx) {
     },
   };
 
+  // Campi del regolamento che la scheda tiene aggiornati
+  function aggiornaCampi(p) {
+    const d = dati(p);
+    p.campi = p.campi || {};
+    if (eGhoul(d)) { const q = domitorDi(d); p.campi.Clan = `${nomeTipo(d)}${famigliaDi(d) ? ' ' + d.famiglia : ''}${q ? ' di ' + q.nome : ''}`; p.campi.Generazione = ''; }
+    else p.campi.Generazione = `${generazione(d)}ª`;
+    p.campi.Sentiero = d.via || p.campi.Sentiero || '';
+  }
+  function identita(p) {
+    const d = dati(p);
+    const q = domitorDi(d);
+    if (eGhoul(d)) return [`${nomeTipo(d)}${famigliaDi(d) ? ' ' + d.famiglia : ''}`, q ? `di ${q.nome}` : '', n(d.vincolo) ? `vincolo ${n(d.vincolo)}° sorso` : ''].filter(Boolean).join(' · ');
+    return [d.clan, d.clan || somma(d.crea.bg) ? `${generazione(d)}ª generazione` : '', d.via, q && n(d.vincolo) ? `vincolato a ${q.nome}` : ''].filter(Boolean).join(' · ');
+  }
   function applica(el) {
     const p = ctx.personaggio(el.dataset.id);
     if (!p) return;
@@ -513,7 +660,9 @@ window.creaVSB = function creaVSB(ctx) {
       const t = trova(d, perc);
       if (!t) return;
       t[0][t[1]] = valoreDa(el);
+      if (t[1] === 'nome' && PD[t[0].nome] && !PD[t[0].nome].punti.includes(n(t[0].punti))) t[0].punti = PD[t[0].nome].punti[0];
     }
+    if (/^(pregi|difetti)#/.test(perc)) { const L = livelli(d).length; if (d.salute.length !== L) d.salute = [...d.salute.filter(Boolean), ...Array(L).fill('')].slice(0, L); }
     p.campi = p.campi || {};
     if (perc === 'clan') { p.campi.Clan = d.clan; if (aspettoZero(d)) { delete d.crea.attr.ASP; delete d.liberi.attr.ASP; delete d.px.attr.ASP; } }
     if (perc === 'sentiero') { d.via = Object.keys(sentieroDi(d)?.vie || {})[0] || ''; p.campi.Sentiero = d.via; }
@@ -522,7 +671,7 @@ window.creaVSB = function creaVSB(ctx) {
     if (perc === 'carattere') p.campi.Carattere = d.carattere;
     if (perc === 'concetto') p.campi.Concetto = d.concetto;
     if (perc === 'sire') p.campi.Sire = d.sire;
-    p.campi.Generazione = `${generazione(d)}ª`;
+    aggiornaCampi(p);
     p.modificato = Date.now();
     ctx.salva();
   }
@@ -539,13 +688,12 @@ window.creaVSB = function creaVSB(ctx) {
     sceltaTiro: (id) => tiroDi(id),
     esitoTiro,
     danno: (p, q, modo, tipo) => applicaDanno(p, q, modo, tipo),
-    identita(p) {
-      const d = dati(p);
-      return [d.clan, d.clan || somma(d.crea.bg) ? `${generazione(d)}ª generazione` : '', d.via].filter(Boolean).join(' · ');
-    },
+    identita,
+    discPermesse: (p) => discPermesse(dati(p)),
+    avvisiPD,
     infoCombattimento(p) {
       const c = calcola(p);
-      return { modIniz: c.iniz, inizBase: c.inizBase, pfMax: 7, pfAtt: 7 - c.danni, salute: c.statoSalute, penalita: c.penalita, oltre: dati(p).oltre,
+      return { modIniz: c.iniz, inizBase: c.inizBase, pfMax: c.livelli.length, pfAtt: c.livelli.length - c.danni, salute: c.statoSalute, penalita: c.penalita, oltre: dati(p).oltre,
         stato: dati(p).oltre ? c.statoSalute : c.inabilitato ? 'Inabilitato' : '', volonta: c.volonta, volontaAtt: c.volontaAtt, sangueMax: c.sangueMax, sangueAtt: c.sangueAtt,
         sanguePerTurno: c.sanguePerTurno, assorbimento: c.assorbimento };
     },
@@ -556,7 +704,7 @@ window.creaVSB = function creaVSB(ctx) {
         t[el.dataset.vsbTiro] = el.type === 'checkbox' ? el.checked : el.dataset.vsbTiro === 'abil' || el.dataset.vsbTiro === 'attr' ? el.value : n(el.value);
         return true;
       }
-      if (el.dataset.vsbDisc !== undefined) return true;
+      if (el.dataset.vsbDisc !== undefined || el.dataset.vsbNuovo !== undefined || el.dataset.vsbPd !== undefined) return true;
       if (el.dataset.vsb) { applica(el); return true; }
       return false;
     },
@@ -565,6 +713,13 @@ window.creaVSB = function creaVSB(ctx) {
       if (el.dataset.vsbDisc !== undefined) {
         const p = ctx.personaggio(el.dataset.id);
         if (p && el.value) { const d = dati(p); if (!d.discExtra.includes(el.value)) d.discExtra.push(el.value); fatto(p); }
+        return true;
+      }
+      if (el.dataset.vsbNuovo !== undefined) return true;
+      if (el.dataset.vsbPd !== undefined) {
+        const p = ctx.personaggio(el.dataset.id);
+        const m = PD[el.value];
+        if (p && m) { dati(p)[el.dataset.vsbPd].push({ id: uid(), nome: m.nome, punti: m.punti[0] }); dati(p); fatto(p); }
         return true;
       }
       if (el.dataset.vsb) { if (el.dataset.ridisegnaVsb !== undefined || el.tagName === 'SELECT') ctx.render(); return true; }

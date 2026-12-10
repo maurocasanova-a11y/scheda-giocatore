@@ -2102,6 +2102,10 @@
     toast: (h, t, extra) => toast(h, t, extra),
     eseguiTiro: (e, et, o) => eseguiTiro(e, et, o),
     personaggio: (id) => personaggio(id),
+    // Sotto-scheda dei ghoul e dei sottomessi: elenca e crea i PNG legati al vampiro
+    personaggiDi: (cid) => personaggiDi(cid),
+    nuovoPersonaggio: (cid, nome, tipo) => nuovoPersonaggio(cid, nome, tipo),
+    apri: (id) => { location.hash = `#/personaggio/${id}`; },
   });
 
   // Immagini e documenti delle sessioni del diario (src/allegati.js)
