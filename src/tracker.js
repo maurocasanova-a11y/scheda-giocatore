@@ -807,8 +807,16 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ].filter(([si, , acceso]) => si && (tutti || acceso))
         .map(([, az, acceso, testo, titolo]) => `<button class="btn-mini${acceso ? ' acceso' : ''}" data-azione="${az}" ${attr} data-cb="${cb.id}" title="${titolo}">${testo}</button>`).join('');
       const pfTemp = pfTempDi(cb, i) > 0;
+      const areaQui = area?.camp === c.id;
+      const inArea = areaQui && area.tiri.has(cb.id);
+      const tsArea = inArea ? area.tiri.get(cb.id) : '';
+      const strisciaArea = areaQui ? `<div class="comb-area">
+          <button class="btn-mini${inArea ? ' acceso' : ''}" data-azione="inc-area-sel" ${attr} data-cb="${cb.id}" aria-pressed="${inArea}" title="${inArea ? 'Toglilo dall’area' : 'Mettilo nell’area dell’incantesimo o dell’effetto'}">${inArea ? '☑' : '☐'} nell’area</button>
+          ${inArea ? TS_AREA.map(([k, t, d]) => `<button class="btn-mini${tsArea === k ? ' acceso' : ''}" data-azione="inc-area-ts" ${attr} data-cb="${cb.id}" data-ts="${k}" aria-pressed="${tsArea === k}" title="${d}">${t}</button>`).join('') : ''}
+          ${inArea ? `<span class="comb-area-quanto" data-ts="${tsArea}">${quantoArea(area.danno, tsArea)}</span>` : ''}
+        </div>` : '';
       const coloreVita = i.pfMax > 0 ? (perc > 50 ? 'verde' : perc > 25 ? 'gialla' : 'rossa') : 'verde';
-      return `<div class="comb plancia${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}" data-cb="${cb.id}">
+      return `<div class="comb plancia${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
         <input class="comb-iniz" type="number" value="${esc(cb.iniz ?? '')}" data-inc="combattenti#${cb.id}|iniz" ${attr} data-tipo="numero" title="Iniziativa" placeholder="—">
         <div class="comb-nome">
           ${i.pg ? `<div class="comb-nome-riga">${i.p?.immagine && ctx.ritratto ? `<span class="ritratto ritratto-mini">${ctx.ritratto(i.p)}</span>` : ''}<a href="#/personaggio/${cb.pgId}${i.scheda === 'pf1' ? '/tavolo' : ''}">${esc(i.nome)}</a> <span class="badge ${i.tipo === 'PG' ? 'badge-pg' : ''}">${i.tipo}</span>${(inc.collegati || []).includes(cb.pgId) ? '<span class="badge-remoto" title="Collegato dal vivo dalla sua scheda (tablet o telefono)">📡</span>' : ''}</div>`
@@ -831,13 +839,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <div class="comb-effetti">${condizioni}${suoiEffetti}${!aperto && cb.volo ? chipVolo(cb, inc) : ''}${condizioni || suoiEffetti || (!aperto && cb.volo) ? '' : '<span class="muto comb-vuoto">—</span>'}</div>
         <div class="comb-azioni">
           <input type="number" class="inc-quanti mini" min="0" placeholder="0" aria-label="Quantità">
-          <button data-azione="inc-pf" data-segno="-1" ${attr} data-cb="${cb.id}" title="Danno: toglie i PF scritti a sinistra" aria-label="Danno">−</button>
+          <button data-azione="inc-pf" data-segno="-1" ${attr} data-cb="${cb.id}" title="Danno: toglie i PF scritti a sinistra (tasto D per chi è di turno)" aria-label="Danno">−</button>
           ${inc.sistema === 'sf' ? `<button data-azione="inc-pf" data-segno="-1" data-nonletale="1" ${attr} data-cb="${cb.id}" title="Danno non letale: a 0 PF resta privo di sensi ma stabile" aria-label="Danno non letale">− NL</button>` : ''}
-          <button data-azione="inc-pf" data-segno="1" ${attr} data-cb="${cb.id}" title="Cura: aggiunge i PF scritti a sinistra" aria-label="Cura">+</button>
+          <button data-azione="inc-pf" data-segno="1" ${attr} data-cb="${cb.id}" title="Cura: aggiunge i PF scritti a sinistra (tasto C per chi è di turno)" aria-label="Cura">+</button>
         </div>
         <button class="btn-mini comb-apri" data-azione="inc-dettagli" ${attr} data-cb="${cb.id}" aria-expanded="${aperto}" title="${aperto ? 'Chiudi i dettagli' : 'Tiri, azioni, volo e condizioni'}">${aperto ? '▴' : '▾'}</button>
         <button class="btn-x" data-azione="inc-rimuovi" ${attr} data-cb="${cb.id}" title="Togli dal combattimento">×</button>
         ${inc.sistema === 'sf' ? riquadroFerito(i, cb, inc, attr) : ''}
+        ${strisciaArea}
         ${aperto ? `<div class="comb-dettagli">
           <div class="comb-sotto comb-schermo"><span>Schermo dei giocatori:</span>${tastiSchermo(true)}</div>
           ${pfTemp ? '' : `<div class="comb-sotto">${campoPfTemp(cb, i, attr)}</div>`}
@@ -867,12 +876,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const dalVivoAperto = /dv-master aperta/.test(dalVivo);
     return `${notaBozza}<div class="inc-barra">
         <div class="inc-round">${inc.fase === 'sorpresa' ? '<b>Round di sorpresa</b>' : `Round <b>${inc.round || '—'}</b>`}${attivo ? `<div class="muto inc-turno-di">turno di <b>${esc(nomeCb(attivo))}</b></div>` : ''}</div>
-        ${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr}>Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}
-        <button data-azione="inc-iniziativa" ${attr} title="Tira l’iniziativa di chi non ce l’ha ancora"${mancaIniz ? '' : ' disabled'}>🎲 Tira iniziativa mancanti</button>
+        ${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr} title="Passa a chi viene dopo (Spazio o N)">Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}
+        <button data-azione="inc-iniziativa" ${attr} title="Tira l’iniziativa di chi non ce l’ha ancora (I)"${mancaIniz ? '' : ' disabled'}>🎲 Tira iniziativa mancanti</button>
         ${(() => { const da = ctx.daAnnullare?.(c.id) || ''; return `<button data-azione="inc-annulla" ${attr} title="${da ? `Annulla: ${esc(da)} (Ctrl+Z)` : 'Niente da annullare'}" ${da ? '' : 'disabled'}>↩ Annulla</button>`; })()}
+        <button class="${area?.camp === c.id ? 'acceso' : ''}" data-azione="inc-area" ${attr} aria-pressed="${area?.camp === c.id}" title="Danno ad area: scegli chi è colpito, scrivi il danno una volta e applicalo a tutti (tasto A)">💥 Area</button>
         <span class="inc-barra-spazio"></span>
         <button class="${inc.dueColonne ? 'acceso' : ''}" data-azione="inc-colonne" ${attr} title="${inc.dueColonne ? 'Torna a una colonna sola' : 'Mette i combattenti su due colonne, in forma compatta, quando sono tanti, anche sullo schermo dei giocatori (l’ordine di iniziativa scende nella prima colonna e continua nella seconda)'}">${inc.dueColonne ? '▤ Una colonna' : '▥ Due colonne'}</button>
         <button class="${menuAperto ? 'acceso' : ''}" data-azione="inc-menu-schermo" ${attr} aria-expanded="${menuAperto}" title="Finestra per i giocatori, scena, sfondo, messaggio, salute e tiri sullo schermo">🖥 Schermo giocatori ${menuAperto ? '▴' : '▾'}</button>
+        <button class="btn-piccolo" data-azione="inc-tasti" ${attr} title="Scorciatoie da tastiera (?)" aria-label="Scorciatoie da tastiera">⌨</button>
         <button class="pericolo" data-azione="inc-termina" ${attr}>Termina incontro</button>
         ${inc.messaggio ? `<span class="chip inc-msg-ora" title="Messaggio sullo schermo dei giocatori">📢 ${esc(inc.messaggio)}<button class="chip-x" data-azione="inc-messaggio-x" ${attr} title="Togli il messaggio">×</button></span>` : ''}
         ${nascosti ? `<button class="btn-piccolo acceso" data-azione="inc-rivela" ${attr} title="Compaiono tutti sullo schermo dei giocatori">👁 Rivela i nascosti (${nascosti})</button>` : ''}
@@ -888,6 +899,20 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <span class="inc-msg-campo"><input id="inc-msg-${c.id}" class="pf-largo" value="${esc(inc.messaggio || '')}" placeholder="Messaggio da mostrare (es. «Il ponte crolla tra 2 round!»)">
         <button class="btn-piccolo" data-azione="inc-messaggio" ${attr}>📢 Mostra</button></span>
       </div>` : ''}
+      ${area?.camp === c.id ? (() => {
+        const dentro = inc.combattenti.filter((cb) => area.tiri.has(cb.id));
+        return `<div class="inc-barra inc-area">
+        <b>💥 Danno ad area</b>
+        <label>Danno <input type="number" class="mini" min="0" id="inc-area-danno-${c.id}" data-area-danno="${c.id}" value="${esc(area.danno ?? '')}" placeholder="0" aria-label="Danno ad area"></label>
+        <span class="muto">Spunta chi è colpito (☐ nell’area) e il suo tiro salvezza: superato = metà, per difetto.</span>
+        <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="nemici">Tutti i nemici</button>
+        <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="tutti">Tutti</button>
+        <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="nessuno">Nessuno</button>
+        <span class="inc-barra-spazio"></span>
+        <span class="muto">${dentro.length ? `${dentro.length} nell’area` : 'nessuno nell’area'}</span>
+        <button class="primario" data-azione="inc-area-applica" ${attr} ${dentro.length ? '' : 'disabled'} title="Applica il danno a tutti quelli nell’area (un solo Annulla lo toglie)">💥 Applica</button>
+        <button class="btn-piccolo" data-azione="inc-area" ${attr} title="Chiudi senza applicare (Esc)">Chiudi</button>
+      </div>`; })() : ''}
       ${fine.sezione(c, inc, attr)}
       ${dalVivoAperto ? dalVivo : ''}
       ${sezioneScontro(c, inc, attr)}
@@ -918,6 +943,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ${dalVivoAperto ? '' : dalVivo}
       ${sezioneMusica(c, attr)}
       ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}${sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
+      ${aiutoTasti ? `<div class="tasti-fondo" data-azione="inc-tasti" ${attr}><div class="tasti-box" role="dialog" aria-label="Scorciatoie da tastiera">
+        <h3>⌨ Scorciatoie del tracker</h3>
+        <dl>${TASTI.map(([k, d]) => `<dt><kbd>${k}</kbd></dt><dd>${d}</dd>`).join('')}</dl>
+        <p class="muto">Non valgono mentre scrivi in un campo. Clicca o premi Esc per chiudere.</p></div></div>` : ''}
       <datalist id="pf1-condizioni">${condizioniDi(inc.sistema).map((x) => `<option value="${x}">`).join('')}</datalist>`;
   }
 
@@ -963,6 +992,47 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return cb.ferite === 'svenuto' ? `💤 ${i.nome} va a 0 PF per danni non letali: privo di sensi` : `☠ ${i.nome} muore`;
   }
   // Fine del turno: il morente perde Punti Risolutezza, il mostro in agonia si avvicina alla morte
+  // Danno (segno −1) o cura (+1) di q PF a un combattente: PF temporanei, schede, ferite di Starfinder, registro, concentrazione.
+  // Usata dal danno singolo e dal danno ad area; restituisce gli avvisi da mostrare ([html, tipo])
+  function dannoCura(inc, cb, segno, q, { nonLetale = false } = {}) {
+    const avvisi = [];
+    const i = info(cb);
+    let delta = segno * q;
+    // Senza scheda: il danno toglie prima i PF temporanei scritti nella riga (con la scheda ci pensa la scheda)
+    let assorbiti = 0;
+    if (!i.scheda && delta < 0 && n(cb.pfTemp) > 0) {
+      assorbiti = Math.min(n(cb.pfTemp), -delta);
+      cb.pfTemp = n(cb.pfTemp) - assorbiti || '';
+      delta += assorbiti;
+    }
+    const tempPrima = i.scheda ? pfTempDi(cb, i) : 0;
+    let ferita = ''; // Starfinder: cosa succede a chi arriva (o è già) a 0 PF
+    if (i.scheda === 'pf1') modificaPf(i.p, delta);
+    // Starfinder: il danno toglie prima i Punti Stamina, poi i Punti Ferita; la cura va ai PF
+    else if (i.scheda === 'sf') ferita = ctx.sf().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1, { nonLetale });
+    else if (i.scheda === 'dnd') ferita = ctx.dnd().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
+    else if (i.scheda === 'pf2') ctx.pf2().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
+    else if (!delta) { /* tutto assorbito dai PF temporanei */ }
+    else if (inc.sistema === 'sf') ferita = dannoMostroSf(cb, i, inc, delta, nonLetale);
+    else {
+      let nuovo = i.pf + delta;
+      if (delta > 0 && i.pfMax > 0) nuovo = Math.min(nuovo, i.pfMax);
+      cb.pf = nuovo;
+    }
+    if (inc.fase) {
+      const dopo = info(cb).pf;
+      const daTemp = assorbiti || Math.max(0, tempPrima - pfTempDi(cb));
+      annota(inc, `${i.nome} ${segno < 0 ? `subisce ${q} danni${nonLetale ? ' non letali' : ''}${daTemp ? ` (${daTemp} ai PF temporanei)` : ''}` : `recupera ${q} PF`} (PF ${dopo}${i.pfMax ? '/' + i.pfMax : ''})${!ferita && dopo <= 0 && i.pf > 0 ? ' — a terra!' : ''}`);
+      if (ferita) annota(inc, ferita);
+      const conc = segno < 0 ? dannoConcentrato(inc, cb, q, dopo) : '';
+      if (conc) avvisi.push([`🧠 ${esc(conc)}`, 'errore']);
+    }
+    // Chi cade mentre era in attesa torna nell'ordine dei turni (da morente deve perdere PR)
+    if (ferita && cb.ritardo && info(cb).pf <= 0) cb.ritardo = false;
+    if (ferita) avvisi.push([esc(ferita), /^(🩸|☠)/.test(ferita) ? 'errore' : undefined]);
+    return avvisi;
+  }
+
   function fineTurnoFerite(inc, cb) {
     if (inc.sistema !== 'sf' || !cb) return '';
     const i = info(cb);
@@ -978,11 +1048,85 @@ window.creaTracker = function creaTracker(ctx, scheda) {
 
   // ---- Motore dello scontro: sorpresa, round, turni, effetti a durata, registro ----
   let preparaScontro = null; // id della campagna con il pannello "Inizia lo scontro" aperto
+
+  // ---- Scorciatoie da tastiera del tracker (solo nella vista dell'incontro, mai mentre si scrive in un campo) ----
+  const TASTI = [['Spazio · N', 'Turno successivo'], ['Ctrl+Z', 'Annulla l’ultima azione'], ['I', 'Tira le iniziative mancanti'], ['D', 'Danno a chi è di turno: scrivi i PF e premi Invio'],
+    ['C', 'Cura a chi è di turno: scrivi i PF e premi Invio'], ['A', 'Apre o chiude il danno ad area'], ['Esc', 'Chiude il pannello aperto'], ['?', 'Questo elenco']];
+  // Quale scorciatoia è il tasto premuto ('' = nessuna)
+  function scorciatoia(e) {
+    const t = e.target || {};
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(String(t.tagName || '').toUpperCase()) || t.isContentEditable || t.closest?.('[contenteditable=""], [contenteditable="true"]')) return '';
+    if (e.altKey || e.repeat) return ''; // tenendo premuto non si passano dieci turni
+    const k = String(e.key || '');
+    if (e.ctrlKey || e.metaKey) return !e.shiftKey && k.toLowerCase() === 'z' ? 'annulla' : '';
+    if (k === 'Escape') return 'esc';
+    if (k === '?') return 'aiuto';
+    // sullo spazio un pulsante con il fuoco si preme da solo, come sempre
+    if (k === ' ' || k === 'Spacebar') return /^(BUTTON|A|SUMMARY)$/.test(String(t.tagName || '').toUpperCase()) ? '' : 'turno';
+    return { n: 'turno', i: 'iniziativa', d: 'danno', c: 'cura', a: 'area' }[k.toLowerCase()] || '';
+  }
+  // Chiude il pannello aperto più in alto: aiuto, area, menu dello schermo, preparazione, dettagli delle righe
+  function chiudiPannello(campId) {
+    if (aiutoTasti) { aiutoTasti = false; return true; }
+    if (area?.camp === campId) { area = null; return true; }
+    if (menuSchermo.has(campId)) { menuSchermo.delete(campId); return true; }
+    if (preparaScontro === campId) { preparaScontro = null; return true; }
+    const inc = incontroDi(ctx.campagna(campId));
+    const aperti = inc.combattenti.filter((cb) => (cb.id === inc.attivo ? !dettagliChiusi.has(cb.id) : dettagliAperti.has(cb.id)));
+    if (!aperti.length) return false;
+    for (const cb of aperti) { dettagliAperti.delete(cb.id); if (cb.id === inc.attivo) dettagliChiusi.add(cb.id); }
+    return true;
+  }
+  // Esegue la scorciatoia del tasto premuto; esegui(azione, dataset) passa dall'Annulla dell'app. true se il tasto è usato
+  function tastiera(e, campId, esegui) {
+    const c = ctx.campagna(campId);
+    if (!c) return false;
+    const inc = incontroDi(c);
+    const t = e.target || {};
+    // Nel campo aperto con D o C: Invio applica alla riga, Esc lascia perdere
+    if (t.classList?.contains('inc-quanti') && t.dataset?.tasto) {
+      const riga = t.closest('.comb');
+      if (e.key === 'Enter') { e.preventDefault(); esegui('inc-pf', { camp: campId, cb: riga?.dataset.cb, segno: t.dataset.tasto, quanti: t.value }); return true; }
+      if (e.key === 'Escape') { delete t.dataset.tasto; riga?.classList.remove('tasto-danno', 'tasto-cura'); t.blur(); return true; }
+      return false;
+    }
+    const k = scorciatoia(e);
+    if (!k) return false;
+    if (k === 'turno') { if (!inc.fase) return false; esegui('inc-turno', { camp: campId }); }
+    else if (k === 'annulla') esegui('inc-annulla', { camp: campId });
+    else if (k === 'iniziativa') esegui('inc-iniziativa', { camp: campId });
+    else if (k === 'area') esegui('inc-area', { camp: campId });
+    else if (k === 'aiuto') { aiutoTasti = !aiutoTasti; ctx.render(); }
+    else if (k === 'esc') { if (!chiudiPannello(campId)) return false; ctx.render(); }
+    else {
+      const att = inc.combattenti.find((x) => x.id === inc.attivo);
+      if (!att) { ctx.toast('Nessuno è di turno'); e.preventDefault(); return true; }
+      const riga = document.querySelector(`.comb[data-cb="${att.id}"]`);
+      const campo = riga?.querySelector('.inc-quanti');
+      if (!campo) return false;
+      campo.dataset.tasto = k === 'danno' ? '-1' : '1';
+      campo.placeholder = k === 'danno' ? 'danno ↵' : 'cura ↵';
+      riga.classList.remove('tasto-danno', 'tasto-cura');
+      riga.classList.add(`tasto-${k}`);
+      campo.focus();
+      campo.select?.();
+    }
+    e.preventDefault();
+    return true;
+  }
   // Plancia del tracker: dettagli (tiri, azioni, volo, condizioni) aperti a mano; quello di turno è aperto se non lo chiudi
   const dettagliAperti = new Set();
   const dettagliChiusi = new Set();
   // Campagne con il menu «Schermo giocatori» del tracker aperto (non si salva)
   const menuSchermo = new Set();
+  // Danno ad area (non si salva): campagna, danno scritto e, per chi è nell'area, com'è andato il tiro salvezza
+  let area = null; // { camp, danno, tiri: Map(id combattente → 'fallito' | 'superato' | 'nessuno') }
+  const TS_AREA = [['fallito', 'TS fallito', 'danno intero'], ['superato', 'TS superato', 'metà danno, per difetto'], ['nessuno', 'nessun danno', 'evita del tutto il danno']];
+  const dannoArea = (danno, ts) => (ts === 'fallito' ? danno : ts === 'superato' ? Math.floor(danno / 2) : 0);
+  const quantoArea = (danno, ts) => (n(danno) > 0 ? `→ <b>${dannoArea(n(danno), ts)}</b> danni` : '');
+  const nemicoArea = (cb) => (ePng(cb) ? cb.parte === 'mostro' : !cb.pgId);
+  // Aiuto delle scorciatoie da tastiera aperto
+  let aiutoTasti = false;
   const nomeCb = (cb) => info(cb).nome;
   function annota(inc, testo) {
     inc.registro = inc.registro || [];
@@ -1965,41 +2109,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       // la quantità arriva dal campo della riga, o già scritta nel pulsante (Stream Deck)
       const q = n(el.dataset.quanti ?? el.closest('.comb')?.querySelector('.inc-quanti')?.value);
       if (!cb || !q) return;
-      const i = info(cb);
-      let delta = Number(el.dataset.segno) * q;
-      const nonLetale = !!el.dataset.nonletale;
-      // Senza scheda: il danno toglie prima i PF temporanei scritti nella riga (con la scheda ci pensa la scheda)
-      let assorbiti = 0;
-      if (!i.scheda && delta < 0 && n(cb.pfTemp) > 0) {
-        assorbiti = Math.min(n(cb.pfTemp), -delta);
-        cb.pfTemp = n(cb.pfTemp) - assorbiti || '';
-        delta += assorbiti;
-      }
-      const tempPrima = i.scheda ? pfTempDi(cb, i) : 0;
-      let ferita = ''; // Starfinder: cosa succede a chi arriva (o è già) a 0 PF
-      if (i.scheda === 'pf1') modificaPf(i.p, delta);
-      // Starfinder: il danno toglie prima i Punti Stamina, poi i Punti Ferita; la cura va ai PF
-      else if (i.scheda === 'sf') ferita = ctx.sf().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1, { nonLetale });
-      else if (i.scheda === 'dnd') ferita = ctx.dnd().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
-      else if (i.scheda === 'pf2') ctx.pf2().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
-      else if (!delta) { /* tutto assorbito dai PF temporanei */ }
-      else if (inc.sistema === 'sf') ferita = dannoMostroSf(cb, i, inc, delta, nonLetale);
-      else {
-        let nuovo = i.pf + delta;
-        if (delta > 0 && i.pfMax > 0) nuovo = Math.min(nuovo, i.pfMax);
-        cb.pf = nuovo;
-      }
-      if (inc.fase) {
-        const dopo = info(cb).pf;
-        const daTemp = assorbiti || Math.max(0, tempPrima - pfTempDi(cb));
-        annota(inc, `${i.nome} ${Number(el.dataset.segno) < 0 ? `subisce ${q} danni${nonLetale ? ' non letali' : ''}${daTemp ? ` (${daTemp} ai PF temporanei)` : ''}` : `recupera ${q} PF`} (PF ${dopo}${i.pfMax ? '/' + i.pfMax : ''})${!ferita && dopo <= 0 && i.pf > 0 ? ' — a terra!' : ''}`);
-        if (ferita) annota(inc, ferita);
-        const conc = Number(el.dataset.segno) < 0 ? dannoConcentrato(inc, cb, q, dopo) : '';
-        if (conc) ctx.toast(`🧠 ${esc(conc)}`, 'errore');
-      }
-      // Chi cade mentre era in attesa torna nell'ordine dei turni (da morente deve perdere PR)
-      if (ferita && cb.ritardo && info(cb).pf <= 0) cb.ritardo = false;
-      if (ferita) ctx.toast(esc(ferita), /^(🩸|☠)/.test(ferita) ? 'errore' : undefined);
+      for (const [h, tipo] of dannoCura(inc, cb, Number(el.dataset.segno), q, { nonLetale: !!el.dataset.nonletale })) ctx.toast(h, tipo);
       ctx.salva();
       ctx.render();
     },
@@ -2081,6 +2191,51 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const pf2 = el.dataset.sistema === 'pf2';
       const breve = pf2 ? '' : EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '';
       apriInfo(nome, breve ? `<div class="info-fatti">${fatto('In breve', breve)}</div>` : '', paginaWiki(pf2 ? String(nome).replace(/\s+\d+$/, '') : paginaCondizione(nome)), estraiIncantesimo, pf2 ? 'pf2' : 'pf1');
+    },
+    'inc-tasti'() { aiutoTasti = !aiutoTasti; ctx.render(); },
+    'inc-area'(el) {
+      const id = el.dataset.camp;
+      area = area?.camp === id ? null : { camp: id, danno: '', tiri: new Map() };
+      ctx.render();
+      if (area) setTimeout(() => document.getElementById(`inc-area-danno-${id}`)?.focus?.(), 0);
+    },
+    'inc-area-sel'(el) {
+      if (area?.camp !== el.dataset.camp) return;
+      if (area.tiri.has(el.dataset.cb)) area.tiri.delete(el.dataset.cb); else area.tiri.set(el.dataset.cb, 'fallito');
+      ctx.render();
+    },
+    'inc-area-ts'(el) {
+      if (area?.camp !== el.dataset.camp || !TS_AREA.some(([k]) => k === el.dataset.ts)) return;
+      area.tiri.set(el.dataset.cb, el.dataset.ts);
+      ctx.render();
+    },
+    'inc-area-chi'(el) {
+      if (area?.camp !== el.dataset.camp) return;
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      const prima = area.tiri;
+      area.tiri = new Map(inc.combattenti.filter((cb) => el.dataset.chi === 'tutti' || (el.dataset.chi === 'nemici' && nemicoArea(cb))).map((cb) => [cb.id, prima.get(cb.id) || 'fallito']));
+      ctx.render();
+    },
+    // Un solo clic, un solo passo di Annulla: ognuno passa dal danno singolo (temporanei, ferite, concentrazione, registro)
+    'inc-area-applica'(el) {
+      const c = ctx.campagna(el.dataset.camp);
+      if (!c || area?.camp !== c.id) return;
+      const inc = incontroDi(c);
+      const danno = n(el.dataset.quanti ?? (document.getElementById(`inc-area-danno-${c.id}`)?.value || area.danno));
+      const chi = inc.combattenti.filter((cb) => area.tiri.has(cb.id));
+      if (!(danno > 0) || !chi.length) { ctx.toast(danno > 0 ? 'Nessuno nell’area' : 'Scrivi il danno ad area'); return; }
+      if (inc.fase) annota(inc, `💥 Danno ad area ${danno}: ${chi.map((cb) => `${nomeCb(cb)} (${TS_AREA.find(([k]) => k === area.tiri.get(cb.id))[1]})`).join(', ')}`);
+      const avvisi = [];
+      for (const cb of chi) {
+        const q = dannoArea(danno, area.tiri.get(cb.id));
+        if (q > 0) avvisi.push(...dannoCura(inc, cb, -1, q));
+        else if (inc.fase) annota(inc, `${nomeCb(cb)} non subisce danni`);
+      }
+      area = null;
+      ctx.toast(`💥 Danno ad area ${danno} a <b>${chi.length}</b> ${chi.length === 1 ? 'combattente' : 'combattenti'}`);
+      for (const [h, tipo] of avvisi) ctx.toast(h, tipo);
+      ctx.salva();
+      ctx.render();
     },
     'inc-menu-schermo'(el) {
       const id = el.dataset.camp;
@@ -2331,6 +2486,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       mostroDi: (nome, c) => (sistemaDi(c) ? mostroDi(nome, sistemaDi(c)) : null),
       sistemaDi,
       vistaIncontro,
+      scorciatoia,
+      tastiera,
       vistaSchermo,
       // Schermo dei giocatori: dati (anche per la sessione dal vivo), disegno, tiri pubblici
       datiSchermo, renderSchermo, tiroSulloSchermo,
@@ -2370,6 +2527,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       if (el.dataset.musicaRipeti) { musicaDi(ctx.campagna(el.dataset.musicaRipeti)).ripeti = el.value; ctx.salva(); return true; }
       if (el.dataset.inc && el.dataset.camp) { applicaIncontro(el); return true; }
       if (el.dataset.pfPng) return true; // si applica a campo finito (change)
+      if (el.dataset.areaDanno !== undefined) {
+        if (area?.camp !== el.dataset.areaDanno) return true;
+        area.danno = el.value;
+        // anteprima di quanto subisce ognuno, senza ridisegnare (si sta scrivendo)
+        document.querySelectorAll('.comb-area-quanto').forEach((x) => { x.innerHTML = quantoArea(area.danno, x.dataset.ts); });
+        return true;
+      }
       return false;
     },
     change(el) {

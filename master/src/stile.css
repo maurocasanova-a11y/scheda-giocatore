@@ -1849,6 +1849,22 @@ body .comb .barra-pf.pf-rossa span { background-color: #c2412f; }
 .comb.plancia .comb-azioni button[data-segno] { min-width: 32px; font-size: 15px; font-weight: 700; padding: 2px 8px; }
 .comb.plancia > .btn-x { opacity: .55; }
 .comb.plancia > .btn-x:hover, .comb.plancia > .btn-x:focus-visible { opacity: 1; }
+/* Danno ad area: pannello sotto la barra e striscia su ogni riga */
+.inc-area { margin: -6px 0 14px; padding: 8px 10px; gap: 6px 8px; border: 1px solid var(--rosso); border-radius: var(--raggio); background: rgba(224, 113, 106, .07); }
+.inc-area input.mini { width: 70px; text-align: center; }
+.comb.plancia > .comb-area { grid-column: 1 / -1; }
+.comb-area { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; padding-top: 4px; }
+.comb-area-quanto { color: var(--rosso); font-size: 13px; }
+.comb.in-area { outline: 2px dashed var(--rosso); outline-offset: -2px; }
+/* Scorciatoie: campo aperto con D o C, riquadro dell'aiuto */
+.comb.tasto-danno .inc-quanti { outline: 2px solid var(--rosso); }
+.comb.tasto-cura .inc-quanti { outline: 2px solid var(--verde); }
+.tasti-fondo { position: fixed; inset: 0; z-index: 150; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); cursor: pointer; }
+.tasti-box { background: var(--pannello); border: 1px solid var(--oro); border-radius: var(--raggio); padding: 16px 22px; max-width: 460px; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
+.tasti-box h3 { margin: 0 0 10px; }
+.tasti-box dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 10px; }
+.tasti-box dt, .tasti-box dd { margin: 0; }
+kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 1px solid var(--bordo); border-bottom-width: 2px; border-radius: 4px; background: var(--pannello-2); font-weight: 600; font-size: 12px; line-height: 1.4; text-align: center; }
 @media (max-width: 700px) {
   .sch-corpo-lista { grid-template-columns: minmax(0, 1fr); }
   .schermo, .sch-lista, .sch-carta { min-width: 0; }

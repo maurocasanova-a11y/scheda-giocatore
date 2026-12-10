@@ -3523,14 +3523,17 @@
       if (el.tagName === 'SELECT' || ['mostro', 'pe'].includes(el.dataset.campo)) render(); else renderBarra(p);
     }
   });
-  // Ctrl+Z nel combattimento (se si sta scrivendo in un campo, annulla la scrittura come sempre)
+  // Scorciatoie da tastiera nel combattimento (src/tracker.js): Spazio/N, Ctrl+Z, I, D, C, A, Esc, ?
+  // Mentre si scrive in un campo non valgono (Ctrl+Z annulla la scrittura come sempre)
   document.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
     const id = campTracker();
-    if (!id || GIOCATORE || SCHERMO || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
-    e.preventDefault();
-    azioni['inc-annulla']({ dataset: { camp: id } });
-  });
+    // con una finestra aperta sopra (informazioni, ritaglio, backup…) i tasti sono suoi
+    if (!id || GIOCATORE || SCHERMO || e.defaultPrevented || document.querySelector('#info-overlay, .rit-fondo, [role="dialog"]:not(.tasti-box)')) return;
+    pf1.tastiera(e, id, (az, dataset) => {
+      const el = { dataset, closest: () => null };
+      if (az === 'inc-annulla') azioni[az](el); else conAnnulla(az, id, () => azioni[az](el));
+    });
+  }, true); // prima degli altri: Esc chiude la finestra informazioni, non anche il pannello sotto
   document.addEventListener('keydown', (e) => {
     if (!ac || e.target !== ac.ta) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); ac.sel = (ac.sel + 1) % ac.voci.length; disegnaSuggerimenti(); }
