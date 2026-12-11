@@ -1176,7 +1176,8 @@ window.creaPF1 = function creaPF1(ctx) {
   };
   function talentiConcessi(d) {
     const iq = inquisizioneScelta(d);
-    return iq ? (TALENTI_INQ[iq.nome] || []).filter(([, l]) => iq.L >= l).map(([nome]) => ({ nome, fonte: `Inquisizione ${iq.nome}` })) : [];
+    const inq = iq ? (TALENTI_INQ[iq.nome] || []).filter(([, l]) => iq.L >= l).map(([nome]) => ({ nome, fonte: `Inquisizione ${iq.nome}` })) : [];
+    return [...inq, ...talentiDoti(d)];
   }
   // Abilità che usano un'altra caratteristica: Conversione ed Eresia usano la SAG al posto del CAR
   const CAR_INQ = { Conversione: ['Diplomazia', 'Intimidire', 'Raggirare'], Eresia: ['Intimidire', 'Raggirare'] };
@@ -1481,6 +1482,7 @@ window.creaPF1 = function creaPF1(ctx) {
     iracondo: { stirpe: '', tipo: '', usati: {} }, // stirpe dell'Iracondo di Stirpe; tipo = drago/elemento scelto
     paladino: { punireUsati: 0, indulgenze: [], legame: '', legameUsati: 0 },
     investigatore: { ispUsati: 0, studio: false, doti: [] },
+    ladro: { doti: [] }, // doti da ladro scelte («Nome» o «Nome: scelta»)
     cacciatore: { aspetti: ['', ''], compagno: ['', ''], attivo: false, minuti: 0, compagnoMorto: false, giornaliero: '' }, // Animale Focalizzato // usi di Ispirazione spesi oggi, Combattimento Studiato attivo, doti scelte
     pistolero: { grinta: null, armi: [], extra: '' }, // grinta attuale (null = piena per oggi), tipi di arma da fuoco addestrati, grinta extra // Punire il Male usati oggi, indulgenze, Legame Divino
     razza: { nome: '', scelta: '', inclusi: false, alternativi: [] },
@@ -3786,6 +3788,66 @@ window.creaPF1 = function creaPF1(ctx) {
       <ul class="fede-poteri">${priv.map(([, nome, testo]) => `<li><b>${esc(nome)}</b> <span class="muto">— ${esc(testo)}</span></li>`).join('')}</ul>
       ${iq ? `<p><b>Inquisizione ${esc(iq.nome)}</b> <span class="muto">(si sceglie in Divinità e domini)</span>${CAR_INQ[iq.nome] ? ` · ${esc(CAR_INQ[iq.nome].join(', '))} con la SAG al posto del CAR` : ''}${iq.nome === 'Tortura' ? ' · +2 a Intimidire' : ''}${iq.nome === 'Tattiche' && L >= 8 ? ' · bonus SAG anche all\'iniziativa' : ''}</p>` : '<p class="muto pf-aiuto">Dominio o inquisizione si scelgono nella sezione Divinità e domini.</p>'}
       ${concessi.length ? `<p>Talenti bonus concessi: ${concessi.map((t) => `<span class="chip" title="${esc(t.fonte)}: conta come preso per prerequisiti e calcoli">${esc(t.nome)}</span>`).join(' ')}</p>` : ''}`;
+  }
+  // ---- Ladro: doti da ladro (src/pf1-doti-ladro.js, Golarion Insider «Ladro/Doti da Ladro») ----
+  // Una al 2° livello e ogni 2 livelli (più una per ogni Dote da Ladro Extra); dal 10° anche le avanzate
+  const DOTI_LADRO = (window.PF1_DOTI_LADRO || []).map(([nome, tipo, furtivo, req, eff, avanzata, fonte]) => ({ nome, tipo, furtivo: !!furtivo, req, eff, avanzata: !!avanzata, fonte }));
+  // Doti che danno un talento (quelle con la scelta prendono il talento scritto: «Talento: Iniziativa Migliorata»)
+  const TALENTO_DA_DOTE = { Accuratezza: 'Arma Accurata', 'Parvenza Impressionante': 'Prodezza Intimidatrice', 'Rubare in Combattimento': 'Rubare Migliorato',
+    'Misticismo di Aspexia': 'Sensitività Parapsichica', Grinta: 'Pistolero Amatoriale', "Addestramento in un'Arma": (q) => (q ? `Arma Focalizzata (${q})` : ''),
+    Talento: (q) => q, Espediente: (q) => q };
+  const CON_SCELTA = new Set(["Addestramento in un'Arma", 'Talento', 'Espediente', 'Maestria Ambientale', 'Trucco Ninja', 'Dote da Persecutore', "Padronanza di un'Abilità", 'Magia Minore', 'Magia Maggiore', 'Scaltro Poliglotta', 'Mimetizzazione']);
+  const dotiLadro = (d) => { const l = d.ladro = d.ladro || { doti: [] }; if (!Array.isArray(l.doti)) l.doti = []; return l.doti; };
+  const divDote = (x) => { const i = String(x).indexOf(':'); return i < 0 ? [String(x).trim(), ''] : [x.slice(0, i).trim(), x.slice(i + 1).trim()]; };
+  function talentiDoti(d) {
+    if (!livelloClasse(d, 'Ladro')) return [];
+    return dotiLadro(d).map(divDote).map(([nome, q]) => { const t = TALENTO_DA_DOTE[nome]; return { nome: typeof t === 'function' ? t(q) : t, fonte: `Dote da ladro ${nome}` }; })
+      .filter((x) => x.nome);
+  }
+  function ladroDi(d, c) {
+    const L = livelloClasse(d, 'Ladro');
+    const scelte = dotiLadro(d);
+    const extra = d.capacita.filter((x) => baseTalento(x.nome || '') === norm('Dote da Ladro Extra')).length;
+    const presa = (nome) => scelte.some((x) => divDote(x)[0] === nome);
+    const razza = norm(razzaDi(d) || '');
+    // Prerequisiti: altre doti (devono esserci), Intelligenza minima, razza o tratti (solo avviso)
+    const manca = (v) => v.req.split(',').map((x) => x.trim()).filter(Boolean).filter((r) => {
+      const intel = r.match(/^Intelligenza (\d+)/i);
+      if (intel) return n(c.punteggio?.INT) < +intel[1];
+      if (DOTI_LADRO.some((y) => y.nome === r)) return !presa(r);
+      if (/^(Felinide|Kitsune)$/i.test(r)) return razza !== norm(r);
+      return false; // tratti razziali e privilegi: da controllare a mano
+    });
+    return { L, scelte, n: Math.floor(L / 2) + extra, extra, presa, manca, avanzate: L >= 10 };
+  }
+  function sezioneLadro(p, d, c) {
+    const id = p.id;
+    const l = ladroDi(d, c);
+    const mancano = l.n - l.scelte.length;
+    const info = (nome) => DOTI_LADRO.find((v) => v.nome === nome);
+    const chip = (x) => {
+      const [nome, q] = divDote(x);
+      const v = info(nome);
+      const req = v ? l.manca(v) : [];
+      return `<span class="chip${req.length ? ' pf-avviso' : ''}" title="${esc(v ? `${v.eff}${v.req ? ` · richiede ${v.req}` : ''}${req.length ? ` · ⚠ manca: ${req.join(', ')}` : ''} · ${v.fonte}` : '')}">${esc(nome)}${v?.furtivo ? '*' : ''}${q ? ` (${esc(q)})` : ''}${v?.avanzata ? ' <small>avanzata</small>' : ''}
+        <button class="btn-x" data-azione="pf1-ladro-dote-togli" data-id="${id}" data-nome="${esc(x)}" title="Togli">×</button></span>`;
+    };
+    const disponibili = DOTI_LADRO.filter((v) => !l.presa(v.nome) && (!v.avanzata || l.avanzate) && !l.manca(v).some((r) => DOTI_LADRO.some((y) => y.nome === r) || /^Intelligenza/i.test(r)));
+    const opz = (avanzata) => disponibili.filter((v) => v.avanzata === avanzata).map((v) => `<option value="${esc(v.nome)}">${esc(v.nome)}${v.furtivo ? '*' : ''}${v.tipo ? ` (${v.tipo})` : ''} — ${esc(v.eff)}${v.req ? ` · richiede ${esc(v.req)}` : ''}</option>`).join('');
+    const concessi = talentiDoti(d);
+    const elenco = l.scelte.map((x) => { const [nome, q] = divDote(x); const v = info(nome); return v ? `<li><b>${esc(nome)}${v.furtivo ? '*' : ''}</b>${q ? ` (${esc(q)})` : ''}: ${esc(v.eff)}</li>` : `<li><b>${esc(x)}</b></li>`; }).join('');
+    return `<div class="fede-righe">
+        <div><span class="muto">Doti da ladro</span> <b>${l.scelte.length}</b> / ${l.n}${mancano > 0 ? ` <span class="oltre">${mancano} da scegliere</span>` : mancano < 0 ? ` <span class="pf-avviso">${-mancano} di troppo</span>` : ''}
+          <small class="muto">una al 2° livello e ogni 2 livelli${l.extra ? ` (+${l.extra} Dote da Ladro Extra)` : ''}; dal 10° al posto di una normale si può prendere una dote avanzata; ognuna una volta sola; quelle con * si aggiungono all’attacco furtivo (una sola per attacco, scelta prima di attaccare)</small></div>
+        ${concessi.length ? `<div><span class="muto">Talenti bonus</span> ${concessi.map((t) => esc(t.nome)).join(', ')} <small class="muto">(contano come presi)</small></div>` : ''}
+      </div>
+      ${l.scelte.length ? `<div class="sch-chips">${l.scelte.map(chip).join('')}</div><ul class="pf-doti-ladro">${elenco}</ul>` : ''}
+      ${l.L >= 2 && mancano > 0 && disponibili.length ? `<div class="pf-riga"><select id="pf1-ladro-dote-${id}"><option value="">— scegli una dote —</option>
+          <optgroup label="Doti da ladro">${opz(false)}</optgroup>${l.avanzate ? `<optgroup label="Doti avanzate (dal 10°)">${opz(true)}</optgroup>` : ''}</select>
+        <input id="pf1-ladro-quale-${id}" placeholder="scelta (arma, talento, abilità, incantesimo…)">
+        <button class="btn-piccolo" data-azione="pf1-ladro-dote" data-id="${id}">+ Prendi</button>
+        <a class="btn-mini" href="https://golarion.altervista.org/wiki/Ladro/Doti_da_Ladro" target="_blank" rel="noopener" title="Pagina delle doti sul wiki">wiki</a></div>` : ''}
+      <p class="muto pf-aiuto">Elenco da Golarion Insider. Gli effetti sono riassunti; i talenti dati dalle doti contano già come presi, il resto va applicato al tavolo.</p>`;
   }
   function sezioneInvestigatore(p, d, c) {
     const id = p.id;
@@ -6652,6 +6714,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, 'Sacerdote Guerriero') ? sezione('sacerdote', 'Sacerdote Guerriero: arma e armatura consacrate, privilegi', sezioneSacerdote(p, d, c)) : ''}
       ${livelloClasse(d, 'Cacciatore') ? sezione('cacciatore', 'Cacciatore: animale focalizzato, compagno e privilegi', sezioneCacciatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Inquisitore') ? sezione('inquisitore', 'Inquisitore: giudizi e privilegi', sezioneInquisitore(p, d, c)) : ''}
+      ${livelloClasse(d, 'Ladro') ? sezione('ladro', 'Ladro: doti da ladro', sezioneLadro(p, d, c)) : ''}
       ${livelloClasse(d, 'Investigatore') ? sezione('investigatore', 'Investigatore: ispirazione, combattimento studiato e doti', sezioneInvestigatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Guerriero') >= 3 ? sezione('guerriero', 'Guerriero: addestramento nelle armature e nelle armi', sezioneGuerriero(p, d, c)) : ''}
       ${livelloClasse(d, 'Pistolero') ? sezione('pistolero', 'Pistolero: grinta, gesta, leggiadria', sezionePistolero(p, d, c)) : ''}
@@ -7193,6 +7256,24 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.render();
       const iv = investigatoreDi(d, calcola(p, ctx.regDi(p))); // la durata dipende dall'INT
       ctx.toast(d.investigatore.studio ? `🔍 Combattimento studiato: <b>+${iv.studio}</b> per colpire e ai danni in mischia per ${iv.durata} round` : 'Combattimento studiato terminato');
+    },
+    'pf1-ladro-dote'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = dati(p);
+      const nome = document.getElementById(`pf1-ladro-dote-${p.id}`)?.value;
+      if (!nome) { ctx.toast('Scegli prima una dote', 'errore'); return; }
+      const quale = String(document.getElementById(`pf1-ladro-quale-${p.id}`)?.value || '').trim();
+      if (CON_SCELTA.has(nome) && !quale) { ctx.toast(`Scrivi la scelta di «${nome}» nel campo accanto`, 'errore'); return; }
+      const doti = dotiLadro(d);
+      if (!doti.some((x) => divDote(x)[0] === nome)) doti.push(quale ? `${nome}: ${quale}` : nome);
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-ladro-dote-togli'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      d.ladro.doti = dotiLadro(d).filter((x) => x !== el.dataset.nome);
+      ctx.salva();
+      ctx.render();
     },
     'pf1-inv-dote'(el) {
       const p = ctx.personaggio(el.dataset.id);
@@ -8885,6 +8966,9 @@ window.creaPF1 = function creaPF1(ctx) {
     // Voce del catalogo degli incantesimi e dati dell'investigatore (usati dalle prove)
     incantesimoDi,
     investigatoreDi: (p) => investigatoreDi(dati(p), calcola(p, ctx.regDi(p))),
+    ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
+    sezioneLadro: (p) => sezioneLadro(p, dati(p), calcola(p, ctx.regDi(p))),
+    haTalento: (p, nome) => haTalento(dati(p), nome),
     compagno: (p, x) => calcolaCompagno(dati(p), calcola(p, ctx.regDi(p)), x),
     abilDiClasse: (p) => abilDiClasse(dati(p)),
     sacerdoteDi: (p) => sacerdoteDi(dati(p)),
