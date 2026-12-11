@@ -1541,6 +1541,9 @@ window.creaPF1 = function creaPF1(ctx) {
     // Attacco Poderoso scelto nel riquadro degli Attacchi (da 1 al massimo dato dal BAB); altrimenti il bonus «dal BAB» usa il massimo
     const apScelta = haTalento(d, 'Attacco Poderoso') ? Math.min(pen, Math.max(0, n(d.attaccoPoderoso))) : 0;
     const apPen = apScelta || (speciale('attaccoPoderoso') ? pen : 0);
+    // Mira Letale: stessa scelta, per gli attacchi a distanza (−1 colpire / +2 danni per punto)
+    const mlScelta = haTalento(d, 'Mira Letale') ? Math.min(pen, Math.max(0, n(d.miraLetale))) : 0;
+    const mlPen = mlScelta || (speciale('tiroMortale') ? pen : 0);
     const t = TAGLIE.find((x) => x[0] === d.taglia) || TAGLIE[4];
 
     // Classe armatura: ogni fonte ha un tipo, così i bonus si cumulano secondo le regole
@@ -1661,7 +1664,7 @@ window.creaPF1 = function creaPF1(ctx) {
       // Combattimento Studiato (investigatore): + ½ livello cognitivo al colpo in mischia e ai danni (di precisione) contro il bersaglio studiato
       if (mischia && invStudio) { colpo += invStudio; danniBonus += invStudio; }
       if (mischia && apPen) { colpo -= apPen; danniBonus += apMoltiplicatore(a) * apPen; }
-      if (!mischia && speciale('tiroMortale')) { colpo -= pen; danniBonus += 2 * pen; }
+      if (!mischia && mlPen) { colpo -= mlPen; danniBonus += 2 * mlPen; }
       if (mischia && speciale('maestria')) colpo -= pen;
       // Furia Focalizzata: con un'arma a due mani il primo attacco del turno non subisce la penalità di Attacco Poderoso
       const furia = mischia && apPen && aDueMani(a) && haTalento(d, 'Furia Focalizzata') ? apPen : 0;
@@ -6227,6 +6230,11 @@ window.creaPF1 = function creaPF1(ctx) {
     // Attacco Poderoso: quanto togliere al colpire (solo se si ha il talento)
     const apMax = c.bab >= 1 ? 1 + Math.floor(c.bab / 4) : 1;
     const apDueMani = d.armi.some((a) => a.tipo !== 'distanza' && aDueMani(a));
+    const mira = haTalento(d, 'Mira Letale') ? `<div class="pf-riga pf-poderoso">
+        <label title="Penalità ai tiri per colpire a distanza in cambio di danni a distanza (scelta prima di attaccare, dura fino al turno dopo)">🏹 Mira Letale
+          ${sel('miraLetale', [['0', 'non usata'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${2 * (i + 1)} danni`])], String(Math.min(apMax, n(d.miraLetale))), 'data-ridisegna-pf1')}</label>
+        <small class="muto">massimo −${apMax} con BAB ${segno(c.bab)} · vale per le armi a distanza, già nei totali · il bonus ai danni non vale per gli attacchi a contatto né per gli effetti che non tolgono PF</small>
+      </div>` : '';
     const poderoso = haTalento(d, 'Attacco Poderoso') ? `<div class="pf-riga pf-poderoso">
         <label title="Penalità ai tiri per colpire in mischia e alle manovre, in cambio di danni in mischia (scelta prima di attaccare, dura fino al turno dopo)">⚔ Attacco Poderoso
           ${sel('attaccoPoderoso', [['0', 'non usato'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${2 * (i + 1)} danni${apDueMani ? ` (+${3 * (i + 1)} a due mani)` : ''}`])], String(Math.min(apMax, n(d.attaccoPoderoso))), 'data-ridisegna-pf1')}</label>
@@ -6579,7 +6587,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${sezione('difese', 'Difese', difese)}
       ${(() => { const R = resistenzeDi(d); const att = [...ENERGIE.filter(([k]) => R.energia[k].immune || R.energia[k].valore).map(([k, nome]) => `${nome.toLowerCase()} ${testoRes(R.energia[k])}`), R.ri.valore ? `RI ${R.ri.valore}` : '', R.fort.valore ? `fortificazione ${R.fort.valore}%` : ''].filter(Boolean);
         return sezione('resistenze', 'Resistenze e fortificazione', sezioneResistenze(p, d, c), att.length ? `<small class="muto">${esc(att.join(' · '))}</small>` : ''); })()}
-      ${sezione('attacchi', 'Attacchi', `${poderoso}${armi || '<p class="muto">Nessuna arma.</p>'}<div class="pf-piede">${aggiungi('armi', 'Arma')}${sceltaEquip(p, 'armi')}</div>`)}
+      ${sezione('attacchi', 'Attacchi', `${poderoso}${mira}${armi || '<p class="muto">Nessuna arma.</p>'}<div class="pf-piede">${aggiungi('armi', 'Arma')}${sceltaEquip(p, 'armi')}</div>`)}
       ${sezione('abilita', 'Abilità', corpoAbil, testaAbil)}
       ${sezione('capacita', 'Talenti e capacità', corpoCap)}
       ${sezione('incantesimi', 'Incantesimi', corpoInc)}
