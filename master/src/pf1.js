@@ -2014,6 +2014,10 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     return out.join('\n\n');
   };
+  // Dati tecnici dell'incantesimo dalla copia locale di Golarion (src/pf1-incantesimi-scheda.js): ci sono anche nel kit web,
+  // dove la descrizione dal wiki non si può leggere
+  const ETICHETTE_SCHEDA = ['Tempo di lancio', 'Componenti', 'Raggio di azione', 'Bersaglio', 'Area', 'Effetto', 'Bersaglio, area o effetto', 'Durata', 'Tiro salvezza', 'Resistenza agli incantesimi'];
+  const datiTecnici = (nome) => { const r = (window.PF1_INCANTESIMI_SCHEDA || {})[nome]; return r ? ETICHETTE_SCHEDA.map((e, i) => [e, r[i]]).filter(([, v]) => v) : []; };
   const fatto = (etichetta, valore) => (valore ? `<div class="info-fatto"><span class="muto">${etichetta}</span><span>${esc(valore)}</span></div>` : '');
 
   function sezioneFede(p, d, c) {
@@ -5982,7 +5986,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const testo = scelto ? testiGrimorio.get(norm(scelto.nome)) : null;
     const destra = scelto
       ? `<h2 class="grim-titolo">${esc(scelto.nome)}</h2>
-        ${v ? `<div class="grim-dati"><div><i>Scuola</i> ${esc(v.scuola)}</div><div><i>Livello</i> ${esc(listeNomi)}</div></div>` : ''}
+        ${v ? `<div class="grim-dati"><div><i>Scuola</i> ${esc(v.scuola)}</div><div><i>Livello</i> ${esc(listeNomi)}</div>${datiTecnici(v.nome).map(([e, x]) => `<div><i>${e}</i> ${esc(x)}</div>`).join('')}</div>` : ''}
         ${preparati.get(norm(scelto.nome)) ? `<div class="grim-dati"><div><i>Preparato oggi</i> ${preparati.get(norm(scelto.nome))} ${preparati.get(norm(scelto.nome)) > 1 ? 'volte' : 'volta'}</div></div>` : ''}
         ${mitici.has(norm(scelto.nome)) ? NOTA_MITICO : ''}
         <div class="grim-fregio">❧</div>
@@ -6075,7 +6079,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const destra = scelta
       ? `<button class="brev-indietro" data-azione="brev-inc" data-nome="">← torna all'elenco</button>
         <h2 class="grim-titolo brev-titolo">${esc(scelta.nome)}</h2>
-        <div class="grim-dati"><div><i>Scuola</i> ${esc(scelta.scuola)}</div><div><i>Livello</i> ${esc(Object.entries(scelta.livelli).map(([cod, liv]) => `${INC_DATI.liste[cod] || cod} ${liv}`).join(', '))}</div></div>
+        <div class="grim-dati"><div><i>Scuola</i> ${esc(scelta.scuola)}</div><div><i>Livello</i> ${esc(Object.entries(scelta.livelli).map(([cod, liv]) => `${INC_DATI.liste[cod] || cod} ${liv}`).join(', '))}</div>${datiTecnici(scelta.nome).map(([e, x]) => `<div><i>${e}</i> ${esc(x)}</div>`).join('')}</div>
         ${mitici.has(norm(scelta.nome)) ? NOTA_MITICO : ''}
         ${scelta.livelli[codice] === L && accessibili.includes(L) ? `<div class="brev-centro"><button class="brev-prepara grande" data-azione="brev-prepara" ${attr} data-nome="${esc(scelta.nome)}" data-livello="${L}">✠ Prepara per oggi</button></div>` : ''}
         <div class="brev-fregio">✠</div>
@@ -8584,7 +8588,7 @@ window.creaPF1 = function creaPF1(ctx) {
     'pf1-info-inc'(el) {
       const v = incantesimoDi(el.dataset.nome);
       if (!v) return;
-      apriInfo(v.nome, `<div class="info-fatti">${fatto('Scuola', v.scuola)}${fatto('Livello', livelliTesto(v))}</div>`, paginaWiki(v.pagina), estraiIncantesimo);
+      apriInfo(v.nome, `<div class="info-fatti">${fatto('Scuola', v.scuola)}${fatto('Livello', livelliTesto(v))}${datiTecnici(v.nome).map(([e, x]) => fatto(e, x)).join('')}</div>`, paginaWiki(v.pagina), estraiIncantesimo);
     },
     'pf1-prepara-dominio'(el) {
       const p = ctx.personaggio(el.dataset.id);
