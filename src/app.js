@@ -1175,6 +1175,28 @@
       <div class="griglia">${schede}</div>`;
   }
 
+  // Lettura di una pagina del wiki per le descrizioni (info point). Nell'app la legge il processo principale.
+  // Nel browser (kit web) solo il wiki Fandom di D&D, che permette la lettura da altri siti con la sua API pubblica;
+  // Golarion Insider, Absalom Outsider e Pathfinder Wiki non la permettono e chiedono una verifica anti-bot: resta il link.
+  const cacheWikiBrowser = new Map();
+  function leggiWiki(pagina, sito) {
+    if (window.gdr?.wiki) return window.gdr.wiki(pagina, sito);
+    if (sito !== 'dnd') return Promise.reject(new Error('nel browser il wiki non permette di leggere la pagina, si apre con il link'));
+    let titolo;
+    try { titolo = decodeURIComponent(String(pagina)).replace(/_/g, ' ').trim(); } catch { titolo = ''; }
+    if (!titolo || titolo.length > 200 || titolo.includes('..')) return Promise.reject(new Error('pagina non valida'));
+    if (cacheWikiBrowser.has(titolo)) return cacheWikiBrowser.get(titolo);
+    const url = `https://dungeonsanddragons.fandom.com/it/api.php?action=parse&format=json&origin=*&redirects=1&prop=text&page=${encodeURIComponent(titolo)}`;
+    const p = fetch(url).then((r) => { if (!r.ok) throw new Error(`il wiki ha risposto ${r.status}`); return r.json(); }).then((j) => {
+      const html = j?.parse?.text?.['*'];
+      if (typeof html !== 'string') throw new Error('pagina non trovata sul wiki');
+      // Stessa forma della pagina intera letta dall'app: gli estrattori cercano #mw-content-text
+      return `<!DOCTYPE html><html><body><div id="mw-content-text">${html}</div></body></html>`;
+    });
+    cacheWikiBrowser.set(titolo, p);
+    p.catch(() => cacheWikiBrowser.delete(titolo));
+    return p;
+  }
   // Wiki di riferimento usati per le regole e ringraziamenti (voce «Wiki e credits» del menu)
   const WIKI_FONTI = [
     ['Pathfinder 1ª edizione', [['Golarion Insider', 'https://golarion.altervista.org/wiki/Pagina_principale', 'regole, classi, talenti, incantesimi e mostri in italiano'],
@@ -2004,7 +2026,7 @@
     mostriCreati: () => S.personaggi.filter((p) => p.tipo === 'Mostro' && p.creatoMostro),
     regDi: (p) => regDi(p),
     // Lettura di una pagina del wiki (solo nell'app: nel browser di sviluppo non è disponibile)
-    wiki: (pagina, sito) => (window.gdr?.wiki ? window.gdr.wiki(pagina, sito) : Promise.reject(new Error('disponibile solo nell\'app'))),
+    wiki: (pagina, sito) => leggiWiki(pagina, sito),
     // Scheda Starfinder (per il tracker di combattimento)
     sf: () => sf,
     dnd: () => dnd,
@@ -2039,7 +2061,7 @@
       const pagina = decodeURIComponent(location.pathname.split('/').pop() || 'index.html');
       return Promise.resolve(window.open(`${encodeURIComponent(pagina)}?schermo=1#/${tipo}/${pg}/${inc}`, `${tipo}-gdr`, 'width=1280,height=860'));
     },
-    wiki: (pagina, sito) => (window.gdr?.wiki ? window.gdr.wiki(pagina, sito) : Promise.reject(new Error('disponibile solo nell\'app'))),
+    wiki: (pagina, sito) => leggiWiki(pagina, sito),
   });
 
   // Astronavi di Starfinder (src/sf-astronavi.js): della campagna, con l'equipaggio preso dai suoi personaggi.
