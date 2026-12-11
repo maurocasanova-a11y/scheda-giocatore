@@ -214,7 +214,7 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
     'sm-mostra'(el) {
       const q = trova(el);
       if (!q?.mp) return;
-      q.inc.scena = q.mp.img;
+      t.mostraScena(q.inc, q.mp.img, 'Mappa'); // tra le scene dello scontro, mostrata da sola
       ctx.salva(); ctx.render();
       ctx.toast(`🖼 La mappa è sullo schermo dei giocatori, senza segnalini${q.mp.img.length >= 900000 ? '. È troppo grande per i telefoni collegati: lì non compare' : ''}`);
     },

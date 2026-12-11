@@ -2061,3 +2061,19 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .vsb-storia li { margin-bottom: .6rem; }
 .vsb-storia h4 { margin: 0 0 .2rem; }
 .vsb-storia p { margin: 0; }
+/* Più immagini di scena: una alla volta (con didascalia) o tutte in griglia sullo schermo dei giocatori */
+.sch-scena figure { margin: 0; display: inline-block; max-width: 100%; }
+.sch-scena figcaption { margin-top: 4px; font-size: 1.05em; font-weight: 600; color: var(--oro); }
+.sch-scene-griglia { display: grid; grid-template-columns: repeat(var(--n-scene, 2), minmax(0, 1fr)); gap: 12px; align-items: start; }
+.sch-scene-griglia figure { display: block; }
+.sch-scene-griglia img { width: 100%; }
+.tabellone:not(.modo-scena) .sch-scene-griglia img { max-height: 26vh; }
+.sch-scene-griglia.grande img { max-height: 38vh; }
+/* Elenco delle scene nel menu «Schermo giocatori» del master */
+.inc-scene { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px dashed var(--bordo); border-bottom: 1px dashed var(--bordo); }
+.inc-scene-lista { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; }
+.inc-scena-voce { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid transparent; border-radius: 6px; }
+.inc-scena-voce.vista { border-color: var(--oro); background: rgba(212, 173, 90, .08); }
+.inc-scena-mini { flex: 0 0 auto; width: 56px; height: 40px; border-radius: 4px; background: var(--pannello-2) center / cover no-repeat; border: 1px solid var(--bordo); }
+.inc-scena-voce .inc-scena-nome { flex: 1 1 160px; min-width: 0; }
+.inc-scena-voce select { max-width: 200px; }

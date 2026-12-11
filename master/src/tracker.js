@@ -18,6 +18,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
 
   function incontroDi(c) {
     if (!c.incontro) c.incontro = { round: 0, attivo: null, combattenti: [] };
+    sceneDi(c.incontro); // la vecchia immagine di scena (una stringa) diventa la prima dell'elenco
     c.incontro.sistema = sistemaDi(c);
     // Vampiri: Secoli Bui: iniziativa con 1d10 anche per chi non ha la scheda
     if (ctx.regDi({ campagnaId: c.id }).scheda === 'vsb') c.incontro.dadoIniz = '1d10'; else delete c.incontro.dadoIniz;
@@ -276,7 +277,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       attivo: attivo ? { id: attivo.id, pgId: attivo.pgId || '', nome: nomeVisto(attivo, info(attivo)), img: immagini && !attivo.ignoto ? immagineCb(attivo, info(attivo)) : '',
         iniziali: carte.find((x) => x.id === attivo.id)?.iniziali || '?', azioni } : null,
       prossimo: prossimo && prossimo !== attivo ? nomeVisto(prossimo, info(prossimo)) : '',
-      scena: immagini && inc.scena && /^data:image\//.test(inc.scena) ? inc.scena : '',
+      scena: immagini ? sceneSchermo(inc)[0]?.img || '' : '',
+      scenaNome: String(sceneSchermo(inc)[0]?.nome || ''), // la didascalia viaggia anche verso i telefoni (l'immagine va a parte)
+      scene: immagini ? sceneSchermo(inc).map((x) => ({ img: x.img, nome: String(x.nome || '') })) : [],
       sfondo: immagini ? sfondoDi(inc) : '',
       messaggio: String(inc.messaggio || ''),
       tiri: inc.tiriPubblici ? (inc.tiriSchermo || []).slice(0, 5) : [],
@@ -290,7 +293,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   let turnoAnnunciato = null;
   function renderSchermo(s, { fidato = true, scena = '', sfondo = '', mioPg = '' } = {}) {
     if (!s) return '<div class="schermo"><p class="vuoto">In attesa del master…</p></div>';
-    const imgScena = fidato ? s.scena : scena && RE_IMMAGINE.test(scena) ? scena : '';
+    const sceneVere = fidato ? (Array.isArray(s.scene) ? s.scene : []).filter((x) => x && RE_IMMAGINE.test(String(x.img || ''))) : [];
+    const imgScena = fidato ? sceneVere[0]?.img || (s.scena && RE_IMMAGINE.test(s.scena) ? s.scena : '') : scena && RE_IMMAGINE.test(scena) ? scena : '';
+    const didascalia = (t) => (t ? `<figcaption>${esc(t)}</figcaption>` : '');
     const imgSfondo = fidato ? (s.sfondo && RE_IMMAGINE.test(s.sfondo) ? s.sfondo : '') : sfondo && RE_IMMAGINE.test(sfondo) ? sfondo : '';
     const ritratto = (x) => (fidato && x.img ? x.img : `<span class="ritratto-iniziali">${esc(x.iniziali || '?')}</span>`);
     const carte = (s.carte || []).map((x) => (x.sconfitto === true ? `<div class="sch-carta sch-sconfitta${x.attivo ? ' attivo' : ''}">
@@ -328,7 +333,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       </header>
       ${s.messaggio ? `<div class="sch-messaggio">📢 ${esc(s.messaggio)}</div>` : ''}
       ${inScontro && (s.azioni || []).length ? `<div class="sch-ultime-azioni">${s.azioni.map((t, k) => `<div class="sch-ultima${k ? '' : ' recente'}">${esc(t)}</div>`).join('')}</div>` : ''}
-      ${imgScena ? `<div class="sch-scena${scenaGrande ? ' grande' : ''}"><img src="${imgScena}" alt="Scena"></div>` : ''}
+      ${sceneVere.length > 1 ? `<div class="sch-scena sch-scene-griglia${scenaGrande ? ' grande' : ''}" style="--n-scene:${Math.min(sceneVere.length, 4)}">${sceneVere.map((x) => `<figure><img src="${x.img}" alt="${esc(x.nome || 'Scena')}">${didascalia(x.nome)}</figure>`).join('')}</div>`
+        : imgScena ? `<div class="sch-scena${scenaGrande ? ' grande' : ''}"><figure><img src="${imgScena}" alt="${esc((fidato ? sceneVere[0]?.nome : s.scenaNome) || 'Scena')}">${didascalia(fidato ? sceneVere[0]?.nome : s.scenaNome)}</figure></div>` : ''}
       ${scenaGrande ? '' : `<div class="sch-corpo-lista"><div class="sch-lista${s.dueColonne === true && (s.carte || []).length > 1 ? ' due-colonne' : ''}">${carte ? '<div class="sch-intest" aria-hidden="true"><span>Iniz</span><span></span><span>Nome</span><span>Salute</span><span>Stato</span></div>' : ''}${carte || '<p class="vuoto">Nessuno in combattimento.</p>'}</div>${tiri}</div>`}
     </div>`;
   }
@@ -787,6 +793,69 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Immagine di sfondo dello scontro (dietro il tracker e lo schermo dei giocatori): solo immagini come data URL
   const RE_IMMAGINE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
   const sfondoDi = (inc) => (inc?.sfondo && RE_IMMAGINE.test(inc.sfondo) ? inc.sfondo : '');
+  // ---- Immagini di scena: un elenco (una per mostro, la mappa…) [{ id, img, nome, cb }], mostrate una alla volta o in griglia ----
+  // inc.scenaModo: 'una' (inc.scenaAttiva), 'griglia' o 'nessuna'; inc.scenaTurno: al turno di un combattente compare la sua
+  function sceneDi(inc) {
+    if (!inc) return [];
+    if (typeof inc.scena === 'string') {
+      const vecchia = inc.scena;
+      delete inc.scena;
+      if (/^data:image\//.test(vecchia)) {
+        const x = { id: uid(), img: vecchia, nome: '', cb: '' };
+        inc.scene = [x, ...(Array.isArray(inc.scene) ? inc.scene : [])];
+        inc.scenaAttiva = x.id;
+        if (!inc.scenaModo) inc.scenaModo = 'una';
+      }
+    } else if ('scena' in inc) delete inc.scena;
+    if (!Array.isArray(inc.scene)) inc.scene = [];
+    return inc.scene;
+  }
+  // L'immagine collegata a chi è nascosto o «sconosciuto» non si mostra: lo rivelerebbe
+  const scenaSegreta = (inc, x) => { const cb = x.cb && inc.combattenti.find((y) => y.id === x.cb); return !!cb && !!(cb.nascosto || cb.ignoto); };
+  // Le scene che vedono i giocatori adesso, solo immagini vere
+  function sceneSchermo(inc) {
+    const l = sceneDi(inc).filter((x) => RE_IMMAGINE.test(String(x.img || '')) && !scenaSegreta(inc, x));
+    if (inc.scenaTurno && inc.fase) { const sua = l.find((x) => x.cb && x.cb === inc.attivo); if (sua) return [sua]; }
+    if (inc.scenaModo === 'nessuna') return [];
+    if (inc.scenaModo === 'griglia') return l;
+    return [l.find((x) => x.id === inc.scenaAttiva) || l[0]].filter(Boolean);
+  }
+  // Pannello delle scene nel menu «Schermo giocatori» del master
+  function pannelloScene(c, inc, attr) {
+    const l = sceneDi(inc);
+    const viste = new Set(sceneSchermo(inc).map((x) => x.id));
+    const modo = inc.scenaModo || 'una';
+    const tastoModo = (k, t, d) => `<button class="btn-piccolo${modo === k ? ' acceso' : ''}" data-azione="inc-scena-modo" ${attr} data-modo="${k}" aria-pressed="${modo === k}" title="${d}">${t}</button>`;
+    const opzCb = (sel) => `<option value="">nessun combattente</option>${inc.combattenti.map((cb) => `<option value="${cb.id}"${cb.id === sel ? ' selected' : ''}>${esc(nomeCb(cb))}</option>`).join('')}`;
+    const voci = l.map((x, k) => `<div class="inc-scena-voce${viste.has(x.id) ? ' vista' : ''}" data-scena="${x.id}">
+        <span class="inc-scena-mini"${RE_IMMAGINE.test(String(x.img || '')) ? ` style="background-image:url('${x.img}')"` : ''}></span>
+        <input class="inc-scena-nome" value="${esc(x.nome || '')}" data-inc="scene#${x.id}|nome" ${attr} placeholder="Didascalia (facoltativa)" aria-label="Didascalia della scena">
+        <select data-inc="scene#${x.id}|cb" ${attr} aria-label="Combattente collegato" title="Collegala a un combattente: al suo turno compare la sua (se «Al suo turno» è acceso)">${opzCb(x.cb)}</select>
+        ${scenaSegreta(inc, x) ? '<span class="muto" title="Il combattente collegato è nascosto o sconosciuto: sullo schermo non compare">🙈</span>' : ''}
+        <button class="btn-mini${viste.has(x.id) ? ' acceso' : ''}" data-azione="inc-scena-mostra" ${attr} data-scena="${x.id}" title="Mostra solo questa ai giocatori">👁</button>
+        <button class="btn-mini" data-azione="inc-scena-sposta" ${attr} data-scena="${x.id}" data-d="-1" title="Più su" ${k ? '' : 'disabled'}>↑</button>
+        <button class="btn-mini" data-azione="inc-scena-sposta" ${attr} data-scena="${x.id}" data-d="1" title="Più giù" ${k < l.length - 1 ? '' : 'disabled'}>↓</button>
+        <button class="chip-x" data-azione="inc-scena-x" ${attr} data-scena="${x.id}" title="Togli questa immagine">×</button></div>`).join('');
+    return `<div class="inc-scene">
+        <span class="muto">🖼 Scene${l.length ? ` (${l.length})` : ''}:</span>
+        <button class="btn-piccolo" data-azione="inc-scena" ${attr} title="Aggiungi un’immagine o una mappa (per esempio una per ogni mostro)">+ Immagine di scena</button>
+        ${l.length ? `${tastoModo('una', 'Una alla volta', 'I giocatori vedono una scena; scorri con ◀ ▶')}${modo === 'una' && l.length > 1 ? `<button class="btn-mini" data-azione="inc-scena-scorri" ${attr} data-d="-1" title="Scena precedente">◀</button><button class="btn-mini" data-azione="inc-scena-scorri" ${attr} data-d="1" title="Scena successiva">▶</button>` : ''}
+        ${tastoModo('griglia', 'Tutte in griglia', 'I giocatori vedono tutte le scene insieme')}${tastoModo('nessuna', 'Nessuna', 'Sullo schermo non c’è nessuna scena (restano qui)')}
+        <button class="btn-piccolo${inc.scenaTurno ? ' acceso' : ''}" data-azione="inc-scena-turno" ${attr} aria-pressed="${!!inc.scenaTurno}" title="Al turno di un combattente collegato a una scena, sullo schermo compare la sua">🎯 Al suo turno, la sua</button>
+        <div class="inc-scene-lista">${voci}</div>` : ''}
+      </div>`;
+  }
+  // Mette un'immagine tra le scene (senza doppioni) e la mostra da sola ai giocatori
+  function mostraScena(inc, img, nome = '') {
+    const l = sceneDi(inc);
+    let x = l.find((y) => y.img === img);
+    if (!x) { x = { id: uid(), img, nome, cb: '' }; l.push(x); }
+    inc.scenaAttiva = x.id;
+    inc.scenaModo = 'una';
+    return x;
+  }
+  // Per i telefoni collegati dal vivo: una sola immagine, quella principale
+  const scenaPrincipale = (c) => sceneSchermo(incontroDi(c))[0]?.img || '';
   function vistaIncontro(c) {
     const sfondo = sfondoDi(incontroDi(c));
     const html = corpoIncontro(c);
@@ -931,12 +1000,11 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       </div>
       ${menuAperto ? `<div class="inc-barra inc-schermo-extra">
         <button class="btn-piccolo" data-azione="inc-schermo" ${attr} title="Apre il tracker in una seconda finestra da spostare su un altro monitor per i giocatori">🖥 Apri la finestra</button>
-        <button class="btn-piccolo" data-azione="inc-scena" ${attr} title="Immagine o mappa mostrata sullo schermo dei giocatori sopra l’ordine di iniziativa">🖼 ${inc.scena ? 'Cambia scena' : 'Immagine di scena'}</button>
-        ${inc.scena ? `<button class="btn-piccolo" data-azione="inc-scena-x" ${attr} title="Togli l’immagine di scena">× scena</button>` : ''}
         <button class="btn-piccolo" data-azione="inc-sfondo" ${attr} title="Immagine di sfondo dietro il tracker e lo schermo dei giocatori (scurita per leggere bene)">🌄 ${inc.sfondo ? 'Cambia sfondo' : 'Immagine di sfondo'}</button>
         ${inc.sfondo ? `<button class="btn-piccolo" data-azione="inc-sfondo-x" ${attr} title="Togli l’immagine di sfondo">× sfondo</button>` : ''}
         <button class="btn-piccolo${inc.vitaNascosta ? '' : ' acceso'}" data-azione="inc-vita-schermo" ${attr} title="Barre della vita sullo schermo dei giocatori: spegnile per tutti. Di base quelle dei nemici sono nascoste: le mostri (o nascondi) una per una dai dettagli (▾) di ogni riga">❤ Salute sullo schermo: <b>${inc.vitaNascosta ? 'no' : 'sì'}</b></button>
         <button class="btn-piccolo${inc.tiriPubblici ? ' acceso' : ''}" data-azione="inc-tiri-pubblici" ${attr} title="Durante lo scontro i tiri che fai (anche dei mostri) compaiono sullo schermo dei giocatori">🎲 Tiri sullo schermo: <b>${inc.tiriPubblici ? 'sì' : 'no'}</b></button>
+        ${pannelloScene(c, inc, attr)}
         <span class="inc-msg-campo"><input id="inc-msg-${c.id}" class="pf-largo" value="${esc(inc.messaggio || '')}" placeholder="Messaggio da mostrare (es. «Il ponte crolla tra 2 round!»)">
         <button class="btn-piccolo" data-azione="inc-messaggio" ${attr}>📢 Mostra</button></span>
       </div>` : ''}
@@ -1712,10 +1780,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       try {
         const url = await ctx.scegliImmagine(1280);
         if (!url) return;
-        inc.scena = url;
+        const x = { id: uid(), img: url, nome: '', cb: '' };
+        sceneDi(inc).push(x);
+        inc.scenaAttiva = x.id;
+        if (!inc.scenaModo || inc.scenaModo === 'nessuna') inc.scenaModo = 'una';
         ctx.salva();
         ctx.render();
-        ctx.toast('🖼 Immagine di scena pronta sullo schermo dei giocatori');
+        ctx.toast(`🖼 Immagine di scena aggiunta${inc.scenaModo === 'griglia' ? ' alla griglia' : ''} sullo schermo dei giocatori`);
       } catch (e) { ctx.toast(esc(e.message), 'errore'); }
     },
     async 'inc-musica-file'(el) {
@@ -1774,9 +1845,52 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ctx.salva();
       ridisegnaMusica();
     },
+    // Con una scena: la toglie dall'elenco. Senza (Stream Deck «via-scena»): non ne mostra più nessuna, l'elenco resta
     'inc-scena-x'(el) {
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
-      delete inc.scena;
+      if (el.dataset.scena) inc.scene = sceneDi(inc).filter((x) => x.id !== el.dataset.scena);
+      else inc.scenaModo = 'nessuna';
+      ctx.salva();
+      ctx.render();
+    },
+    'inc-scena-modo'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      if (!['una', 'griglia', 'nessuna'].includes(el.dataset.modo)) return;
+      inc.scenaModo = el.dataset.modo;
+      ctx.salva();
+      ctx.render();
+    },
+    'inc-scena-mostra'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      if (!sceneDi(inc).some((x) => x.id === el.dataset.scena)) return;
+      inc.scenaAttiva = el.dataset.scena;
+      inc.scenaModo = 'una';
+      ctx.salva();
+      ctx.render();
+    },
+    // Avanti e indietro tra le scene che si possono mostrare (non quelle di chi è nascosto o sconosciuto)
+    'inc-scena-scorri'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      const l = sceneDi(inc).filter((x) => !scenaSegreta(inc, x));
+      if (!l.length) return;
+      const i = Math.max(0, l.findIndex((x) => x.id === (sceneSchermo(inc)[0]?.id || inc.scenaAttiva)));
+      inc.scenaAttiva = l[(i + Number(el.dataset.d || 1) + l.length) % l.length].id;
+      inc.scenaModo = 'una';
+      ctx.salva();
+      ctx.render();
+    },
+    'inc-scena-sposta'(el) {
+      const l = sceneDi(incontroDi(ctx.campagna(el.dataset.camp)));
+      const i = l.findIndex((x) => x.id === el.dataset.scena);
+      const j = i + Number(el.dataset.d);
+      if (i < 0 || j < 0 || j >= l.length) return;
+      [l[i], l[j]] = [l[j], l[i]];
+      ctx.salva();
+      ctx.render();
+    },
+    'inc-scena-turno'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      inc.scenaTurno = !inc.scenaTurno;
       ctx.salva();
       ctx.render();
     },
@@ -2537,7 +2651,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     ctx.render();
     [...document.querySelectorAll('.comb[data-cb]')].find((x) => x.dataset.cb === id)?.scrollIntoView({ block: 'start' });
   }
-  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, combattentePersonaggio, ordina, annota, suona, info, vaiA });
+  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, combattentePersonaggio, ordina, annota, suona, info, vaiA, mostraScena });
   Object.assign(azioni, scontri.azioni);
   Object.assign(moduli, scontri.moduli);
   // ---- Fine dello scontro: PE, bottino e diario (src/fine-scontro.js) ----
@@ -2598,6 +2712,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       mostroDi: (nome, c) => (sistemaDi(c) ? mostroDi(nome, sistemaDi(c)) : null),
       sistemaDi,
       vistaIncontro,
+      sceneDi,
+      scenaPrincipale,
+      mostraScena,
       scorciatoia,
       tastiera,
       vistaSchermo,

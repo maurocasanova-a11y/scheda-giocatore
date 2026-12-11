@@ -3202,7 +3202,7 @@
     // Immagine di scena: solo se non è troppo grande per i telefoni
     // Immagine di sfondo: viaggia insieme alla scena (un solo ascolto in più per i telefoni)
     const piccola = (x) => (x && /^data:image\//.test(x) && x.length < 900000 ? x : '');
-    const sc = piccola(c.incontro?.scena);
+    const sc = piccola(pf1.scenaPrincipale(c)); // tra le scene, quella che vedono adesso i giocatori
     const sf = piccola(c.incontro?.sfondo);
     const chiave = `${sc.length}:${sc.slice(-64)}|${sf.length}:${sf.slice(-64)}`;
     if (dvM.scenaInviata !== chiave) {
