@@ -77,6 +77,8 @@ button:hover, .bottone:hover { border-color: var(--oro-scuro); text-decoration: 
 .primario { background: var(--oro); color: #1b1608; border-color: var(--oro); font-weight: 600; }
 .primario:hover { background: #e2bd6c; }
 .pericolo { color: var(--rosso); }
+.pf-avviso { color: var(--rosso); }
+.comp-talenti { margin-top: 8px; display: grid; gap: 4px; }
 .pericolo:hover { border-color: var(--rosso); }
 /* Pulsanti per togliere o eliminare (Togli classe, Togli incantatore, Elimina, ×): scritte rosse, così si notano */
 .pf-togli-classe, .pericolo-lieve { color: var(--rosso); border-color: rgba(224, 113, 106, .55); font-weight: 600; }

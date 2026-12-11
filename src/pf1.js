@@ -419,6 +419,14 @@ window.creaPF1 = function creaPF1(ctx) {
     return Math.min(20, L('Convocatore'));
   }
   const speciali = (righe, i) => [...new Set(righe.slice(0, i).flatMap((r) => String(r).split(/,\s*/)).filter((s) => s && !/^[—-]$/.test(s.trim())))];
+  // Talenti del compagno animale (Golarion Insider, «Druido/Compagni Animali»): la lista consigliata;
+  // con Intelligenza 3 o più può prendere qualsiasi talento che riesce a usare
+  const TALENTI_COMPAGNO = ['Abilità Focalizzata', 'Acrobatico', 'Arma Accurata', 'Arma Focalizzata', 'Armatura Naturale Migliorata', 'Atletico', 'Attacco Naturale Migliorato',
+    'Attacco Poderoso', 'Attacco Rapido', 'Combattere alla Cieca', 'Competenza nelle Armature Leggere', 'Competenza nelle Armature Medie', 'Competenza nelle Armature Pesanti',
+    'Correre', 'Duro a Morire', 'Furtivo', 'Iniziativa Migliorata', 'Manovre Agili', 'Mobilità', 'Oltrepassare Migliorato', 'Prodezza Intimidatrice', 'Resistenza Fisica',
+    'Riflessi Fulminei', 'Riflessi in Combattimento', 'Robustezza', 'Schivare', 'Spingere Migliorato', 'Tempra Possente', 'Volontà di Ferro'];
+  // Talenti scelti (x.talenti è un elenco o un oggetto {0: …, 1: …}), fino al numero della tabella
+  const talentiCompagno = (x, quanti) => Array.from({ length: quanti }, (_, i) => String(x.talenti?.[i] || '').trim());
   function calcolaCompagno(d, c, x) {
     const L = livelloPadrone(d, x);
     const extra = x.carExtra || {};
@@ -467,19 +475,26 @@ window.creaPF1 = function creaPF1(ctx) {
         righe: [['Abilità (gradi)', row[4]], ['Talenti', row[5]], ['Punti evoluzione', row[8]], ['Attacchi naturali max', row[9]], ['Bonus For/Des', row[7]]],
       });
     }
+    // Talenti del compagno animale con effetti fissi sui numeri
+    out.talenti = x.tipo === 'compagno' ? talentiCompagno(x, n(COMP.compagno[L - 1][6])) : [];
+    const conta = (nome) => out.talenti.filter((y) => baseTalento(y) === norm(nome)).length;
+    out.natArm += conta('Armatura Naturale Migliorata');
     const m = {};
     for (const s of CARS) m[s] = out.car[s] == null ? 0 : Math.floor((out.car[s] - 10) / 2);
     const t = TAGLIE.find((y) => y[0] === out.taglia) || TAGLIE[4];
     out.m = m;
     if (!out.pf) out.pf = Math.max(1, Math.floor(out.dv * (out.dado / 2 + 0.5)) + m.COS * out.dv);
-    out.ca = 10 + m.DES + out.natArm + t[1];
-    out.contatto = 10 + m.DES + t[1];
+    if (conta('Robustezza')) out.pf += Math.max(3, out.dv);
+    const schiva = conta('Schivare') ? 1 : 0;
+    out.ca = 10 + m.DES + out.natArm + t[1] + schiva;
+    out.contatto = 10 + m.DES + t[1] + schiva;
     out.sorpresa = 10 + out.natArm + t[1];
-    out.ts = { tempra: out.tsBase.tempra + m.COS, riflessi: out.tsBase.riflessi + m.DES, volonta: out.tsBase.volonta + m.SAG };
-    out.colpire = out.bab + m.FOR + t[1];
+    out.ts = { tempra: out.tsBase.tempra + m.COS + (conta('Tempra Possente') ? 2 : 0), riflessi: out.tsBase.riflessi + m.DES + (conta('Riflessi Fulminei') ? 2 : 0),
+      volonta: out.tsBase.volonta + m.SAG + (conta('Volontà di Ferro') ? 2 : 0) };
+    out.colpire = out.bab + (conta('Arma Accurata') ? Math.max(m.FOR, m.DES) : m.FOR) + t[1];
     out.bmc = out.bab + m.FOR + t[2];
     out.dmc = 10 + out.bab + m.FOR + m.DES + t[2];
-    out.iniz = m.DES;
+    out.iniz = m.DES + (conta('Iniziativa Migliorata') ? 4 : 0);
     return out;
   }
   // Bonus che il famiglio dà al padrone ("+2 ai Tiri Salvezza su Riflessi", "+3 alle prove di Scalare")
@@ -494,6 +509,28 @@ window.creaPF1 = function creaPF1(ctx) {
       return nome ? [E('abil:' + nome.nome, +m[1])] : [];
     }
     return [];
+  }
+  // Scelta dei talenti del compagno animale: menu con la lista del wiki; con INT 3+ qualsiasi talento (campo con l'elenco completo)
+  function talentiCompagnoHtml(x, s, id) {
+    const libero = n(s.car.INT) >= 3;
+    const effetti = { 'armatura naturale migliorata': '+1 armatura naturale', 'iniziativa migliorata': '+4 iniziativa', 'riflessi fulminei': '+2 Riflessi', 'tempra possente': '+2 Tempra',
+      'volonta di ferro': '+2 Volontà', robustezza: `+${Math.max(3, s.dv)} PF`, schivare: '+1 CA', 'arma accurata': 'colpire con DES' };
+    const righe = s.talenti.map((nome, i) => {
+      const t = nome ? TALENTI.talento(baseTalento(nome)) || TALENTI.talento(nome) : null;
+      const bab = t && /Bonus di Attacco Base \+1\b/i.test(t.prerequisiti || '') && s.dv < 3;
+      const fuori = nome && !libero && !TALENTI_COMPAGNO.some((y) => norm(y) === baseTalento(nome));
+      const scelta = libero
+        ? `<input list="pf1-talenti-compagno-tutti" data-pf1="compagni#${x.id}|talenti|${i}" data-id="${id}" value="${esc(nome)}" data-ridisegna-pf1 placeholder="talento">`
+        : `<select data-pf1="compagni#${x.id}|talenti|${i}" data-id="${id}" data-ridisegna-pf1>${[['', '— scegli —'], ...(fuori ? [[nome, nome]] : []), ...TALENTI_COMPAGNO.map((y) => [y, y])].map(([v, e]) => `<option value="${esc(v)}"${v === nome ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select>`;
+      const nota = [effetti[baseTalento(nome)] ? `<small class="muto">${effetti[baseTalento(nome)]}, già nei numeri</small>` : '',
+        bab ? '<small class="pf-avviso">⚠ richiede BAB +1: si prende dal secondo talento (3 DV)</small>' : '',
+        fuori ? '<small class="pf-avviso">⚠ non è nella lista del compagno (serve INT 3+ o il permesso del GM)</small>' : '',
+        t ? `<button class="btn-mini" data-azione="pf1-info-talento" data-nome="${esc(t.nome)}" title="Testo del talento dal wiki">i</button>` : ''].filter(Boolean).join(' ');
+      return `<div class="pf-riga"><span class="muto">${i + 1}°</span> ${scelta} ${nota}</div>`;
+    }).join('');
+    return `<div class="comp-talenti"><span class="muto">Talenti (${s.talenti.length})${libero ? ' · INT 3+: qualsiasi talento che può usare' : ''}:</span>${righe}
+      <small class="muto">Lista del compagno animale da Golarion Insider; Abilità Focalizzata e Arma Focalizzata: scrivi la scelta tra parentesi nelle note. Il GM può ampliare la lista.</small></div>
+      ${libero ? datalistFisso('pf1-talenti-compagno-tutti', () => TALENTI.voci.map((t) => `<option value="${esc(t.nome)}">`).join('')) : ''}`;
   }
   function sezioneCompagni(p, d, c, r, aiut) {
     const { chk, sel, num, campo, togli } = aiut;
@@ -532,7 +569,8 @@ window.creaPF1 = function creaPF1(ctx) {
         <div class="comp-cars">${carRighe}</div>
         ${nAumenti > 0 ? `<p class="muto pf-aiuto">Aumenti di caratteristica ottenuti: ${nAumenti} (+1 ciascuno): mettili nei campi "+".</p>` : ''}
         ${fam ? `<p class="pf-aiuto"><span class="muto">Al padrone:</span> ${esc(fam[1])}${x.bonusId ? ' <small class="muto">(già tra i bonus attivi)</small>' : ''}</p>` : ''}
-        <div class="priv-classe"><span class="muto">Capacità:</span> ${s.speciali.map((z) => esc(z)).join(', ') || '—'}</div>`}
+        <div class="priv-classe"><span class="muto">Capacità:</span> ${s.speciali.map((z) => esc(z)).join(', ') || '—'}</div>
+        ${x.tipo === 'compagno' && s.talenti.length ? talentiCompagnoHtml(x, s, id) : ''}`}
         ${campo(`compagni#${x.id}|note`, x.note || '', 'placeholder="note (talenti, trucchi, evoluzioni, oggetti…)" class="pf-largo comp-note"')}
       </div>`;
     }).join('');
