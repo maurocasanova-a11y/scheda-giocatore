@@ -1,7 +1,7 @@
 CRONACHE DEL MASTER 2.0 — LICENZE DEI CONTENUTI DI GIOCO
 ==========================================================
 
-Le regole di Pathfinder (1ª e 2ª edizione) e di Starfinder contenute in quest'app sono Open Game Content
+Le regole di Pathfinder (1ª edizione) e di Starfinder contenute in quest'app sono Open Game Content
 rilasciato sotto la Open Game License 1.0a (testo completo più sotto). I nomi propri di Paizo sono usati
 secondo la Community Use Policy di Paizo.
 
@@ -65,7 +65,6 @@ If any provision of this License is held to be unenforceable, such provision sha
 Cronache del Master 2.0: © 2025-2026, maurocasanova-a11y (https://github.com/maurocasanova-a11y).
 Golarion Insider v 6.0: © 2008-2025, Emanuele Liparesi; Autori: Emanuele Liparesi e gli utenti della wiki https://golarion.altervista.org/.
 Absalom Outsider (Starfinder Wiki): gli autori e gli utenti della wiki https://starfinder.altervista.org/.
-Golarion Insider · Pathfinder Wiki (2ª edizione): gli autori e gli utenti della wiki https://selven.altervista.org/.
 Archives of Nethys (https://aonprd.com/) e d20pfsrd (https://www.d20pfsrd.com/): materiale Open Game Content tradotto.
 
 Avvisi di copyright del materiale Open Game Content usato, come riportati da Golarion Insider

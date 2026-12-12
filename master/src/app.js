@@ -74,9 +74,16 @@
     // D&D 5e precaricato: scheda con calcoli automatici (src/dnd.js)
     for (const r of d.regolamenti) if (r.id === 'dnd5e' && !r.scheda) r.scheda = 'dnd';
     for (const r of d.regolamenti) if (r.scheda === 'dnd') dnd.migraRegolamento(r);
-    // Pathfinder 2 precaricato: scheda con calcoli automatici (src/pf2.js)
-    for (const r of d.regolamenti) if (r.id === 'pf2' && !r.scheda) r.scheda = 'pf2';
-    for (const r of d.regolamenti) if (r.scheda === 'pf2') pf2.migraRegolamento(r);
+    // Pathfinder 2 è stato tolto dall'app (codice in archivio/pf2): il suo regolamento sparisce dai dati se nessuna
+    // campagna lo usa; se una lo usa resta, con la scheda generica
+    if (window.creaPF2) {
+      for (const r of d.regolamenti) if (r.id === 'pf2' && !r.scheda) r.scheda = 'pf2';
+      for (const r of d.regolamenti) if (r.scheda === 'pf2') pf2.migraRegolamento(r);
+    } else {
+      const usati = new Set(d.campagne.map((c) => c.regolamentoId));
+      d.regolamenti = d.regolamenti.filter((r) => !(r.id === 'pf2' || r.scheda === 'pf2') || usati.has(r.id));
+      for (const r of d.regolamenti) if (r.scheda === 'pf2') r.scheda = '';
+    }
     // Vampiri: Secoli Bui (src/vsb.js): si aggiunge anche ai dati già esistenti, se non è stato eliminato
     d.tolti = Array.isArray(d.tolti) ? d.tolti : [];
     const vsbPredefinito = window.REGOLAMENTI_PREDEFINITI.find((r) => r.id === 'vsb');
@@ -1211,7 +1218,6 @@
     ['Pathfinder 1ª edizione', [['Golarion Insider', 'https://golarion.altervista.org/wiki/Pagina_principale', 'regole, classi, talenti, incantesimi e mostri in italiano'],
       ['Archives of Nethys', 'https://aonprd.com/', 'regole ufficiali in inglese non ancora tradotte (opzioni delle classi preferite, scoperte)'],
       ['d20pfsrd', 'https://www.d20pfsrd.com/', 'archetipi e mostri non presenti sul wiki italiano, tradotti']]],
-    ['Pathfinder 2ª edizione', [['Golarion Insider · Pathfinder Wiki', 'https://selven.altervista.org/wiki/Pagina_principale', 'regole, incantesimi, talenti e mostri in italiano']]],
     ['Starfinder', [['Absalom Outsider', 'https://starfinder.altervista.org/wiki/Pagina_principale', 'classi, razze, incantesimi, alieni e astronavi in italiano']]],
     ['Dungeons & Dragons 5ª edizione', [['Dungeons & Dragons Wiki (Fandom)', 'https://dungeonsanddragons.fandom.com/it/wiki/Dungeons_%26_Dragons_Wiki', 'incantesimi, Artefice e pagine collegate dalla scheda'],
       ['Dungeon e Draghi', 'https://dungeonedraghi.it/', 'descrizioni degli incantesimi delle regole libere (SRD)'],
@@ -1246,7 +1252,7 @@
           <a href="src/licenza-ogl.txt" target="_blank" rel="noopener">Testo completo della licenza e avvisi di copyright (sezione 15) ↗</a></p>
         <p>Testi italiani e traduzioni: <b>Golarion Insider v 6.0</b>, © 2008-2025 Emanuele Liparesi e gli utenti della wiki
           (<a href="https://golarion.altervista.org/wiki/Golarion_Insider::Pathfinder_Wiki:Copyright" target="_blank" rel="noopener">copyright del wiki ↗</a>);
-          gli autori e gli utenti di Absalom Outsider e di Golarion Insider · Pathfinder Wiki (2ª edizione).</p>
+          gli autori e gli utenti di Absalom Outsider.</p>
         <p class="muto"><b>Paizo Community Use Policy.</b> This application uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community Use Policy
           (<a href="https://paizo.com/licenses/communityuse" target="_blank" rel="noopener">paizo.com/licenses/communityuse</a>). We are expressly prohibited from charging you to use or access this content.
           This application is not published, endorsed, or specifically approved by Paizo. For more information about Paizo Inc. and Paizo products, visit
@@ -2174,7 +2180,9 @@
   });
 
   // Modulo Pathfinder 2 (src/pf2.js)
-  const pf2 = window.creaPF2({
+  // Senza src/pf2.js (Pathfinder 2 tolto dall'app) un modulo vuoto: nessuna azione, nessuna scheda
+  const PF2_SPENTO = new Proxy({ azioni: {}, input: () => false, change: () => false }, { get: (o, k) => (k in o ? o[k] : () => '') });
+  const pf2 = !window.creaPF2 ? PF2_SPENTO : window.creaPF2({
     bersagliDalVivo: () => bersagliDalVivo(),
     esc, uid, norm,
     salva: () => salva(),
