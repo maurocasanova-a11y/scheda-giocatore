@@ -3,7 +3,7 @@
   // ================= Archiviazione =================
   // In Electron usa il ponte del preload; aperto in un normale browser
   // (utile per sviluppo) ripiega su localStorage.
-  const archivio = window.gdr || {
+  const archivioBase = window.gdr || {
     carica: async () => { try { return JSON.parse(localStorage.getItem('gestore-gdr') || 'null'); } catch { return null; } },
     salva: async (d) => { localStorage.setItem('gestore-gdr', JSON.stringify(d)); return true; },
     salvaSync: (d) => { localStorage.setItem('gestore-gdr', JSON.stringify(d)); return true; },
@@ -16,6 +16,11 @@
     },
     apriCartella: async () => {},
   };
+  // Cartella dei dati scelta dal browser (Chrome/Edge al computer, src/cartella-web.js): «dati» per l'app del master
+  // aperta dal browser, «schede» per la versione dei giocatori. Nell'app del PC (Electron) non serve.
+  const CW = window.CartellaWeb?.disponibile && (!window.gdr || window.gdr.web) ? window.CartellaWeb : null;
+  const CW_DATI = CW && !(window.MODALITA_GIOCATORE && !window.gdr);
+  const archivio = CW_DATI ? CW.avvolgi(archivioBase) : archivioBase;
 
   // ================= Utilità =================
   const $ = (sel, radice = document) => radice.querySelector(sel);
@@ -101,7 +106,11 @@
       try {
         const ok = await archivio.salva(S);
         if (ok === false) { statoSalvataggio('🔒 Non salvato (sola lettura)'); return; }
-        statoSalvataggio(`Salvato alle ${new Date().toLocaleTimeString('it-IT')}`);
+        statoSalvataggio(`Salvato alle ${new Date().toLocaleTimeString('it-IT')}${CW_DATI && CW.stato('dati').permesso === 'ok' ? ' nella cartella' : ''}`);
+        // Giocatore con la cartella delle schede: ogni scheda va anche lì, come file per il master
+        if (GIOCATORE && CW?.stato('schede').permesso === 'ok') {
+          CW.scriviSchede(S.personaggi.map(fileScheda)).catch((e) => toast(`Schede non scritte nella cartella: ${esc(e.message)}`, 'errore'));
+        }
         avvisoGrave(null);
         programmaCopiaOnline();
       } catch (e) {
@@ -1753,6 +1762,7 @@
           sul PC premi «Salva adesso», qui «Ripristina» con lo stesso codice (e viceversa quando torni al PC). Un dispositivo alla volta.</p>
         <p class="muto">${s.notaBackup ? esc(s.notaBackup) : '«Esporta backup» salva un file nella cartella <b>Documenti/Cronache del Master</b> del tablet; «Importa backup» apre un file scelto da te.'}</p>
       </section>
+      ${sezioneCartellaDati()}
       ${sezioneCopiaOnline()}`;
     }
     return `<header class="intest"><h1>Impostazioni</h1></header>
@@ -1912,6 +1922,7 @@
           <div class="scheda-sotto">${esc(regDi(x)?.nome || '')}${x.giocatore ? ` · ${esc(x.giocatore)}` : ''}</div></a>`).join('')}</div>` : ''}
       ${linkMappa() || linkSchermo() ? `<div class="barra-azioni">${linkSchermo()}${linkMappa()}</div>` : ''}
       ${S.astronavi.length ? `<h2>Astronavi</h2><div class="griglia">${S.astronavi.map((v) => `<a class="scheda" href="#/astronave/${v.id}"><div class="scheda-titolo">🚀 ${esc(v.nome)}</div><div class="scheda-sotto">${esc(v.struttura || '')}</div></a>`).join('')}</div>` : ''}
+      ${sezioneCartellaSchede()}
       <section class="pannello giocatore-sez"><h3>Hai già un file della scheda?</h3>
         <p class="muto">Se il master ti ha rimandato la scheda, o vuoi continuarla da un altro computer, caricala qui.</p>
         <button data-azione="giocatore-carica">📥 Importa scheda</button></section>
@@ -1922,6 +1933,40 @@
         <li>Le descrizioni del wiki (talenti, incantesimi…) qui non si aprono: usa il link al wiki, se c'è, oppure chiedi al master.</li>
       </ol></section>`;
   }
+  // Versione dei giocatori al computer (Chrome/Edge): le schede si salvano da sole in una cartella scelta
+  function sezioneCartellaSchede() {
+    if (!CW) return '';
+    const s = CW.stato('schede');
+    return `<section class="pannello giocatore-sez"><h3>📁 Salva le schede in una cartella</h3>
+        ${s.permesso === 'ok' ? `<p>Le schede si salvano da sole nella cartella <b>${esc(s.nome)}</b> a ogni modifica, come file «Nome - scheda.json».</p>`
+          : s.permesso === 'ricollega' ? `<p>La cartella <b>${esc(s.nome)}</b> è ricordata, ma il browser chiede di nuovo il permesso.</p>`
+            : '<p class="muto">Scegli una cartella del computer, ad esempio una cartella di Google Drive condivisa con il master: ogni scheda ci finisce da sola, senza doverla mandare a mano.</p>'}
+        <div class="barra-azioni">
+          ${s.permesso === 'ricollega' ? '<button class="primario" data-azione="cw-ricollega" data-k="schede">🔗 Ricollega la cartella</button>' : ''}
+          <button${s.permesso === 'nessuna' ? ' class="primario"' : ''} data-azione="cw-schede-scegli">📁 ${s.permesso === 'nessuna' ? 'Scegli la cartella…' : 'Cambia cartella…'}</button>
+          ${s.permesso !== 'nessuna' ? '<button data-azione="cw-dimentica" data-k="schede">Smetti di usarla</button>' : ''}
+        </div>
+        <p class="muto pf-aiuto">Funziona solo al computer con Chrome o Edge. Le schede restano salvate anche in questo browser.</p></section>`;
+  }
+  // App del master aperta dal browser al computer: la stessa cartella dati dell'app del PC
+  function sezioneCartellaDati() {
+    if (!CW_DATI) return '';
+    const s = CW.stato('dati');
+    return `<section class="pannello imp-dati">
+        <h3>📁 Cartella dei dati sul computer</h3>
+        ${s.permesso === 'ok' ? `<p>I dati si leggono e si salvano in <b>${esc(s.nome)}</b> (file dati.json), come nell'app del PC.${s.solaLettura ? ' <span class="oltre">Ora in sola lettura: i dati sono aperti altrove o sono stati cambiati da un altro PC.</span>' : ''}</p>`
+          : s.permesso === 'ricollega' ? `<p>La cartella <b>${esc(s.nome)}</b> è ricordata, ma il browser chiede di nuovo il permesso: finché non la ricolleghi lavori sui dati di questo browser.</p>`
+            : '<p class="muto">Scegli la stessa cartella dei dati dell\'app del PC (ad esempio quella in Google Drive): il browser lavora direttamente sul file dati.json.</p>'}
+        <div class="barra-azioni">
+          ${s.permesso === 'ricollega' ? '<button class="primario" data-azione="cw-ricollega" data-k="dati">🔗 Ricollega la cartella</button>' : ''}
+          <button${s.permesso === 'nessuna' ? ' class="primario"' : ''} data-azione="cw-dati-scegli">📁 ${s.permesso === 'nessuna' ? 'Scegli la cartella dei dati…' : 'Cambia cartella…'}</button>
+          ${s.permesso !== 'nessuna' ? '<button data-azione="cw-dimentica" data-k="dati">Torna ai dati del browser</button>' : ''}
+        </div>
+        <p class="muto pf-aiuto">Solo al computer con Chrome o Edge. Se la cartella contiene già dati.json si usano quelli, e i dati di questo browser restano in una copia nella cartella.
+          Come tra due PC: non tenere aperti insieme l'app del PC e questa pagina; se succede, le modifiche di chi arriva dopo vanno in una copia a parte e non si perde nulla.
+          Gli allegati e la musica della cartella restano usati solo dall'app del PC.</p>
+      </section>`;
+  }
   function barraGiocatore(p) {
     return `<div class="barra-azioni barra-giocatore"><a class="bottone" href="#/giocatore">← I miei personaggi</a>
       <button class="primario" data-azione="pg-esporta" data-id="${p.id}">💾 Salva il file per il master</button>
@@ -1930,13 +1975,15 @@
       ${barraDalVivoGiocatore(p)}${sg.boxGiocatore()}`;
   }
   // File della scheda: il personaggio con il regolamento a cui appartiene (senza la campagna)
-  function esportaScheda(p) {
+  function fileScheda(p) {
     const r = regDi(p);
     const pers = JSON.parse(JSON.stringify(p));
     delete pers.campagnaId;
-    const dati = { formato: FORMATO_SCHEDA, versione: 1, esportato: new Date().toISOString(), regolamento: { id: r.id, nome: r.nome, scheda: r.scheda || '' }, personaggio: pers };
-    const nomeFile = `${(p.nome || 'personaggio').replace(/[\\/:*?"<>|]+/g, ' ').trim()} - scheda.json`;
-    const contenuto = JSON.stringify(dati, null, 1);
+    const dati = { formato: FORMATO_SCHEDA, versione: 1, esportato: new Date().toISOString(), regolamento: { id: r?.id, nome: r?.nome, scheda: r?.scheda || '' }, personaggio: pers };
+    return { nomeFile: `${(p.nome || 'personaggio').replace(/[\\/:*?"<>|]+/g, ' ').trim()} - scheda.json`, contenuto: JSON.stringify(dati, null, 1) };
+  }
+  function esportaScheda(p) {
+    const { nomeFile, contenuto } = fileScheda(p);
     // Su tablet e telefoni (kit web) si apre la condivisione: WhatsApp, email, Drive… Se non c'è, si scarica il file.
     if (window.KIT_WEB && navigator.share && navigator.canShare) {
       const file = new File([contenuto], nomeFile, { type: 'application/json' });
@@ -2640,6 +2687,39 @@
         render();
         toast(`↩ Dati ripristinati dalla copia online (${d.campagne.length} ${d.campagne.length === 1 ? 'campagna' : 'campagne'})${persi ? `<br>⚠ ${persi === 1 ? 'Un allegato non c\'è' : `${persi} allegati non ci sono`} su questo dispositivo: era troppo grande, o non si è scaricato` : ''}`, persi ? 'errore' : '');
       } catch (e) { toast(`Ripristino non riuscito: ${esc(e.message || e)}`, 'errore'); }
+    },
+    async 'cw-dati-scegli'() {
+      try {
+        clearTimeout(timerSalva);
+        timerSalva = null;
+        const r = await CW.scegliDati(S);
+        await archivioBase.salva(S);
+        alert(r.esisteva ? `La cartella «${r.nome}» contiene già i dati: da ora si usano quelli.${r.copia ? `\nI dati che c'erano in questo browser sono nella copia ${r.copia}, nella stessa cartella.` : ''}`
+          : `I dati di questo browser sono stati copiati nella cartella «${r.nome}» (dati.json).`);
+        location.reload();
+      } catch (e) { if (e?.name !== 'AbortError') toast(`Cartella non scelta: ${esc(e.message)}`, 'errore'); }
+    },
+    async 'cw-schede-scegli'() {
+      try {
+        const r = await CW.scegliSchede();
+        const n = await CW.scriviSchede(S.personaggi.map(fileScheda));
+        toast(`📁 Schede salvate nella cartella <b>${esc(r.nome)}</b>${n ? ` (${n})` : ''}`);
+        render();
+      } catch (e) { if (e?.name !== 'AbortError') toast(`Cartella non scelta: ${esc(e.message)}`, 'errore'); }
+    },
+    async 'cw-ricollega'(el) {
+      try {
+        if (!(await CW.ricollega(el.dataset.k))) { toast('Permesso non dato: la cartella resta scollegata', 'errore'); return; }
+        if (el.dataset.k === 'dati') { await archivioBase.salva(S); location.reload(); return; }
+        await CW.scriviSchede(S.personaggi.map(fileScheda));
+        toast('🔗 Cartella ricollegata');
+        render();
+      } catch (e) { toast(esc(e.message), 'errore'); }
+    },
+    async 'cw-dimentica'(el) {
+      if (!confirm(el.dataset.k === 'dati' ? 'Smettere di usare la cartella? Da ora i dati restano solo in questo browser (il file nella cartella non viene toccato).' : 'Smettere di salvare le schede nella cartella? I file già scritti restano lì.')) return;
+      await CW.dimentica(el.dataset.k);
+      render();
     },
     'pg-esporta'(el) {
       const p = personaggio(el.dataset.id);
@@ -3728,7 +3808,17 @@
   (async () => {
     let dati = null;
     let erroreLettura = false;
+    if (CW) {
+      CW.avviso = (testo) => avvisoGrave(esc(testo));
+      CW.suConflitto((info) => avvisoGrave(`Un altro PC ha modificato i dati della cartella mentre lavoravi: per non perdere nulla le tue ultime modifiche sono nella copia ${esc(info.copia)}. Ricarica la pagina per vedere i dati aggiornati.`));
+      CW.suLucchetto((l) => avvisoGrave(`Sola lettura: i dati della cartella sono aperti su «${esc(l.pc || 'un altro PC')}». Chiudi l'app lì e ricarica questa pagina.`));
+      await CW.prepara('schede').catch(() => {});
+    }
     try { dati = await archivio.carica(); } catch (e) { console.error(e); erroreLettura = true; }
+    if (CW_DATI && CW.stato('dati').permesso === 'ricollega') {
+      setTimeout(() => avvisoGrave(`La cartella dei dati «${esc(CW.stato('dati').nome)}» va ricollegata: finché non lo fai lavori sui dati di questo browser.
+        <button data-azione="cw-ricollega" data-k="dati">🔗 Ricollega</button>`), 0);
+    }
     S = normalizza(dati || statoIniziale());
     if (SCHERMO) {
       // Schermo del tracker: niente barra laterale, e si ridisegna a ogni salvataggio della finestra principale
