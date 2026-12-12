@@ -1242,6 +1242,13 @@
           (<a href="https://paizo.com/licenses/communityuse" target="_blank" rel="noopener">paizo.com/licenses/communityuse</a>). We are expressly prohibited from charging you to use or access this content.
           This application is not published, endorsed, or specifically approved by Paizo. For more information about Paizo Inc. and Paizo products, visit
           <a href="https://paizo.com" target="_blank" rel="noopener">paizo.com</a>.</p>
+        <p><b>Dungeons & Dragons 5ª edizione.</b> This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at
+          <a href="https://dnd.wizards.com/resources/systems-reference-document" target="_blank" rel="noopener">https://dnd.wizards.com/resources/systems-reference-document</a>.
+          The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at
+          <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">https://creativecommons.org/licenses/by/4.0/legalcode</a>.</p>
+        <p class="muto">Le descrizioni lette dal <b>Dungeons & Dragons Wiki</b> (Fandom) sono degli autori del wiki e sono rilasciate sotto licenza
+          <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.it" target="_blank" rel="noopener">Creative Commons Attribuzione - Condividi allo stesso modo 3.0</a>;
+          l'app le mostra così come sono, con il link alla pagina originale. Le altre regole di D&D sono riassunte con parole nostre per l'uso al tavolo.</p>
         <p class="muto">Software: Electron, PDF.js (Mozilla), mammoth, word-extractor, Capacitor per il tablet, Firebase per la copia online.
           Caratteri: Alegreya, Cinzel, Exo 2 e Orbitron (SIL Open Font License).</p>
       </section>
