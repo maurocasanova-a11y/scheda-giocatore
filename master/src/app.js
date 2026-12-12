@@ -1274,7 +1274,7 @@
           <a href="src/licenza-ogl.txt" target="_blank" rel="noopener">Testo completo della licenza e avvisi di copyright (sezione 15) ↗</a></p>
         <p>Testi italiani e traduzioni: <b>Golarion Insider v 6.0</b>, © 2008-2025 Emanuele Liparesi e gli utenti della wiki
           (<a href="https://golarion.altervista.org/wiki/Golarion_Insider::Pathfinder_Wiki:Copyright" target="_blank" rel="noopener">copyright del wiki ↗</a>);
-          gli autori e gli utenti di Absalom Outsider (Starfinder).
+          gli autori e gli utenti di Absalom Outsider (Starfinder); gli avvisi dei manuali di Starfinder sono nella sezione 15, come li riporta Archives of Nethys.
           Da Archives of Nethys e d20pfsrd vengono solo regole ufficiali Paizo non ancora tradotte (nessun contenuto di terze parti); i loro avvisi di copyright sono nella sezione 15.</p>
         <p class="muto"><b>Paizo Community Use Policy.</b> This application uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community Use Policy
           (<a href="https://paizo.com/licenses/communityuse" target="_blank" rel="noopener">paizo.com/licenses/communityuse</a>). We are expressly prohibited from charging you to use or access this content.
