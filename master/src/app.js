@@ -1290,7 +1290,7 @@
         <p class="muto">Software: Electron, PDF.js (Mozilla), mammoth, word-extractor, Capacitor per il tablet, Firebase per la copia online.
           Caratteri: Alegreya, Cinzel, Exo 2 e Orbitron (SIL Open Font License).</p>
       </section>
-      ${GIOCATORE ? '<a class="bottone" href="#/giocatore">← I miei personaggi</a>' : `<section class="pannello"><h3>Regolamenti delle schede</h3>
+      ${GIOCATORE ? '' : `<section class="pannello"><h3>Regolamenti delle schede</h3>
         <p class="muto">I campi delle schede generiche e i regolamenti personalizzati.</p>
         <a class="btn-piccolo" href="#/regolamenti">Apri i regolamenti →</a></section>`}`;
   }
@@ -1842,7 +1842,7 @@
   function renderBarra(p) {
     if (GIOCATORE) {
       const miei = S.personaggi.slice().sort((a, b) => a.nome.localeCompare(b.nome));
-      $('#barra-campagne').innerHTML = `<a href="#/giocatore" class="${p[0] !== 'personaggio' ? 'attiva' : ''}">◆ I miei personaggi</a>${miei.map((x) => `<a href="#/personaggio/${x.id}" class="${p[0] === 'personaggio' && p[1] === x.id ? 'attiva' : ''}">${esc(x.nome)}</a>`).join('')}<a href="#/dadi" class="${p[0] === 'dadi' ? 'attiva' : ''}">🎲 Tiradadi</a>`;
+      $('#barra-campagne').innerHTML = `<a href="#/giocatore" class="${p[0] !== 'personaggio' ? 'attiva' : ''}">◆ I miei personaggi</a>${miei.map((x) => `<a href="#/personaggio/${x.id}" class="${p[0] === 'personaggio' && p[1] === x.id ? 'attiva' : ''}">${esc(x.nome)}</a>`).join('')}<a href="#/dadi" class="${p[0] === 'dadi' ? 'attiva' : ''}">🎲 Tiradadi</a><a href="#/fonti" class="${p[0] === 'fonti' ? 'attiva' : ''}">📜 Wiki, crediti e licenze</a>`;
       return;
     }
     const sez = { campagna: 'campagne', sessione: 'campagne', personaggio: 'campagne', regolamento: 'fonti', regolamenti: 'fonti' }[p[0]] || p[0] || 'campagne';
