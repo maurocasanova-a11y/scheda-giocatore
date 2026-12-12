@@ -1177,7 +1177,8 @@ window.creaPF1 = function creaPF1(ctx) {
   function talentiConcessi(d) {
     const iq = inquisizioneScelta(d);
     const inq = iq ? (TALENTI_INQ[iq.nome] || []).filter(([, l]) => iq.L >= l).map(([nome]) => ({ nome, fonte: `Inquisizione ${iq.nome}` })) : [];
-    return [...inq, ...talentiDoti(d)];
+    const att = livelloClasse(d, 'Attaccabrighe') ? [{ nome: 'Colpo Senz\'Armi Migliorato', fonte: 'Colpo Senz’Armi (Attaccabrighe)' }] : [];
+    return [...inq, ...talentiDoti(d), ...att];
   }
   // Abilità che usano un'altra caratteristica: Conversione ed Eresia usano la SAG al posto del CAR
   const CAR_INQ = { Conversione: ['Diplomazia', 'Intimidire', 'Raggirare'], Eresia: ['Intimidire', 'Raggirare'] };
@@ -1646,6 +1647,9 @@ window.creaPF1 = function creaPF1(ctx) {
     // Pistolero: Leggiadria (schivare, senza armatura o con armatura leggera)
     const pist = livelloClasse(d, 'Pistolero') ? pistoleroDi(d, m) : null;
     if (pist?.leggiadria) contributi.push({ tipo: 'schivare', valore: pist.leggiadria, fonte: 'Leggiadria (Pistolero)' });
+    // Attaccabrighe: Bonus alla CA (schivare, anche alla DMC) con armatura leggera o senza; raffica e colpo senz'armi negli attacchi
+    const att = livelloClasse(d, 'Attaccabrighe') ? attaccabrigheDi(d, m) : null;
+    if (att?.ca) contributi.push({ tipo: 'schivare', valore: att.ca, fonte: 'Bonus alla CA (Attaccabrighe)' });
     // Pugno Consacrato: SAG (min 0) e +1 schivare ogni 4 livelli, senza armatura né scudo
     const pugnoCA = sgd?.pugno && !indossate.length ? Math.max(0, m.SAG) : 0;
     if (sgd?.pugno && !indossate.length) {
@@ -1743,13 +1747,21 @@ window.creaPF1 = function creaPF1(ctx) {
       if (mischia && apPen) { colpo -= apPen; danniBonus += apMoltiplicatore(a) * apPen; }
       if (!mischia && mlPen) { colpo -= mlPen; danniBonus += 2 * mlPen; }
       if (mischia && speciale('maestria')) colpo -= pen;
+      // Raffica dell'Attaccabrighe: −2 a tutti gli attacchi e attacchi in più (come Combattere con Due Armi, Migliorato all'8°, Superiore al 15°)
+      const raffica = !!(att?.rafficaAttiva && mischia && att.armaRaffica(a));
+      if (raffica) colpo -= 2;
       // Furia Focalizzata: con un'arma a due mani il primo attacco del turno non subisce la penalità di Attacco Poderoso
       const furia = mischia && apPen && aDueMani(a) && haTalento(d, 'Furia Focalizzata') ? apPen : 0;
-      const sequenza = Array.from({ length: numAttacchi }, (_, i) => segno(colpo - i * 5 + (i === 0 ? furia : 0))).join('/');
+      const iter = Array.from({ length: numAttacchi }, (_, i) => colpo - i * 5 + (i === 0 ? furia : 0));
+      if (raffica) iter.push(...Array.from({ length: att.extraRaffica }, (_, i) => colpo - i * 5));
+      const sequenza = iter.sort((x, y) => y - x).map(segno).join('/');
       colpo += furia; // il dado tira il primo attacco
       // Arma consacrata: dado del danno sacro se più alto di quello dell'arma
-      const dadoArma = sgd && sgd.consacrata(a) && mediaDadoSacro(sgd.dado) > mediaDadoSacro(a.danni || '1d4') ? sgd.dado : a.danni || '1d4';
-      return { id: a.id, colpo, sequenza, danni: `${dadoArma}${fmtMod(danniBonus)}`, consacrata: !!(sgd && sgd.consacrata(a)), critico: ta.criticoMigliorato ? critRaddoppiato(a.critico || '20/×2') : a.critico || '20/×2' };
+      let dadoArma = sgd && sgd.consacrata(a) && mediaDadoSacro(sgd.dado) > mediaDadoSacro(a.danni || '1d4') ? sgd.dado : a.danni || '1d4';
+      // Attaccabrighe: dado del colpo senz'armi per livello e taglia; dal 5° le armi da combattimento ravvicinato usano quello di 4 livelli prima, se maggiore
+      const dadoAtt = att ? att.dadoPer(a) : '';
+      if (dadoAtt && mediaDadoSacro(dadoAtt) > mediaDadoSacro(dadoArma)) dadoArma = dadoAtt;
+      return { id: a.id, colpo, sequenza, raffica, danni: `${dadoArma}${fmtMod(danniBonus)}`, consacrata: !!(sgd && sgd.consacrata(a)), critico: ta.criticoMigliorato ? critRaddoppiato(a.critico || '20/×2') : a.critico || '20/×2' };
     });
 
     const pesoMonete = (n(d.monete.mp) + n(d.monete.mo) + n(d.monete.ma) + n(d.monete.mr)) / 100;
@@ -4096,6 +4108,63 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   // Addestramento nelle Armi da Fuoco: l'arma è di uno dei tipi scelti («Pistola +1» sì, «Pistola a Doppia Canna» no)
   const armaAddestrata = (ps, a) => (ps?.armi || []).some((t) => t && norm(tipoArma(a)) === norm(t)); // nome esatto (o arma base), senza «+1» o «perfetta»
+  // ---- Attaccabrighe (Golarion Insider, pagina «Attaccabrighe») ----
+  // Danni del colpo senz'armi: 1°, 4°, 8°, 12°, 16°, 20° livello
+  const DANNI_SENZARMI_ATT = { Piccola: ['1d4', '1d6', '1d8', '1d10', '2d6', '2d8'], Media: ['1d6', '1d8', '1d10', '2d6', '2d8', '2d10'], Grande: ['1d8', '2d6', '2d8', '3d6', '3d8', '4d8'] };
+  const gradinoSenzArmi = (L) => (L >= 20 ? 5 : L >= 16 ? 4 : L >= 12 ? 3 : L >= 8 ? 2 : L >= 4 ? 1 : 0);
+  const MANOVRE_ATT = ['Disarmare', 'Lottare', 'Oltrepassare', 'Riposizionare', 'Rubare', 'Sbilanciare', 'Spezzare', 'Spingere', 'Sporco Trucco', 'Trascinare'];
+  const eSenzArmi = (a) => /^colpo senz.?armi/.test(norm(tipoArma(a)));
+  const inGruppo = (a, gruppo) => { const w = norm(tipoArma(a)); return (GRUPPI_ARMI[gruppo] || []).some((x) => armaCombacia(w, x)); };
+  function attaccabrigheDi(d, m) {
+    const L = livelloClasse(d, 'Attaccabrighe');
+    const ab = d.attaccabrighe = d.attaccabrighe || { flessUsati: 0, koUsati: 0, raffica: false, manovre: [] };
+    if (!Array.isArray(ab.manovre)) ab.manovre = [];
+    const io = ORDINE_TAGLIE.indexOf(d.taglia || 'Media');
+    const taglia = io < 0 || io === 4 ? 'Media' : io < 4 ? 'Piccola' : 'Grande';
+    const tab = DANNI_SENZARMI_ATT[taglia];
+    const dado = tab[gradinoSenzArmi(L)];
+    const dadoRavv = L >= 5 ? tab[gradinoSenzArmi(L - 4)] : '';
+    const pesante = d.armature.some((a) => a.indossata && a.tipo !== 'scudo' && /Medie|Pesanti/.test(categoriaArmatura(a)));
+    const nManovre = L >= 3 ? 1 + Math.floor((L - 3) / 4) : 0;
+    return {
+      L, ab, taglia, dado, dadoRavv, pesante,
+      // nell'ordine di scelta: la prima ha il bonus più alto
+      manovre: ab.manovre.slice(0, nManovre).map((x, i) => [x, nManovre - i]).filter(([x]) => x), nManovre,
+      ca: L >= 4 && !pesante ? (L >= 18 ? 4 : L >= 13 ? 3 : L >= 9 ? 2 : 1) : 0,
+      fless: Math.max(4, 3 + Math.floor(L / 2)), flessTalenti: L >= 20 ? 'quanti vuole' : L >= 10 ? 3 : L >= 6 ? 2 : 1,
+      ko: L >= 16 ? 3 : L >= 10 ? 2 : L >= 4 ? 1 : 0, koCD: 10 + Math.floor(L / 2) + Math.max(m.FOR, m.DES),
+      talentiBonus: L >= 2 ? 1 + Math.floor((L - 2) / 3) : 0,
+      raffica: L >= 2, rafficaAttiva: L >= 2 && !!ab.raffica, extraRaffica: L >= 15 ? 3 : L >= 8 ? 2 : 1,
+      armaRaffica: (a) => eSenzArmi(a) || inGruppo(a, 'Armi da Combattimento Ravvicinato') || inGruppo(a, 'Armi da Monaco'),
+      dadoPer: (a) => (a.tipo === 'distanza' ? '' : eSenzArmi(a) ? dado : dadoRavv && inGruppo(a, 'Armi da Combattimento Ravvicinato') ? dadoRavv : ''),
+      colpo: L >= 17 ? 'magico, ferro freddo, argento, allineamento scelto e adamantio' : L >= 12 ? 'magico, ferro freddo, argento e allineamento scelto' : L >= 9 ? 'magico, ferro freddo e argento' : L >= 5 ? 'magico' : '',
+    };
+  }
+  function sezioneAttaccabrighe(p, d, c) {
+    const id = p.id;
+    const a = attaccabrigheDi(d, c.m);
+    const L = a.L;
+    const haSenzArmi = d.armi.some(eSenzArmi);
+    const vociManovre = Array.from({ length: a.nManovre }, (_, i) => `<select data-pf1="attaccabrighe|manovre|${i}" data-id="${id}" data-ridisegna-pf1><option value="">— manovra (${[3, 7, 11, 15, 19][i]}°) —</option>${opz(MANOVRE_ATT.map((x) => [x, x]), a.ab.manovre[i] || '')}</select>${a.ab.manovre[i] ? ` <b>+${a.nManovre - i}</b>` : ''}`).join(' ');
+    const flessivi = [[6, 'due talenti insieme (uno con azione veloce, due con azione di movimento)'], [10, 'tre talenti (uno gratuita, due veloce, tre movimento)'], [12, 'uno come azione immediata, tre come azione veloce'], [20, 'tutti quelli che vuole come azione veloce']].filter(([l]) => L >= l).map(([, t]) => t);
+    return `<div class="fede-righe">
+        <div><span class="muto">Colpo senz’armi</span> <b>${a.dado}</b> <small class="muto">(taglia ${a.taglia.toLowerCase()}) · Colpo Senz’Armi Migliorato bonus · pieno bonus di FOR ai danni · letale o non letale senza penalità, anche in lotta · anche con le mani occupate · conta come arma manufatta e naturale per incantesimi ed effetti${a.colpo ? ` · supera la RD come ${a.colpo}` : ''}${L >= 12 && !a.ab.allineamento ? ' (scegli l’allineamento qui sotto)' : ''}</small>
+          ${haSenzArmi ? '<small class="muto">— già negli Attacchi</small>' : `<button class="btn-piccolo" data-azione="pf1-att-senzarmi" data-id="${id}">+ Aggiungi agli attacchi</button>`}</div>
+        ${L >= 12 ? `<div><span class="muto">Allineamento dei colpi</span> <select data-pf1="attaccabrighe|allineamento" data-id="${id}" data-ridisegna-pf1><option value="">—</option>${opz(['buono', 'caotico', 'legale', 'malvagio'].map((x) => [x, x]), a.ab.allineamento || '')}</select> <small class="muto">non opposto al proprio allineamento</small></div>` : ''}
+        ${a.dadoRavv ? `<div><span class="muto">Armi da combattimento ravvicinato</span> <b>${a.dadoRavv}</b> <small class="muto">invece del dado dell’arma se più alto (pugnale da mischia, cestus, tirapugni…); già negli Attacchi. Si può dichiarare il dado normale prima del tiro</small></div>` : ''}
+        ${a.raffica ? `<div><span class="muto">Raffica dell’attaccabrighe</span> <label class="pf-chk"><input type="checkbox" data-pf1="attaccabrighe|raffica" data-id="${id}" ${a.ab.raffica ? 'checked' : ''} data-ridisegna-pf1> attacco completo con la raffica</label>
+          <small class="muto">−2 a tutti gli attacchi, +${a.extraRaffica} attacc${a.extraRaffica > 1 ? 'hi' : 'o'} (come Combattere con Due Armi${L >= 15 ? ', Migliorato e Superiore' : L >= 8 ? ' e Migliorato' : ''}) con colpi senz’armi, armi da combattimento ravvicinato o da monaco; pieno bonus di FOR; si può sostituire un colpo con disarmare, sbilanciare o spezzare; niente armi naturali.${a.ab.raffica ? ' <b>Già nella sequenza degli Attacchi.</b>' : ''}</small></div>` : ''}
+        <div><span class="muto">Flessibilità marziale</span> <span class="pf-pallini">${pallini(a.fless, Math.min(a.fless, n(a.ab.flessUsati)), `data-azione="pf1-att-fless" data-id="${id}"`)}</span>
+          <small class="muto">${a.fless} al giorno · azione di movimento: un talento di combattimento che non ha, per 1 minuto (prerequisiti rispettati)${flessivi.length ? '; ' + flessivi.join('; ') : ''}; ogni talento conta un uso</small></div>
+        ${a.ko ? `<div><span class="muto">Knockout</span> <span class="pf-pallini">${pallini(a.ko, Math.min(a.ko, n(a.ab.koUsati)), `data-azione="pf1-att-ko" data-id="${id}"`)}</span>
+          <small class="muto">${a.ko} al giorno · da dichiarare prima del tiro: se colpisce e fa danni, Tempra <b>CD ${a.koCD}</b> o privo di sensi per 1d6 round (nuovo TS ogni round con azione di round completo); immuni i nemici immuni a critici o danni non letali</small></div>` : ''}
+        ${a.ca || L >= 4 ? `<div><span class="muto">Bonus alla CA</span> <b>+${a.ca}</b> <small class="muto">${a.pesante ? 'perso: indossa un’armatura media o pesante' : 'schivare alla CA (anche di contatto) e alla DMC, già nella scheda'}; si perde anche con carico medio o pesante, immobilizzato o indifeso</small></div>` : ''}
+        ${a.nManovre ? `<div><span class="muto">Addestramento alle manovre</span> ${vociManovre} <small class="muto">bonus alle prove di manovra e alla DMC contro quella manovra (non già nella BMC/DMC generale)</small></div>` : ''}
+        ${a.talentiBonus ? `<div><span class="muto">Talenti bonus di combattimento</span> <b>${a.talentiBonus}</b> <small class="muto">al 2° e ogni 3 livelli, tra quelli che migliorano attacchi in mischia o difese; dal 5° ogni 3 livelli se ne può cambiare uno. Aggiungili tra i talenti</small></div>` : ''}
+        ${L >= 16 ? `<div><span class="muto">Colpo terrificante</span> <small class="muto">${L >= 20 ? 'al posto di un attacco, contro creature di qualsiasi taglia; con un 20 naturale può confermare un critico (danni doppi)' : 'azione standard, contro creature corporee della sua taglia o più piccole'}: prova di manovra; se riesce fa i danni del colpo e scaglia il nemico 3 m, prono (1d6 a entrambi se urta un ostacolo)</small></div>` : ''}
+        <div><span class="muto">Addestramento marziale</span> <small class="muto">i livelli da attaccabrighe contano come livelli da guerriero e da monaco per i talenti e gli oggetti (es. Pugno Stordente, Tunica del Monaco); Astuzia: INT conta almeno 13 per i prerequisiti dei talenti di combattimento</small></div>
+      </div>`;
+  }
   function sezionePistolero(p, d, c) {
     const id = p.id;
     const pi = pistoleroDi(d, c.m);
@@ -6717,6 +6786,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, 'Ladro') ? sezione('ladro', 'Ladro: doti da ladro', sezioneLadro(p, d, c)) : ''}
       ${livelloClasse(d, 'Investigatore') ? sezione('investigatore', 'Investigatore: ispirazione, combattimento studiato e doti', sezioneInvestigatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Guerriero') >= 3 ? sezione('guerriero', 'Guerriero: addestramento nelle armature e nelle armi', sezioneGuerriero(p, d, c)) : ''}
+      ${livelloClasse(d, 'Attaccabrighe') ? sezione('attaccabrighe', 'Attaccabrighe: colpo senz’armi, raffica, knockout', sezioneAttaccabrighe(p, d, c)) : ''}
       ${livelloClasse(d, 'Pistolero') ? sezione('pistolero', 'Pistolero: grinta, gesta, leggiadria', sezionePistolero(p, d, c)) : ''}
       ${livelloClasse(d, 'Paladino') ? sezione('paladino', 'Paladino: punire il male, indulgenze, legame divino', sezionePaladino(p, d, c)) : ''}
       ${livelloClasse(d, 'Arcanista') ? sezione('arcanista', 'Arcanista: Scorta Arcana ed exploit', sezioneArcanista(p, d, c)) : ''}
@@ -7139,6 +7209,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (d.investigatore) { d.investigatore.ispUsati = 0; d.investigatore.studio = false; }
       if (d.sacerdote) Object.assign(d.sacerdote, { armaAttiva: false, armaRound: 0, armaturaAttiva: false, armaturaMinuti: 0, aspetto: false }); // round e minuti consacrati
       if (d.cacciatore) { d.cacciatore.minuti = 0; d.cacciatore.attivo = false; } // minuti di Animale Focalizzato // la riserva di ispirazione si riempie ogni giorno
+      if (d.attaccabrighe) { d.attaccabrighe.flessUsati = 0; d.attaccabrighe.koUsati = 0; }
       if (d.pistolero) d.pistolero.grinta = null; // la grinta torna a SAG (minimo 1)
       if (d.aroden) d.aroden = { sguardo: 0, onniscienza: 0, condottiero: 0, aura: 0 };
       if (d.chimico) { d.chimico.mutareUsati = 0; d.chimico.soffioUsato = false; }
@@ -7241,6 +7312,30 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.render();
     },
     // ---- Investigatore ----
+    'pf1-att-senzarmi'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = dati(p);
+      const v = EQUIP.armi.find((x) => /^colpo senz.?armi$/.test(norm(x[0])));
+      if (!v) return;
+      const { gittata, ...valori } = daTabellaArma(v, d.taglia);
+      d.armi.push({ ...NUOVI.armi(), ...valori, base: v[0] });
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-att-fless'(el) {
+      const ab = dati(ctx.personaggio(el.dataset.id)).attaccabrighe;
+      const i = Number(el.dataset.indice);
+      ab.flessUsati = i < n(ab.flessUsati) ? i : i + 1;
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-att-ko'(el) {
+      const ab = dati(ctx.personaggio(el.dataset.id)).attaccabrighe;
+      const i = Number(el.dataset.indice);
+      ab.koUsati = i < n(ab.koUsati) ? i : i + 1;
+      ctx.salva();
+      ctx.render();
+    },
     'pf1-inv-isp'(el) {
       const d = dati(ctx.personaggio(el.dataset.id));
       const i = Number(el.dataset.indice);
@@ -8967,6 +9062,7 @@ window.creaPF1 = function creaPF1(ctx) {
     incantesimoDi,
     investigatoreDi: (p) => investigatoreDi(dati(p), calcola(p, ctx.regDi(p))),
     ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
+    attaccabrigheDi: (p) => attaccabrigheDi(dati(p), calcola(p, ctx.regDi(p)).m),
     sezioneLadro: (p) => sezioneLadro(p, dati(p), calcola(p, ctx.regDi(p))),
     haTalento: (p, nome) => haTalento(dati(p), nome),
     compagno: (p, x) => calcolaCompagno(dati(p), calcola(p, ctx.regDi(p)), x),
