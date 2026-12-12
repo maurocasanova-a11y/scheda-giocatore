@@ -374,8 +374,30 @@
         <select name="regolamentoId" aria-label="Regolamento">${opzReg}</select>
         <button class="primario">Crea campagna</button>
       </form>
-      ${S.campagne.length ? `<div class="griglia">${schede}</div>` : '<p class="vuoto">Nessuna campagna ancora. Creane una qui sopra.</p>'}`;
+      ${S.campagne.length ? `<div class="griglia">${schede}</div>` : '<p class="vuoto">Nessuna campagna ancora. Creane una qui sopra.</p>'}
+      ${dichiarazioneFonti()}`;
   }
+  // Da dove vengono le regole e con quale licenza (in home e in fondo a ogni pagina, come chiede la Open Game License)
+  const LINK_OGL = '<a href="src/licenza-ogl.txt" target="_blank" rel="noopener">Open Game License 1.0a</a>';
+  const LINK_CUP = '<a href="https://paizo.com/licenses/communityuse" target="_blank" rel="noopener">Community Use Policy</a>';
+  const LINK_SRD = '<a href="https://dnd.wizards.com/resources/systems-reference-document" target="_blank" rel="noopener">SRD 5.1</a>';
+  const LINK_CC = '<a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">CC BY 4.0</a>';
+  function dichiarazioneFonti() {
+    return `<section class="pannello fonti-dichiarazione"><h3>Da dove vengono le regole</h3>
+      <ul>
+        <li><b>Pathfinder 1ª edizione</b>: testi italiani di <a href="https://golarion.altervista.org/" target="_blank" rel="noopener">Golarion Insider</a>
+          (© 2008-2025 Emanuele Liparesi e gli utenti della wiki); regole non ancora tradotte da Archives of Nethys e d20pfsrd, solo materiale ufficiale Paizo.
+          Open Game Content sotto ${LINK_OGL}.</li>
+        <li><b>Starfinder</b>: testi italiani di <a href="https://starfinder.altervista.org/" target="_blank" rel="noopener">Absalom Outsider</a>. Open Game Content sotto ${LINK_OGL}.</li>
+        <li>Nomi, luoghi e divinità di Pathfinder e Starfinder sono di Paizo Inc., usati secondo la ${LINK_CUP}: l'app è gratuita e non è pubblicata, approvata o sostenuta da Paizo.</li>
+        <li><b>D&D 5ª edizione</b>: materiale dal ${LINK_SRD} di Wizards of the Coast LLC, licenza ${LINK_CC}; descrizioni lette dal
+          <a href="https://dungeonsanddragons.fandom.com/it/" target="_blank" rel="noopener">Dungeons & Dragons Wiki</a> (CC BY-SA 3.0) con il link alla pagina.</li>
+      </ul>
+      <p class="muto">Come: i dati di regola (classi, talenti, incantesimi, mostri…) sono stati raccolti dalle pagine dei wiki e riassunti; le descrizioni si leggono dalle pagine originali, sempre con il link.
+        <a href="#/fonti">Tutti i crediti e le licenze →</a></p></section>`;
+  }
+  const PIEDE_LICENZE = () => `<footer class="piede-licenze">Contenuti di gioco: ${LINK_OGL} (Pathfinder, Starfinder) · marchi Paizo secondo la ${LINK_CUP}, app gratuita non approvata da Paizo ·
+    D&D: ${LINK_SRD} di Wizards of the Coast, ${LINK_CC} · testi italiani di Golarion Insider, Absalom Outsider e Dungeons & Dragons Wiki · <a href="#/fonti">Crediti e licenze</a></footer>`;
 
   function vistaCampagna(id, scheda, sotto) {
     const c = campagna(id);
@@ -1252,7 +1274,8 @@
           <a href="src/licenza-ogl.txt" target="_blank" rel="noopener">Testo completo della licenza e avvisi di copyright (sezione 15) ↗</a></p>
         <p>Testi italiani e traduzioni: <b>Golarion Insider v 6.0</b>, © 2008-2025 Emanuele Liparesi e gli utenti della wiki
           (<a href="https://golarion.altervista.org/wiki/Golarion_Insider::Pathfinder_Wiki:Copyright" target="_blank" rel="noopener">copyright del wiki ↗</a>);
-          gli autori e gli utenti di Absalom Outsider.</p>
+          gli autori e gli utenti di Absalom Outsider (Starfinder).
+          Da Archives of Nethys e d20pfsrd vengono solo regole ufficiali Paizo non ancora tradotte (nessun contenuto di terze parti); i loro avvisi di copyright sono nella sezione 15.</p>
         <p class="muto"><b>Paizo Community Use Policy.</b> This application uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community Use Policy
           (<a href="https://paizo.com/licenses/communityuse" target="_blank" rel="noopener">paizo.com/licenses/communityuse</a>). We are expressly prohibited from charging you to use or access this content.
           This application is not published, endorsed, or specifically approved by Paizo. For more information about Paizo Inc. and Paizo products, visit
@@ -1267,9 +1290,9 @@
         <p class="muto">Software: Electron, PDF.js (Mozilla), mammoth, word-extractor, Capacitor per il tablet, Firebase per la copia online.
           Caratteri: Alegreya, Cinzel, Exo 2 e Orbitron (SIL Open Font License).</p>
       </section>
-      <section class="pannello"><h3>Regolamenti delle schede</h3>
+      ${GIOCATORE ? '<a class="bottone" href="#/giocatore">← I miei personaggi</a>' : `<section class="pannello"><h3>Regolamenti delle schede</h3>
         <p class="muto">I campi delle schede generiche e i regolamenti personalizzati.</p>
-        <a class="btn-piccolo" href="#/regolamenti">Apri i regolamenti →</a></section>`;
+        <a class="btn-piccolo" href="#/regolamenti">Apri i regolamenti →</a></section>`}`;
   }
 
   function vistaRegolamento(id) {
@@ -1557,7 +1580,7 @@
     const q = new URLSearchParams(qs);
     const p = percorso.split('/').filter(Boolean);
     let html;
-    if (GIOCATORE && !['personaggio', 'dadi', 'grimorio', 'breviario', 'olografico', 'astronave', 'mappa', 'schermo-vivo'].includes(p[0])) html = vistaGiocatore();
+    if (GIOCATORE && !['personaggio', 'dadi', 'grimorio', 'breviario', 'olografico', 'astronave', 'mappa', 'schermo-vivo', 'fonti'].includes(p[0])) html = vistaGiocatore();
     else switch (p[0]) {
       case 'campagna': html = vistaCampagna(p[1], p[2], p[3]); break;
       case 'sessione': html = vistaSessione(p[1], p[2] === 'modifica', q.get('evidenzia')); break;
@@ -1605,7 +1628,7 @@
     if (!['grimorio', 'breviario', 'olografico'].includes(p[0])) document.title = TITOLO_PAGINA;
     document.body.classList.toggle('modo-olo', p[0] === 'olografico');
     const contenuto = $('#contenuto');
-    contenuto.innerHTML = html;
+    contenuto.innerHTML = html + PIEDE_LICENZE();
     // Arrivando dalla ricerca: parola evidenziata nella pagina della lore
     if (p[0] === 'campagna' && p[2] === 'lore' && q.get('cerca')) evidenziaLore($('.lore-pagina:not(.lore-in-modifica) .lore-testo', contenuto), q.get('cerca'));
     if (p[0] === 'personaggio' && p[2] !== 'tavolo' && personaggio(p[1])) ordinaBlocchi(personaggio(p[1]), contenuto);
@@ -1932,6 +1955,7 @@
       <section class="pannello giocatore-sez"><h3>Hai già un file della scheda?</h3>
         <p class="muto">Se il master ti ha rimandato la scheda, o vuoi continuarla da un altro computer, caricala qui.</p>
         <button data-azione="giocatore-carica">📥 Importa scheda</button></section>
+      ${dichiarazioneFonti()}
       <section class="pannello giocatore-sez"><h3>Come funziona</h3><ol class="giocatore-passi">
         <li>Crea il personaggio e compila la scheda: i valori si calcolano da soli e tutto resta salvato in questo browser.</li>
         <li>Quando hai finito premi <b>💾 Salva il file per il master</b>: ${window.KIT_WEB ? 'si apre la condivisione (WhatsApp, email, Drive…), oppure il file finisce nei <i>Download</i>' : 'il file finisce nella cartella <i>Download</i>'}.</li>

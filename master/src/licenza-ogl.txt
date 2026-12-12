@@ -65,7 +65,8 @@ If any provision of this License is held to be unenforceable, such provision sha
 Cronache del Master 2.0: © 2025-2026, maurocasanova-a11y (https://github.com/maurocasanova-a11y).
 Golarion Insider v 6.0: © 2008-2025, Emanuele Liparesi; Autori: Emanuele Liparesi e gli utenti della wiki https://golarion.altervista.org/.
 Absalom Outsider (Starfinder Wiki): gli autori e gli utenti della wiki https://starfinder.altervista.org/.
-Archives of Nethys (https://aonprd.com/) e d20pfsrd (https://www.d20pfsrd.com/): materiale Open Game Content tradotto.
+Archives of Nethys (https://aonprd.com/) e d20pfsrd (https://www.d20pfsrd.com/): solo regole ufficiali Paizo tradotte (archetipo Interrogatore
+dell'investigatore, mostri di Ultimate Wilderness), nessun contenuto di terze parti; i loro manuali sono nell'elenco qui sotto.
 
 Avvisi di copyright del materiale Open Game Content usato, come riportati da Golarion Insider
 (https://golarion.altervista.org/wiki/Golarion_Insider::Pathfinder_Wiki:Copyright):
