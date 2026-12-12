@@ -1228,6 +1228,20 @@
         <p>Un grazie agli autori e ai volontari dei wiki qui sopra, che traducono e tengono in ordine le regole.</p>
         <p class="muto">Pathfinder e Starfinder sono marchi di Paizo Inc.; Dungeons & Dragons è un marchio di Wizards of the Coast.
           Quest'app non è ufficiale né approvata da loro. I mostri di D&D vengono dal System Reference Document 5.1 (licenza Creative Commons Attribuzione 4.0).</p>
+      </section>
+      <section class="pannello fonti-licenze">
+        <h3>Licenze dei contenuti di gioco</h3>
+        <p><b>Open Game License 1.0a.</b> Le regole di Pathfinder e Starfinder dell'app (classi, razze, talenti, incantesimi, capacità, oggetti, mostri, tabelle,
+          i loro riassunti e le descrizioni lette dai wiki) sono Open Game Content e sono rilasciate sotto la Open Game License 1.0a.
+          Non sono Open Game Content i nomi propri e gli altri elementi di Product Identity di Paizo, il codice e la grafica dell'app.
+          <a href="src/licenza-ogl.txt" target="_blank" rel="noopener">Testo completo della licenza e avvisi di copyright (sezione 15) ↗</a></p>
+        <p>Testi italiani e traduzioni: <b>Golarion Insider v 6.0</b>, © 2008-2025 Emanuele Liparesi e gli utenti della wiki
+          (<a href="https://golarion.altervista.org/wiki/Golarion_Insider::Pathfinder_Wiki:Copyright" target="_blank" rel="noopener">copyright del wiki ↗</a>);
+          gli autori e gli utenti di Absalom Outsider e di Golarion Insider · Pathfinder Wiki (2ª edizione).</p>
+        <p class="muto"><b>Paizo Community Use Policy.</b> This application uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community Use Policy
+          (<a href="https://paizo.com/licenses/communityuse" target="_blank" rel="noopener">paizo.com/licenses/communityuse</a>). We are expressly prohibited from charging you to use or access this content.
+          This application is not published, endorsed, or specifically approved by Paizo. For more information about Paizo Inc. and Paizo products, visit
+          <a href="https://paizo.com" target="_blank" rel="noopener">paizo.com</a>.</p>
         <p class="muto">Software: Electron, PDF.js (Mozilla), mammoth, word-extractor, Capacitor per il tablet, Firebase per la copia online.
           Caratteri: Alegreya, Cinzel, Exo 2 e Orbitron (SIL Open Font License).</p>
       </section>
