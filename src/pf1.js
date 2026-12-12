@@ -996,7 +996,10 @@ window.creaPF1 = function creaPF1(ctx) {
     }
   }
   // Stato dei prerequisiti di un talento: 'ok', 'forse' (qualcosa da verificare a mano), 'no' (manca qualcosa)
-  function statoTalento(t, p, d, c) {
+  function statoTalento(t, p, d, c0) {
+    // Astuzia dell'Attaccabrighe: per i talenti di combattimento l'Intelligenza conta almeno 13
+    const astuzia = livelloClasse(d, 'Attaccabrighe') && (t.tipi || []).some((x) => /combattimento/i.test(x)) && (c0.punteggio?.INT ?? 10) < 13;
+    const c = astuzia ? { ...c0, punteggio: { ...c0.punteggio, INT: 13 } } : c0;
     const req = TALENTI.requisiti(t).map((r) => {
       const esiti = r.alt.map((a) => verificaAtomo(a, p, d, c));
       return { testo: r.testo, esito: esiti.includes(true) ? true : esiti.every((e) => e === false) ? false : null };
@@ -2130,7 +2133,8 @@ window.creaPF1 = function creaPF1(ctx) {
     `<button class="pallino${i < usati ? ' pieno' : ''}" ${attr} data-indice="${i}" title="Uso ${i + 1}"></button>`).join('');
   // Livelli di una classe. Il Maestro del Sapere Mod conta come Mago solo per l'accesso (prerequisiti di talenti e
   // classi, scoperte arcane): livelloAccesso; per tutto il resto vale il livello vero (livelloClasse).
-  const CONTA_COME = { [MS_MOD]: ['Mago'] };
+  // Attaccabrighe (Addestramento Marziale): i suoi livelli contano come livelli da guerriero e da monaco per i talenti
+  const CONTA_COME = { [MS_MOD]: ['Mago'], Attaccabrighe: ['Guerriero', 'Monaco'] };
   const livelloClasse = (d, k) => d.classi.filter((cl) => nomeClasse(cl.nome) === k).reduce((a, cl) => a + n(cl.livello), 0);
   const livelloAccesso = (d, k) => d.classi.filter((cl) => { const x = nomeClasse(cl.nome); return x === k || !!CONTA_COME[x]?.includes(k); })
     .reduce((a, cl) => a + n(cl.livello), 0);
@@ -4162,7 +4166,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${a.nManovre ? `<div><span class="muto">Addestramento alle manovre</span> ${vociManovre} <small class="muto">bonus alle prove di manovra e alla DMC contro quella manovra (non già nella BMC/DMC generale)</small></div>` : ''}
         ${a.talentiBonus ? `<div><span class="muto">Talenti bonus di combattimento</span> <b>${a.talentiBonus}</b> <small class="muto">al 2° e ogni 3 livelli, tra quelli che migliorano attacchi in mischia o difese; dal 5° ogni 3 livelli se ne può cambiare uno. Aggiungili tra i talenti</small></div>` : ''}
         ${L >= 16 ? `<div><span class="muto">Colpo terrificante</span> <small class="muto">${L >= 20 ? 'al posto di un attacco, contro creature di qualsiasi taglia; con un 20 naturale può confermare un critico (danni doppi)' : 'azione standard, contro creature corporee della sua taglia o più piccole'}: prova di manovra; se riesce fa i danni del colpo e scaglia il nemico 3 m, prono (1d6 a entrambi se urta un ostacolo)</small></div>` : ''}
-        <div><span class="muto">Addestramento marziale</span> <small class="muto">i livelli da attaccabrighe contano come livelli da guerriero e da monaco per i talenti e gli oggetti (es. Pugno Stordente, Tunica del Monaco); Astuzia: INT conta almeno 13 per i prerequisiti dei talenti di combattimento</small></div>
+        <div><span class="muto">Addestramento marziale</span> <small class="muto">i livelli da attaccabrighe contano come livelli da guerriero e da monaco per i talenti (es. Arma Specializzata, già nei prerequisiti) e gli oggetti come la Tunica del Monaco; Astuzia: INT conta almeno 13 per i prerequisiti dei talenti di combattimento (già nei prerequisiti)</small></div>
       </div>`;
   }
   function sezionePistolero(p, d, c) {
