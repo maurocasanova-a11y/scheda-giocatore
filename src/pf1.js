@@ -1224,6 +1224,71 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     return out;
   }
+  // ---- Ranger: Nemico Prescelto e Ambiente Prescelto (Golarion Insider, pagina «Ranger») ----
+  const NEMICI_RANGER = ['Aberrazione', 'Animale', 'Bestia Magica', 'Costrutto', 'Drago', 'Esterno (Acqua)', 'Esterno (Aria)', 'Esterno (Buono)', 'Esterno (Caotico)',
+    'Esterno (Fuoco)', 'Esterno (Legale)', 'Esterno (Malvagio)', 'Esterno (nativo)', 'Esterno (Terra)', 'Folletto', 'Melma', 'Non Morto', 'Parassita', 'Umanoide (Acquatico)',
+    'Umanoide (Elfo)', 'Umanoide (Gigante)', 'Umanoide (Gnoll)', 'Umanoide (Gnomo)', 'Umanoide (Goblinoide)', 'Umanoide (Halfling)', 'Umanoide (Nano)', 'Umanoide (Orco)',
+    'Umanoide (Rettile)', 'Umanoide (Umano)', 'Umanoide (altro sottotipo)', 'Umanoide Mostruoso', 'Vegetale'];
+  const AMBIENTI_RANGER = ['Acquatico', 'Deserto', 'Foresta', 'Freddo', 'Giungla', 'Montagna', 'Pianura', 'Piano (uno a scelta, non il Materiale)', 'Palude', 'Sotterraneo', 'Urbano'];
+  const CONOSCENZE = ['arcane', 'dungeon', 'geografia', 'ingegneria', 'locali', 'natura', 'nobiltà', 'piani', 'religioni', 'storia'].map((x) => `Conoscenze (${x})`);
+  // Prescelti: nemici al 1°, 5°, 10°, 15°, 20°; ambienti al 3°, 8°, 13°, 18°. A ogni passaggio dopo il primo +2 a uno di quelli scelti
+  // (anche il nuovo): «aumenti» tiene, per ogni passaggio, a quale è andato il +2.
+  function prescelti(lista, aumenti, quanti) {
+    const scelti = Array.from({ length: quanti }, (_, i) => lista[i] || '');
+    const piu = Array.from({ length: Math.max(0, quanti - 1) }, (_, i) => aumenti[i]);
+    return scelti.map((nome, i) => ({ nome, bonus: 2 + 2 * piu.filter((x) => String(x) === String(i)).length }));
+  }
+  function rangerDi(d) {
+    const L = livelloClasse(d, 'Ranger');
+    const r = d.ranger = d.ranger || {};
+    for (const k of ['nemici', 'aumentiNemici', 'ambienti', 'aumentiAmbienti']) if (!Array.isArray(r[k])) r[k] = r[k] && typeof r[k] === 'object' ? Object.assign([], r[k]) : [];
+    const nNem = L ? 1 + Math.floor(L / 5) : 0;
+    const nAmb = L >= 3 ? 1 + Math.floor((L - 3) / 5) : 0;
+    const nemici = prescelti(r.nemici, r.aumentiNemici, nNem);
+    const ambienti = prescelti(r.ambienti, r.aumentiAmbienti, nAmb);
+    const attivo = (lista, k) => (r[k] !== '' && r[k] != null && lista[r[k]]?.nome ? lista[r[k]] : null);
+    return { L, r, nNem, nAmb, nemici, ambienti, nemico: attivo(nemici, 'nemicoAttivo'), ambiente: attivo(ambienti, 'ambienteAttivo') };
+  }
+  // Privilegio del ranger sostituito da un archetipo scelto («1° Nemico Prescelto» nella tabella ha il numero davanti,
+  // che il controllo generale dei privilegi non legge)
+  const rangerSenza = (d, nome) => d.classi.filter((cl) => nomeClasse(cl.nome) === 'Ranger').flatMap((cl) => sceltiClasse(cl))
+    .some((a) => a[1].some((x) => x[2] && x[3] === 's' && vociPrivilegi(x[2]).some((v) => v.base === norm(nome))));
+  function effettiRanger(d) {
+    if (!livelloClasse(d, 'Ranger')) return [];
+    const rg = rangerDi(d);
+    const out = [];
+    if (rg.nemico && !rangerSenza(d, 'Nemico Prescelto')) {
+      const f = `Nemico Prescelto: ${rg.nemico.nome}`;
+      out.push({ ...E('colpire', rg.nemico.bonus), fonte: f }, { ...E('danni', rg.nemico.bonus), fonte: f });
+      for (const a of [...CONOSCENZE, 'Intuizione', 'Percezione', 'Raggirare', 'Sopravvivenza']) out.push({ ...E('abil:' + a, rg.nemico.bonus), fonte: f });
+    }
+    if (rg.ambiente && !rangerSenza(d, 'Ambiente Prescelto')) {
+      const f = `Ambiente Prescelto: ${rg.ambiente.nome}`;
+      out.push({ ...E('iniz', rg.ambiente.bonus), fonte: f });
+      for (const a of ['Conoscenze (geografia)', 'Furtività', 'Percezione', 'Sopravvivenza']) out.push({ ...E('abil:' + a, rg.ambiente.bonus), fonte: f });
+    }
+    return out;
+  }
+  function sezioneRanger(p, d) {
+    const id = p.id;
+    const rg = rangerDi(d);
+    const blocco = (titolo, lista, opzioni, chiave, chiaveAum, chiaveAtt, livelli, testo, quando) => {
+      if (!lista.length) return '';
+      const scelte = lista.map((x, i) => `<select data-pf1="ranger|${chiave}|${i}" data-id="${id}" data-ridisegna-pf1><option value="">— ${livelli[i]}° livello —</option>${opz(opzioni.map((o) => [o, o]), x.nome)}</select> <b>+${x.bonus}</b>`).join(' ');
+      const aumenti = lista.slice(1).map((_, i) => `<label>${livelli[i + 1]}°: +2 a <select data-pf1="ranger|${chiaveAum}|${i}" data-id="${id}" data-ridisegna-pf1><option value="">—</option>${opz(lista.slice(0, i + 2).map((x, j) => [String(j), x.nome || `scelta del ${livelli[j]}°`]), rg.r[chiaveAum][i] ?? '')}</select></label>`).join(' ');
+      return `<div><span class="muto">${titolo}</span> ${scelte}</div>
+        ${aumenti ? `<div class="pf-riga"><small class="muto">Aumenti:</small> ${aumenti}</div>` : ''}
+        <div><span class="muto">${quando}</span> <select data-pf1="ranger|${chiaveAtt}" data-id="${id}" data-ridisegna-pf1><option value="">nessuno</option>${opz(lista.map((x, i) => [String(i), x.nome ? `${x.nome} (+${x.bonus})` : '']).filter(([, t]) => t), rg.r[chiaveAtt] ?? '')}</select>
+          <small class="muto">${testo}</small></div>`;
+    };
+    return `<div class="fede-righe">
+        ${rangerSenza(d, 'Nemico Prescelto') ? '<div class="muto"><small>Nemico Prescelto sostituito dall’archetipo.</small></div>' : blocco('Nemici prescelti', rg.nemici, NEMICI_RANGER, 'nemici', 'aumentiNemici', 'nemicoAttivo', [1, 5, 10, 15, 20],
+          'bonus ai tiri per colpire e ai danni, e alle prove di Conoscenze, Intuizione, Percezione, Raggirare e Sopravvivenza contro quelle creature (già nella scheda mentre è scelto qui). Conoscenze anche senza addestramento per identificarle. Se una creatura rientra in più categorie vale solo il bonus più alto', 'Adesso contro')}
+        ${rangerSenza(d, 'Ambiente Prescelto') ? '<div class="muto"><small>Ambiente Prescelto sostituito dall’archetipo.</small></div>' : blocco('Ambienti prescelti', rg.ambienti, AMBIENTI_RANGER, 'ambienti', 'aumentiAmbienti', 'ambienteAttivo', [3, 8, 13, 18],
+          'bonus all\'iniziativa e alle prove di Conoscenze (geografia), Furtività, Percezione e Sopravvivenza (già nella scheda mentre è scelto qui). Lì non lascia tracce, salvo volerlo', 'Adesso in')}
+        ${rg.L < 3 && !rangerSenza(d, 'Ambiente Prescelto') ? '<div class="muto"><small>Ambiente prescelto dal 3° livello.</small></div>' : ''}
+      </div>`;
+  }
   // Iniziativa: Iniziativa Astuta (mod. SAG dal 2°) e Concedere Iniziativa (inquisizione delle Tattiche, bonus SAG dall'8°)
   function inizInquisitore(d, mSag) {
     const L = livelloClasse(d, 'Inquisitore');
@@ -1600,6 +1665,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiCacciatore(d),
       ...effettiFattucchiere(d, abilitaScheda(r, d)),
       ...effettiInquisitore(d),
+      ...effettiRanger(d),
     ];
     const gradiGratis = gradiSegretiMS(d);
     const razza = razzaDi(d);
@@ -6786,6 +6852,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, CBA) ? sezione('aroden', 'Cavaliere Benedetto di Aroden', sezioneAroden(p, d)) : ''}
       ${livelloClasse(d, 'Sacerdote Guerriero') ? sezione('sacerdote', 'Sacerdote Guerriero: arma e armatura consacrate, privilegi', sezioneSacerdote(p, d, c)) : ''}
       ${livelloClasse(d, 'Cacciatore') ? sezione('cacciatore', 'Cacciatore: animale focalizzato, compagno e privilegi', sezioneCacciatore(p, d, c)) : ''}
+      ${livelloClasse(d, 'Ranger') ? sezione('ranger', 'Ranger: nemici e ambienti prescelti', sezioneRanger(p, d)) : ''}
       ${livelloClasse(d, 'Inquisitore') ? sezione('inquisitore', 'Inquisitore: giudizi e privilegi', sezioneInquisitore(p, d, c)) : ''}
       ${livelloClasse(d, 'Ladro') ? sezione('ladro', 'Ladro: doti da ladro', sezioneLadro(p, d, c)) : ''}
       ${livelloClasse(d, 'Investigatore') ? sezione('investigatore', 'Investigatore: ispirazione, combattimento studiato e doti', sezioneInvestigatore(p, d, c)) : ''}
@@ -9067,6 +9134,9 @@ window.creaPF1 = function creaPF1(ctx) {
     investigatoreDi: (p) => investigatoreDi(dati(p), calcola(p, ctx.regDi(p))),
     ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
     attaccabrigheDi: (p) => attaccabrigheDi(dati(p), calcola(p, ctx.regDi(p)).m),
+    rangerDi: (p) => rangerDi(dati(p)),
+    haPrivilegio: (p, nome) => haPrivilegio(nome, dati(p)),
+    sezioneRanger: (p) => sezioneRanger(p, dati(p)),
     sezioneLadro: (p) => sezioneLadro(p, dati(p), calcola(p, ctx.regDi(p))),
     haTalento: (p, nome) => haTalento(dati(p), nome),
     compagno: (p, x) => calcolaCompagno(dati(p), calcola(p, ctx.regDi(p)), x),
