@@ -1454,7 +1454,7 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
 .tav-abil span { flex: 1; }
 .tav-abil b { color: var(--oro); min-width: 30px; text-align: right; }
 .tav-abil.non-addestrata { color: var(--muto); }
-.tav-abil.non-addestrata b { color: var(--muto); font-weight: 400; }
+.tav-abil b { font-weight: 700; } /* i numeri delle abilità tutti in grassetto e dello stesso colore, anche senza gradi */
 .tav-inc { background: var(--pannello); border: 1px solid var(--bordo); border-radius: var(--raggio); padding: 8px 12px; margin-bottom: 8px; }
 .tav-inc-testa { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .tav-liv { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 3px 0; border-top: 1px solid rgba(57, 51, 71, .6); font-size: 14px; }
@@ -1521,7 +1521,8 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
   /* Abilità su tre colonne con puntini */
   .tav-abilita { grid-template-columns: repeat(3, 1fr); gap: 0 14px; }
   .tav-abil { font-size: 11px; border-bottom: 1px dotted #e4d3a8; padding: 1px 0; }
-  .tav-abil.non-addestrata, .tav-abil.non-addestrata b { color: #9a8a73; }
+  .tav-abil.non-addestrata { color: #9a8a73; }
+  .tavolo .tav-abil b { color: var(--testo); font-weight: 700; }
   /* Incantesimi */
   .tav-inc { background: var(--pannello); border: 1px solid var(--oro-scuro); border-radius: 6px; padding: 6px 10px; break-inside: avoid; }
   .tav-inc-testa b { font-family: var(--stampa-titoli); color: var(--oro); }

@@ -7023,7 +7023,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${armi ? `<h2>Attacchi</h2><table class="tav-tabella"><thead><tr><th>Arma</th><th>Colpire</th><th>Danni (critico)</th></tr></thead><tbody>${armi}</tbody></table>` : ''}
         ${c.mitico.grado > 0 ? `<h2>Mitico</h2><div class="pf-riga"><span>Potere mitico</span><span class="pf-pallini">${pallMitici(p, c)}</span><span>Impulso <b>${c.mitico.impeto}</b></span>${dado('impeto', 'Impulso')}</div>` : ''}
         ${incantesimi ? `<h2>Incantesimi</h2>${incantesimi}` : ''}
-        <h2>Abilità <small class="muto">● di classe · in grigio senza gradi</small></h2>
+        <h2>Abilità <small class="muto">● di classe · nome in grigio: senza gradi</small></h2>
         <div class="tav-abilita">${abil}</div>
         ${scuolaTav ? `<h2>Scuola arcana</h2>${scuolaTav}` : ''}
         ${energia ? `<h2>Poteri divini</h2>${energia}` : ''}
