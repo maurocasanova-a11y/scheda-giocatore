@@ -1224,6 +1224,42 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     return out;
   }
+  // ---- Stampa con le descrizioni: poteri di divinità e domini, talenti (chiesto prima di stampare o esportare il PDF) ----
+  let testiStampa = null; // Map: chiave -> testo, solo mentre si stampa
+  const descStampa = (chiave) => { const t = testiStampa?.get(chiave); return t ? `<div class="tav-desc">${t.split(/\n{2,}/).map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''; };
+  // Il testo si legge dal wiki (nell'app del PC dalla copia locale di Golarion Insider); se non c'è, la voce resta senza descrizione
+  async function testoDalWiki(pagina, estrai) {
+    try { return estrai(new DOMParser().parseFromString(await ctx.wiki(pagina, 'pf1'), 'text/html')) || ''; } catch { return ''; }
+  }
+  async function raccogliTestiStampa(d) {
+    const out = new Map();
+    const lavori = [];
+    for (const sc of slotFede(d).filter((x) => x.scelta.dominio)) {
+      const k = `fede:${sc.tipo}:${sc.scelta.dominio}`;
+      const iq = INQUISIZIONI[inquisizioneDi(sc.scelta.dominio)];
+      if (iq) { out.set(k, iq.poteri.filter(([, , l]) => l <= sc.livello).map(([pn, , , testo]) => `${pn}: ${testo}`).join('\n\n')); continue; }
+      if (sc.tipo === 'benedizione') lavori.push(testoDalWiki('Sacerdote_Guerriero/Benedizioni', estraiBenedizione(sc.scelta.dominio)).then((t) => t && out.set(k, t)));
+      else if (FEDE.domini[sc.scelta.dominio]) lavori.push(testoDalWiki(FEDE.domini[sc.scelta.dominio].pagina, estraiDominio(sc.scelta.sotto)).then((t) => t && out.set(k, t)));
+    }
+    for (const x of d.capacita) {
+      if (String(x.descrizione || '').trim()) { out.set('cap:' + x.id, x.descrizione.trim()); continue; }
+      const t = TALENTI.talento(x.nome || '') || TALENTI.talento(String(x.nome || '').replace(/\s*\([^)]*\)\s*$/, ''));
+      if (t) lavori.push(testoDalWiki(paginaWiki(t.pagina), estraiIncantesimo).then((tx) => tx && out.set('cap:' + x.id, tx)));
+    }
+    await Promise.all(lavori);
+    return out;
+  }
+  // Chiede se aggiungere le descrizioni, le prepara, ridisegna la scheda da tavolo, stampa e torna come prima
+  async function stampaConDescrizioni(p, stampa) {
+    if (p && confirm('Aggiungere alla stampa le descrizioni dei poteri di divinità e domini e dei talenti (dove ci sono)?')) {
+      ctx.toast('📖 Preparo le descrizioni…');
+      testiStampa = await raccogliTestiStampa(dati(p));
+      ctx.render();
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
+    }
+    try { return await stampa(); } finally { if (testiStampa) { testiStampa = null; ctx.render(); } }
+  }
+
   // ---- Ranger: Nemico Prescelto e Ambiente Prescelto (Golarion Insider, pagina «Ranger») ----
   const NEMICI_RANGER = ['Aberrazione', 'Animale', 'Bestia Magica', 'Costrutto', 'Drago', 'Esterno (Acqua)', 'Esterno (Aria)', 'Esterno (Buono)', 'Esterno (Caotico)',
     'Esterno (Fuoco)', 'Esterno (Legale)', 'Esterno (Malvagio)', 'Esterno (nativo)', 'Esterno (Terra)', 'Folletto', 'Melma', 'Non Morto', 'Parassita', 'Umanoide (Acquatico)',
@@ -2083,6 +2119,14 @@ window.creaPF1 = function creaPF1(ctx) {
   const blocchiTesto = (doc) => [...(doc.querySelector('#mw-content-text')?.querySelectorAll('h2, h3, h4, p, li, dd, dt') || [])]
     .filter((el) => !el.closest('#toc, .toc, table')).map((el) => el.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const estraiDivinita = (doc) => blocchiTesto(doc).filter((r) => r.length > 80).slice(0, 4).join('\n\n');
+  // Testo dei due poteri di una benedizione dalla pagina «Sacerdote Guerriero/Benedizioni»
+  const estraiBenedizione = (nome) => (doc) => {
+    const righe = blocchiTesto(doc);
+    const i = righe.findIndex((r) => /^Benedizione/.test(r) && norm(r).endsWith(norm(nome)));
+    if (i < 0) return '';
+    const fine = righe.findIndex((r, k) => k > i && /^Benedizione /.test(r) && r.length < 45);
+    return righe.slice(i + 1, fine > i ? fine : i + 5).join('\n\n');
+  };
   const estraiDominio = (sotto) => (doc) => {
     const righe = blocchiTesto(doc);
     const i = righe.findIndex((r) => /^Poteri Concessi/i.test(r));
@@ -6936,7 +6980,10 @@ window.creaPF1 = function creaPF1(ctx) {
     }).join('');
     const talenti = TIPI_CAPACITA.map((tipo) => {
       const voci = d.capacita.filter((x) => (x.tipo || 'Altro') === tipo);
-      return voci.length ? `<div class="tav-cap"><b>${tipo}:</b> ${voci.map((x) => `<span title="${esc(x.descrizione || '')}">${esc(x.nome)}</span>`).join(', ')}</div>` : '';
+      if (!voci.length) return '';
+      // In stampa con le descrizioni: una voce per riga, ciascuna con il suo testo
+      if (testiStampa) return voci.map((x) => `<div class="tav-cap"><b>${tipo}:</b> ${esc(x.nome)}${descStampa('cap:' + x.id)}</div>`).join('');
+      return `<div class="tav-cap"><b>${tipo}:</b> ${voci.map((x) => `<span title="${esc(x.descrizione || '')}">${esc(x.nome)}</span>`).join(', ')}</div>`;
     }).join('');
     const lingueTav = (() => { const l = lingueDi(d, c); const t = [...l.iniziali, ...l.scelte]; return t.length ? `<div class="tav-cap"><b>Lingue:</b> ${esc(t.join(', '))}</div>` : ''; })();
 
@@ -6951,7 +6998,7 @@ window.creaPF1 = function creaPF1(ctx) {
           : poteriSlot(sc).filter((pt) => pt.livello <= sc.livello).map((pt) => esc(pt.nome)).join(', ');
         const iq = inquisizioneDi(sc.scelta.dominio);
         return `<div class="tav-cap"><b>${iq ? `Inquisizione ${esc(iq)}` : `${sc.tipo === 'benedizione' ? 'Benedizione' : 'Dominio'} ${esc(sc.scelta.dominio)}`}${sc.scelta.sotto && !iq ? ' (' + esc(sc.scelta.sotto) + ')' : ''}:</b> ${poteri || '<span class="muto">—</span>'}
-          ${sc.tipo === 'dominio' ? `<button class="btn-piccolo no-stampa" data-azione="${iq ? 'pf1-info-inquisizione' : 'pf1-info-dominio'}" data-nome="${esc(iq || sc.scelta.dominio)}" data-sotto="${esc(sc.scelta.sotto || '')}">📖</button>` : ''}</div>`;
+          ${sc.tipo === 'dominio' ? `<button class="btn-piccolo no-stampa" data-azione="${iq ? 'pf1-info-inquisizione' : 'pf1-info-dominio'}" data-nome="${esc(iq || sc.scelta.dominio)}" data-sotto="${esc(sc.scelta.sotto || '')}">📖</button>` : ''}${descStampa(`fede:${sc.tipo}:${sc.scelta.dominio}`)}</div>`;
       }).join('')
       + (() => {
         const o = d.oracolo;
@@ -6994,7 +7041,7 @@ window.creaPF1 = function creaPF1(ctx) {
             <div><h1>${esc(p.nome)}</h1><div class="muto">${sotto}</div></div></div>
           <div class="no-stampa tav-azioni">
             <button data-azione="pf1-riposo" data-id="${id}">🌙 Riposo</button>
-            <button data-azione="pf1-stampa">🖨 Stampa</button>
+            <button data-azione="pf1-stampa" data-id="${id}">🖨 Stampa</button>
             <button data-azione="pf1-pdf" data-id="${id}" title="Salva questa scheda come file PDF (con il ritratto)">📄 Esporta PDF</button>
           </div>
         </header>
@@ -7622,11 +7669,11 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.salva();
       ctx.render();
     },
-    'pf1-stampa'() { window.print(); },
+    async 'pf1-stampa'(el) { await stampaConDescrizioni(ctx.personaggio(el.dataset.id), async () => window.print()); },
     async 'pf1-pdf'(el) {
       const p = ctx.personaggio(el.dataset.id);
       try {
-        const file = await ctx.pdf(p?.nome || 'scheda');
+        const file = await stampaConDescrizioni(p, () => ctx.pdf(p?.nome || 'scheda'));
         if (file) ctx.toast(`📄 Scheda salvata in PDF: <b>${esc(file)}</b>`);
       } catch (e) {
         ctx.toast(`PDF non creato: ${esc(e.message)}. In alternativa usa Stampa → "Salva come PDF".`, 'errore');
@@ -8210,13 +8257,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const b = FEDE.benedizioni[el.dataset.nome];
       if (!b) return;
       apriInfo(`Benedizione: ${el.dataset.nome}`, `<div class="info-fatti">${fatto('Potere minore (1°)', b.minore)}${fatto('Potere maggiore (10°)', b.maggiore)}</div>`,
-        'Sacerdote_Guerriero/Benedizioni', (doc) => {
-          const righe = blocchiTesto(doc);
-          const i = righe.findIndex((r) => /^Benedizione/.test(r) && norm(r).endsWith(norm(el.dataset.nome)));
-          if (i < 0) return '';
-          const fine = righe.findIndex((r, k) => k > i && /^Benedizione /.test(r) && r.length < 45);
-          return righe.slice(i + 1, fine > i ? fine : i + 5).join('\n\n');
-        });
+        'Sacerdote_Guerriero/Benedizioni', estraiBenedizione(el.dataset.nome));
     },
     'pf1-info-mistero'(el) {
       const d = dati(ctx.personaggio(el.dataset.id));
@@ -9135,6 +9176,8 @@ window.creaPF1 = function creaPF1(ctx) {
     ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
     attaccabrigheDi: (p) => attaccabrigheDi(dati(p), calcola(p, ctx.regDi(p)).m),
     rangerDi: (p) => rangerDi(dati(p)),
+    raccogliTestiStampa: (p) => raccogliTestiStampa(dati(p)),
+    stampaConDescrizioni: (p, f) => stampaConDescrizioni(p, f),
     haPrivilegio: (p, nome) => haPrivilegio(nome, dati(p)),
     sezioneRanger: (p) => sezioneRanger(p, dati(p)),
     sezioneLadro: (p) => sezioneLadro(p, dati(p), calcola(p, ctx.regDi(p))),

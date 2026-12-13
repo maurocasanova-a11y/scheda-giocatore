@@ -1541,6 +1541,11 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
   .tavolo h2 + *, .tav-cap + .tav-cap { break-before: avoid; page-break-before: avoid; }
   .tav-cap, .tav-energia, .tav-slot-griglia, .tav-equip, .tav-abilita, .tav-griglia { break-inside: avoid; page-break-inside: avoid; }
   .tavolo .tav-cap { margin: 2px 0; font-size: 11.5px; }
+  /* Descrizioni aggiunte alla stampa (poteri, talenti): testo piccolo rientrato; le voci lunghe possono andare a capo pagina */
+  .tav-desc { margin: 1px 0 6px 12px; padding-left: 8px; border-left: 2px solid #e4d3a8; font-size: 10.5px; line-height: 1.38; color: #3d3226; }
+  .tav-desc p { margin: 0 0 3px; }
+  .tavolo .tav-cap:has(.tav-desc) { break-inside: auto; page-break-inside: auto; }
+  .tavolo .tav-cap:has(.tav-desc) + .tav-cap, .tavolo .tav-cap + .tav-cap:has(.tav-desc) { break-before: auto; page-break-before: auto; }
   .tavolo .tav-slot-griglia { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 18px; }
   .tav-slot-griglia > * { min-width: 0; }
   /* Licenze in fondo: piccole e grigie, dopo il piede della scheda */
