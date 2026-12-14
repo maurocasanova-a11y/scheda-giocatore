@@ -1261,6 +1261,10 @@ window.creaPF1 = function creaPF1(ctx) {
       const t = TALENTI.talento(x.nome || '') || TALENTI.talento(String(x.nome || '').replace(/\s*\([^)]*\)\s*$/, ''));
       if (t) lavori.push(testoDalWiki(paginaWiki(t.pagina), estraiIncantesimo).then((tx) => tx && out.set('cap:' + x.id, tx)));
     }
+    for (const t of trattiScelti(d)) {
+      const [pagina, ancora] = t.pagina.split('#');
+      lavori.push(testoDalWiki(pagina, estraiSezione(ancora)).then((tx) => tx && out.set('tratto:' + t.nome, tx)));
+    }
     if (libroInStampa) {
       for (const { inc } of libriDi(d)) for (const sp of inc.libro) {
         const v = incantesimoDi(sp.nome);
@@ -1277,7 +1281,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const quali = libri.map(({ inc, libro }) => `${libro[0].toLowerCase()} (${inc.libro.length} ${libro[1]})`).join(' e il ');
       libroInStampa = confirm(`Stampare anche il ${quali}, con i dati di ogni incantesimo?`);
     }
-    const descr = p && confirm(`Aggiungere alla stampa le descrizioni dei poteri di divinità e domini e dei talenti${libroInStampa ? ', e degli incantesimi del libro' : ''} (dove ci sono)?`);
+    const descr = p && confirm(`Aggiungere alla stampa le descrizioni dei poteri di divinità e domini, dei talenti e dei tratti${libroInStampa ? ', e degli incantesimi del libro' : ''} (dove ci sono)?`);
     if (descr) {
       ctx.toast('📖 Preparo le descrizioni…');
       testiStampa = await raccogliTestiStampa(dati(p));
@@ -1289,6 +1293,62 @@ window.creaPF1 = function creaPF1(ctx) {
     try { return await stampa(); } finally {
       if (testiStampa || libroInStampa) { testiStampa = null; libroInStampa = false; ctx.render(); }
     }
+  }
+
+  // ---- Tratti dei personaggi (src/pf1-tratti.js, Golarion Insider: Tratti e sottopagine) ----
+  const TRATTI = (window.PF1_TRATTI || []).map(([nome, categoria, gruppo, requisito, pagina, effetti]) => ({ nome, categoria, gruppo, requisito, pagina, effetti }));
+  // Lista del tratto: non se ne può prendere più di uno dalla stessa (i Tratti Base sono quattro liste: Magici, Marziali, Mistici, Sociali)
+  const listaTratto = (t) => (t.categoria === 'Base' ? `Tratti ${t.gruppo}` : t.categoria === 'Inconvenienti' ? 'Inconvenienti' : `Tratti ${t.categoria}`);
+  const RAZZE_TRATTI = { Elfi: ['Elfo'], Gnomi: ['Gnomo'], Halfling: ['Halfling'], Mezzelfi: ['Mezzelfo'], Mezzorchi: ['Mezzorco'], Nani: ['Nano'], Umani: ['Umano', 'Mezzelfo', 'Mezzorco'] };
+  const trattiDi = (d) => { if (!Array.isArray(d.tratti)) d.tratti = []; return d.tratti; };
+  const trattoDi = (nome) => TRATTI.find((t) => t.nome === String(nome).split(':')[0].trim());
+  const trattiScelti = (d) => trattiDi(d).map(trattoDi).filter(Boolean);
+  function effettiTratti(d) {
+    const out = [];
+    for (const t of trattiScelti(d)) for (const e of t.effetti) {
+      if (e[0] === 'abil') out.push({ ...E('abil:' + e[1], e[2], 'tratto'), fonte: `Tratto ${t.nome}` });
+      else if (e[0] === 'iniz') out.push({ ...E('iniz', e[1], 'tratto'), fonte: `Tratto ${t.nome}` });
+      else if (e[0] === 'ts') out.push({ ...E(e[1], e[2], 'tratto'), fonte: `Tratto ${t.nome}` });
+    }
+    return out;
+  }
+  // Avvisi: stessa lista due volte, razza o divinità diverse da quelle richieste
+  function avvisiTratto(d, t, scelti) {
+    const out = [];
+    if (scelti.filter((x) => listaTratto(x) === listaTratto(t)).length > 1) out.push(`un solo tratto dei ${listaTratto(t).replace(/^Tratti /, '')}`);
+    if (t.categoria === 'Razziali' && RAZZE_TRATTI[t.gruppo] && !RAZZE_TRATTI[t.gruppo].some((r) => norm(razzaDi(d)?.nome || d.razza?.nome || '').startsWith(norm(r)))) out.push(`solo per ${RAZZE_TRATTI[t.gruppo].join(', ')}`);
+    if (t.categoria === 'Religiosi' && norm(divinitaDi(d)?.nome || '') !== norm(t.requisito)) out.push(`richiede la fede in ${t.requisito}`);
+    return out;
+  }
+  const effettoTesto = (t) => t.effetti.map((e) => (e[0] === 'abil' ? `+${e[2]} ${e[1]}` : e[0] === 'iniz' ? `+${e[1]} iniziativa` : e[0] === 'ts' ? `+${e[2]} ${({ tempra: 'Tempra', riflessi: 'Riflessi', volonta: 'Volontà' })[e[1]]}` : `${e[1]} di classe`)).join(', ');
+  function sezioneTratti(p, d) {
+    const id = p.id;
+    const scelti = trattiScelti(d);
+    const nomi = trattiDi(d);
+    const extra = d.capacita.filter((x) => baseTalento(x.nome || '') === norm('Tratti Addizionali')).length;
+    const inconv = scelti.some((t) => t.categoria === 'Inconvenienti');
+    const quanti = 2 + 2 * extra + (inconv ? 1 : 0);
+    const presi = scelti.filter((t) => t.categoria !== 'Inconvenienti').length;
+    const chip = (x) => {
+      const t = trattoDi(x);
+      const avv = t ? avvisiTratto(d, t, scelti) : [];
+      return `<span class="chip${avv.length ? ' pf-avviso' : ''}" title="${esc(t ? `${listaTratto(t)}${t.requisito ? ` · ${t.requisito}` : ''}${t.effetti.length ? ` · ${effettoTesto(t)} (già nella scheda)` : ''}${avv.length ? ` · ⚠ ${avv.join('; ')}` : ''}` : '')}">${esc(x)}${t?.categoria === 'Inconvenienti' ? ' <small>inconveniente</small>' : ''}
+        <button class="btn-mini" data-azione="pf1-info-tratto" data-nome="${esc(t?.nome || x)}" title="Testo del tratto">i</button>
+        <button class="btn-x" data-azione="pf1-tratto-togli" data-id="${id}" data-nome="${esc(x)}" title="Togli">×</button></span>`;
+    };
+    const gruppi = [...new Set(TRATTI.map((t) => (t.categoria === 'Base' ? `Base · ${t.gruppo}` : t.categoria === 'Razziali' ? `Razziali · ${t.gruppo}` : t.categoria)))];
+    const opz = gruppi.map((g) => `<optgroup label="${esc(g)}">${TRATTI.filter((t) => (t.categoria === 'Base' ? `Base · ${t.gruppo}` : t.categoria === 'Razziali' ? `Razziali · ${t.gruppo}` : t.categoria) === g && !nomi.some((x) => trattoDi(x) === t))
+      .map((t) => `<option value="${esc(t.nome)}">${esc(t.nome)}${t.requisito && t.categoria !== 'Razziali' ? ` (${esc(t.requisito)})` : ''}${t.effetti.length ? ` — ${esc(effettoTesto(t))}` : ''}</option>`).join('')}</optgroup>`).join('');
+    const avvisi = [...new Set(scelti.flatMap((t) => avvisiTratto(d, t, scelti)))];
+    return `<div class="fede-righe">
+        <div><span class="muto">Tratti</span> <b>${presi}</b> / ${quanti} <small class="muto">di solito 2 (decide il master)${extra ? `, +${2 * extra} da Tratti Addizionali` : ''}${inconv ? ', +1 per l’inconveniente' : ''}; non più di uno dalla stessa lista; i bonus di tratto non si sommano tra loro</small></div>
+        ${avvisi.length ? `<div class="pf-avviso">⚠ ${esc(avvisi.join(' · '))}</div>` : ''}
+      </div>
+      ${nomi.length ? `<div class="sch-chips">${nomi.map(chip).join('')}</div>` : ''}
+      <div class="pf-riga"><select id="pf1-tratto-${id}"><option value="">— scegli un tratto —</option>${opz}</select>
+        <input id="pf1-tratto-quale-${id}" placeholder="scelta (abilità, incantesimo…), se serve">
+        <button class="btn-piccolo" data-azione="pf1-tratto" data-id="${id}">+ Prendi</button></div>
+      <p class="muto pf-aiuto">Elenco di Golarion Insider (Tratti Base, Razziali, Regionali, Religiosi, Saga, Inconvenienti). I bonus fissi alle abilità, all'iniziativa e ai tiri salvezza e le abilità di classe sono già nella scheda; quelli con condizioni o a scelta vanno aggiunti a mano (riquadro Bonus). Il testo completo con il tasto «i».</p>`;
   }
 
   // ---- Ranger: Nemico Prescelto e Ambiente Prescelto (Golarion Insider, pagina «Ranger») ----
@@ -1561,6 +1621,8 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     // Tratti razziali alternativi che rendono di classe un'abilità (es. Ladresco: Rapidità di Mano)
     for (const t of alternativiScelti(d)) for (const a of t.abil || []) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push(t.nome); }
+    // Tratti dei personaggi che rendono di classe un'abilità
+    for (const t of trattiScelti(d)) for (const e of t.effetti) if (e[0] === 'classe') { if (!mappa.has(e[1])) mappa.set(e[1], []); mappa.get(e[1]).push(`tratto ${t.nome}`); }
     // Il mistero dell'oracolo aggiunge abilità di classe
     const mis = FEDE.misteri?.[d.oracolo?.mistero];
     if (mis && d.classi.some((cl) => nomeClasse(cl.nome) === 'Oracolo')) {
@@ -1733,6 +1795,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiFattucchiere(d, abilitaScheda(r, d)),
       ...effettiInquisitore(d),
       ...effettiRanger(d),
+      ...effettiTratti(d),
     ];
     const gradiGratis = gradiSegretiMS(d);
     const razza = razzaDi(d);
@@ -2157,6 +2220,17 @@ window.creaPF1 = function creaPF1(ctx) {
     if (i < 0) return '';
     const fine = righe.findIndex((r, k) => k > i && /^Benedizione /.test(r) && r.length < 45);
     return righe.slice(i + 1, fine > i ? fine : i + 5).join('\n\n');
+  };
+  // Testo di una voce di una pagina lunga (titolo con l'ancora indicata), fino al titolo successivo
+  const estraiSezione = (ancora) => (doc) => {
+    const h = doc.getElementById(ancora)?.closest('h2, h3, h4');
+    if (!h) return '';
+    const out = [];
+    for (let el = h.nextElementSibling; el && !/^H[1-4]$/.test(el.tagName); el = el.nextElementSibling) {
+      const t = el.textContent.replace(/\s+/g, ' ').trim();
+      if (t) out.push(t);
+    }
+    return out.join('\n\n');
   };
   const estraiDominio = (sotto) => (doc) => {
     const righe = blocchiTesto(doc);
@@ -6951,6 +7025,7 @@ window.creaPF1 = function creaPF1(ctx) {
         return sezione('resistenze', 'Resistenze e fortificazione', sezioneResistenze(p, d, c), att.length ? `<small class="muto">${esc(att.join(' · '))}</small>` : ''); })()}
       ${sezione('attacchi', 'Attacchi', `${poderoso}${mira}${armi || '<p class="muto">Nessuna arma.</p>'}<div class="pf-piede">${aggiungi('armi', 'Arma')}${sceltaEquip(p, 'armi')}</div>`)}
       ${sezione('abilita', 'Abilità', corpoAbil, testaAbil)}
+      ${sezione('tratti', 'Tratti', sezioneTratti(p, d))}
       ${sezione('capacita', 'Talenti e capacità', corpoCap)}
       ${sezione('incantesimi', 'Incantesimi', corpoInc)}
       ${sezione('compagni', 'Compagni', sezioneCompagni(p, d, c, r, { chk, sel, num, campo, togli }), d.compagni.length ? `<small class="muto">${d.compagni.length}</small>` : '')}
@@ -7020,6 +7095,10 @@ window.creaPF1 = function creaPF1(ctx) {
       if (testiStampa) return voci.map((x) => `<div class="tav-cap"><b>${tipo}:</b> ${esc(x.nome)}${descStampa('cap:' + x.id)}</div>`).join('');
       return `<div class="tav-cap"><b>${tipo}:</b> ${voci.map((x) => `<span title="${esc(x.descrizione || '')}">${esc(x.nome)}</span>`).join(', ')}</div>`;
     }).join('');
+    // Tratti: in stampa con le descrizioni uno per riga con il suo testo
+    const trattiTav = trattiDi(d).length ? (testiStampa
+      ? trattiDi(d).map((x) => `<div class="tav-cap"><b>Tratto:</b> ${esc(x)}${descStampa('tratto:' + (trattoDi(x)?.nome || x))}</div>`).join('')
+      : `<div class="tav-cap"><b>Tratti:</b> ${esc(trattiDi(d).join(', '))}</div>`) : '';
     const lingueTav = (() => { const l = lingueDi(d, c); const t = [...l.iniziali, ...l.scelte]; return t.length ? `<div class="tav-cap"><b>Lingue:</b> ${esc(t.join(', '))}</div>` : ''; })();
 
     const dio = divinitaDi(d);
@@ -7110,7 +7189,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${scuolaTav ? `<h2>Scuola arcana</h2>${scuolaTav}` : ''}
         ${energia ? `<h2>Poteri divini</h2>${energia}` : ''}
         ${fedeTavolo ? `<h2>Divinità e domini</h2>${fedeTavolo}` : ''}
-        ${talenti || lingueTav ? `<h2>Talenti e capacità</h2>${talenti}${lingueTav}` : ''}
+        ${talenti || lingueTav || trattiTav ? `<h2>Talenti e capacità</h2>${talenti}${trattiTav}${lingueTav}` : ''}
         ${(() => {
           // Resistenze, oggetti indossati per slot ed equipaggiamento portato (utili soprattutto sulla scheda stampata)
           const R = resistenzeDi(d);
@@ -7505,6 +7584,31 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.render();
       const iv = investigatoreDi(d, calcola(p, ctx.regDi(p))); // la durata dipende dall'INT
       ctx.toast(d.investigatore.studio ? `🔍 Combattimento studiato: <b>+${iv.studio}</b> per colpire e ai danni in mischia per ${iv.durata} round` : 'Combattimento studiato terminato');
+    },
+    'pf1-tratto'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = dati(p);
+      const nome = document.getElementById(`pf1-tratto-${p.id}`)?.value;
+      if (!nome) { ctx.toast('Scegli prima un tratto', 'errore'); return; }
+      const quale = String(document.getElementById(`pf1-tratto-quale-${p.id}`)?.value || '').trim();
+      const lista = trattiDi(d);
+      if (!lista.some((x) => trattoDi(x)?.nome === nome)) lista.push(quale ? `${nome}: ${quale}` : nome);
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-tratto-togli'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      d.tratti = trattiDi(d).filter((x) => x !== el.dataset.nome);
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-info-tratto'(el, e) {
+      e?.stopPropagation?.();
+      const t = trattoDi(el.dataset.nome);
+      if (!t) return;
+      const [pagina, ancora] = t.pagina.split('#');
+      apriInfo(`Tratto: ${t.nome}`, `<div class="info-fatti">${fatto('Lista', listaTratto(t))}${fatto(t.categoria === 'Religiosi' ? 'Divinità' : t.categoria === 'Regionali' ? 'Regione' : 'Requisito', t.requisito)}${fatto('Nella scheda', t.effetti.length ? effettoTesto(t) : '')}</div>`,
+        pagina, estraiSezione(ancora));
     },
     'pf1-ladro-dote'(el) {
       const p = ctx.personaggio(el.dataset.id);
@@ -9212,6 +9316,7 @@ window.creaPF1 = function creaPF1(ctx) {
     ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
     attaccabrigheDi: (p) => attaccabrigheDi(dati(p), calcola(p, ctx.regDi(p)).m),
     rangerDi: (p) => rangerDi(dati(p)),
+    sezioneTratti: (p) => sezioneTratti(p, dati(p)),
     raccogliTestiStampa: (p) => raccogliTestiStampa(dati(p)),
     stampaConDescrizioni: (p, f) => stampaConDescrizioni(p, f),
     haPrivilegio: (p, nome) => haPrivilegio(nome, dati(p)),
