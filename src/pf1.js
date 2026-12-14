@@ -3434,6 +3434,10 @@ window.creaPF1 = function creaPF1(ctx) {
       visti.add(chiave);
       if (EFFETTI_TALENTI[k]) out.push(...EFFETTI_TALENTI[k].map((e) => ({ ...e, fonte: x.nome })));
       if (TALENTI_ABILITA[k]) for (const a of TALENTI_ABILITA[k]) out.push({ ...E('abil:' + a, gradi(a) >= 10 ? 4 : 2), fonte: x.nome });
+      // Grande Esperienza: +2 a tutte le prove di Conoscenze e Professione (si possono fare anche senza addestramento)
+      if (k === 'grande esperienza') {
+        for (const a of abilita.filter((y) => /^(conoscenze|professione)\b/.test(norm(y.nome)))) out.push({ ...E('abil:' + a.nome, 2), fonte: x.nome });
+      }
       // Abilità Focalizzata (abilità): +3, +6 con almeno 10 gradi
       if (k === 'abilita focalizzata') {
         const s = norm(sceltaTalento(x.nome));
