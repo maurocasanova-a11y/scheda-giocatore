@@ -1181,7 +1181,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const iq = inquisizioneScelta(d);
     const inq = iq ? (TALENTI_INQ[iq.nome] || []).filter(([, l]) => iq.L >= l).map(([nome]) => ({ nome, fonte: `Inquisizione ${iq.nome}` })) : [];
     const att = livelloClasse(d, 'Attaccabrighe') ? [{ nome: 'Colpo Senz\'Armi Migliorato', fonte: 'Colpo Senz’Armi (Attaccabrighe)' }] : [];
-    return [...inq, ...talentiDoti(d), ...att];
+    return [...inq, ...talentiDoti(d), ...att, ...talentiVigilante(d)];
   }
   // Abilità che usano un'altra caratteristica: Conversione ed Eresia usano la SAG al posto del CAR
   const CAR_INQ = { Conversione: ['Diplomazia', 'Intimidire', 'Raggirare'], Eresia: ['Intimidire', 'Raggirare'] };
@@ -1349,6 +1349,104 @@ window.creaPF1 = function creaPF1(ctx) {
         <input id="pf1-tratto-quale-${id}" placeholder="scelta (abilità, incantesimo…), se serve">
         <button class="btn-piccolo" data-azione="pf1-tratto" data-id="${id}">+ Prendi</button></div>
       <p class="muto pf-aiuto">Elenco di Golarion Insider (Tratti Base, Razziali, Regionali, Religiosi, Saga, Inconvenienti). I bonus fissi alle abilità, all'iniziativa e ai tiri salvezza e le abilità di classe sono già nella scheda; quelli con condizioni o a scelta vanno aggiunti a mano (riquadro Bonus). Il testo completo con il tasto «i».</p>`;
+  }
+
+  // ---- Vigilante (Golarion Insider, pagina «Vigilante» e doti in src/pf1-vigilante.js) ----
+  const DOTI_VIG = (window.PF1_DOTI_VIGILANTE || []).map(([nome, tipo, liv, spec, req, piu, eff, ancora]) => ({ nome, tipo, liv, spec, req, piu, eff, ancora }));
+  const doteVig = (x) => DOTI_VIG.find((v) => v.nome === String(x).split(':')[0].trim());
+  const sceltaVig = (x) => { const i = String(x).indexOf(':'); return i < 0 ? '' : x.slice(i + 1).trim(); };
+  // Talenti bonus dati dalle doti da vigilante (quelli con la scelta prendono l'arma o il talento scritto dopo «:»)
+  const TALENTI_DOTI_VIG = {
+    'Addestramento nelle Armature Pesanti': () => ['Competenza nelle Armature Pesanti'],
+    'Arma Preferita': (q, L) => (q ? [`Arma Focalizzata (${q})`, ...(L >= 8 ? [`Arma Specializzata (${q})`] : [])] : []),
+    'Colpire l\'Invisibile': (q, L) => ['Combattere alla Cieca', ...(L >= 10 ? ['Combattere alla Cieca Migliorato'] : []), ...(L >= 16 ? ['Combattere alla Cieca Superiore'] : [])],
+    'Colpo Inaspettato': () => ['Estrazione Rapida'], Combattività: (q) => (q ? [q] : []), 'Gioco di Squadra': () => ['Aiutare Rapido'],
+    'Grazia Letale': () => ['Arma Accurata'], Inammazzabile: () => ['Duro a Morire'], 'Pugno del Vendicatore': () => ['Colpo Senz\'Armi Migliorato'],
+    'Punizione Vitale': () => ['Colpo Vitale'], 'Scudo di Lame': () => ['Attacco Poderoso'], 'Scudo Furioso': () => ['Attacco con lo Scudo Migliorato'],
+  };
+  function vigilanteDi(d) {
+    const L = livelloClasse(d, 'Vigilante');
+    const v = d.vigilante = d.vigilante || {};
+    if (!Array.isArray(v.doti)) v.doti = [];
+    const presa = (nome) => v.doti.some((x) => doteVig(x)?.nome === nome);
+    return {
+      L, v, presa, spec: v.spec || '', sociale: v.identita === 'sociale',
+      nSociali: L ? 1 + Math.floor((L - 1) / 2) : 0, nVig: Math.floor(L / 2),
+      nascosto: v.spec === 'persecutore' ? Math.floor((L + 1) / 2) : 0,
+      rinomanza: presa('Rinomanza Incredibile') ? 8 : presa('Rinomanza Maggiore') ? 6 : presa('Rinomanza') ? 4 : 0,
+      nGrazia: presa('Grazia Sociale') ? 1 + Math.floor((L - 1) / 4) : 0,
+    };
+  }
+  function talentiVigilante(d) {
+    const L = livelloClasse(d, 'Vigilante');
+    if (!L) return [];
+    return (d.vigilante?.doti || []).flatMap((x) => { const t = TALENTI_DOTI_VIG[doteVig(x)?.nome]; return t ? t(sceltaVig(x), L).map((nome) => ({ nome, fonte: `Dote da vigilante ${doteVig(x).nome}` })) : []; });
+  }
+  // Grazia Sociale (+4 nell'identità sociale alle abilità scelte) e Rinomanza (Intimidire da vigilante, vicino alla zona di rinomanza)
+  function effettiVigilante(d) {
+    if (!livelloClasse(d, 'Vigilante')) return [];
+    const vg = vigilanteDi(d);
+    const out = [];
+    if (vg.sociale && vg.nGrazia) {
+      const voce = vg.v.doti.find((x) => doteVig(x)?.nome === 'Grazia Sociale');
+      for (const a of sceltaVig(voce || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, vg.nGrazia)) out.push({ ...E('abil:' + a, 4, 'circostanza'), fonte: 'Grazia Sociale (identità sociale)' });
+    }
+    if (!vg.sociale && vg.rinomanza && vg.v.inZona) out.push({ ...E('abil:Intimidire', vg.rinomanza, 'circostanza'), fonte: 'Rinomanza (identità da vigilante)' });
+    return out;
+  }
+  function sezioneVigilante(p, d, c) {
+    const id = p.id;
+    const vg = vigilanteDi(d);
+    const L = vg.L;
+    const cd = 10 + Math.floor(L / 2) + c.m.CAR;
+    const presa = vg.presa;
+    const sociali = vg.v.doti.filter((x) => doteVig(x)?.tipo === 'S').length;
+    const davig = vg.v.doti.filter((x) => doteVig(x)?.tipo === 'V').length;
+    const avvisi = (x) => {
+      const t = doteVig(x);
+      if (!t) return [];
+      const out = [];
+      if (t.liv > L) out.push(`dal ${t.liv}° livello`);
+      if (t.spec && !vg.spec.startsWith(t.spec)) out.push(`solo ${t.spec === 'vend' ? 'Vendicatore' : 'Persecutore'}`);
+      for (const r of t.req) if (!presa(r)) out.push(`richiede ${r}`);
+      return out;
+    };
+    const chip = (x) => {
+      const t = doteVig(x);
+      const a = avvisi(x);
+      return `<span class="chip${a.length ? ' pf-avviso' : ''}" title="${esc(t ? `${t.eff}${a.length ? ` · ⚠ ${a.join('; ')}` : ''}` : '')}">${esc(x)}
+        <button class="btn-mini" data-azione="pf1-info-vig" data-nome="${esc(t?.nome || x)}" title="Testo della dote">i</button>
+        <button class="btn-x" data-azione="pf1-vig-togli" data-id="${id}" data-nome="${esc(x)}" title="Togli">×</button></span>`;
+    };
+    const disponibili = (tipo) => DOTI_VIG.filter((t) => t.tipo === tipo && (t.piu || !presa(t.nome)) && t.liv <= L && (!t.spec || vg.spec.startsWith(t.spec)) && t.req.every(presa));
+    const opzVig = (tipo) => disponibili(tipo).map((t) => `<option value="${esc(t.nome)}">${esc(t.nome)}${t.liv > 1 ? ` (${t.liv}°)` : ''} — ${esc(t.eff)}</option>`).join('');
+    const elenco = vg.v.doti.map((x) => { const t = doteVig(x); return t ? `<li><b>${esc(x)}</b>: ${esc(t.eff)}</li>` : ''; }).join('');
+    return `<div class="fede-righe">
+        <div><span class="muto">Specializzazione</span> <select data-pf1="vigilante|spec" data-id="${id}" data-ridisegna-pf1><option value="">— scegli al 1° livello —</option>${opz([['vendicatore', 'Vendicatore'], ['persecutore', 'Persecutore']], vg.spec)}</select>
+          <small class="muto">${vg.spec === 'vendicatore' ? 'BAB pari al livello da vigilante (già nella scheda)' : vg.spec === 'persecutore' ? 'attacco nascosto' : 'una volta scelta non si cambia'}</small></div>
+        ${vg.nascosto ? `<div><span class="muto">Attacco nascosto</span> <b>+${vg.nascosto}d8</b> <button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="nascosto" title="Tira i danni dell'attacco nascosto">🎲</button>
+          <b>+${vg.nascosto}d4</b> <button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="nascosto4" title="Tira l'attacco nascosto ridotto (d4)">🎲</button>
+          <small class="muto">d8 di precisione in mischia o a distanza entro 9 m contro chi non sa che c'è, lo crede un alleato o è impreparato per l'apparizione sorprendente; d4 se lo fiancheggia o se ha perso la DES alla CA. Anche con occultamento (non totale). Una sola dote con * per attacco</small></div>` : ''}
+        <div><span class="muto">Identità</span> <select data-pf1="vigilante|identita" data-id="${id}" data-ridisegna-pf1>${opz([['vigilante', 'da vigilante'], ['sociale', 'sociale']], vg.sociale ? 'sociale' : 'vigilante')}</select>
+          <input data-pf1="vigilante|nomeSociale" data-id="${id}" value="${esc(vg.v.nomeSociale || '')}" placeholder="nome sociale" style="width:9em">
+          <input data-pf1="vigilante|allSociale" data-id="${id}" value="${esc(vg.v.allSociale || '')}" placeholder="allineamento sociale" style="width:9em">
+          <input data-pf1="vigilante|allVigilante" data-id="${id}" value="${esc(vg.v.allVigilante || '')}" placeholder="allineamento da vigilante" style="width:11em">
+          <small class="muto">cambiare identità richiede 1 minuto, di nascosto; i due allineamenti distano al massimo un passo; le divinazioni trovano solo l'identità attuale. Travestimento impeccabile: +20 di circostanza a Camuffare per sembrare l'identità attuale</small></div>
+        ${vg.rinomanza ? `<div><span class="muto">Rinomanza</span> <label class="pf-chk"><input type="checkbox" data-pf1="vigilante|inZona" data-id="${id}" ${vg.v.inZona ? 'checked' : ''} data-ridisegna-pf1> vicino alla zona di rinomanza</label>
+          <small class="muto">+${vg.rinomanza} di circostanza a Intimidire nell'identità da vigilante (entro 1,5 km per livello)${vg.v.inZona && !vg.sociale ? ', già nella scheda' : ''}</small></div>` : ''}
+        ${vg.nGrazia ? `<div><span class="muto">Grazia sociale</span> <small class="muto">+4 di circostanza nell'identità sociale a ${vg.nGrazia === 1 ? 'un\'abilità' : `${vg.nGrazia} abilità`} di INT, SAG o CAR, scritte dopo «Grazia Sociale:» separate da virgola${vg.sociale ? ' (già nella scheda)' : ''}</small></div>` : ''}
+        <div><span class="muto">Doti sociali</span> <b>${sociali}</b> / ${vg.nSociali} · <span class="muto">Doti da vigilante</span> <b>${davig}</b> / ${vg.nVig}
+          <small class="muto">sociali al 1° e ogni 2 livelli, da vigilante al 2° e ogni 2; usare una dote da vigilante nell'identità sociale può svelare il segreto (Camuffare contro Percezione). CD delle doti ${cd}</small></div>
+        ${L >= 3 ? `<div><span class="muto">Senza paura</span> <small class="muto">+${L} alla CD delle prove di Intimidire contro di lui</small></div>` : ''}
+        ${L >= 5 ? `<div><span class="muto">Apparizioni</span> <small class="muto">attaccando chi non lo ha notato: impreparato per il turno e −4 a colpirlo fino al turno dopo${L >= 11 ? `; Intimidire gratuito contro lui e i nemici entro 3 m, se riesce spaventato 1 round (Volontà CD ${cd})` : ''}${L >= 17 ? `; se colpisce, stordito fino al turno dopo (Volontà CD ${cd}, +4 se ha più DV del suo livello)` : ''}. Immune per 24 ore dopo</small></div>` : ''}
+        ${L >= 20 ? `<div><span class="muto">Colpo vendicativo</span> <small class="muto">fino a 5 round di studio, ognuno +4 a colpire, +3d6 danni di precisione o +2 al risultato del dado${vg.spec === 'vendicatore' ? '; conferma sempre i critici' : vg.spec === 'persecutore' ? '; due effetti di doti con *' : ''}</small></div>` : ''}
+      </div>
+      ${vg.v.doti.length ? `<div class="sch-chips">${vg.v.doti.map(chip).join('')}</div><ul class="pf-doti-ladro">${elenco}</ul>` : ''}
+      <div class="pf-riga"><select id="pf1-vig-dote-${id}"><option value="">— scegli una dote —</option>
+          <optgroup label="Doti sociali">${opzVig('S')}</optgroup>${L >= 2 ? `<optgroup label="Doti da vigilante">${opzVig('V')}</optgroup>` : ''}</select>
+        <input id="pf1-vig-quale-${id}" placeholder="scelta (abilità, arma, talento…)">
+        <button class="btn-piccolo" data-azione="pf1-vig-dote" data-id="${id}">+ Prendi</button></div>
+      <p class="muto pf-aiuto">Doti da Golarion Insider (Vigilante/Doti Sociali e Doti da Vigilante), con l'effetto in breve e il testo con «i». I talenti bonus delle doti contano già come presi.</p>`;
   }
 
   // ---- Ranger: Nemico Prescelto e Ambiente Prescelto (Golarion Insider, pagina «Ranger») ----
@@ -1796,6 +1894,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiInquisitore(d),
       ...effettiRanger(d),
       ...effettiTratti(d),
+      ...effettiVigilante(d),
     ];
     const gradiGratis = gradiSegretiMS(d);
     const razza = razzaDi(d);
@@ -1813,7 +1912,8 @@ window.creaPF1 = function creaPF1(ctx) {
       m[s] = Math.floor((punteggio[s] - 10) / 2);
     }
     const liv = d.classi.reduce((a, c) => a + n(c.livello), 0);
-    const bab = d.classi.reduce((a, c) => a + baseBab(c.bab, n(c.livello)), 0);
+    // Vigilante Vendicatore: BAB pieno per i livelli da vigilante (Specializzazione da Vigilante)
+    const bab = d.classi.reduce((a, c) => a + baseBab(nomeClasse(c.nome) === 'Vigilante' && d.vigilante?.spec === 'vendicatore' ? 'pieno' : c.bab, n(c.livello)), 0);
     const pen = bab >= 1 ? 1 + Math.floor(bab / 4) : 1; // Attacco Poderoso e simili
     // Attacco Poderoso scelto nel riquadro degli Attacchi (da 1 al massimo dato dal BAB); altrimenti il bonus «dal BAB» usa il massimo
     const apScelta = haTalento(d, 'Attacco Poderoso') ? Math.min(pen, Math.max(0, n(d.attaccoPoderoso))) : 0;
@@ -7007,6 +7107,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, 'Cacciatore') ? sezione('cacciatore', 'Cacciatore: animale focalizzato, compagno e privilegi', sezioneCacciatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Ranger') ? sezione('ranger', 'Ranger: nemici e ambienti prescelti', sezioneRanger(p, d)) : ''}
       ${livelloClasse(d, 'Inquisitore') ? sezione('inquisitore', 'Inquisitore: giudizi e privilegi', sezioneInquisitore(p, d, c)) : ''}
+      ${livelloClasse(d, 'Vigilante') ? sezione('vigilante', 'Vigilante: identità, specializzazione e doti', sezioneVigilante(p, d, c)) : ''}
       ${livelloClasse(d, 'Ladro') ? sezione('ladro', 'Ladro: doti da ladro', sezioneLadro(p, d, c)) : ''}
       ${livelloClasse(d, 'Investigatore') ? sezione('investigatore', 'Investigatore: ispirazione, combattimento studiato e doti', sezioneInvestigatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Guerriero') >= 3 ? sezione('guerriero', 'Guerriero: addestramento nelle armature e nelle armi', sezioneGuerriero(p, d, c)) : ''}
@@ -7234,6 +7335,7 @@ window.creaPF1 = function creaPF1(ctx) {
     if (tipo === 'impeto') return ctx.eseguiTiro(c.mitico.impeto, `${p.nome} · Impulso mitico`);
     if (tipo === 'empatia') { const L = livelloClasse(dati(p), 'Cacciatore') + livelloClasse(dati(p), 'Druido') + livelloClasse(dati(p), 'Ranger'); return tiro(L + c.m.CAR, 'Empatia selvatica'); }
     if (tipo === 'ispirazione') { const iv = investigatoreDi(dati(p)); return iv.L ? ctx.eseguiTiro(iv.dado, `${p.nome} · Ispirazione`) : null; }
+    if (tipo === 'nascosto' || tipo === 'nascosto4') { const vg = vigilanteDi(dati(p)); return vg.nascosto ? ctx.eseguiTiro(`${vg.nascosto}d${tipo === 'nascosto' ? 8 : 4}`, `${p.nome} · Attacco nascosto${tipo === 'nascosto4' ? ' (ridotto)' : ''}`) : null; }
     if (tipo === 'studiato') { const iv = investigatoreDi(dati(p)); return iv.colpo ? ctx.eseguiTiro(`${iv.colpo}d6`, `${p.nome} · Colpo studiato (precisione)`) : null; }
     if (tipo === 'furtivo') { const dd = attaccoFurtivoDadi(dati(p)); return dd ? ctx.eseguiTiro(`${dd}d6`, `${p.nome} · Attacco furtivo`) : null; }
     if (tipo === 'bomba') {
@@ -7584,6 +7686,32 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.render();
       const iv = investigatoreDi(d, calcola(p, ctx.regDi(p))); // la durata dipende dall'INT
       ctx.toast(d.investigatore.studio ? `🔍 Combattimento studiato: <b>+${iv.studio}</b> per colpire e ai danni in mischia per ${iv.durata} round` : 'Combattimento studiato terminato');
+    },
+    'pf1-vig-dote'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = dati(p);
+      const nome = document.getElementById(`pf1-vig-dote-${p.id}`)?.value;
+      if (!nome) { ctx.toast('Scegli prima una dote', 'errore'); return; }
+      const quale = String(document.getElementById(`pf1-vig-quale-${p.id}`)?.value || '').trim();
+      const v = vigilanteDi(d).v;
+      const t = doteVig(nome);
+      if (t?.piu || !v.doti.some((x) => doteVig(x)?.nome === nome)) v.doti.push(quale ? `${nome}: ${quale}` : nome);
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-vig-togli'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const v = vigilanteDi(d).v;
+      v.doti = v.doti.filter((x) => x !== el.dataset.nome);
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-info-vig'(el, e) {
+      e?.stopPropagation?.();
+      const t = doteVig(el.dataset.nome);
+      if (!t) return;
+      apriInfo(`${t.tipo === 'S' ? 'Dote sociale' : 'Dote da vigilante'}: ${t.nome}`, `<div class="info-fatti">${fatto('Livello minimo', t.liv > 1 ? `${t.liv}°` : '')}${fatto('Specializzazione', t.spec === 'vend' ? 'Vendicatore' : t.spec === 'pers' ? 'Persecutore' : '')}${fatto('Richiede', t.req.join(', '))}${fatto('In breve', t.eff)}</div>`,
+        t.tipo === 'S' ? 'Vigilante/Doti_Sociali' : 'Vigilante/Doti_da_Vigilante', estraiSezione(t.ancora));
     },
     'pf1-tratto'(el) {
       const p = ctx.personaggio(el.dataset.id);
@@ -9316,6 +9444,8 @@ window.creaPF1 = function creaPF1(ctx) {
     ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
     attaccabrigheDi: (p) => attaccabrigheDi(dati(p), calcola(p, ctx.regDi(p)).m),
     rangerDi: (p) => rangerDi(dati(p)),
+    vigilanteDi: (p) => vigilanteDi(dati(p)),
+    sezioneVigilante: (p) => sezioneVigilante(p, dati(p), calcola(p, ctx.regDi(p))),
     sezioneTratti: (p) => sezioneTratti(p, dati(p)),
     raccogliTestiStampa: (p) => raccogliTestiStampa(dati(p)),
     stampaConDescrizioni: (p, f) => stampaConDescrizioni(p, f),
