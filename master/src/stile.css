@@ -1544,6 +1544,15 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
   /* Descrizioni aggiunte alla stampa (poteri, talenti): testo piccolo rientrato; le voci lunghe possono andare a capo pagina */
   .tav-desc { margin: 1px 0 6px 12px; padding-left: 8px; border-left: 2px solid #e4d3a8; font-size: 10.5px; line-height: 1.38; color: #3d3226; }
   .tav-desc p { margin: 0 0 3px; }
+  /* Libro degli incantesimi (o formulario) in fondo alla stampa, da una pagina nuova */
+  .tav-libro { break-before: page; page-break-before: always; }
+  .tav-libro h2 small { margin-left: 6px; }
+  .tav-libro-liv { font: 700 11.5px var(--stampa-titoli); color: var(--oro); letter-spacing: .08em; margin: 10px 0 3px; padding-bottom: 2px; border-bottom: 1px solid #e4d3a8; break-after: avoid; }
+  .tav-libro-voce { font-size: 11px; padding: 3px 0 4px; border-bottom: 1px dotted #e4d3a8; break-inside: avoid; page-break-inside: avoid; }
+  .tav-libro-voce:has(.tav-desc) { break-inside: auto; page-break-inside: auto; }
+  .tav-libro-voce > b { font-size: 11.5px; }
+  .tav-libro-dati { font-size: 9.5px; color: var(--muto); line-height: 1.35; margin-top: 1px; }
+  .tav-libro-dati i { font-style: normal; color: var(--oro); }
   .tavolo .tav-cap:has(.tav-desc) { break-inside: auto; page-break-inside: auto; }
   .tavolo .tav-cap:has(.tav-desc) + .tav-cap, .tavolo .tav-cap + .tav-cap:has(.tav-desc) { break-before: auto; page-break-before: auto; }
   .tavolo .tav-slot-griglia { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 18px; }

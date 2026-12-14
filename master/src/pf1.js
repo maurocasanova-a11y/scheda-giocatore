@@ -1226,6 +1226,21 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   // ---- Stampa con le descrizioni: poteri di divinità e domini, talenti (chiesto prima di stampare o esportare il PDF) ----
   let testiStampa = null; // Map: chiave -> testo, solo mentre si stampa
+  let libroInStampa = false; // libro degli incantesimi (o formulario) in fondo alla stampa
+  const libriDi = (d) => d.incantatori.map((inc) => ({ inc, libro: libroDi(inc) })).filter((x) => x.libro && (x.inc.libro || []).length);
+  // Pagine del libro: incantesimi per livello, con scuola, dati tecnici (src/pf1-incantesimi-scheda.js) e, se chiesta, la descrizione
+  function libroPerStampa(d) {
+    return libriDi(d).map(({ inc, libro }) => {
+      const voci = inc.libro.slice().sort((a, b) => n(a.livello) - n(b.livello) || a.nome.localeCompare(b.nome, 'it'));
+      const livelli = [...new Set(voci.map((s) => n(s.livello)))];
+      return `<section class="tav-libro"><h2>${esc(libro[0])} <small>${esc(inc.classe || '')} · ${voci.length} ${esc(libro[1])}</small></h2>
+        ${livelli.map((L) => `<h3 class="tav-libro-liv">${L}° livello</h3>${voci.filter((s) => n(s.livello) === L).map((s) => {
+          const v = incantesimoDi(s.nome);
+          const tec = datiTecnici(v?.nome || s.nome).map(([e, x]) => `<span><i>${e}</i> ${esc(x)}</span>`).join(' · ');
+          return `<div class="tav-libro-voce"><b>${esc(s.nome)}</b>${v ? ` <span class="muto">${esc(v.scuola)}</span>` : ''}${tec ? `<div class="tav-libro-dati">${tec}</div>` : ''}${descStampa('inc:' + norm(s.nome))}</div>`;
+        }).join('')}`).join('')}</section>`;
+    }).join('');
+  }
   const descStampa = (chiave) => { const t = testiStampa?.get(chiave); return t ? `<div class="tav-desc">${t.split(/\n{2,}/).map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''; };
   // Il testo si legge dal wiki (nell'app del PC dalla copia locale di Golarion Insider); se non c'è, la voce resta senza descrizione
   async function testoDalWiki(pagina, estrai) {
@@ -1246,18 +1261,34 @@ window.creaPF1 = function creaPF1(ctx) {
       const t = TALENTI.talento(x.nome || '') || TALENTI.talento(String(x.nome || '').replace(/\s*\([^)]*\)\s*$/, ''));
       if (t) lavori.push(testoDalWiki(paginaWiki(t.pagina), estraiIncantesimo).then((tx) => tx && out.set('cap:' + x.id, tx)));
     }
+    if (libroInStampa) {
+      for (const { inc } of libriDi(d)) for (const sp of inc.libro) {
+        const v = incantesimoDi(sp.nome);
+        if (v) lavori.push(testoDalWiki(paginaWiki(v.pagina), estraiIncantesimo).then((t) => t && out.set('inc:' + norm(sp.nome), t)));
+      }
+    }
     await Promise.all(lavori);
     return out;
   }
   // Chiede se aggiungere le descrizioni, le prepara, ridisegna la scheda da tavolo, stampa e torna come prima
   async function stampaConDescrizioni(p, stampa) {
-    if (p && confirm('Aggiungere alla stampa le descrizioni dei poteri di divinità e domini e dei talenti (dove ci sono)?')) {
+    const libri = p ? libriDi(dati(p)) : [];
+    if (libri.length) {
+      const quali = libri.map(({ inc, libro }) => `${libro[0].toLowerCase()} (${inc.libro.length} ${libro[1]})`).join(' e il ');
+      libroInStampa = confirm(`Stampare anche il ${quali}, con i dati di ogni incantesimo?`);
+    }
+    const descr = p && confirm(`Aggiungere alla stampa le descrizioni dei poteri di divinità e domini e dei talenti${libroInStampa ? ', e degli incantesimi del libro' : ''} (dove ci sono)?`);
+    if (descr) {
       ctx.toast('📖 Preparo le descrizioni…');
       testiStampa = await raccogliTestiStampa(dati(p));
+    }
+    if (descr || libroInStampa) {
       ctx.render();
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
     }
-    try { return await stampa(); } finally { if (testiStampa) { testiStampa = null; ctx.render(); } }
+    try { return await stampa(); } finally {
+      if (testiStampa || libroInStampa) { testiStampa = null; libroInStampa = false; ctx.render(); }
+    }
   }
 
   // ---- Ranger: Nemico Prescelto e Ambiente Prescelto (Golarion Insider, pagina «Ranger») ----
@@ -7096,6 +7127,7 @@ window.creaPF1 = function creaPF1(ctx) {
               ${portati.length ? `<div class="tav-equip">${portati.map((o) => `<span>${esc(o.nome)}${n(o.qta) > 1 ? ` <small>×${n(o.qta)}</small>` : ''}</span>`).join('')}</div>` : ''}
               <div class="tav-cap">${mon ? `<b>Monete:</b> ${mon} · ` : ''}<b>Peso portato:</b> ${k('peso')} · carico ${k('carico')}</div>` : ''}`;
         })()}
+        ${libroInStampa ? libroPerStampa(d) : ''}
         <div class="tav-piede solo-stampa">Cronache del Master · ${esc(p.nome)} · ${new Date().toLocaleDateString('it-IT')}</div>
       </div>`;
   }
