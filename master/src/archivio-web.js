@@ -9,8 +9,13 @@
   const NOME = 'cronache-dati' + (/\/master\//.test(location.pathname) ? '-master' : '');
   const VECCHIA = 'gestore-gdr'; // la chiave di localStorage usata finora
   let db = null;
+  // Se l'archivio non si apre entro 10 secondi (es. bloccato da un'altra finestra) l'app lo dice invece di restare vuota
   const apri = () => db || (db = new Promise((ok, ko) => {
+    const t = setTimeout(() => { db = null; ko(new Error('archivio del browser bloccato: chiudi le altre finestre dell\'app e ricarica la pagina')); }, 10000);
     const r = indexedDB.open(NOME, 2);
+    r.onblocked = () => {};
+    r.addEventListener('success', () => clearTimeout(t));
+    r.addEventListener('error', () => clearTimeout(t));
     r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('stato')) r.result.createObjectStore('stato'); };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => ko(r.error);

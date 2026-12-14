@@ -414,6 +414,15 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 .pf-slot { display: grid; grid-template-columns: 34px 70px 50px 40px 60px 1fr; gap: 8px; align-items: center; font-size: 14px; padding: 2px 0; }
 .pf-base { display: inline-block; min-width: 40px; text-align: center; font-weight: 600; }
 .pf-slot.bloccato { opacity: .6; }
+.pf-slot-blocco { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-start; }
+.pf-slot-tabella { flex: 1 1 380px; min-width: 0; }
+.pf-slot-riepilogo { flex: 0 1 300px; border: 1px solid var(--bordo); border-radius: var(--raggio); background: var(--pannello-2); padding: 8px 12px; font-size: 13px; }
+.pf-riep-titolo { color: var(--oro); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 12px; }
+.pf-riep-sotto { font-size: 12px; margin-bottom: 4px; }
+.pf-riep-riga { display: grid; grid-template-columns: 28px 30px 1fr; gap: 6px; align-items: baseline; padding: 2px 0; border-top: 1px dashed rgba(127, 127, 127, .2); }
+.pf-riep-riga.bloccato { opacity: .6; }
+.pf-riep-riga small:last-child:not(:nth-child(3)) { grid-column: 3; }
+.pf-riep-tot { font-size: 17px; font-weight: 700; color: var(--oro); text-align: right; }
 .pf-slot .pf-pallini { align-items: center; gap: 4px 10px; }
 .pf-slot-testa { font-size: 11px; text-transform: uppercase; color: var(--muto); letter-spacing: .05em; margin-top: 6px; }
 .pf-pallini { display: inline-flex; flex-wrap: wrap; gap: 4px; }

@@ -6969,8 +6969,10 @@ window.creaPF1 = function creaPF1(ctx) {
           <span>Concentrazione <b>${k(`inc:${inc.id}:conc`)}</b> ${dado('conc:' + inc.id, 'Concentrazione')}</span>
           <button class="btn-piccolo pf-togli-classe" data-azione="pf1-rimuovi" data-id="${id}" data-lista="incantatori" data-elem="${esc(inc.id)}" data-conferma="1" title="Togli questa classe da incantatore con tutti i suoi incantesimi (es. se scelta per errore)">🗑 Togli incantatore</button>
         </div>
+        <div class="pf-slot-blocco"><div class="pf-slot-tabella">
         <div class="pf-slot pf-slot-testa"><span>Liv</span><span>Base</span><span>Bonus</span><span>Tot</span><span>CD</span><span>${spontaneo ? 'Usati' : ''}</span></div>
-        ${righeSlot}
+        ${righeSlot}</div>
+        ${riepilogoSlot(inc, ci, c)}</div>
         ${libro ? vistaLibro(p, inc, libro, elenco, codice, togli) : ''}
         ${haBreviario(inc) ? `<div class="pf-riga brev-apri"><button class="btn-piccolo" data-azione="pf1-apri-breviario" data-id="${id}" data-inc="${inc.id}" title="Apre il breviario in una finestra a parte: scegli e memorizza le preghiere del giorno">✠ Apri il breviario</button>
           <span class="muto">memorizza le preghiere del giorno sfogliando un libro sacro</span></div>` : ''}
@@ -7159,6 +7161,24 @@ window.creaPF1 = function creaPF1(ctx) {
   // =====================================================================
   // Vista da tavolo: riepilogo compatto e stampabile
   // =====================================================================
+  // Riquadro accanto alla tabella: quanti incantesimi al giorno per livello e da dove vengono (classe, caratteristica, scuola o dominio)
+  function riepilogoSlot(inc, ci, c) {
+    const livelli = ci.livelli.filter((l) => l.base !== '' && l.base != null);
+    if (!livelli.length) return '';
+    const punteggio = c.punteggio?.[inc.car];
+    const righe = livelli.map((l) => {
+      const parti = [`${n(l.base)} di classe`];
+      if (l.bonus) parti.push(`${l.bonus} ${esc(inc.car)}`);
+      if (l.scuola) parti.push('1 di scuola');
+      if (l.dominio) parti.push('1 di dominio');
+      const noti = l.conosciuti !== '' && l.conosciuti != null ? ` <small class="muto">· ${n(l.conosciuti)} conosciuti</small>` : '';
+      return `<div class="pf-riep-riga${l.troppoAlto ? ' bloccato' : ''}"><b>${l.L}°</b><span class="pf-riep-tot">${l.troppoAlto ? '—' : l.L === 0 && !n(l.base) ? '—' : l.tot}</span>
+        <small>${l.troppoAlto ? `serve ${esc(inc.car)} ${10 + l.L}` : l.L === 0 ? `${n(l.base)} trucchetti${inc.tipo === 'preparati' ? ' preparati' : ''}, a volontà` : parti.join(' + ')}</small>${noti}</div>`;
+    }).join('');
+    const extra = [livelli.some((l) => l.scuola) ? '+1 per livello per la scuola dello specialista' : '', livelli.some((l) => l.dominio) ? '+1 per livello per il dominio' : ''].filter(Boolean).join(' · ');
+    return `<div class="pf-slot-riepilogo"><div class="pf-riep-titolo">Incantesimi al giorno</div>
+      <div class="muto pf-riep-sotto">${esc(inc.classe || '')} · ${esc(inc.car)} ${punteggio ?? '—'} (${segno(ci.mod)})${extra ? ` · ${extra}` : ''}</div>${righe}</div>`;
+  }
   function vistaTavolo(p, r) {
     const d = dati(p);
     const c = calcola(p, r);
