@@ -1063,6 +1063,35 @@ window.creaPF1 = function creaPF1(ctx) {
     inc.incantesimi = inc.incantesimi || [];
     inc.incantesimi.push({ id: uid(), nome, livello, preparati: inc.tipo === 'preparati' ? 1 : '', lanciati: 0, note: '', ...(opposta ? { opposta: true } : {}) });
   };
+  // Limite di preparazione: per ogni livello non più incantesimi di quelli al giorno (tabella della classe + caratteristica
+  // + 1 di scuola o di dominio). Lo slot di scuola è solo per incantesimi della scuola, quello di dominio solo per quelli di
+  // dominio; un incantesimo di una scuola opposta occupa due slot. Restituisce il motivo del rifiuto, o '' se si può.
+  function motivoNoPrep(p, inc, L, nome, dominio = false) {
+    if (inc.tipo !== 'preparati' || ibrido(inc)) return '';
+    const d = dati(p);
+    const l = calcola(p, ctx.regDi(p)).incantatori.find((x) => x.id === inc.id)?.livelli[L];
+    if (!l || l.base === '' || l.base == null) return `nessun incantesimo di ${L}° livello al giorno`;
+    if (l.troppoAlto) return `serve ${inc.car} ${10 + L} per gli incantesimi di ${L}° livello`;
+    const v = incantesimoDi(nome);
+    const opposta = nomeClasse(inc.classe) === 'Mago' && !!v && (d.mago?.opposte || []).includes(v.base);
+    const pesa = (x) => n(x.preparati) * (x.opposta ? 2 : 1);
+    const delLivello = (inc.incantesimi || []).filter((x) => n(x.livello) === L && !x.talentoId && !x.stirpe && !x.alleato);
+    if (dominio) {
+      const usati = delLivello.filter((x) => x.note === 'dominio').reduce((a, x) => a + pesa(x), 0);
+      return usati + 1 > l.dominio ? `lo slot di dominio di ${L}° livello è già occupato` : '';
+    }
+    const altri = delLivello.filter((x) => x.note !== 'dominio');
+    const usati = altri.reduce((a, x) => a + pesa(x), 0);
+    const posti = l.tot - l.dominio;
+    const nuovo = opposta ? 2 : 1;
+    if (usati + nuovo > posti) return `${L}° livello: già ${usati} preparati su ${posti}${opposta ? ' (una scuola opposta occupa due slot)' : ''}`;
+    if (l.scuola) {
+      const scuola = d.mago?.scuola;
+      const fuori = altri.filter((x) => incantesimoDi(x.nome)?.base !== scuola).reduce((a, x) => a + pesa(x), 0);
+      if (v?.base !== scuola && fuori + nuovo > posti - l.scuola) return `${L}° livello: l'ultimo slot è per un incantesimo di ${scuola} (scuola dello specialista)`;
+    }
+    return '';
+  }
   // Testo dell'incantesimo: dal titolo fino alla riga di separazione (senza il menù e le tabelle)
   const estraiIncantesimo = (doc) => {
     const c = doc.querySelector('#mw-content-text .mw-parser-output') || doc.querySelector('#mw-content-text');
@@ -8716,6 +8745,8 @@ window.creaPF1 = function creaPF1(ctx) {
       if (!inc) return;
       const L = Number(el.dataset.livello);
       const dominio = el.dataset.dominio === '1';
+      const no = motivoNoPrep(p, inc, L, el.dataset.nome, dominio);
+      if (no) { ctx.toast(`Non puoi preparare <b>${esc(el.dataset.nome)}</b>: ${esc(no)}`, 'errore'); return; }
       inc.incantesimi = inc.incantesimi || [];
       const gia = inc.incantesimi.find((s) => norm(s.nome) === norm(el.dataset.nome) && n(s.livello) === L && (s.note === 'dominio') === dominio);
       if (gia) gia.preparati = n(gia.preparati) + 1;
@@ -9142,6 +9173,8 @@ window.creaPF1 = function creaPF1(ctx) {
       const s = inc?.libro?.find((x) => x.id === el.dataset.libro);
       if (!s) return;
       const gia = (inc.incantesimi || []).find((x) => norm(x.nome) === norm(s.nome));
+      const no = motivoNoPrep(p, inc, n(s.livello), s.nome);
+      if (no) { ctx.toast(`Non puoi preparare <b>${esc(s.nome)}</b>: ${esc(no)}`, 'errore'); return; }
       if (gia) gia.preparati = n(gia.preparati) + 1;
       else aggiungiIncantesimo(p, inc, s.nome, n(s.livello));
       ctx.salva();
@@ -9171,6 +9204,8 @@ window.creaPF1 = function creaPF1(ctx) {
       const d = dati(p);
       const inc = d.incantatori.find((x) => nomeClasse(x.classe) === el.dataset.classe);
       if (!inc) { ctx.toast(`Aggiungi prima la classe da incantatore (${esc(el.dataset.classe)}) nella sezione Incantesimi`, 'errore'); return; }
+      const no = motivoNoPrep(p, inc, Number(el.dataset.livello), el.dataset.nome, true);
+      if (no) { ctx.toast(`Non puoi preparare <b>${esc(el.dataset.nome)}</b>: ${esc(no)}`, 'errore'); return; }
       inc.incantesimi = inc.incantesimi || [];
       inc.incantesimi.push({ id: uid(), nome: el.dataset.nome, livello: Number(el.dataset.livello), preparati: inc.tipo === 'preparati' ? 1 : '', lanciati: 0, note: 'dominio' });
       ctx.salva();
@@ -9221,6 +9256,8 @@ window.creaPF1 = function creaPF1(ctx) {
       // Chi ha un libro prepara solo quello che c'è scritto
       const libro = libroDi(inc);
       if (libro && !nelLibro(inc, nome)) { ctx.toast(`<b>${esc(nome)}</b> non è nel ${esc(libro[0].toLowerCase())}: scrivilo prima lì`, 'errore'); return; }
+      const no = motivoNoPrep(p, inc, L !== undefined ? L : Math.min(9, Math.max(0, n(f.get('livello')))), nome);
+      if (no) { ctx.toast(`Non puoi preparare <b>${esc(nome)}</b>: ${esc(no)}`, 'errore'); return; }
       aggiungiIncantesimo(p, inc, nome, L !== undefined ? L : Math.min(9, Math.max(0, n(f.get('livello')))));
       ctx.salva();
       ctx.render();
@@ -9464,6 +9501,7 @@ window.creaPF1 = function creaPF1(ctx) {
     ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
     attaccabrigheDi: (p) => attaccabrigheDi(dati(p), calcola(p, ctx.regDi(p)).m),
     rangerDi: (p) => rangerDi(dati(p)),
+    motivoNoPrep: (p, incId, L, nome, dominio) => motivoNoPrep(p, dati(p).incantatori.find((x) => x.id === incId), L, nome, dominio),
     vigilanteDi: (p) => vigilanteDi(dati(p)),
     sezioneVigilante: (p) => sezioneVigilante(p, dati(p), calcola(p, ctx.regDi(p))),
     sezioneTratti: (p) => sezioneTratti(p, dati(p)),
