@@ -3,10 +3,12 @@
   // ================= Archiviazione =================
   // In Electron usa il ponte del preload; aperto in un normale browser
   // (utile per sviluppo) ripiega su localStorage.
+  // Nel browser i dati vanno in IndexedDB (src/archivio-web.js), che non ha il limite di circa 5 MB di localStorage
+  const AW = !window.gdr && window.ArchivioWeb;
   const archivioBase = window.gdr || {
-    carica: async () => { try { return JSON.parse(localStorage.getItem('gestore-gdr') || 'null'); } catch { return null; } },
-    salva: async (d) => { localStorage.setItem('gestore-gdr', JSON.stringify(d)); return true; },
-    salvaSync: (d) => { localStorage.setItem('gestore-gdr', JSON.stringify(d)); return true; },
+    carica: async () => { if (AW) return AW.carica(); try { return JSON.parse(localStorage.getItem('gestore-gdr') || 'null'); } catch { return null; } },
+    salva: async (d) => { if (AW) return AW.salva(d); localStorage.setItem('gestore-gdr', JSON.stringify(d)); return true; },
+    salvaSync: (d) => { if (AW) return AW.salvaSync(d); localStorage.setItem('gestore-gdr', JSON.stringify(d)); return true; },
     esporta: async (d) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
@@ -1970,7 +1972,7 @@
     return `<section class="pannello giocatore-sez"><h3>📁 Salva le schede in una cartella</h3>
         ${s.permesso === 'ok' ? `<p>Le schede si salvano da sole nella cartella <b>${esc(s.nome)}</b> a ogni modifica, come file «Nome - scheda.json».</p>`
           : s.permesso === 'ricollega' ? `<p>La cartella <b>${esc(s.nome)}</b> è ricordata, ma il browser chiede di nuovo il permesso.</p>`
-            : '<p class="muto">Scegli una cartella del computer, ad esempio una cartella di Google Drive condivisa con il master: ogni scheda ci finisce da sola, senza doverla mandare a mano.</p>'}
+            : '<p class="muto">Scegli una cartella del computer, anche solo locale (ad esempio Documenti), oppure una cartella di Google Drive condivisa con il master: ogni scheda ci finisce da sola come file.</p>'}
         <div class="barra-azioni">
           ${s.permesso === 'ricollega' ? '<button class="primario" data-azione="cw-ricollega" data-k="schede">🔗 Ricollega la cartella</button>' : ''}
           <button${s.permesso === 'nessuna' ? ' class="primario"' : ''} data-azione="cw-schede-scegli">📁 ${s.permesso === 'nessuna' ? 'Scegli la cartella…' : 'Cambia cartella…'}</button>
@@ -1986,7 +1988,7 @@
         <h3>📁 Cartella dei dati sul computer</h3>
         ${s.permesso === 'ok' ? `<p>I dati si leggono e si salvano in <b>${esc(s.nome)}</b> (file dati.json), come nell'app del PC.${s.solaLettura ? ' <span class="oltre">Ora in sola lettura: i dati sono aperti altrove o sono stati cambiati da un altro PC.</span>' : ''}</p>`
           : s.permesso === 'ricollega' ? `<p>La cartella <b>${esc(s.nome)}</b> è ricordata, ma il browser chiede di nuovo il permesso: finché non la ricolleghi lavori sui dati di questo browser.</p>`
-            : '<p class="muto">Scegli la stessa cartella dei dati dell\'app del PC (ad esempio quella in Google Drive): il browser lavora direttamente sul file dati.json.</p>'}
+            : '<p class="muto">Scegli una cartella del computer: una cartella locale qualsiasi (non serve il cloud), oppure la stessa cartella dei dati dell\'app del PC, anche dentro Google Drive. Il browser lavora direttamente sul file dati.json che c\'è lì.</p>'}
         <div class="barra-azioni">
           ${s.permesso === 'ricollega' ? '<button class="primario" data-azione="cw-ricollega" data-k="dati">🔗 Ricollega la cartella</button>' : ''}
           <button${s.permesso === 'nessuna' ? ' class="primario"' : ''} data-azione="cw-dati-scegli">📁 ${s.permesso === 'nessuna' ? 'Scegli la cartella dei dati…' : 'Cambia cartella…'}</button>
@@ -3857,6 +3859,7 @@
       document.body.classList.add('modo-schermo');
       const aggiorna = (d) => { if (d) { S = normalizza(d); render(); } };
       if (window.gdr?.suAggiornamento) window.gdr.suAggiornamento(aggiorna);
+      else if (window.ArchivioWeb) window.ArchivioWeb.suAggiornamento(aggiorna);
       else window.addEventListener('storage', (e) => { if (e.key === 'gestore-gdr' && e.newValue) aggiorna(JSON.parse(e.newValue)); });
       render();
       return;

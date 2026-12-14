@@ -12,9 +12,10 @@
   window.gdr = {
     tablet: true,
     web: true,
-    async carica() { const l = localStorage.getItem(CHIAVE); return l ? JSON.parse(l) : null; },
-    async salva(d) { localStorage.setItem(CHIAVE, testo(d)); return true; },
-    salvaSync(d) { localStorage.setItem(CHIAVE, testo(d)); return true; },
+    // Dati in IndexedDB (src/archivio-web.js): niente limite di 5 MB di localStorage; localStorage solo se manca
+    async carica() { if (window.ArchivioWeb) return window.ArchivioWeb.carica(); const l = localStorage.getItem(CHIAVE); return l ? JSON.parse(l) : null; },
+    async salva(d) { if (window.ArchivioWeb) return window.ArchivioWeb.salva(d); localStorage.setItem(CHIAVE, testo(d)); return true; },
+    salvaSync(d) { if (window.ArchivioWeb) return window.ArchivioWeb.salvaSync(d); localStorage.setItem(CHIAVE, testo(d)); return true; },
     async esporta(d) {
       const nome = `cronache-del-master-backup-${new Date().toISOString().slice(0, 10)}.json`;
       const file = new File([testo(d, 2)], nome, { type: 'application/json' });
@@ -43,7 +44,7 @@
     async apriCartella() {},
     registra(msg) { console.log('[gdr]', msg); },
     async statoDati() {
-      return { tablet: true, web: true, cartella: 'Memoria di questa app sul dispositivo', locale: true, scelta: '', usaLocale: false, solaLettura: false, pc: 'Tablet', lucchetto: null,
+      return { tablet: true, web: true, cartella: window.ArchivioWeb ? 'Memoria di questa app nel browser (IndexedDB, senza il limite di 5 MB)' : 'Memoria di questa app sul dispositivo', locale: true, scelta: '', usaLocale: false, solaLettura: false, pc: 'Tablet', lucchetto: null,
         notaBackup: '«Esporta backup» apre la condivisione (Salva in File, Drive, AirDrop…); «Importa backup» apre un file scelto da te. Le descrizioni del wiki qui non si caricano: usa il link alla pagina.' };
     },
   };
