@@ -73,6 +73,15 @@
       // Se un'alternativa non si legge, il pezzo intero resta un requisito da verificare a mano
       return { testo: pezzo, alt: alt.some((a) => a.k === 'testo') && alt.length > 1 ? [{ k: 'testo', testo: pezzo }] : alt };
     });
+    // "Elfo, Gnomo o Nano": la virgola divide l'elenco, ma è una sola scelta tra razze. Le razze da sole seguite da un
+    // gruppo di razze con «o» diventano un unico requisito con tutte le alternative
+    const soloRazze = (r) => r.alt.length && r.alt.every((a) => a.k === 'razza');
+    for (let i = out.length - 2; i >= 0; i--) {
+      if (soloRazze(out[i]) && out[i].alt.length === 1 && soloRazze(out[i + 1]) && (out[i + 1].alt.length > 1 || out[i + 1].unite)) {
+        out.splice(i, 2, { testo: `${out[i].testo}, ${out[i + 1].testo}`, alt: [...out[i].alt, ...out[i + 1].alt], unite: true });
+      }
+    }
+    for (const r of out) delete r.unite;
     // I talenti mitici richiedono almeno la 1ª categoria mitica
     if (talento.tipi.includes('Mitico') && !out.some((r) => r.alt.some((a) => a.k === 'mitico'))) out.push({ testo: '1ª categoria mitica', alt: [{ k: 'mitico', v: 1 }] });
     cache.set(talento.nome, out);
