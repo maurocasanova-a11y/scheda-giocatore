@@ -2147,3 +2147,5 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .comb-cond-rapida { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-left: 4px; }
 .comb-cond-rapida select { max-width: 11em; }
 .comb-cond-rapida .mini { width: 5.5em; }
+.sc-scena-voce { display: inline-flex; gap: 4px; align-items: center; }
+.sc-scena-nome { width: 8em; }

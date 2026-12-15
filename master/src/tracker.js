@@ -2686,7 +2686,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     ctx.render();
     [...document.querySelectorAll('.comb[data-cb]')].find((x) => x.dataset.cb === id)?.scrollIntoView({ block: 'start' });
   }
-  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, combattentePersonaggio, ordina, annota, suona, info, vaiA, mostraScena });
+  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, sceneDi, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, combattentePersonaggio, ordina, annota, suona, info, vaiA, mostraScena });
   Object.assign(azioni, scontri.azioni);
   Object.assign(moduli, scontri.moduli);
   // ---- Fine dello scontro: PE, bottino e diario (src/fine-scontro.js) ----

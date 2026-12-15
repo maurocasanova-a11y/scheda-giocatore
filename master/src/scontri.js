@@ -86,6 +86,8 @@ window.creaScontri = function creaScontri(ctx, t) {
       <div class="pf-riga">
         ${sfondo ? `<span class="sc-miniatura" style="background-image:url('${sfondo}')"></span>` : ''}
         <button class="btn-piccolo" data-azione="sc-sfondo" ${a}>🌄 ${sfondo ? 'Cambia sfondo' : 'Immagine di sfondo'}</button>${sfondo ? `<button class="btn-piccolo" data-azione="sc-sfondo-x" ${a}>× sfondo</button>` : ''}
+        <button class="btn-piccolo" data-azione="sc-scena" ${a} title="Immagine principale per lo schermo dei giocatori, sopra l'iniziativa (il mostro, il luogo, la mappa…). Se ne mettono anche più d'una">🖼 Immagine di scena</button>
+        ${(s.scene || []).filter((x) => immagineOk(x.img)).map((x) => `<span class="sc-scena-voce"><span class="sc-miniatura" style="background-image:url('${x.img}')"></span><input class="mini sc-scena-nome" value="${esc(x.nome || '')}" placeholder="didascalia" data-sc="scene#${x.id}|nome" ${a}><button class="btn-x" data-azione="sc-scena-x" ${a} data-scena="${x.id}" title="Togli questa immagine">×</button></span>`).join('')}
         ${brani.length ? `<label>🎵 Musica <select ${campo('brano')}>${opz([['', '— nessuna —'], ...brani.map((b) => [b.id, b.nome])], s.brano)}</select></label>` : '<span class="muto">🎵 Per far partire una musica, aggiungi prima un file audio nella casella Musica.</span>'}</div>
       <label class="sc-note">Appunti per te <textarea rows="3" placeholder="Tattica, terreno, cosa succede se scappano…" ${campo('note')}>${esc(s.note)}</textarea></label>
       <label class="sc-note"><span>Bottino <small class="muto">(una cosa per riga: lo ritrovi già scritto a fine scontro)</small></span> <textarea rows="3" placeholder="${sis === 'sf' ? '450 crediti' : '150 mo, 30 ma'}&#10;Pozione di cura x2" ${campo('bottino')}>${esc(s.bottino || '')}</textarea></label>
@@ -129,7 +131,7 @@ window.creaScontri = function creaScontri(ctx, t) {
     'sc-duplica'(el) { const { c, s } = daEl(el); if (!s) return; const k = JSON.parse(JSON.stringify(s)); k.id = uid(); k.nome = `${s.nome} (copia)`; k.giocato = ''; for (const m of k.mostri) { const era = m.id; m.id = uid(); for (const g of k.segni || []) if (g.chi === era) g.chi = m.id; } for (const g of k.segni || []) g.id = uid(); elenco(c).splice(elenco(c).indexOf(s) + 1, 0, k); fine(); },
     'sc-elimina'(el) { const { c, s } = daEl(el); if (!s) return;
       // Uno scontro ancora vuoto si butta via senza chiedere
-      const pieno = s.mostri.length || s.png.length || s.sfondo || s.mappa || [s.nome, s.note, s.bottino].some((x) => String(x || '').trim());
+      const pieno = s.mostri.length || s.png.length || s.sfondo || (s.scene || []).length || s.mappa || [s.nome, s.note, s.bottino].some((x) => String(x || '').trim());
       if (pieno && !confirm(`Eliminare lo scontro preparato «${s.nome || 'senza nome'}»?`)) return;
       c.scontri = elenco(c).filter((x) => x !== s);
       if (modifica === s.id) modifica = '';
@@ -141,6 +143,12 @@ window.creaScontri = function creaScontri(ctx, t) {
       const { s } = daEl(el);
       try { const url = s && await ctx.scegliImmagine(1600); if (url) { s.sfondo = url; fine(); } } catch (e) { ctx.toast(esc(e.message), 'errore'); }
     },
+    // Immagini di scena preparate: entrano nell'elenco delle scene del tracker quando lo scontro va in campo
+    async 'sc-scena'(el) {
+      const { s } = daEl(el);
+      try { const url = s && await ctx.scegliImmagine(1600); if (url) { s.scene = [...(s.scene || []), { id: uid(), img: url, nome: '' }]; fine(); } } catch (e) { ctx.toast(esc(e.message), 'errore'); }
+    },
+    'sc-scena-x'(el) { const { s } = daEl(el); if (s) { s.scene = (s.scene || []).filter((x) => x.id !== el.dataset.scena); fine(); } },
     'sc-sfondo-x'(el) { const { s } = daEl(el); if (s) { s.sfondo = ''; fine(); } },
     // Dal tracker: i mostri uguali diventano una riga sola
     'sc-salva'(el) {
@@ -222,6 +230,15 @@ window.creaScontri = function creaScontri(ctx, t) {
         inc.messi = { ...inc.messi, [s.id]: true };
         if (!inc.fase) inc.nome = s.nome;
         if (immagineOk(s.sfondo)) inc.sfondo = s.sfondo;
+        // Le immagini di scena preparate vanno in cima all'elenco delle scene; la prima è quella mostrata
+        const scene = (s.scene || []).filter((x) => immagineOk(x.img));
+        if (scene.length) {
+          const l = t.sceneDi(inc);
+          const nuove = scene.map((x) => ({ id: uid(), img: x.img, nome: x.nome || '', cb: '' }));
+          l.unshift(...nuove);
+          inc.scenaAttiva = nuove[0].id;
+          if (!inc.scenaModo || inc.scenaModo === 'nessuna') inc.scenaModo = 'una';
+        }
         if (String(s.bottino || '').trim()) inc.bottino = [inc.bottino, s.bottino.trim()].filter(Boolean).join('\n');
       }
       t.ordina(inc);
@@ -261,6 +278,9 @@ window.creaScontri = function creaScontri(ctx, t) {
     if (m) {
       const r = s.mostri.find((x) => x.id === m[1]);
       if (r) r[m[2]] = m[2] === 'qta' ? Math.min(30, Math.max(1, n(el.value) || 1)) : m[2] === 'pf' ? el.value.trim() : el.value === '' ? '' : n(el.value);
+    } else if ((m = el.dataset.sc.match(/^scene#([^|]+)\|nome$/))) {
+      const x = (s.scene || []).find((y) => y.id === m[1]);
+      if (x) x.nome = el.value;
     } else if ((m = el.dataset.sc.match(/^mostri#([^|]+)\|nomi\|(\d+)$/))) {
       // Nome di un singolo mostro della riga (Goblin 1, 2… o un nome scelto)
       const r = s.mostri.find((x) => x.id === m[1]);
