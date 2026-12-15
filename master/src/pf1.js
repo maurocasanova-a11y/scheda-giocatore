@@ -821,7 +821,9 @@ window.creaPF1 = function creaPF1(ctx) {
 
   // ---- Privilegi di classe dalle tabelle di progressione (più gli archetipi) ----
   const colonnaPrivilegi = (t) => Math.max(0, t.colonne.findIndex((c) => /Privileg|Speciale/i.test(c)));
-  const pezziPrivilegi = (cella) => String(cella || '').split(/,\s*(?![^(]*\))/).map((x) => x.trim()).filter((x) => x && !/^[+\-−]?\d/.test(x) && x !== '—');
+  // «1° Nemico Prescelto», «2° Bersaglio Studiato»: il numero d'ordine davanti si toglie (prima la voce veniva scartata
+  // insieme ai valori numerici delle colonne, come «+1»)
+  const pezziPrivilegi = (cella) => String(cella || '').split(/,\s*(?![^(]*\))/).map((x) => x.trim().replace(/^\d+\s*[°º]\s*(?=\p{L})/u, '')).filter((x) => x && !/^[+\-−]?\d/.test(x) && x !== '—');
   // Privilegi posseduti ora: per ogni privilegio si tiene la voce del livello più alto raggiunto
   function privilegiAutomatici(d) {
     const P = window.PF1_PROGRESSIONE || {};
