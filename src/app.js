@@ -1166,6 +1166,7 @@
               ${campi}
             </div>
           </section>
+          ${p.tipo !== 'Mostro' && !schedaPf1 ? `<div class="barra-azioni no-stampa"><a class="bottone" href="#/personaggio/${p.id}/tavolo" title="Scheda compatta, da stampare o esportare in PDF">📋 Vista da tavolo e stampa</a></div>` : ''}
           ${p.tipo === 'Mostro' ? pannelloMostro(p, c) : schedaPf1 ? pf1.vistaScheda(p, r) : schedaSf ? sf.vistaScheda(p, r) : schedaDnd ? dnd.vistaScheda(p, r) : schedaPf2 ? pf2.vistaScheda(p, r) : schedaVsb ? vsb.vistaScheda(p, r) : `
           ${r.caratteristiche.length ? `<section class="pannello" data-blocco="caratteristiche"><h3>Caratteristiche</h3><div class="griglia-car">${car}</div></section>` : ''}
           ${r.risorse.length ? `<section class="pannello" data-blocco="risorse"><h3>Risorse</h3><div class="griglia-risorse">${ris}</div></section>` : ''}
@@ -1254,6 +1255,116 @@
       <p class="muto">Con la tastiera si fa prima, soprattutto al tavolo durante il combattimento. Nel tracker premi <kbd>?</kbd> per vedere l’elenco senza uscire dallo scontro.</p>
       ${gruppi.map((g) => `<section class="pannello help-gruppo"><h2>${esc(g.dove)}</h2>${g.nota ? `<p class="muto">${esc(g.nota)}</p>` : ''}
         <dl class="help-tasti">${g.tasti.map(([k, d]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(d)}</dd>`).join('')}</dl></section>`).join('')}`;
+  }
+  // ---- Vista da tavolo e stampa per gli altri regolamenti (Starfinder, D&D 5e, Vampiri, schede generiche) ----
+  // Stessa grafica della scheda da tavolo di Pathfinder 1 (classi «tav-…» e CSS di stampa); prima di stampare una finestra
+  // con le caselle chiede quali sezioni includere.
+  let opzStampaGen = null;
+  const numSt = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const siSez = (k) => !opzStampaGen || opzStampaGen[k] !== false;
+  const pallinoVsb = (v, max = 5) => '●'.repeat(Math.max(0, Math.min(max, v))) + '○'.repeat(Math.max(0, max - v));
+  const segnoSt = (v) => (v === '' || v == null ? '—' : (Number(v) >= 0 ? '+' : '') + v);
+  // Dati della scheda nella forma comune: box in alto, caratteristiche, attacchi, abilità e sezioni
+  function datiStampa(p, r) {
+    const o = { sotto: '', box: [], car: [], armi: [], abil: null, sezioni: [] };
+    const cap = (lista) => [...new Set(lista.map((x) => x.tipo || 'Altro'))].map((t) => `<div class="tav-cap"><b>${esc(t)}:</b> ${esc(lista.filter((x) => (x.tipo || 'Altro') === t).map((x) => x.nome).join(', '))}</div>`).join('');
+    if (r.scheda === 'sf' && p.sf) {
+      const c = sf.calcola(p), s = p.sf;
+      o.sotto = [s.razza?.nome, (s.classi || []).filter((x) => x.nome).map((x) => `${x.nome} ${x.livello}`).join(' / '), s.tema?.nome || (typeof s.tema === 'string' ? s.tema : '')].filter(Boolean).join(' · ');
+      o.box.push({ titolo: 'Punti', righe: [['Punti Ferita', `${c.pfAtt ?? c.pfMax} / ${c.pfMax}`], ['Punti Stamina', `${c.psAtt ?? c.psMax} / ${c.psMax}`], ['Punti Risolutezza', `${numSt(s.pr?.att ?? c.prMax)} / ${c.prMax}`]] });
+      o.box.push({ titolo: 'Classe armatura', righe: [['CA Energia', c.cae], ['CA Cinetica', c.cac], ['Iniziativa', segnoSt(c.iniz)], ['BAB', segnoSt(c.bab)]] });
+      o.box.push({ titolo: 'Tiri salvezza', righe: [['Tempra', segnoSt(c.ts.tempra.tot)], ['Riflessi', segnoSt(c.ts.riflessi.tot)], ['Volontà', segnoSt(c.ts.volonta.tot)]] });
+      o.car = CARS_STAMPA.map((k) => [k, c.punteggio[k], c.m[k]]);
+      o.armi = (s.armi || []).map((a) => { const x = c.armi.find((y) => y.id === a.id) || {}; return [a.nome, segnoSt(x.colpo), `${x.danni || a.danni || ''}${a.critico ? ` (${a.critico})` : ''}`]; });
+      o.abil = Object.entries(c.abil).map(([nome, x]) => [nome, segnoSt(x.tot), numSt(s.abil?.[nome]?.gradi) > 0, x.classe]);
+      const giorno = (c.incantesimi || []).map((x) => `<div class="tav-cap"><b>${esc(x.classe)}:</b> ${(x.giorno || []).map((v, i) => (v === '' ? '' : `${i + 1}° ${v} al giorno`)).filter(Boolean).join(' · ') || '—'}</div>`).join('');
+      const liv = [...new Set((s.incantesimi || []).map((x) => numSt(x.livello)))].sort((a, b) => a - b);
+      if (giorno || liv.length) o.sezioni.push({ k: 'incantesimi', titolo: 'Incantesimi', html: giorno + liv.map((L) => `<div class="tav-liv"><b>${L}°</b> <div class="tav-sp-lista">${(s.incantesimi || []).filter((x) => numSt(x.livello) === L).map((x) => `<span class="tav-sp">${esc(x.nome)}</span>`).join('')}</div></div>`).join('') });
+      if ((s.capacita || []).length) o.sezioni.push({ k: 'capacita', titolo: 'Talenti e capacità', html: cap(s.capacita) });
+      const eq = [...(s.armature || []).filter((a) => a.nome).map((a) => `${a.nome}${a.indossata ? ' (indossata)' : ''}`), ...(s.oggetti || []).filter((x) => x.nome).map((x) => `${x.nome}${numSt(x.qta) > 1 ? ` ×${numSt(x.qta)}` : ''}`)];
+      o.sezioni.push({ k: 'equipaggiamento', titolo: 'Equipaggiamento', html: `${eq.length ? `<div class="tav-equip">${eq.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}<div class="tav-cap"><b>Crediti:</b> ${numSt(s.crediti).toLocaleString('it-IT')}</div>` });
+    } else if (r.scheda === 'dnd' && p.dnd) {
+      const c = dnd.calcola(p), s = p.dnd;
+      o.sotto = [s.razza?.sotto && s.razza.sotto.includes(s.razza?.nome || '§') ? s.razza.sotto : [s.razza?.nome, s.razza?.sotto].filter(Boolean).join(' '), (s.classi || []).filter((x) => x.nome).map((x) => `${x.nome} ${x.livello}${x.sottoclasse ? ` (${x.sottoclasse})` : ''}`).join(' / '), s.background?.nome || (typeof s.background === 'string' ? s.background : '')].filter(Boolean).join(' · ');
+      o.box.push({ titolo: 'Punti ferita', grande: `${c.pfAtt ?? c.pfMax}`, piccolo: ` / ${c.pfMax}`, sotto: `Classe armatura <b>${c.ca}</b>` });
+      o.box.push({ titolo: 'Tiri salvezza', righe: CARS_STAMPA.map((k) => [`${c.ts[k]?.comp ? '● ' : '○ '}${k}`, segnoSt(c.ts[k]?.tot)]) });
+      o.box.push({ titolo: 'Combattimento', righe: [['Iniziativa', segnoSt(c.iniz)], ['Bonus di competenza', segnoSt(c.comp)], ['Velocità', c.vel || ''], ['Percezione passiva', c.passiva ?? '']] });
+      o.car = CARS_STAMPA.map((k) => [k, c.punteggio[k], c.m[k]]);
+      o.armi = (c.armi || []).map((a) => [a.nome, segnoSt(a.colpo), a.danni]);
+      o.abil = Object.entries(c.abil).map(([nome, x]) => [nome, segnoSt(x.tot), !!x.comp, !!x.comp]);
+      const inc = (c.incantatori || []).map((x) => `<div class="tav-cap"><b>${esc(x.classe)}:</b> CD ${x.cd} · attacco ${segnoSt(x.attacco)}${x.prep ? ` · ${x.prep} preparati` : ''}${x.conosciuti ? ` · ${x.conosciuti} conosciuti` : ''}${x.trucchetti ? ` · ${x.trucchetti} trucchetti` : ''}</div>`).join('');
+      const slot = (c.slot || []).map((v, i) => (v ? `${i + 1}° ${v}` : '')).filter(Boolean).join(' · ');
+      const liv = [...new Set((s.incantesimi || []).map((x) => numSt(x.livello)))].sort((a, b) => a - b);
+      if (inc || liv.length) o.sezioni.push({ k: 'incantesimi', titolo: 'Incantesimi', html: inc + (slot ? `<div class="tav-cap"><b>Slot al giorno:</b> ${slot}</div>` : '')
+        + liv.map((L) => `<div class="tav-liv"><b>${L}°</b> <div class="tav-sp-lista">${(s.incantesimi || []).filter((x) => numSt(x.livello) === L).map((x) => `<span class="tav-sp">${esc(x.nome)}${x.preparato || x.sempre ? ' ✓' : ''}</span>`).join('')}</div></div>`).join('') });
+      const priv = (c.privilegi || []).map((x) => `<div class="tav-cap"><b>${esc(x.classe)}${x.nome ? ` (${esc(x.nome)})` : ''}:</b> ${esc((x.voci || []).map((v) => v.nome).join(', '))}</div>`).join('');
+      const ris = (c.risorse || []).map((x) => `${x.nome} ${x.max}${x.riposo ? ` (riposo ${x.riposo})` : ''}`).join(' · ');
+      if (priv || ris || (s.capacita || []).length) o.sezioni.push({ k: 'capacita', titolo: 'Privilegi, talenti e capacità', html: priv + (ris ? `<div class="tav-cap"><b>Risorse:</b> ${esc(ris)}</div>` : '') + cap(s.capacita || []) });
+      const eq = [...(s.armature || []).filter((a) => a.nome).map((a) => `${a.nome}${a.indossata ? ' (indossata)' : ''}`), ...(s.oggetti || []).filter((x) => x.nome).map((x) => `${x.nome}${numSt(x.qta) > 1 ? ` ×${numSt(x.qta)}` : ''}${x.dove === 'indossato' ? ' (indossato)' : ''}`)];
+      const mon = ['mp', 'mo', 'me', 'ma', 'mr'].filter((k) => numSt(s.monete?.[k])).map((k) => `${numSt(s.monete[k]).toLocaleString('it-IT')} ${k}`).join(' · ');
+      o.sezioni.push({ k: 'equipaggiamento', titolo: 'Equipaggiamento', html: `${eq.length ? `<div class="tav-equip">${eq.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${mon ? `<div class="tav-cap"><b>Monete:</b> ${mon}</div>` : ''}` });
+    } else if (r.scheda === 'vsb' && p.vsb) {
+      const v = vsb.riassuntoStampa(p);
+      o.sotto = [v.clan, v.generazione ? `${v.generazione}ª generazione` : '', v.concetto, v.natura && `Natura: ${v.natura}`, v.carattere && `Carattere: ${v.carattere}`].filter(Boolean).join(' · ');
+      o.box.push({ titolo: 'Salute', grande: esc(v.salute || 'Illeso') });
+      o.box.push({ titolo: 'Risorse', righe: [['Forza di volontà', `${v.volonta[0]} / ${v.volonta[1]}`], ['Punti sangue', `${v.sangue[0]} / ${v.sangue[1]} (${v.sangue[2]} per turno)`], [esc(v.sentiero[0]), v.sentiero[1]]] });
+      o.box.push({ titolo: 'Virtù', righe: v.virtu.map(([nome, x]) => [nome, pallinoVsb(x)]) });
+      o.sezioni.push({ k: 'attributi', titolo: 'Attributi', html: `<div class="tav-abilita">${v.attr.map(([nome, x, cat]) => `<div class="tav-abil"><span>${esc(nome)} <small class="muto">${esc(cat)}</small></span><b>${pallinoVsb(x)}</b></div>`).join('')}</div>` });
+      o.abil = v.abil.filter(([, x]) => x > 0).map(([nome, x]) => [nome, pallinoVsb(x), true, false]);
+      if (v.disc.length || v.bg.length) o.sezioni.push({ k: 'discipline', titolo: 'Discipline e background', html: `<div class="tav-abilita">${[...v.disc.map((x) => [...x, 'disciplina']), ...v.bg.map((x) => [...x, 'background'])].map(([nome, x, t]) => `<div class="tav-abil"><span>${esc(nome)} <small class="muto">${t}</small></span><b>${pallinoVsb(x)}</b></div>`).join('')}</div>` });
+      if (v.pregi.length || v.difetti.length) o.sezioni.push({ k: 'capacita', titolo: 'Pregi e difetti', html: `${v.pregi.length ? `<div class="tav-cap"><b>Pregi:</b> ${esc(v.pregi.join(', '))}</div>` : ''}${v.difetti.length ? `<div class="tav-cap"><b>Difetti:</b> ${esc(v.difetti.join(', '))}</div>` : ''}` });
+    } else {
+      // Scheda generica: campi, caratteristiche, abilità e risorse del regolamento
+      const campi = (r.campi || []).filter((k) => p.campi?.[k]).map((k) => [k, esc(p.campi[k])]);
+      if (campi.length) o.box.push({ titolo: 'Dati', righe: campi });
+      o.car = (r.caratteristiche || []).map((k) => [k.sigla || k.nome, p.caratteristiche?.[k.sigla] ?? k.predefinito ?? '', '']);
+      o.abil = (r.abilita || []).filter((a) => p.abilita?.[a.nome] !== undefined && p.abilita[a.nome] !== '').map((a) => [a.nome, esc(String(p.abilita[a.nome])), true, false]);
+      const ris = (r.risorse || []).map((x) => [x.nome, p.risorse?.[x.nome]]).filter(([, v]) => v !== undefined && v !== '');
+      if (ris.length) o.box.push({ titolo: 'Risorse', righe: ris.map(([k, v]) => [k, esc(typeof v === 'object' ? `${v.att ?? ''} / ${v.max ?? ''}` : String(v))]) });
+      if (p.note) o.sezioni.push({ k: 'capacita', titolo: 'Note', html: `<div class="tav-cap">${esc(p.note)}</div>` });
+    }
+    return o;
+  }
+  const CARS_STAMPA = ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'];
+  const TITOLI_SEZ = { attacchi: 'Attacchi', attributi: 'Attributi', incantesimi: 'Incantesimi', abilita: 'Abilità', discipline: 'Discipline e background', capacita: 'Talenti, capacità, privilegi e note', equipaggiamento: 'Equipaggiamento' };
+  function vistaTavoloGenerica(p) {
+    const r = regDi(p);
+    const o = datiStampa(p, r);
+    const box = o.box.map((b) => `<div class="tav-box"><div class="pf-etich">${esc(b.titolo)}</div>
+        ${b.grande !== undefined ? `<div class="tav-grande">${b.grande}${b.piccolo ? `<small>${esc(b.piccolo)}</small>` : ''}</div>` : ''}${b.sotto ? `<div class="muto">${b.sotto}</div>` : ''}
+        ${(b.righe || []).map(([k, v]) => `<div class="tav-riga"><span>${k}</span><b>${v ?? ''}</b></div>`).join('')}</div>`).join('');
+    const car = o.car.length ? `<div class="tav-box"><div class="pf-etich">Caratteristiche</div><div class="tav-car">${o.car.map(([k, v, m]) => `<div><span class="muto">${esc(k)}</span> <b>${esc(String(v ?? ''))}</b>${m !== '' && m != null ? ` <small>(${segnoSt(m)})</small>` : ''}</div>`).join('')}</div></div>` : '';
+    const sez = o.sezioni.filter((x) => siSez(x.k) && x.html);
+    return `<div class="barra-azioni no-stampa"><a class="bottone" href="#/personaggio/${p.id}">← Scheda completa</a></div>
+      <div class="tavolo">
+        <header class="tav-testa"><div class="tav-titolo">${p.immagine ? `<span class="ritratto ritratto-tavolo">${ritratto(p)}</span>` : ''}<div><h1>${esc(p.nome)}</h1><div class="muto">${esc(o.sotto || r.nome || '')}</div></div></div>
+          <div class="barra-azioni no-stampa"><button data-azione="stampa-gen" data-id="${p.id}">🖨 Stampa</button><button data-azione="stampa-gen" data-id="${p.id}" data-pdf="1" title="Salva questa scheda come file PDF">📄 Esporta PDF</button></div></header>
+        <div class="tav-griglia">${box}${car}</div>
+        ${o.armi.length && siSez('attacchi') ? `<h2>Attacchi</h2><table class="tav-tabella"><thead><tr><th>Arma</th><th>Colpire</th><th>Danni</th></tr></thead><tbody>${o.armi.map(([a, b, c]) => `<tr><td>${esc(a || 'Arma')}</td><td><b>${esc(String(b ?? ''))}</b></td><td>${esc(String(c ?? ''))}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${sez.filter((x) => ['attributi', 'incantesimi'].includes(x.k)).map((x) => `<h2>${esc(x.titolo)}</h2>${x.html}`).join('')}
+        ${o.abil && o.abil.length && siSez('abilita') ? `<h2>Abilità <small class="muto">● di classe o competente · nome in grigio: senza gradi</small></h2>
+          <div class="tav-abilita">${o.abil.map(([nome, v, addestrata, classe]) => `<div class="tav-abil${addestrata ? '' : ' non-addestrata'}"><span>${classe ? '●' : '○'} ${esc(nome)}</span><b>${v}</b></div>`).join('')}</div>` : ''}
+        ${sez.filter((x) => !['attributi', 'incantesimi'].includes(x.k)).map((x) => `<h2>${esc(x.titolo)}</h2>${x.html}`).join('')}
+        <div class="tav-piede solo-stampa">Cronache del Master · ${esc(p.nome)} · ${new Date().toLocaleDateString('it-IT')}</div>
+      </div>`;
+  }
+  // Finestra con le caselle (le sezioni che la scheda ha davvero), poi stampa o PDF
+  function chiediSezioni(p, titolo) {
+    const o = datiStampa(p, regDi(p));
+    const chiavi = [...(o.armi.length ? ['attacchi'] : []), ...o.sezioni.filter((x) => ['attributi', 'incantesimi'].includes(x.k)).map((x) => x.k), ...(o.abil?.length ? ['abilita'] : []),
+      ...o.sezioni.filter((x) => !['attributi', 'incantesimi'].includes(x.k)).map((x) => x.k)];
+    return new Promise((ok) => {
+      document.getElementById('stampa-overlay')?.remove();
+      const ov = document.createElement('div');
+      ov.id = 'stampa-overlay';
+      ov.innerHTML = `<form class="info-box stampa-box"><div class="info-testa"><h3>${esc(titolo)}: cosa includere</h3><button type="button" class="btn-x" data-annulla title="Annulla">×</button></div>
+          <div class="stampa-gruppo"><b>Sezioni della scheda</b>${[...new Set(chiavi)].map((k) => `<label class="pf-chk stampa-voce"><input type="checkbox" name="${k}" checked> ${esc(o.sezioni.find((x) => x.k === k)?.titolo || TITOLI_SEZ[k] || k)}</label>`).join('')}</div>
+          <div class="pf-piede"><button class="primario" type="submit">🖨 Continua</button><button type="button" data-annulla>Annulla</button></div></form>`;
+      const chiudi = (v) => { ov.remove(); ok(v); };
+      ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-annulla]')) chiudi(null); });
+      ov.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); chiudi(Object.fromEntries([...ov.querySelectorAll('input[type=checkbox]')].map((x) => [x.name, x.checked]))); });
+      document.body.appendChild(ov);
+    });
   }
   function vistaFonti() {
     const link = ([nome, url, cosa]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener"><b>${esc(nome)}</b> ↗</a><div class="muto">${esc(cosa)}</div></li>`;
@@ -1589,7 +1700,7 @@
       case 'personaggio': {
         const pg = personaggio(p[1]);
         if (q.get('doc')) docAperto[p[1]] = q.get('doc'); // dalla ricerca: apre quel documento
-        html = p[2] === 'tavolo' && pg && regDi(pg).scheda === 'pf1' ? pf1.vistaTavolo(pg, regDi(pg)) : vistaPersonaggio(p[1]);
+        html = p[2] === 'tavolo' && pg ? (regDi(pg).scheda === 'pf1' ? pf1.vistaTavolo(pg, regDi(pg)) : vistaTavoloGenerica(pg)) : vistaPersonaggio(p[1]);
         break;
       }
       case 'schermo': html = pf1.vistaSchermo(campagna(p[1])); break;
@@ -2754,6 +2865,22 @@
       if (!confirm(el.dataset.k === 'dati' ? 'Smettere di usare la cartella? Da ora i dati restano solo in questo browser (il file nella cartella non viene toccato).' : 'Smettere di salvare le schede nella cartella? I file già scritti restano lì.')) return;
       await CW.dimentica(el.dataset.k);
       render();
+    },
+    async 'stampa-gen'(el) {
+      const p = personaggio(el.dataset.id);
+      if (!p) return;
+      const scelte = await chiediSezioni(p, el.dataset.pdf ? 'Esporta PDF' : 'Stampa');
+      if (!scelte) return;
+      opzStampaGen = scelte;
+      render();
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
+      try {
+        if (!el.dataset.pdf) window.print();
+        else {
+          const file = await (window.gdr?.pdf ? window.gdr.pdf(p.nome || 'scheda') : Promise.reject(new Error('disponibile solo nell\'app: usa Stampa › «Salva come PDF»')));
+          if (file) toast(`📄 Scheda salvata in PDF: <b>${esc(file)}</b>`);
+        }
+      } catch (e) { toast(`PDF non creato: ${esc(e.message)}`, 'errore'); } finally { opzStampaGen = null; render(); }
     },
     'pg-esporta'(el) {
       const p = personaggio(el.dataset.id);

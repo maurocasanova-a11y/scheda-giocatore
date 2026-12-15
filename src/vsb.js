@@ -748,6 +748,23 @@ window.creaVSB = function creaVSB(ctx) {
     esitoTiro,
     danno: (p, q, modo, tipo) => applicaDanno(p, q, modo, tipo),
     identita,
+    // Valori della scheda per la stampa (vista da tavolo comune agli altri regolamenti, in src/app.js)
+    riassuntoStampa(p) {
+      const d = dati(p);
+      const c = calcola(p);
+      const chiavi = (sez) => [...new Set([...Object.keys(d.crea[sez] || {}), ...Object.keys(d.liberi[sez] || {}), ...Object.keys(d.px[sez] || {}), ...(sez === 'disc' ? ['Potenza'] : [])])];
+      const vn = nomiVirtu(d);
+      return {
+        attr: ATTR.map((a) => [a.nome, val(d, 'attr', a.sigla), a.cat]),
+        abil: ABIL.map((a) => [a.nome, val(d, 'abil', a.nome), a.cat]),
+        disc: chiavi('disc').map((k) => [k, val(d, 'disc', k)]).filter(([, v]) => v > 0),
+        bg: chiavi('bg').map((k) => [k, val(d, 'bg', k)]).filter(([, v]) => v > 0),
+        virtu: ['v1', 'v2', 'cor'].map((k) => [vn[k], val(d, 'virtu', k)]),
+        sentiero: [d.sentiero || 'Sentiero', c.sentiero], volonta: [c.volontaAtt, c.volonta], sangue: [d.sangueAtt === '' ? c.sangueMax : d.sangueAtt, c.sangueMax, c.sanguePerTurno],
+        salute: c.statoSalute, generazione: c.gen, clan: d.clan, natura: d.natura, carattere: d.carattere, concetto: d.concetto, sire: d.sire,
+        pregi: d.pregi.filter((x) => x.nome).map((x) => x.nome), difetti: d.difetti.filter((x) => x.nome).map((x) => x.nome),
+      };
+    },
     discPermesse: (p) => discPermesse(dati(p)),
     avvisiPD,
     infoCombattimento(p) {
