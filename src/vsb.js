@@ -383,7 +383,9 @@ window.creaVSB = function creaVSB(ctx) {
     const dado = (tiro, titolo) => `<button class="btn-dado" data-azione="vsb-tira" data-id="${id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)}">🎲</button>`;
     const modificabile = (sez) => !!stratoAttivo(d, sez);
     // Pallini: pieni fino al valore; quelli dei PE e dei punti liberi hanno un colore diverso
-    const pallini = (sez, k, max = 5) => {
+    // Attributi, Abilità e Discipline arrivano al massimo della generazione (oltre 5 dall'8ª in giù); Background e Virtù a 5
+    const maxDi = (sez, k) => (sez === 'disc' ? (c.ghoul && !discClan(d).includes(k) ? c.maxDisc : c.maxTratto) : sez === 'attr' || sez === 'abil' ? c.maxTratto : 5);
+    const pallini = (sez, k, max = maxDi(sez, k)) => {
       const v = val(d, sez, k);
       const b = baseDi(d, sez, k);
       const cr = b + n(d.crea[sez][k]);
@@ -815,7 +817,7 @@ window.creaVSB = function creaVSB(ctx) {
         bg: chiavi('bg').map((k) => [k, val(d, 'bg', k)]).filter(([, v]) => v > 0),
         virtu: ['v1', 'v2', 'cor'].map((k) => [vn[k], val(d, 'virtu', k)]),
         sentiero: [d.sentiero || 'Sentiero', c.sentiero], volonta: [c.volontaAtt, c.volonta], sangue: [d.sangueAtt === '' ? c.sangueMax : d.sangueAtt, c.sangueMax, c.sanguePerTurno],
-        salute: c.statoSalute, generazione: c.gen, clan: d.clan, natura: d.natura, carattere: d.carattere, concetto: d.concetto, sire: d.sire,
+        salute: c.statoSalute, generazione: c.gen, maxTratto: c.maxTratto, clan: d.clan, natura: d.natura, carattere: d.carattere, concetto: d.concetto, sire: d.sire,
         pregi: d.pregi.filter((x) => x.nome).map((x) => x.nome), difetti: d.difetti.filter((x) => x.nome).map((x) => x.nome),
       };
     },

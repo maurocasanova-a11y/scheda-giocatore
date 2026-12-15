@@ -1255,7 +1255,7 @@
   let opzStampaGen = null;
   const numSt = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const siSez = (k) => !opzStampaGen || opzStampaGen[k] !== false;
-  const pallinoVsb = (v, max = 5) => '●'.repeat(Math.max(0, Math.min(max, v))) + '○'.repeat(Math.max(0, max - v));
+  const pallinoVsb = (v, max = 5) => { const m = Math.max(max, v); return '●'.repeat(Math.max(0, v)) + '○'.repeat(Math.max(0, m - v)); };
   const segnoSt = (v) => (v === '' || v == null ? '—' : (Number(v) >= 0 ? '+' : '') + v);
   // Dati della scheda nella forma comune: box in alto, caratteristiche, attacchi, abilità e sezioni
   function datiStampa(p, r) {
@@ -1302,9 +1302,9 @@
       o.box.push({ titolo: 'Salute', grande: esc(v.salute || 'Illeso') });
       o.box.push({ titolo: 'Risorse', righe: [['Forza di volontà', `${v.volonta[0]} / ${v.volonta[1]}`], ['Punti sangue', `${v.sangue[0]} / ${v.sangue[1]} (${v.sangue[2]} per turno)`], [esc(v.sentiero[0]), v.sentiero[1]]] });
       o.box.push({ titolo: 'Virtù', righe: v.virtu.map(([nome, x]) => [nome, pallinoVsb(x)]) });
-      o.sezioni.push({ k: 'attributi', titolo: 'Attributi', html: `<div class="tav-abilita">${v.attr.map(([nome, x, cat]) => `<div class="tav-abil"><span>${esc(nome)} <small class="muto">${esc(cat)}</small></span><b>${pallinoVsb(x)}</b></div>`).join('')}</div>` });
-      o.abil = v.abil.filter(([, x]) => x > 0).map(([nome, x]) => [nome, pallinoVsb(x), true, false]);
-      if (v.disc.length || v.bg.length) o.sezioni.push({ k: 'discipline', titolo: 'Discipline e background', html: `<div class="tav-abilita">${[...v.disc.map((x) => [...x, 'disciplina']), ...v.bg.map((x) => [...x, 'background'])].map(([nome, x, t]) => `<div class="tav-abil"><span>${esc(nome)} <small class="muto">${t}</small></span><b>${pallinoVsb(x)}</b></div>`).join('')}</div>` });
+      o.sezioni.push({ k: 'attributi', titolo: 'Attributi', html: `<div class="tav-abilita">${v.attr.map(([nome, x, cat]) => `<div class="tav-abil"><span>${esc(nome)} <small class="muto">${esc(cat)}</small></span><b>${pallinoVsb(x, v.maxTratto || 5)}</b></div>`).join('')}</div>` });
+      o.abil = v.abil.filter(([, x]) => x > 0).map(([nome, x]) => [nome, pallinoVsb(x, v.maxTratto || 5), true, false]);
+      if (v.disc.length || v.bg.length) o.sezioni.push({ k: 'discipline', titolo: 'Discipline e background', html: `<div class="tav-abilita">${[...v.disc.map((x) => [...x, 'disciplina']), ...v.bg.map((x) => [...x, 'background'])].map(([nome, x, t]) => `<div class="tav-abil"><span>${esc(nome)} <small class="muto">${t}</small></span><b>${pallinoVsb(x, t === 'disciplina' ? v.maxTratto || 5 : 5)}</b></div>`).join('')}</div>` });
       if (v.pregi.length || v.difetti.length) o.sezioni.push({ k: 'capacita', titolo: 'Pregi e difetti', html: `${v.pregi.length ? `<div class="tav-cap"><b>Pregi:</b> ${esc(v.pregi.join(', '))}</div>` : ''}${v.difetti.length ? `<div class="tav-cap"><b>Difetti:</b> ${esc(v.difetti.join(', '))}</div>` : ''}` });
     } else {
       // Scheda generica: campi, caratteristiche, abilità e risorse del regolamento
