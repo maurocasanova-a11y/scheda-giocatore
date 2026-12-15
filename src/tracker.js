@@ -52,7 +52,19 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     }
     return cb;
   }
+  // Valori della scheda corretti nel tracker prima dello scontro (CA, CA cinetica, modificatore d'iniziativa): valgono
+  // solo in questo scontro e non toccano la scheda
+  const fissato = (v) => v !== '' && v != null;
   function info(cb) {
+    const i = infoScheda(cb);
+    if (cb && i.pg && i.scheda) {
+      if (fissato(cb.caFissa)) i.ca = n(cb.caFissa);
+      if (fissato(cb.cacFissa) && i.scheda === 'sf') i.cac = n(cb.cacFissa);
+      if (fissato(cb.inizFisso)) i.modIniz = n(cb.inizFisso);
+    }
+    return i;
+  }
+  function infoScheda(cb) {
     if (cb.pgId) {
       const p = ctx.personaggio(cb.pgId);
       if (p) {
@@ -912,7 +924,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         return `<span class="chip chip-effetto chip-piccolo${inRound && r === 1 ? ' in-scadenza' : ''}" title="${esc(ef.nota || 'Effetto a durata')}">✨ ${esc(ef.nome)}${r == null ? '' : ` <b>${inRound ? `${r} r` : r >= 600 ? `~${Math.ceil(r / 600)} h` : `~${Math.ceil(r / 10)} min`}</b>`}</span>`;
       }).join('');
       const caCella = modificabile ? `<input type="number" class="mini" value="${esc(cb.ca ?? '')}" data-inc="combattenti#${cb.id}|ca" ${attr} data-tipo="numero" aria-label="CA">${caOra !== '' ? `<div class="comb-ca-ora ${v.ca < 0 ? 'cm-meno' : 'cm-piu'}" title="Con condizioni ed effetti: ${esc(v.perche('ca'))}. Finiti quelli, torna ${esc(cb.ca)}">→ <b>${caOra}</b></div>` : ''}`
-        : i.scheda === 'sf' ? `<b>${i.ca}</b><small class="muto">/${i.cac}</small>` : `<b>${i.ca}</b>`;
+        // PG con scheda: prima dello scontro CA (e iniziativa) si possono correggere qui, solo per questo scontro
+        : !inc.round && i.scheda !== 'vsb' ? `<input type="number" class="mini${fissato(cb.caFissa) ? ' cambiato' : ''}" value="${esc(cb.caFissa ?? '')}" placeholder="${esc(infoScheda(cb).ca)}" data-inc="combattenti#${cb.id}|caFissa" ${attr} data-tipo="numero" aria-label="CA" title="CA dalla scheda: ${esc(infoScheda(cb).ca)}. Scrivi un valore per questo scontro (vuoto = quello della scheda)">${i.scheda === 'sf' ? `<input type="number" class="mini${fissato(cb.cacFissa) ? ' cambiato' : ''}" value="${esc(cb.cacFissa ?? '')}" placeholder="${esc(infoScheda(cb).cac)}" data-inc="combattenti#${cb.id}|cacFissa" ${attr} data-tipo="numero" aria-label="CA cinetica" title="CA cinetica dalla scheda: ${esc(infoScheda(cb).cac)}">` : ''}
+            <input type="number" class="mini${fissato(cb.inizFisso) ? ' cambiato' : ''}" value="${esc(cb.inizFisso ?? '')}" placeholder="${esc(segno(infoScheda(cb).modIniz))}" data-inc="combattenti#${cb.id}|inizFisso" ${attr} data-tipo="numero" aria-label="Modificatore d'iniziativa" title="Iniziativa dalla scheda: ${esc(segno(infoScheda(cb).modIniz))}. Scrivi un modificatore per questo scontro (vuoto = quello della scheda)">`
+          : i.scheda === 'sf' ? `<b${fissato(cb.caFissa) ? ' class="cambiato" title="Corretta nel tracker"' : ''}>${i.ca}</b><small class="muto">/${i.cac}</small>` : `<b${fissato(cb.caFissa) ? ' class="cambiato" title="Corretta nel tracker"' : ''}>${i.ca}</b>`;
       // Come compare sullo schermo dei giocatori: nella riga solo ciò che è attivo, tutti i tasti nei dettagli (▾)
       const tastiSchermo = (tutti) => [
         [true, 'inc-nascondi', cb.nascosto, cb.nascosto ? '🙈 nascosto' : '👁 visibile', cb.nascosto ? 'Nascosto: non compare sullo schermo dei giocatori. Clicca per rivelarlo' : 'Nascondilo dallo schermo dei giocatori (imboscata, invisibile)'],
@@ -953,7 +968,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
             : `<div>${i.psMax > 0 ? 'PF ' : ''}<b>${i.pf}</b> / ${i.pfMax || '?'} ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`}
           ${pfTemp ? campoPfTemp(cb, i, attr) : ''}
         </div>
-        <div class="comb-effetti">${condizioni}${suoiEffetti}${!aperto && cb.volo ? chipVolo(cb, inc) : ''}${condizioni || suoiEffetti || (!aperto && cb.volo) ? '' : '<span class="muto comb-vuoto">—</span>'}</div>
+        <div class="comb-effetti">${condizioni}${suoiEffetti}${!aperto && cb.volo ? chipVolo(cb, inc) : ''}${condizioni || suoiEffetti || (!aperto && cb.volo) || (!inc.round && !aperto) ? '' : '<span class="muto comb-vuoto">—</span>'}
+          ${!inc.round && !aperto ? `<span class="comb-cond comb-cond-rapida" title="Condizione già presente prima dello scontro (es. prono, invisibile, spaventato)"><select class="inc-cond-sel"><option value="">+ condizione…</option>${condizioniDi(inc.sistema).map((x) => `<option value="${esc(x)}" title="${esc(effettiCond(x))}">${esc(x)}</option>`).join('')}</select><input class="inc-cond-nome mini" list="pf1-condizioni" placeholder="o scrivi"><input class="inc-cond-durata mini" type="number" min="1" placeholder="round"><button class="btn-mini" data-azione="inc-cond" ${attr} data-cb="${cb.id}" title="Aggiungi la condizione">+</button></span>` : ''}</div>
         <div class="comb-azioni">
           <input type="text" inputmode="text" class="inc-quanti mini" placeholder="−12 / +8" aria-label="Danno o cura" title="Scrivi −12 per un danno o +8 per una cura e premi Invio (senza segno è un danno); oppure scrivi il numero e usa − o +">
           <button data-azione="inc-pf" data-segno="-1" ${attr} data-cb="${cb.id}" title="Danno: toglie i PF scritti a sinistra (tasto D per chi è di turno)" aria-label="Danno">−</button>
@@ -2330,7 +2346,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     },
     'inc-cond'(el) {
       const { cb } = cbDa(el);
-      const riga = el.closest('.comb');
+      // I campi accanto al tasto premuto (nella riga prima dello scontro, o nei dettagli ▾)
+      const riga = el.closest('.comb-cond') || el.closest('.comb');
       const scritto = riga.querySelector('.inc-cond-nome').value.trim();
       const scelto = riga.querySelector('.inc-cond-sel')?.value || '';
       let nome = scritto || scelto;

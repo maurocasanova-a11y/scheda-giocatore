@@ -2141,3 +2141,9 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .sc-nome-uno { width: 9.5em; padding: 2px 6px; font-size: 13px; }
 /* Zoom della pagina (Aa): in stampa e nel PDF si torna al 100% */
 @media print { html.con-zoom { zoom: 1 !important; } }
+
+/* Tracker: valori dei PG corretti per questo scontro */
+.comb .cambiato { color: var(--oro); font-weight: 700; border-color: var(--oro); }
+.comb-cond-rapida { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-left: 4px; }
+.comb-cond-rapida select { max-width: 11em; }
+.comb-cond-rapida .mini { width: 5.5em; }
