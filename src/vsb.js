@@ -203,6 +203,10 @@ window.creaVSB = function creaVSB(ctx) {
     if (d.passo >= 6) return sez === 'bg' ? 'crea' : 'px';
     return null;
   }
+  // Nome leggibile di un tratto (per il registro dell'esperienza)
+  const nomeTratto = (d, sez, k) => (sez === 'attr' ? ATTR.find((a) => a.sigla === k)?.nome || k : sez === 'virtu' ? nomiVirtu(d)[k] || k
+    : sez === 'volonta' ? 'Forza di Volontà' : sez === 'sentiero' ? (d.sentiero || 'Sentiero') : k);
+  const NOMI_SEZ = { attr: 'Attributo', abil: 'Abilità', disc: 'Disciplina', bg: 'Background', virtu: 'Virtù', volonta: '', sentiero: '' };
   // Imposta il valore di un tratto (sez: attr, abil, disc, bg, virtu; oppure volonta/sentiero con k vuoto); ritorna un errore o ''
   function imposta(p, sez, k, nuovo) {
     const d = dati(p);
@@ -242,6 +246,11 @@ window.creaVSB = function creaVSB(ctx) {
       if (errore) {
         if (sez === 'volonta' || sez === 'sentiero') d[st][sez] = vecchio; else { d[st][sez][k] = vecchio; if (!d[st][sez][k]) delete d[st][sez][k]; }
         return errore;
+      }
+      // Registro dell'esperienza: ogni acquisto (o restituzione) di pallini con i PE, con data e costo
+      if (st === 'px') {
+        if (!Array.isArray(d.registroPx)) d.registroPx = [];
+        d.registroPx.push({ data: new Date().toLocaleDateString('it-IT'), sez, k, nome: nomeTratto(d, sez, k), da: prima, a: nuovo, costo: c2.pxSpesi - c.pxSpesi });
       }
     }
     return '';
@@ -503,6 +512,16 @@ window.creaVSB = function creaVSB(ctx) {
     const altro = sezione('altro', 'Esperienza, Pregi e Difetti', `<div class="vsb-colonne">
         <div><h4>Esperienza</h4><label class="in-linea">PE guadagnati ${num('pxTotali', d.pxTotali, 'min="0" data-ridisegna-vsb')}</label>
           <p>Spesi <b data-vsbcalc="pxSpesi">${c.pxSpesi}</b> · restano <b class="${c.pxResto < 0 ? 'vsb-troppo' : ''}">${c.pxResto}</b></p>
+          ${(() => {
+            // Pallini comprati con l'esperienza (riassunto per tratto) e registro degli acquisti
+            const comprati = [...SEZ.flatMap((sz) => Object.entries(d.px[sz] || {}).filter(([, q]) => n(q)).map(([k, q]) => [NOMI_SEZ[sz], nomeTratto(d, sz, k), n(q)])),
+              ...['volonta', 'sentiero'].filter((sz) => n(d.px[sz])).map((sz) => ['', nomeTratto(d, sz, ''), n(d.px[sz])])];
+            const reg = (d.registroPx || []).slice().reverse();
+            return `${comprati.length ? `<p><b>Pallini comprati con l'esperienza</b><br>${comprati.map(([t, nome, q]) => `<span class="chip">${esc(nome)}${t ? ` <small class="muto">${t}</small>` : ''} +${q}</span>`).join(' ')}</p>` : ''}
+              ${reg.length ? `<details class="vsb-registro-px"><summary>Registro degli acquisti (${reg.length})</summary><table class="pf-tab"><thead><tr><th>Data</th><th>Cosa</th><th>Pallini</th><th>PE</th></tr></thead><tbody>
+                ${reg.map((x) => `<tr><td>${esc(x.data)}</td><td>${esc(x.nome)}${NOMI_SEZ[x.sez] ? ` <small class="muto">${NOMI_SEZ[x.sez]}</small>` : ''}</td><td>${x.da} → ${x.a}</td><td>${x.costo > 0 ? x.costo : `<span class="muto">restituiti ${-x.costo}</span>`}</td></tr>`).join('')}
+              </tbody></table><button class="btn-piccolo" data-azione="vsb-registro-svuota" data-id="${id}" title="Cancella solo l'elenco: pallini e PE spesi restano">Svuota il registro</button></details>` : ''}`;
+          })()}
           <p class="muto">${d.passo >= 6 ? 'Clicca i pallini per comprarli con i PE: ' : 'Dopo la creazione i pallini si comprano con i PE: '}Attributo ×${D.COSTI_PX.attr}, Abilità ×${D.COSTI_PX.abil} (nuova ${D.COSTI_PX.nuovaAbil}), Disciplina di clan ×${D.COSTI_PX.discClan}, altra ×${D.COSTI_PX.disc} (nuova ${D.COSTI_PX.nuovaDisc}), Virtù ×${D.COSTI_PX.virtu}, Volontà ×${D.COSTI_PX.volonta}, Sentiero ×${D.COSTI_PX.sentiero} il punteggio attuale.</p>
           ${d.passo >= 6 ? `<button class="btn-piccolo" data-azione="vsb-passo" data-id="${id}" data-passo="5" title="Riapre la creazione guidata (i PE spesi restano)">↺ Riapri la creazione</button>` : ''}</div>
         <div><h4>Pregi <small class="muto">costano punti liberi · ${c.pregi}</small></h4>${d.pregi.map((x) => riga('pregi', x)).join('')}${catalogo('pregi')}<button class="btn-piccolo" data-azione="vsb-aggiungi" data-id="${id}" data-lista="pregi" title="Un Pregio scritto da te">+ altro</button></div>
@@ -584,6 +603,13 @@ window.creaVSB = function creaVSB(ctx) {
       const errore = imposta(p, cosa, '', c[cosa] + n(el.dataset.d));
       if (errore) { ctx.toast(esc(errore), 'errore'); return; }
       fatto(p);
+    },
+    'vsb-registro-svuota'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      if (!p || !confirm('Svuotare il registro degli acquisti? Pallini e PE spesi restano come sono.')) return;
+      dati(p).registroPx = [];
+      ctx.salva();
+      ctx.render();
     },
     'vsb-passo'(el) {
       const p = ctx.personaggio(el.dataset.id);
