@@ -2139,3 +2139,5 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 /* Scontri preparati: un nome per ogni mostro della riga */
 .sc-nomi { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .sc-nome-uno { width: 9.5em; padding: 2px 6px; font-size: 13px; }
+/* Zoom della pagina (Aa): in stampa e nel PDF si torna al 100% */
+@media print { html.con-zoom { zoom: 1 !important; } }

@@ -27,6 +27,8 @@
     ['cheliax', 'Cheliax infernale (rosso brace e nero)'], ['kyonin', 'Foresta di Kyonin (verde bosco e argento)'], ['shackles', 'Mare delle Shackles (blu profondo e bronzo)'],
     ['osirion', 'Sabbie di Osirion (sabbia, lapislazzuli e oro)'], ['irrisen', 'Inverno di Irrisen (ghiaccio e argento)'], ['absalom', 'Absalom e la Pietra Stellare (grafite e oro)'],
     ['ferita', 'Ferita del Mondo (viola demoniaco e magenta)']];
+  // Ingrandimento di tutta la pagina (per schermi grandi o lontani), in percentuale
+  const ZOOM = [['', '100% (normale)'], ['80', '80%'], ['90', '90%'], ['110', '110%'], ['125', '125%'], ['150', '150%'], ['175', '175%'], ['200', '200%']];
   const DIM_PEZZI = [['piccolo', 'Piccolo', '0.85em'], ['grande', 'Grande', '1.25em'], ['moltogrande', 'Molto grande', '1.6em'], ['enorme', 'Enorme', '2.1em']];
 
   const stackDi = (nome) => CARATTERI.find((c) => c[0].toLowerCase() === String(nome || '').trim().toLowerCase())?.[1] || '';
@@ -38,8 +40,9 @@
   function leggi() {
     try {
       const v = JSON.parse(localStorage.getItem(CHIAVE) || '{}');
-      return { font: nomeDi(v.font), dim: DIM_GENERALI.some((d) => d[0] && d[0] === String(v.dim)) ? String(v.dim) : '', pf1: SFONDI_PF1.some((x) => x[0] && x[0] === v.pf1) ? v.pf1 : '' };
-    } catch { return { font: '', dim: '', pf1: '' }; }
+      return { font: nomeDi(v.font), dim: DIM_GENERALI.some((d) => d[0] && d[0] === String(v.dim)) ? String(v.dim) : '', pf1: SFONDI_PF1.some((x) => x[0] && x[0] === v.pf1) ? v.pf1 : '',
+        zoom: ZOOM.some((z) => z[0] && z[0] === String(v.zoom)) ? String(v.zoom) : '' };
+    } catch { return { font: '', dim: '', pf1: '', zoom: '' }; }
   }
   function applica(p = leggi()) {
     const r = globalThis.document?.documentElement;
@@ -49,6 +52,9 @@
     if (p.font) r.style.setProperty('--scrittura-font', stackDi(p.font)); else r.style.removeProperty('--scrittura-font');
     if (p.dim) r.style.setProperty('--scrittura-dim', `${p.dim}px`); else r.style.removeProperty('--scrittura-dim');
     for (const [k] of SFONDI_PF1) if (k) r.classList.toggle(`pf1-sfondo-${k}`, p.pf1 === k);
+    // Zoom della pagina: tutta l'interfaccia più grande o più piccola (non in stampa)
+    r.style.zoom = p.zoom ? String(Number(p.zoom) / 100) : '';
+    r.classList.toggle('con-zoom', !!p.zoom);
   }
   function salva(p) {
     try { localStorage.setItem(CHIAVE, JSON.stringify(p)); } catch { /* niente: vale solo per questa volta */ }
@@ -64,8 +70,10 @@
     const o = document.createElement('div');
     o.className = 'rit-fondo';
     o.innerHTML = `<div class="rit-finestra scr-finestra" role="dialog" aria-label="Carattere e grandezza della scrittura">
-      <h3>Aa · Carattere, grandezza e sfondo</h3>
-      <p class="muto">Vale per tutti i riquadri in cui scrivi e per i testi del diario e della lore, solo su questo dispositivo.</p>
+      <h3>Aa · Zoom, carattere, grandezza e sfondo</h3>
+      <label>Zoom della pagina <select data-scr="zoom">${ZOOM.map(([v, t]) => `<option value="${v}" ${v === p.zoom ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <p class="muto">Ingrandisce tutta l'app (menu, schede, tracker), utile sugli schermi grandi; solo su questo dispositivo.</p>
+      <p class="muto">Carattere e grandezza valgono per tutti i riquadri in cui scrivi e per i testi del diario e della lore, solo su questo dispositivo.</p>
       <label>Carattere <select data-scr="font">${opzioniFont(p.font, 'Quello del tema (normale)')}</select></label>
       <label>Grandezza <select data-scr="dim">${DIM_GENERALI.map(([v, t]) => `<option value="${v}" ${v === p.dim ? 'selected' : ''}>${t}${v ? ` (${v} px)` : ''}</option>`).join('')}</select></label>
       <div class="scr-anteprima">Il drago si posò sulla torre: «Chi osa svegliarmi?» — 1234567890</div>
@@ -74,18 +82,18 @@
       <div class="pf-piede"><button type="button" class="primario" data-scr-k="ok">Fatto</button><button type="button" data-scr-k="reset">Torna come prima</button></div>
     </div>`;
     const anteprima = () => {
-      const f = o.querySelector('[data-scr="font"]').value, d = o.querySelector('[data-scr="dim"]').value, sf = o.querySelector('[data-scr="pf1"]').value;
+      const f = o.querySelector('[data-scr="font"]').value, d = o.querySelector('[data-scr="dim"]').value, sf = o.querySelector('[data-scr="pf1"]').value, z = o.querySelector('[data-scr="zoom"]').value;
       const a = o.querySelector('.scr-anteprima');
       a.style.fontFamily = stackDi(f) || '';
       a.style.fontSize = d ? `${d}px` : '';
-      salva({ font: f, dim: d, pf1: sf });
+      salva({ font: f, dim: d, pf1: sf, zoom: z });
     };
     const chiudi = () => { document.removeEventListener('keydown', esce); o.remove(); };
     const esce = (e) => { if (e.key === 'Escape') chiudi(); };
     o.addEventListener('change', anteprima);
     o.addEventListener('click', (e) => {
       const b = e.target.closest('[data-scr-k]');
-      if (b?.dataset.scrK === 'reset') { o.querySelector('[data-scr="font"]').value = ''; o.querySelector('[data-scr="dim"]').value = ''; o.querySelector('[data-scr="pf1"]').value = ''; anteprima(); return; }
+      if (b?.dataset.scrK === 'reset') { for (const k of ['font', 'dim', 'pf1', 'zoom']) o.querySelector(`[data-scr="${k}"]`).value = ''; anteprima(); return; }
       if (b || e.target === o) chiudi();
     });
     document.addEventListener('keydown', esce);
