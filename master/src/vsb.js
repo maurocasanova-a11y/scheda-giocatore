@@ -82,7 +82,26 @@ window.creaVSB = function creaVSB(ctx) {
   const val = (d, sez, k) => (sez === 'attr' && k === 'ASP' && aspettoZero(d) ? 0 : baseDi(d, sez, k) + strati(d, sez, k));
   // Valore prima dell'esperienza (le Caratteristiche derivate dalle Virtù non crescono con i PE)
   const valSenzaPx = (d, sez, k) => baseDi(d, sez, k) + n(d.crea[sez][k]) + n(d.liberi[sez][k]);
-  const generazione = (d) => (ha(d, 'Tredicesima Generazione') ? 13 : 12 - Math.min(5, val(d, 'bg', 'Generazione')));
+  // Generazione: 12ª meno i pallini del Background Generazione (fino alla 7ª), 13ª con il Difetto; più bassa (6ª-4ª)
+  // solo se la stabilisce il Narratore (es. diablerie): d.genNarratore
+  const generazione = (d) => (n(d.genNarratore) >= 3 && n(d.genNarratore) <= 13 ? n(d.genNarratore) : ha(d, 'Tredicesima Generazione') ? 13 : 12 - Math.min(5, val(d, 'bg', 'Generazione')));
+  // Scelta della generazione dalla scheda: da 12ª a 7ª si mettono i pallini del Background; ritorna un errore o ''
+  function scegliGenerazione(p, g) {
+    const d = dati(p);
+    g = n(g);
+    if (g >= 4 && g <= 6) { d.genNarratore = g; return ''; }
+    if (g === 13) {
+      d.genNarratore = '';
+      return ha(d, 'Tredicesima Generazione') ? '' : 'Per la 13ª generazione prendi il Difetto «Tredicesima Generazione» (sezione Esperienza, Pregi e Difetti)';
+    }
+    if (g < 7 || g > 12) return 'Generazione non valida';
+    if (ha(d, 'Tredicesima Generazione')) return 'Togli prima il Difetto «Tredicesima Generazione»';
+    const prima = d.genNarratore;
+    d.genNarratore = '';
+    const errore = imposta(p, 'bg', 'Generazione', 12 - g);
+    if (errore) d.genNarratore = prima;
+    return errore;
+  }
   const datiGen = (d) => D.GENERAZIONI[generazione(d)] || D.GENERAZIONI[12];
   const discClan = (d) => (eGhoul(d) ? famigliaDi(d)?.disc || [] : clanDi(d)?.disc || []);
   const somma = (o) => Object.values(o || {}).reduce((a, x) => a + n(x), 0);
@@ -472,6 +491,14 @@ window.creaVSB = function creaVSB(ctx) {
         <div><h4>Volontà <span class="vsb-val">${c.volonta}</span></h4><div class="vsb-riga">${barra(c.volonta)}${piuMeno('volonta')}${dado('volonta', 'Volontà')}</div>
           <label class="in-linea">Punti attuali ${num('volontaAtt', d.volontaAtt === '' ? c.volonta : d.volontaAtt, `min="0" max="${c.volonta}"`)} / ${c.volonta}</label></div>
         <div><h4>Punti Sangue</h4><p class="muto">${ghoul ? esc(nomeTipo(d)) : `${c.gen}ª generazione`} · massimo ${c.sangueMax} · ${c.sanguePerTurno} per turno</p>
+          ${ghoul ? '' : (() => {
+            // Generazione: scelta e tabella dei benefici (Caratteristiche massime, Punti Sangue, sangue per turno)
+            const voce = (g) => (g === 13 ? '13ª · Difetto «Tredicesima Generazione»' : g >= 7 ? `${g}ª · Background Generazione ${'●'.repeat(12 - g) || '0'}` : `${g}ª · decisa dal Narratore (diablerie)`);
+            return `<label class="in-linea">Generazione <select data-vsb-gen data-id="${id}">${[13, 12, 11, 10, 9, 8, 7, 6, 5, 4].map((g) => `<option value="${g}" ${g === c.gen ? 'selected' : ''}>${voce(g)}</option>`).join('')}</select></label>
+              <details class="vsb-gen"><summary>Benefici della generazione</summary><table class="pf-tab"><thead><tr><th>Gen.</th><th>Tratti fino a</th><th>Punti Sangue</th><th>Per turno</th></tr></thead><tbody>
+              ${Object.entries(D.GENERAZIONI).sort((a, b) => b[0] - a[0]).map(([g, [mx, pt, tu]]) => `<tr class="${Number(g) === c.gen ? 'attuale' : ''}"><td>${g}ª</td><td>${mx}</td><td>${pt}</td><td>${tu}</td></tr>`).join('')}
+              </tbody></table><p class="muto">Tratti fino a: il massimo per Attributi, Abilità e Discipline (la scheda lo applica). Dalla 12ª alla 7ª si scende con i pallini del Background Generazione; più in basso solo per decisione del Narratore.</p></details>`;
+          })()}
           <label class="in-linea">Attuali ${num('sangueAtt', d.sangueAtt, `min="0" max="${c.sangueMax}"`)} / ${c.sangueMax}</label>
           ${ghoul ? '' : `<button class="btn-piccolo" data-azione="vsb-sangue" data-id="${id}" title="1d10 + Dominio + Gregge, fino al massimo">🎲 Sangue iniziale</button>`}</div>
         <div><h4>Salute <span class="vsb-val" data-vsbcalc="salute">${esc(c.statoSalute)}</span></h4>
@@ -774,6 +801,7 @@ window.creaVSB = function creaVSB(ctx) {
     esitoTiro,
     danno: (p, q, modo, tipo) => applicaDanno(p, q, modo, tipo),
     identita,
+    scegliGenerazione: (p, g) => scegliGenerazione(p, g),
     // Valori della scheda per la stampa (vista da tavolo comune agli altri regolamenti, in src/app.js)
     riassuntoStampa(p) {
       const d = dati(p);
@@ -816,6 +844,14 @@ window.creaVSB = function creaVSB(ctx) {
       if (el.dataset.vsbDisc !== undefined) {
         const p = ctx.personaggio(el.dataset.id);
         if (p && el.value) { const d = dati(p); if (!d.discExtra.includes(el.value)) d.discExtra.push(el.value); fatto(p); }
+        return true;
+      }
+      if (el.dataset.vsbGen !== undefined) {
+        const p = ctx.personaggio(el.dataset.id);
+        if (!p) return true;
+        const errore = scegliGenerazione(p, el.value);
+        if (errore) ctx.toast(esc(errore), 'errore');
+        fatto(p);
         return true;
       }
       if (el.dataset.vsbNuovo !== undefined) return true;

@@ -2120,3 +2120,5 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .comb-cond-rapida .mini { width: 5.5em; }
 .sc-scena-voce { display: inline-flex; gap: 4px; align-items: center; }
 .sc-scena-nome { width: 8em; }
+.vsb-gen tr.attuale { background: var(--pannello-2); font-weight: 600; }
+.vsb-gen table { margin: 4px 0; }
