@@ -17,40 +17,6 @@
     return [m[1], /\d+d\d+/.test(nome) || !m[2] ? 1 : Math.max(1, Number(m[2]))];
   }
 
-  const PF2 = {
-    abbagliato: 'tutto ciò che vede è occultato: prova semplice CD 5 per colpire',
-    accecato: 'non vede nulla: −4 a Percezione se la vista è il suo senso principale, tutto è terreno difficile',
-    accelerato: 'un\'azione in più per turno, per gli usi indicati dall\'effetto',
-    affascinato: '−2 a Percezione e abilità; può concentrarsi solo su ciò che lo affascina; finisce se viene attaccato',
-    affaticato: '−1 a CA e tiri salvezza',
-    afferrato: 'impreparato e immobilizzato; prova semplice CD 5 per le azioni di manipolazione',
-    assordato: 'non sente: −2 all\'iniziativa e alle Percezioni con l\'udito; prova semplice CD 5 per le azioni uditive',
-    condannato: 'muore con un valore di Morente più basso, pari a questo valore',
-    confuso: 'impreparato, niente reazioni; usa tutte le azioni per colpire bersagli a caso',
-    controllato: 'le sue azioni le decide chi lo controlla; niente reazioni',
-    'danno persistente': 'subisce il danno alla fine del turno, poi prova semplice CD 15 per farlo cessare',
-    immobilizzato: 'non può usare azioni di movimento',
-    impreparato: '−2 alla CA',
-    'in fuga': 'deve usare le azioni per scappare dalla fonte della paura',
-    indebolito: 'penalità pari al valore a colpire, danni e abilità basati sulla Forza',
-    inosservato: 'nessuno sa che è lì: chi lo subisce è impreparato contro di lui',
-    invisibile: 'non si può vedere: di solito è non individuato o nascosto; chi lo subisce è impreparato contro di lui',
-    maldestro: 'penalità pari al valore a CA, Riflessi, attacchi a distanza o accurati e abilità di Destrezza',
-    nascosto: 'si sa dov\'è ma non si vede: prova semplice CD 11 per colpirlo; chi lo subisce è impreparato contro di lui',
-    nauseato: 'penalità pari al valore a tutte le prove e le CD, CA compresa; non può mangiare né bere; un\'azione e una Tempra per ridurlo',
-    'non individuato': 'non si sa in che quadretto sia; chi lo subisce è impreparato contro di lui',
-    occultato: 'prova semplice CD 5 per colpirlo',
-    paralizzato: 'impreparato; può solo ricordare conoscenze e usare azioni mentali',
-    pietrificato: 'è una statua: non agisce; CA 9, Durezza 8',
-    'privo di sensi': 'non agisce; −4 a CA, Percezione e Riflessi, in più è accecato e impreparato',
-    prono: 'impreparato e −2 a colpire; può solo strisciare o alzarsi; se si mette al riparo ha copertura maggiore dagli attacchi a distanza',
-    rallentato: 'perde tante azioni per turno quanto il valore',
-    risucchiato: 'penalità pari al valore a Tempra; perde PF (attuali e massimi) pari al livello × il valore',
-    sbigottito: 'penalità pari al valore a Volontà, Percezione, incantesimi e abilità mentali; prova semplice CD 5 + valore per lanciare',
-    spaventato: 'penalità pari al valore a tutte le prove e le CD, CA compresa; scende di 1 alla fine del turno',
-    stordito: 'perde in tutto tante azioni quanto il valore',
-    trattenuto: 'impreparato e immobilizzato; niente attacchi né manipolazione, se non per liberarsi',
-  };
   const DND = {
     accecato: 'svantaggio a colpire; chi lo attacca ha vantaggio; fallisce le prove che richiedono la vista',
     afferrato: 'velocità 0',
@@ -68,7 +34,7 @@
     trattenuto: 'velocità 0; svantaggio a colpire e ai TS di Destrezza; chi lo attacca ha vantaggio',
     indebolimento: 'i livelli si sommano: 1 svantaggio alle prove, 2 velocità dimezzata, 3 svantaggio a colpire e ai TS, 4 PF massimi dimezzati, 5 velocità 0, 6 morte (scrivi «Indebolimento 3»)',
   };
-  const testo = (sistema, nome) => ({ pf2: PF2, dnd: DND }[sistema]?.[leggi(nome)[0]] || '');
+  const testo = (sistema, nome) => ({ dnd: DND }[sistema]?.[leggi(nome)[0]] || '');
 
   const modDi = (punteggio) => Math.floor((punteggio - 10) / 2);
 
@@ -115,7 +81,7 @@
     const dadi = {}; // chiave → [{ dado, s, nome }]
     const indifesa = ha('accecato', 'accovacciato', 'stordito', 'immobilizzato', 'impreparato', 'indifeso', 'paralizzato', 'privo di sensi', 'pietrificato', 'morente', 'stabilizzato').length > 0;
     const DOVE_EF = { colpire: [...COLPIRE, ...(sistema === 'pf1' ? ['bmc'] : [])], mischia: ['mischia', 'mischiaDes'], distanza: 'distanza', danni: DANNI, danniMischia: 'danniMischia', ts: TS, tempra: 'ts0', riflessi: 'ts1', volonta: 'ts2', abilita: 'perc',
-      perc: sistema === 'pf2' ? ['perc', 'iniz'] : 'perc', iniz: 'iniz', ca: 'ca', bmc: 'bmc', dmc: 'dmc', FOR: 'FOR', DES: 'DES', COS: 'COS', SAG: 'SAG', tsFOR: 'ts0', tsDES: 'ts1', tsCOS: 'ts2', tsINT: 'ts3', tsSAG: 'ts4', tsCAR: 'ts5' };
+      perc: 'perc', iniz: 'iniz', ca: 'ca', bmc: 'bmc', dmc: 'dmc', FOR: 'FOR', DES: 'DES', COS: 'COS', SAG: 'SAG', tsFOR: 'ts0', tsDES: 'ts1', tsCOS: 'ts2', tsINT: 'ts3', tsSAG: 'ts4', tsCAR: 'ts5' };
     const bab = num(m?.[19]);
     const visti = new Set();
     for (const ef of effetti) {
@@ -140,8 +106,7 @@
         } else if (x.dado) for (const k of [].concat(dove)) { if (k !== 'bmc') (dadi[k] = dadi[k] || []).push({ dado: x.dado, s: x.s, nome: ef.nome }); }
         else {
           const tipo = x.tipo || 'senza tipo';
-          // In Pathfinder 2 le penalità di stato delle condizioni e degli effetti sono dello stesso tipo
-          const g = sistema === 'dnd' ? '' : sistema === 'pf2' ? (tipo === 'circostanza' ? 'circ' : tipo === 'senza tipo' ? '' : tipo) : x.v < 0 || SOMMANO.has(tipo) ? '' : 'b:' + tipo;
+          const g = sistema === 'dnd' ? '' : x.v < 0 || SOMMANO.has(tipo) ? '' : 'b:' + tipo;
           if (x.k === 'ca' && sistema === 'pf1') {
             if (tipo === 'schivare' && x.v > 0 && indifesa) continue; // senza Destrezza non si schiva
             agg('ca', x.v, ef.nome, g);
@@ -219,24 +184,6 @@
       }
       if (ha('indifeso', 'addormentato', 'privo di sensi').length) note.add('Chi lo attacca in mischia ha +4');
       if (viste.has('accecato')) note.add('Accecato: 50% di mancare chiunque attacchi');
-    } else if (sistema === 'pf2') {
-      const st = (k, v, nome) => agg(k, v, nome, 'stato');
-      for (const [k, [v, nome]] of viste) {
-        if (k === 'spaventato' || k === 'nauseato') st(['ca', ...COLPIRE, ...TS, 'perc', 'iniz'], -v, nome);
-        else if (k === 'maldestro') st(['ca', 'ts1', 'distanza', 'mischiaDes'], -v, nome);
-        else if (k === 'indebolito') st(['mischia', 'danniMischia'], -v, nome);
-        else if (k === 'risucchiato') { st('ts0', -v, nome); const l = num(m?.[1]); note.add(`${nome}: −${l != null ? Math.max(1, l) * v : 'livello × ' + v} PF, da togliere a mano`); }
-        else if (k === 'sbigottito') st(['ts2', 'perc', 'iniz'], -v, nome);
-        else if (k === 'affaticato') st(['ca', ...TS], -1, nome);
-        else if (k === 'accecato') st(['perc', 'iniz'], -4, nome);
-        else if (k === 'affascinato') st(['perc', 'iniz'], -2, nome);
-        else if (k === 'assordato') st('iniz', -2, nome);
-        else if (k === 'privo di sensi') st(['ca', 'ts1', 'perc', 'iniz'], -4, nome);
-        if (['impreparato', 'afferrato', 'trattenuto', 'prono', 'paralizzato', 'privo di sensi', 'confuso'].includes(k)) agg('ca', -2, k === 'impreparato' ? nome : nome + ' (impreparato)', 'circ');
-        if (k === 'prono') agg(COLPIRE, -2, nome, 'circ');
-        if (k === 'pietrificato') note.add('Pietrificato: CA 9, Durezza 8');
-        if (k === 'abbagliato' || k === 'accecato') note.add(`${nome}: prova semplice CD ${k === 'accecato' ? 11 : 5} per colpire chi non percepisce bene`);
-      }
     } else if (sistema === 'dnd') {
       const liv = viste.get('indebolimento')?.[0] || 0;
       for (const [k, [, nome]] of viste) {
@@ -274,7 +221,7 @@
       if (s == null) return false;
       if (f == null) return true;
       if (s <= f) return false;
-      if (sistema !== 'pf1') return sistema === 'pf2';
+      if (sistema !== 'pf1') return false;
       const resto = primo - (num(m[19]) ?? 0);
       return Math.abs(resto - modDi(s)) < Math.abs(resto - modDi(f));
     };
@@ -299,5 +246,5 @@
     return m[1] + (t ? (t > 0 ? '+' : '') + t : '');
   }
 
-  window.CondizioniMostri = { calcola, testo, tiro, danni, leggi, TESTI: { pf2: PF2, dnd: DND } };
+  window.CondizioniMostri = { calcola, testo, tiro, danni, leggi, TESTI: { dnd: DND } };
 })();

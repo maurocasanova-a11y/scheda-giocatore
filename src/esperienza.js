@@ -12,22 +12,22 @@
   const DND = [300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
   const VIE = { lenta: LENTA, media: MEDIA, rapida: RAPIDA };
   const tabella = (sistema, via) => (sistema === 'pf1' ? VIE[via] || MEDIA : sistema === 'sf' ? RAPIDA : sistema === 'dnd' ? DND : null);
-  const livelloDi = (p, sistema) => (sistema === 'pf2' ? n(p?.pf2?.livello) : (p?.[sistema]?.classi || []).reduce((a, x) => a + n(x.livello), 0)) || 1;
-  // PE con cui si entra in un livello: un personaggio creato già di 6° parte da lì (in Pathfinder 2 si riparte da 0 a ogni livello)
+  const livelloDi = (p, sistema) => (p?.[sistema]?.classi || []).reduce((a, x) => a + n(x.livello), 0) || 1;
+  // PE con cui si entra in un livello: un personaggio creato già di 6° parte da lì
   const inizio = (sistema, via, livello) => (livello <= 1 ? 0 : n(tabella(sistema, via)?.[Math.min(20, livello) - 2]));
   // { livello, pe, base, scritti, prossimo (PE del livello dopo, 0 al 20°), sale }; null se il regolamento non ha una tabella
   function stato(p, sistema) {
     const t = tabella(sistema, p?.peVia);
-    if (!t && sistema !== 'pf2') return null;
+    if (!t) return null;
     const livello = livelloDi(p, sistema);
     const base = inizio(sistema, p.peVia, livello);
     const scritti = p.pe !== '' && p.pe != null;
     const pe = scritti ? n(p.pe) : base;
-    const prossimo = livello >= 20 ? 0 : t ? t[livello - 1] : 1000;
+    const prossimo = livello >= 20 ? 0 : t[livello - 1];
     return { livello, pe, base, scritti, prossimo, sale: scritti && prossimo > 0 && pe >= prossimo };
   }
-  // A testa: diviso tra i presenti; in Pathfinder 2 il valore degli incontri è per un gruppo di 4, e ognuno lo prende intero
-  const aTesta = (sistema, totale, quanti) => (quanti > 0 ? Math.floor(sistema === 'pf2' ? (n(totale) * 4) / quanti : n(totale) / quanti) : 0);
+  // A testa: diviso tra i presenti
+  const aTesta = (sistema, totale, quanti) => (quanti > 0 ? Math.floor(n(totale) / quanti) : 0);
   function assegna(p, sistema, pe) {
     const s = stato(p, sistema);
     if (!s || !pe) return false;
@@ -94,7 +94,6 @@
       ...(w.PF1_OGGETTI || []).map(([nome, , slot, prezzo, peso]) => [nome, note('magico', prezzo), { peso: kg(peso), note: note(slot && slot !== 'Nessuno' && `slot ${slot}`, prezzo) }])],
     dnd: (w) => [...(w.DND_EQUIP?.catalogo || []).map(([gruppo, nome, costo, peso, dett, valore]) => [nome, note(gruppo, costo), { valore, note: note(peso !== '' && `${String(peso).replace('.', ',')} kg`, valore === '' && costo && `costo ${costo}`, dett) }]),
       ...(w.DND_CONTENUTI?.oggetti || []).map((o) => [o[0], note(o[1], o[2]), { note: `${o[1]}, ${o[2]}`, magico: true, sintonia: !!o[3], sintonizzato: false }])],
-    pf2: (w) => (w.PF2_CONTENUTI?.oggetti || []).map(([nome, tipo, livello, prezzo, ingombro]) => [nome, note(tipo, livello && `liv. ${livello}`, prezzo), { livello: livello || '', ingombro, note: [tipo, prezzo].filter(Boolean).join(', '), wiki: true }]),
   };
   const elenchi = {};
   const catalogo = (sistema) => elenchi[sistema] || (elenchi[sistema] = FONTI[sistema]?.(window) || []);

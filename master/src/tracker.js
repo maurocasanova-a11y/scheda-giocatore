@@ -1,6 +1,6 @@
 'use strict';
 // Tracker di combattimento, per tutti i regolamenti: turni, danni, condizioni, effetti a durata, volo, musica, registro,
-// schermo dei giocatori e ciò che arriva dalla sessione dal vivo. Le schede le leggono ctx.sf(), ctx.dnd(), ctx.pf2() e,
+// schermo dei giocatori e ciò che arriva dalla sessione dal vivo. Le schede le leggono ctx.sf(), ctx.dnd(), ctx.vsb() e,
 // per Pathfinder 1, le funzioni ricevute da src/pf1.js («scheda»), che lo crea e ne rimanda l'interfaccia a app.js.
 // I dati dello scontro stanno nella campagna (c.incontro).
 window.creaTracker = function creaTracker(ctx, scheda) {
@@ -37,7 +37,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     try {
       const r = ctx.regDi(p);
       if (r.scheda === 'pf1') { const c = calcola(p, r); return { max: c.pfMax, att: c.pfAtt }; }
-      const mod = r.scheda === 'pf2' ? ctx.pf2?.() : r.scheda === 'dnd' ? ctx.dnd?.() : r.scheda === 'sf' ? ctx.sf?.() : r.scheda === 'vsb' ? ctx.vsb?.() : null;
+      const mod = r.scheda === 'dnd' ? ctx.dnd?.() : r.scheda === 'sf' ? ctx.sf?.() : r.scheda === 'vsb' ? ctx.vsb?.() : null;
       if (mod && p[r.scheda]) { const s = mod.infoCombattimento(p); return { max: s.pfMax, att: s.pfAtt }; }
     } catch { /* scheda non leggibile: si scrivono nel tracker */ }
     return null;
@@ -77,11 +77,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         }
         // Starfinder: CAE/CAC, Punti Stamina e Punti Ferita dalla scheda (src/sf.js)
         // D&D 5e: CA, PF (e temporanei), tiri salvezza e armi dalla scheda (src/dnd.js)
-        // Pathfinder 2: CA, PF, TS, Percezione per l'iniziativa, colpi e Morente/Ferito dalla scheda (src/pf2.js)
-        if (r.scheda === 'pf2' && ctx.pf2 && (tipo === 'PG' || p.pf2?.classe)) {
-          const s = ctx.pf2().infoCombattimento(p);
-          return { nome: p.nome, pg: true, tipo, scheda: 'pf2', p, s, modIniz: s.modIniz, ca: s.ca, pfMax: s.pfMax, pf: s.pfAtt };
-        }
         // Vampiri: Secoli Bui: i «PF» sono i 7 livelli di salute; iniziativa Destrezza + Prontezza + Velocità meno le ferite (src/vsb.js)
         if (r.scheda === 'vsb' && ctx.vsb && (tipo === 'PG' || p.vsb)) {
           const s = ctx.vsb().infoCombattimento(p);
@@ -393,19 +388,18 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Più i mostri ufficiali non ancora tradotti su Golarion Insider (src/pf1-mostri-extra.js, da d20pfsrd)
   const MOSTRI = [...(window.PF1_MOSTRI || []), ...(window.PF1_MOSTRI_EXTRA || [])];
   // Bestiario per regolamento: mostri PF1 o alieni di Starfinder (src/sf-alieni.js, stesso schema)
-  const bestiario = (sistema) => (sistema === 'sf' ? window.SF_ALIENI || [] : sistema === 'dnd' ? window.DND_MOSTRI || [] : sistema === 'pf2' ? window.PF2_MOSTRI || [] : MOSTRI);
+  const bestiario = (sistema) => (sistema === 'sf' ? window.SF_ALIENI || [] : sistema === 'dnd' ? window.DND_MOSTRI || [] : MOSTRI);
   // D&D: i nomi cambiati nel bestiario si ritrovano con gli alias (scontri salvati prima)
   const mostroDi = (nome, sistema) => bestiario(sistema).find((m) => norm(m[0]) === norm(nome || ''))
     || (sistema === 'dnd' ? bestiario(sistema).find((m) => m[0] === window.DND_MOSTRI_ALIAS?.get(String(nome || '').trim().toLowerCase())) : null)
     || ((sistema || 'pf1') === 'pf1' ? mostroPersonalizzato(nome) : null) || null;
-  const sistemaDi = (c) => ({ pf1: 'pf1', sf: 'sf', dnd: 'dnd', pf2: 'pf2' }[ctx.regDi({ campagnaId: c.id }).scheda] || '');
+  const sistemaDi = (c) => ({ pf1: 'pf1', sf: 'sf', dnd: 'dnd' }[ctx.regDi({ campagnaId: c.id }).scheda] || '');
   // Dove la scheda tiene gli effetti dello scontro: bonus attivabili (PF1, Starfinder) o elenco a parte (D&D, Pathfinder 2)
   function bonusDi(p) {
     const sc = ctx.regDi(p).scheda;
     if (sc === 'pf1') return dati(p).bonus;
     if (sc === 'sf' && ctx.sf) return ctx.sf().bonusDi(p);
     if (sc === 'dnd' && ctx.dnd && p.dnd) return ctx.dnd().bonusDi(p);
-    if (sc === 'pf2' && ctx.pf2 && p.pf2) return ctx.pf2().bonusDi(p);
     return null;
   }
   function togliBonus(p, id) {
@@ -416,12 +410,11 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   const CONDIZIONI_DND = ['Accecato', 'Afferrato', 'Affascinato', 'Assordato', 'Avvelenato', 'Incapacitato', 'Invisibile', 'Paralizzato', 'Pietrificato', 'Privo di sensi', 'Prono', 'Spaventato', 'Stordito', 'Trattenuto', 'Indebolimento'];
   // D&D nel tracker: CA, PF temporanei, i sei tiri salvezza, armi (Maiusc/Ctrl per vantaggio/svantaggio) e tiri contro la morte
-  const CONDIZIONI_PF2 = ['Abbagliato', 'Accecato', 'Accelerato', 'Affascinato', 'Affaticato', 'Afferrato', 'Assordato', 'Condannato 1', 'Confuso', 'Controllato', 'Danno Persistente', 'Immobilizzato', 'Impreparato', 'In Fuga', 'Indebolito 1', 'Inosservato', 'Invisibile', 'Maldestro 1', 'Nascosto', 'Nauseato 1', 'Non Individuato', 'Occultato', 'Paralizzato', 'Pietrificato', 'Privo di Sensi', 'Prono', 'Rallentato 1', 'Risucchiato 1', 'Sbigottito 1', 'Spaventato 1', 'Spaventato 2', 'Stordito 1', 'Trattenuto'];
   // Starfinder: condizioni in src/sf-condizioni.js. «Sanguinante 1d6» → la voce Sanguinante, con i danni scritti nel nome
   const CONDIZIONI_SF = window.SF_CONDIZIONI || [];
   const RE_DANNO_COND = /\s+(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)$/i;
   const condSf = (nome) => CONDIZIONI_SF.find((x) => norm(x.nome) === norm(String(nome).replace(RE_DANNO_COND, '').trim()));
-  const condizioniDi = (sistema) => (sistema === 'dnd' ? CONDIZIONI_DND : sistema === 'pf2' ? CONDIZIONI_PF2 : sistema === 'sf' ? CONDIZIONI_SF.map((x) => x.nome) : CONDIZIONI);
+  const condizioniDi = (sistema) => (sistema === 'dnd' ? CONDIZIONI_DND : sistema === 'sf' ? CONDIZIONI_SF.map((x) => x.nome) : CONDIZIONI);
   const cosaComporta = (sistema, nome) => (sistema === 'sf' ? condSf(nome)?.testo || '' : sistema === 'pf1' ? EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '' : window.CondizioniMostri.testo(sistema, nome));
   // Quanto le condizioni cambiano i numeri di chi non ha la scheda (src/condizioni-mostri.js); extra = altre condizioni da contare
   const CMo = window.CondizioniMostri;
@@ -486,37 +479,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const j = r.findIndex((x, k) => k > i && (titoli.has(norm(x)) || /^Fonte\s*:/i.test(x)));
     return r.slice(i + 1, j < 0 ? i + 8 : j).join('\n\n');
   };
-  // PE dell'incontro in PF2: dipendono dal livello del mostro rispetto al livello del gruppo
-  const PE_PF2 = { '-4': 10, '-3': 15, '-2': 20, '-1': 30, 0: 40, 1: 60, 2: 80, 3: 120, 4: 160 };
-  function minacciaPf2(mostri, pers) {
-    const liv = pers.map((p) => n(p?.pf2?.livello)).filter(Boolean);
-    if (!liv.length) return null;
-    const gruppo = Math.round(liv.reduce((a, b) => a + b, 0) / liv.length);
-    let pe = 0;
-    for (const nome of mostri) {
-      const m = mostroDi(nome, 'pf2');
-      if (!m) continue;
-      const diff = n(m[1]) - gruppo;
-      pe += diff < -4 ? 0 : diff > 4 ? 160 + (diff - 4) * 40 : PE_PF2[diff];
-    }
-    // Soglie per 4 personaggi, corrette di 10/15/20/30/40 per ogni personaggio in più o in meno
-    const k = liv.length - 4;
-    const soglie = [['Banale', 40 + 10 * k], ['Bassa', 60 + 15 * k], ['Moderata', 80 + 20 * k], ['Severa', 120 + 30 * k], ['Estrema', 160 + 40 * k]];
-    const minaccia = [...soglie].reverse().find(([, s]) => pe >= s)?.[0] || 'Banale';
-    return { pe, gruppo, pg: liv.length, minaccia, soglie };
-  }
-  // PE totali, solo il numero (in PF2 valgono per un gruppo di 4)
-  const peDi = (sistema, mostri, pers) => (sistema === 'pf2' ? n(minacciaPf2(mostri, pers)?.pe) : mostri.reduce((a, nome) => a + n(mostroDi(nome, sistema)?.[2]), 0));
-  // PE di un gruppo di mostri (nomi del bestiario) per i personaggi indicati; in PF2 anche la minaccia
+  // PE totali dei mostri, solo il numero
+  const peDi = (sistema, mostri) => mostri.reduce((a, nome) => a + n(mostroDi(nome, sistema)?.[2]), 0);
+  // PE di un gruppo di mostri (nomi del bestiario) per i personaggi indicati
   function testoPe(sistema, mostri, pers, titolo = 'PE dei mostri in combattimento') {
-    if (sistema === 'pf2') {
-      const x = minacciaPf2(mostri, pers);
-      return x && x.pe ? `<p class="muto inc-pe">PE dell'incontro: <b>${x.pe}</b> (gruppo di ${x.pg} PG di livello ${x.gruppo}) · minaccia <b>${x.minaccia}</b> <small>(${x.soglie.map(([nn, s]) => `${nn.toLowerCase()} ${s}`).join(', ')})</small></p>` : '';
-    }
     const pe = peDi(sistema, mostri, pers);
     return pe ? `<p class="muto inc-pe">${titolo}: <b>${pe.toLocaleString('it-IT')}</b>${pers.length ? ` · a testa (${pers.length} PG): <b>${Math.floor(pe / pers.length).toLocaleString('it-IT')}</b>` : ''}</p>` : '';
   }
-  // Pathfinder 2 nel tracker: CA, TS, colpi con i tre attacchi del turno, Morente e Ferito, tutti tirabili
   // Vampiri: Secoli Bui nel tracker: livello di salute e penalità, tipo del prossimo danno, Volontà, sangue, tiri
   function schedaVsbCombattimento(i, cb, attr) {
     const { p, s } = i;
@@ -527,19 +496,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       <span class="muto">Salute</span> <b class="${s.stato ? 'oltre' : ''}">${esc(s.salute)}</b>${s.penalita ? ` <small class="muto">${s.penalita} ai dadi</small>` : ''} <small class="muto">Assorbimento ${s.assorbimento}</small>
       <span class="comb-gruppo"><small class="muto">Danno:</small> ${tipi}</span>
       <span class="comb-gruppo"><small class="muto">Volontà ${s.volontaAtt}/${s.volonta} · Sangue ${s.sangueAtt === '' ? '—' : s.sangueAtt}/${s.sangueMax} (${s.sanguePerTurno} per turno)</small> ${tasto('riserva', '🎲 tiro', 'la riserva scelta nella scheda')}${tasto('volonta', 'Volontà', 'Volontà')}</span>
-    </div>`;
-  }
-  function schedaPf2Combattimento(i) {
-    const { p, s } = i;
-    const tasto = (tiro, testo, titolo) => `<button class="btn-piccolo comb-tiro" data-azione="pf2-tira" data-id="${p.id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)}">${testo}</button>`;
-    const ts = [['tem', 'Tem', 'Tempra'], ['rif', 'Rif', 'Riflessi'], ['vol', 'Vol', 'Volontà']].map(([k, b, nome]) => tasto('ts:' + k, `${b} ${segno(s.ts[nome])}${s.tsDadi[k]}`, nome)).join('');
-    const armi = s.armi.map((a) => `<span class="comb-colpi">${esc(a.nome)} ${(a.colpi.length ? a.colpi : [a.colpo]).map((x, k) => tasto(`colpo:${a.id}:${k}`, segno(x) + a.dado, `${a.nome}, ${k + 1}° attacco`)).join('')}${a.danni ? tasto('danni:' + a.id, esc(a.danni), `danni ${a.nome}`) : ''}</span>`).join('');
-    const morte = s.morente ? `<span class="oltre">Morente ${s.morente}</span> <button class="btn-piccolo comb-tiro" data-azione="pf2-recupero" data-id="${p.id}" title="Prova di recupero: CD 10 + Morente">🎲 recupero</button>` : '';
-    return `<div class="comb-scheda">
-      <span class="muto">CA</span> <b>${s.ca}</b> <small class="muto">Percezione ${segno(s.perc)}</small>${s.temp ? ` <small class="muto">PF temporanei ${s.temp}</small>` : ''} ${morte}${s.ferito ? ` <small class="oltre">Ferito ${s.ferito}</small>` : ''}
-      <span class="comb-gruppo">${ts}</span>
-      ${armi ? `<span class="comb-gruppo">${armi}</span>` : ''}
-      ${s.condizioni.length ? `<small class="muto">Condizioni: ${esc(s.condizioni.join(', '))}</small>` : ''}
     </div>`;
   }
   function schedaDndCombattimento(i) {
@@ -612,7 +568,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     immaginiMostri.set(chiave, ''); // segna il tentativo: niente richieste ripetute
     try {
       if (sistema === 'dnd') return ''; // le immagini del wiki Fandom stanno su un altro dominio
-      const sito = sistema === 'sf' ? 'sf' : sistema === 'pf2' ? 'pf2' : 'pf1';
+      const sito = sistema === 'sf' ? 'sf' : 'pf1';
       const html = await ctx.wiki(paginaWiki(m[22] || m[0]), sito);
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const src = [...doc.querySelectorAll('#mw-content-text img')].map((i) => i.getAttribute('src') || '').find((s) => /^\/images\//.test(s));
@@ -691,18 +647,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const caImprCon = (l) => CMo.calcola(cb.sistema || 'pf1', [...l, 'Impreparato'], m, effettiSu(inc, cb)).ca;
     const vImpr = caImprCon(cb.condizioni || []) - CMo.calcola(cb.sistema || 'pf1', ['Impreparato'], m).ca;
     const dnd = cb.sistema === 'dnd';
-    if (cb.sistema === 'pf2') {
-      const ts2 = ['Tem', 'Rif', 'Vol'].map(tsTasto).join('');
-      const colpi = tutti().map(([a, x]) => `<span class="comb-colpi">${esc(a.nome)} ${x.bonus.map((b, k) => tiro(`1d20${fmtMod(b)}${x.dado}`, `${a.nome} (${k + 1}° attacco)`, segno(b) + x.dado, x.cambio, x.titolo)).join('')}${x.danni}</span>`).join('');
-      return `<div class="comb-scheda">
-      <small class="muto">Livello ${esc(gs)} · ${esc(taglia)} · ${esc(tipo)}</small>
-      <span class="muto">CA</span> <b>${num(ca, v.ca, 'ca')}</b> <small class="muto">${perc !== '' ? `Percezione ${num(perc, v.perc, 'perc', segno)}` : ''}${vel ? ` · ${esc(vel)}` : ''}</small>
-      <span class="comb-gruppo">${ts2}</span>
-      ${colpi ? `<span class="comb-gruppo">${colpi}</span>` : ''}
-      ${difese ? `<small class="muto">${esc(difese)}</small>` : ''}
-      <button class="btn-mini" data-azione="inc-info-mostro" data-nome="${esc(nome)}" data-sistema="pf2" title="Blocco statistiche dal wiki">i</button>
-    </div>`;
-    }
     // D&D: tiri salvezza su tutte e sei le caratteristiche
     const nomiTs = dnd ? ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'] : ['Tem', 'Rif', 'Vol'];
     const tsBtn = nomiTs.map(tsTasto).join('');
@@ -758,11 +702,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   function collegaCondizione(cb, cond) {
     const p = cb.pgId ? ctx.personaggio(cb.pgId) : null;
     // D&D: la condizione si spunta sulla scheda (le sue regole le applica il master)
-    if (p?.pf2 && ctx.regDi(p).scheda === 'pf2') {
-      const d = p.pf2; d.condizioni = d.condizioni || [];
-      if (!d.condizioni.includes(cond.nome)) { d.condizioni.push(cond.nome); cond.pf2Nome = cond.nome; }
-      return true;
-    }
     if (p?.dnd && ctx.regDi(p).scheda === 'dnd') {
       const d = p.dnd; d.condizioni = d.condizioni || [];
       // Indebolimento: il livello va sulla scheda e ci resta anche a scontro finito («Indebolimento» da solo = un livello in più)
@@ -791,7 +730,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return true;
   }
   function scollegaCondizione(cb, cond) {
-    if (cond.pf2Nome && cb.pgId) { const d = ctx.personaggio(cb.pgId)?.pf2; if (d) d.condizioni = (d.condizioni || []).filter((x) => x !== cond.pf2Nome); return; }
     if (cond.dndNome && cb.pgId) { const d = ctx.personaggio(cb.pgId)?.dnd; if (d) d.condizioni = (d.condizioni || []).filter((x) => x !== cond.dndNome); return; }
     const p = cond.bonusId && cb.pgId ? ctx.personaggio(cb.pgId) : null;
     if (p) togliBonus(p, cond.bonusId);
@@ -903,7 +841,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const perc = i.pfMax > 0 ? Math.max(0, Math.min(100, (i.pf / i.pfMax) * 100)) : 0;
       const stato = statoPf(i, cb, inc);
       const effettiCond = (nome) => cosaComporta(inc.sistema, nome);
-      const condizioni = (cb.condizioni || []).map((x) => `<span class="chip chip-cond" title="${esc(effettiCond(x.nome))}">${esc(x.nome)}${inc.sistema === 'sf' && dannoCond(x.nome) ? `<button class="btn-mini" data-azione="inc-cond-danno" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Tira e applica i danni di questo turno">🎲 ${esc(dannoCond(x.nome))}</button>` : ''}${inc.sistema === 'pf1' || inc.sistema === 'pf2' || (inc.sistema === 'sf' && condSf(x.nome)) ? `<button class="btn-mini" data-azione="inc-cond-info" data-nome="${esc(x.nome)}" data-sistema="${esc(inc.sistema || 'pf1')}" title="Cosa comporta (dal wiki)">i</button>` : ''}${x.durata !== '' && x.durata != null ? ` <small>${x.durata} r</small>` : ''}<button class="chip-x" data-azione="inc-cond-x" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Rimuovi">×</button></span>`).join('');
+      const condizioni = (cb.condizioni || []).map((x) => `<span class="chip chip-cond" title="${esc(effettiCond(x.nome))}">${esc(x.nome)}${inc.sistema === 'sf' && dannoCond(x.nome) ? `<button class="btn-mini" data-azione="inc-cond-danno" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Tira e applica i danni di questo turno">🎲 ${esc(dannoCond(x.nome))}</button>` : ''}${inc.sistema === 'pf1' || (inc.sistema === 'sf' && condSf(x.nome)) ? `<button class="btn-mini" data-azione="inc-cond-info" data-nome="${esc(x.nome)}" data-sistema="${esc(inc.sistema || 'pf1')}" title="Cosa comporta (dal wiki)">i</button>` : ''}${x.durata !== '' && x.durata != null ? ` <small>${x.durata} r</small>` : ''}<button class="chip-x" data-azione="inc-cond-x" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Rimuovi">×</button></span>`).join('');
       const modificabile = !i.scheda;
       // Impreparato finché non agisce; sorpreso se non è consapevole durante il round di sorpresa
       const impr = impreparato(inc, cb);
@@ -984,7 +922,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           <div class="comb-sotto comb-schermo"><span>Schermo dei giocatori:</span>${tastiSchermo(true)}</div>
           ${pfTemp ? '' : `<div class="comb-sotto">${campoPfTemp(cb, i, attr)}</div>`}
           ${modificabile ? `<div class="comb-sotto">Mod. iniziativa <input type="number" class="mini" value="${esc(cb.modIniz ?? '')}" data-inc="combattenti#${cb.id}|modIniz" ${attr} data-tipo="numero"> · PF max <input type="number" class="mini" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero"></div>` : `<div class="comb-sotto">Mod. iniziativa <b>${segno(i.modIniz)}</b>${i.scheda === 'sf' ? ` · CAE <b>${i.ca}</b> / CAC <b>${i.cac}</b>` : ''}</div>`}
-          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'pf2' ? schedaPf2Combattimento(i) : i.scheda === 'vsb' ? schedaVsbCombattimento(i, cb, attr) : cb.mostro && mo ? schedaMostro(cb, mo, v, inc, attr) : ''}
+          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'vsb' ? schedaVsbCombattimento(i, cb, attr) : cb.mostro && mo ? schedaMostro(cb, mo, v, inc, attr) : ''}
           ${v?.cambia ? riepilogoCondizioni(v, mo, cb) : ''}
           ${inc.fase ? pulsantiAzioni(inc, cb, attr) : ''}
           ${voloTracker(cb, inc, attr)}
@@ -1076,7 +1014,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ${scontri.mappaInCampo(c, inc)}
       ${dalVivoAperto ? '' : dalVivo}
       ${sezioneMusica(c, attr)}
-      ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}${sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
+      ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}GS ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
       ${aiutoTasti ? `<div class="tasti-fondo" data-azione="inc-tasti" ${attr}><div class="tasti-box" role="dialog" aria-label="Scorciatoie da tastiera">
         <h3>⌨ Scorciatoie del tracker</h3>
         ${gruppiTasti().map((g) => `<h4>${esc(g.dove)}</h4><dl>${g.tasti.map(([k, d]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(d)}</dd>`).join('')}</dl>`).join('')}
@@ -1146,7 +1084,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // Starfinder: il danno toglie prima i Punti Stamina, poi i Punti Ferita; la cura va ai PF
     else if (i.scheda === 'sf') ferita = ctx.sf().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1, { nonLetale });
     else if (i.scheda === 'dnd') ferita = ctx.dnd().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
-    else if (i.scheda === 'pf2') ctx.pf2().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1);
     else if (i.scheda === 'vsb') ctx.vsb().danno(i.p, Math.abs(delta), delta < 0 ? -1 : 1, cb.tipoDanno || 'L');
     else if (!delta) { /* tutto assorbito dai PF temporanei */ }
     else if (inc.sistema === 'sf') ferita = dannoMostroSf(cb, i, inc, delta, nonLetale);
@@ -1312,7 +1249,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return out.slice(0, quanti);
   }
   // In D&D non esiste la condizione di impreparato (la sorpresa fa saltare il primo turno)
-  const impreparato = (inc, cb) => !!inc.fase && !cb.agito && inc.sistema !== 'dnd' && inc.sistema !== 'pf2' && !inc.dadoIniz; // in Vampiri non esiste
+  const impreparato = (inc, cb) => !!inc.fase && !cb.agito && inc.sistema !== 'dnd' && !inc.dadoIniz; // in Vampiri non esiste
   function tiraIniziative(inc) {
     const tirati = [];
     for (const cb of inc.combattenti) {
@@ -1332,7 +1269,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const cb = inc.combattenti.find((x) => x.id === id);
       const p = cb?.pgId ? ctx.personaggio(cb.pgId) : null;
       // Mostri e PNG senza scheda li conta il tracker da sé
-      if (p && ['dnd', 'pf2'].includes(inc.sistema)) {
+      if (p && inc.sistema === 'dnd') {
         const voci = info(cb).scheda === inc.sistema ? vociEffetto(inc, ef, cb) : [];
         const l = voci.length ? bonusDi(p) : null;
         if (!l) continue;
@@ -1378,9 +1315,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // ---- Azioni del turno: standard, movimento, veloce, immediata, attacchi di opportunità ----
   const AZIONI = [['standard', 'Standard'], ['movimento', 'Movimento'], ['veloce', 'Veloce'], ['immediata', 'Immediata']];
   const AZIONI_DND = [['azione', 'Azione'], ['bonus', 'Azione bonus'], ['movimento', 'Movimento'], ['reazione', 'Reazione']];
-  const AZIONI_PF2 = [['a1', '◆ 1'], ['a2', '◆ 2'], ['a3', '◆ 3'], ['reazione', 'Reazione']];
   const AZIONI_SF = [['standard', 'Standard'], ['movimento', 'Movimento'], ['rapida', 'Rapida'], ['reazione', 'Reazione']];
-  const azioniDi = (inc) => inc.sistema === 'sf' ? AZIONI_SF : inc.sistema === 'dnd' ? AZIONI_DND : inc.sistema === 'pf2' ? AZIONI_PF2 : AZIONI;
+  const azioniDi = (inc) => inc.sistema === 'sf' ? AZIONI_SF : inc.sistema === 'dnd' ? AZIONI_DND : AZIONI;
   // Attacchi di opportunità per round: 1, più il mod. di DES con Riflessi in Combattimento
   function maxAdo(cb) {
     const i = info(cb);
@@ -1392,7 +1328,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   function nuoveAzioni(cb) {
     if (cb.sistemaDnd) return { azione: false, bonus: false, movimento: false, reazione: false };
     if (cb.sistemaSf) return { standard: false, movimento: false, rapida: false, reazione: false };
-    if (cb.sistemaPf2) return { a1: false, a2: false, a3: false, reazione: false };
     const fuori = !!cb.azioni?.immediataFuori;
     return { standard: false, movimento: false, veloce: fuori, immediata: fuori, immediataFuori: false, ado: 0 };
   }
@@ -1401,10 +1336,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const suo = inc.attivo === cb.id;
     const sorpresa = inc.fase === 'sorpresa';
     const tastoDnd = (k, nome, titolo, disattivo) => `<button class="azione-turno${a[k] ? ' usata' : ''}" data-azione="inc-azione" ${attr} data-cb="${cb.id}" data-k="${k}" title="${esc(titolo)}" ${disattivo ? 'disabled' : ''}>${a[k] ? '✔ ' : ''}${nome}</button>`;
-    if (inc.sistema === 'pf2') return `<div class="comb-turno">
-      ${[1, 2, 3].map((x) => tastoDnd('a' + x, `◆ ${x}`, `${x}ª azione del turno (Colpire, Muoversi, Lanciare un Incantesimo…)`, !suo)).join('')}
-      ${tastoDnd('reazione', 'Reazione', 'Reazione: una per round, torna disponibile all\'inizio del proprio turno', false)}
-    </div>`;
     if (inc.sistema === 'dnd') return `<div class="comb-turno">
       ${tastoDnd('azione', 'Azione', 'Azione (attacco, lancio, Scatto, Disimpegno, Schivata…)', !suo)}
       ${tastoDnd('bonus', 'Azione bonus', 'Azione bonus (solo se un privilegio o incantesimo la concede)', !suo)}
@@ -1438,21 +1369,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   function avviaTurno(inc, cb) {
     inc.attivo = cb.id;
     cb.agito = true; // da qui non è più impreparato
-    cb.azioni = nuoveAzioni({ ...cb, sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2', sistemaSf: inc.sistema === 'sf' });
-    // PF2: Rallentato e Stordito tolgono azioni a inizio turno (lo stordimento si consuma)
-    let perse = 0;
-    if (inc.sistema === 'pf2') {
-      for (const x of cb.condizioni || []) {
-        const m = String(x.nome).match(/^(rallentato|stordito)\s*(\d+)?$/i);
-        if (!m) continue;
-        const v = n(m[2]) || 1;
-        if (/rallentato/i.test(m[1])) perse += v;
-        else { const via = Math.min(3 - perse, v); perse += via; x.nome = v - via > 0 ? `Stordito ${v - via}` : ''; }
-      }
-      cb.condizioni = (cb.condizioni || []).filter((x) => x.nome !== '' || (scollegaCondizione(cb, x), false));
-      perse = Math.min(3, perse);
-      for (let k = 1; k <= perse; k++) cb.azioni['a' + k] = true;
-    }
+    cb.azioni = nuoveAzioni({ ...cb, sistemaDnd: inc.sistema === 'dnd', sistemaSf: inc.sistema === 'sf' });
     // D&D: chi è sorpreso non può muoversi né agire nel suo primo turno, né reagire finché il turno non finisce
     const sorpresoDnd = inc.sistema === 'dnd' && cb.sorpresoDnd;
     if (sorpresoDnd) { cb.azioni = { azione: true, bonus: true, movimento: true, reazione: true }; annota(inc, `😲 ${nomeCb(cb)} è sorpreso: salta il turno`); }
@@ -1487,7 +1404,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const ferito = fer ? `<br><b>${esc(fer.nome)}</b>: ${esc(fer.stato === 'stabile' ? fer.rimedi[0] : fer.subisce[0])}` : chi && statoPf(chi, cb, inc) ? `<br><b>${esc(statoPf(chi, cb, inc))}</b>` : '';
     // Starfinder: cosa limita il turno e i danni da subire subito (sanguinante, in fiamme)
     const limiti = inc.sistema === 'sf' ? subisceSf(inc, cb).filter((x) => condSf(x.nome)?.turno).map((x) => `<br>${condSf(x.nome).danno !== undefined ? '🩸' : '⛔'} <b>${esc(x.nome)}</b>: ${esc(condSf(x.nome).turno)}${dannoCond(x.nome) ? ' (🎲 accanto alla condizione)' : condSf(x.nome).danno === '' ? ' (danni non scritti)' : ''}`).join('') : '';
-    ctx.toast(`⚔ ${inc.fase === 'sorpresa' ? 'Round di sorpresa · ' : `Round ${inc.round} · `}turno di <b>${nome}</b>${ferito}${limiti}${sorpresoDnd ? '<br>😲 Sorpreso: non può muoversi né agire in questo turno' : ''}${inc.fase === 'sorpresa' ? '<br>Solo un\'azione standard o di movimento' : ''}${perse ? `<br>⏳ ${perse} azion${perse > 1 ? 'i' : 'e'} in meno (Rallentato/Stordito)` : ''}${delMostro.map((x) => `<br>👹 ${esc(x)}`).join('')}${finite.length ? `<br>⏰ Scaduto: ${finite.map(esc).join(', ')}` : ''}${inScadenza.length ? `<br>⚠ Ultimo round: ${inScadenza.map(esc).join(', ')}` : ''}`);
+    ctx.toast(`⚔ ${inc.fase === 'sorpresa' ? 'Round di sorpresa · ' : `Round ${inc.round} · `}turno di <b>${nome}</b>${ferito}${limiti}${sorpresoDnd ? '<br>😲 Sorpreso: non può muoversi né agire in questo turno' : ''}${inc.fase === 'sorpresa' ? '<br>Solo un\'azione standard o di movimento' : ''}${delMostro.map((x) => `<br>👹 ${esc(x)}`).join('')}${finite.length ? `<br>⏰ Scaduto: ${finite.map(esc).join(', ')}` : ''}${inScadenza.length ? `<br>⚠ Ultimo round: ${inScadenza.map(esc).join(', ')}` : ''}`);
   }
   // Avvisi di scadenza degli incantesimi in round: restano in cima al tracker finché il master non li chiude
   function avvisaEffetto(inc, ef, tipo) {
@@ -2063,19 +1980,18 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     'inc-info-mostro'(el) {
       const sf = el.dataset.sistema === 'sf';
       const dnd = el.dataset.sistema === 'dnd';
-      const pf2 = el.dataset.sistema === 'pf2';
       const m = mostroDi(el.dataset.nome, el.dataset.sistema);
       if (!m) return;
-      const car = ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k, i) => `${k} ${m[18][i] == null ? '—' : sf || dnd || pf2 ? segno(m[18][i]) : m[18][i]}`).join(', ');
-      apriInfo(m[0], `<div class="info-fatti">${pf2 ? fatto('Livello', String(m[1])) : fatto('GS / PE', `${m[1]} / ${m[2]}`)}${fatto('Tipo', `${m[4]} ${m[3]} · ${m[5]}`)}${sf ? fatto('Ruolo', m[10]) : ''}
-        ${fatto('CA', dnd || pf2 ? String(m[8]) : sf ? `CAE ${m[8]}, CAC ${m[9]}` : `${m[8]}, contatto ${m[9]}, impreparato ${m[10]}`)}
-        ${pf2 ? fatto('Percezione', segno(m[7] || 0)) : ''}${fatto('PF', sf || pf2 ? String(m[11]) : `${m[11]} (${m[12]})`)}${fatto('TS', el.dataset.sistema === 'dnd' ? ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k, i) => `${k} ${segno(m[13][i] ?? 0)}`).join(', ') : `Tem ${segno(m[13][0] ?? 0)}, Rif ${segno(m[13][1] ?? 0)}, Vol ${segno(m[13][2] ?? 0)}`)}${fatto('Difese', m[14])}
-        ${fatto('Velocità', m[15])}${fatto('Mischia', m[16])}${fatto('Distanza', m[17])}${fatto(sf || dnd || pf2 ? 'Modificatori di caratteristica' : 'Caratteristiche', car)}${dnd && m[23] ? fatto('Fonte', `${m[23]} (descrizione sul manuale)`) : ''}${sf || dnd || pf2 ? '' : fatto('BAB / BMC / DMC', `${segno(m[19] || 0)} / ${segno(m[20] || 0)} / ${m[21]}`)}</div>${dnd && MD ? MD.testo(m) : ''}`,
+      const car = ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k, i) => `${k} ${m[18][i] == null ? '—' : sf || dnd ? segno(m[18][i]) : m[18][i]}`).join(', ');
+      apriInfo(m[0], `<div class="info-fatti">${fatto('GS / PE', `${m[1]} / ${m[2]}`)}${fatto('Tipo', `${m[4]} ${m[3]} · ${m[5]}`)}${sf ? fatto('Ruolo', m[10]) : ''}
+        ${fatto('CA', dnd ? String(m[8]) : sf ? `CAE ${m[8]}, CAC ${m[9]}` : `${m[8]}, contatto ${m[9]}, impreparato ${m[10]}`)}
+        ${fatto('PF', sf ? String(m[11]) : `${m[11]} (${m[12]})`)}${fatto('TS', el.dataset.sistema === 'dnd' ? ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k, i) => `${k} ${segno(m[13][i] ?? 0)}`).join(', ') : `Tem ${segno(m[13][0] ?? 0)}, Rif ${segno(m[13][1] ?? 0)}, Vol ${segno(m[13][2] ?? 0)}`)}${fatto('Difese', m[14])}
+        ${fatto('Velocità', m[15])}${fatto('Mischia', m[16])}${fatto('Distanza', m[17])}${fatto(sf || dnd ? 'Modificatori di caratteristica' : 'Caratteristiche', car)}${dnd && m[23] ? fatto('Fonte', `${m[23]} (descrizione sul manuale)`) : ''}${sf || dnd ? '' : fatto('BAB / BMC / DMC', `${segno(m[19] || 0)} / ${segno(m[20] || 0)} / ${m[21]}`)}</div>${dnd && MD ? MD.testo(m) : ''}`,
         m.personalizzato ? '' : paginaWiki(m[22] || m[0]), (doc) => {
           // Descrizione del mostro: i paragrafi di testo della pagina, senza il blocco statistiche
           const righe = blocchiTesto(doc).filter((r) => r.length > 60 && !/^(PE|Iniziativa|CA|PF|Tiri Salvezza|Velocità|Mischia|Caratteristiche|Talenti|Abilità)\b/.test(r));
           return righe.slice(0, 8).join('\n\n');
-        }, { sf: 'sf', dnd: 'dnd', pf2: 'pf2' }[el.dataset.sistema] || 'pf1');
+        }, { sf: 'sf', dnd: 'dnd' }[el.dataset.sistema] || 'pf1');
     },
     'inc-compagni'(el) {
       const c = ctx.campagna(el.dataset.camp);
@@ -2124,7 +2040,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const inc = incontroDi(c);
       const tirati = tiraIniziative(inc);
       ordina(inc);
-      for (const cb of inc.combattenti) { cb.agito = false; delete cb.ritardo; delete cb.scarto; cb.azioni = nuoveAzioni({ sistemaDnd: inc.sistema === 'dnd', sistemaPf2: inc.sistema === 'pf2', sistemaSf: inc.sistema === 'sf' }); delete cb.sorpresoDnd; }
+      for (const cb of inc.combattenti) { cb.agito = false; delete cb.ritardo; delete cb.scarto; cb.azioni = nuoveAzioni({ sistemaDnd: inc.sistema === 'dnd', sistemaSf: inc.sistema === 'sf' }); delete cb.sorpresoDnd; }
       if (inc.sistema === 'sf') for (const cb of inc.combattenti) { const i = info(cb); if (i.scheda === 'sf') ctx.sf().nuovoScontro(i.p); }
       inc.registro = [];
       inc.statistiche = {}; // danni fatti e subiti, per il riepilogo di fine scontro
@@ -2141,11 +2057,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         for (const cb of sorpresi) cb.sorpresoDnd = true;
         annota(inc, `Inizio dello scontro. Iniziativa: ${inc.combattenti.map((cb) => `${nomeCb(cb)} ${cb.iniz}`).join(', ')}`);
         annota(inc, `Sorpresi (saltano il primo turno, niente reazioni fino ad allora): ${sorpresi.map(nomeCb).join(', ')}`);
-      } else if (sorpresi.length && inc.sistema === 'pf2') {
-        inc.fase = 'normale';
-        inc.round = 1;
-        annota(inc, `Inizio dello scontro. Iniziativa: ${inc.combattenti.map((cb) => `${nomeCb(cb)} ${cb.iniz}`).join(', ')}`);
-        annota(inc, `Ignari: ${sorpresi.map(nomeCb).join(', ')} (in PF2 non c'è round di sorpresa: chi tende l'imboscata tira l'iniziativa con Furtività)`);
       } else if (sorpresi.length) {
         inc.fase = 'sorpresa';
         inc.round = 0;
@@ -2181,16 +2092,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const prec = lista[i];
       const ferita = fineTurnoFerite(inc, prec);
       if (prec?.sorpresoDnd) { delete prec.sorpresoDnd; if (prec.azioni) prec.azioni.reazione = false; }
-      // PF2: alla fine del proprio turno Spaventato scende di 1 (wiki, Condizioni)
-      if (inc.sistema === 'pf2' && prec) {
-        for (const x of [...(prec.condizioni || [])]) {
-          const m = String(x.nome).match(/^spaventato\s*(\d+)?$/i);
-          if (!m) continue;
-          const v = (n(m[1]) || 1) - 1;
-          scollegaCondizione(prec, x);
-          if (v > 0) { x.nome = `Spaventato ${v}`; collegaCondizione(prec, x); } else { prec.condizioni = prec.condizioni.filter((y) => y !== x); annota(inc, `${nomeCb(prec)}: non è più spaventato`); }
-        }
-      }
       if (!prossimo) {
         // Fine del round: dal round di sorpresa si passa al round 1, poi si conta
         inc.round = inc.fase === 'sorpresa' ? 1 : n(inc.round) + 1;
@@ -2420,9 +2321,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         if (c) apriInfo(c.nome, `<div class="info-fatti">${fatto('In breve', c.testo)}</div>`, 'Condizioni', estraiCondSf(c.nome), 'sf');
         return;
       }
-      const pf2 = el.dataset.sistema === 'pf2';
-      const breve = pf2 ? '' : EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '';
-      apriInfo(nome, breve ? `<div class="info-fatti">${fatto('In breve', breve)}</div>` : '', paginaWiki(pf2 ? String(nome).replace(/\s+\d+$/, '') : paginaCondizione(nome)), estraiIncantesimo, pf2 ? 'pf2' : 'pf1');
+      const breve = EFFETTI_CONDIZIONI[norm(String(nome).replace(/\s+\d+$/, ''))] || '';
+      apriInfo(nome, breve ? `<div class="info-fatti">${fatto('In breve', breve)}</div>` : '', paginaWiki(paginaCondizione(nome)), estraiIncantesimo, 'pf1');
     },
     'inc-sconfitto-apri'(el) { const id = el.dataset.cb; if (sconfittiAperti.has(id)) sconfittiAperti.delete(id); else sconfittiAperti.add(id); ctx.render(); },
     'inc-sconfitto-ordine'(el) {

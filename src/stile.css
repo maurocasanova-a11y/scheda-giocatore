@@ -1026,32 +1026,6 @@ body.modo-schermo #contenuto { max-width: none; padding: 18px 24px; height: 100v
 .priv.da-archetipo { color: var(--oro); }
 .pf-speciale { display: inline-flex; align-items: center; gap: 4px; }
 /* Scheda Pathfinder 2: gradi di competenza e aumenti */
-.pf2-badge { display: inline-block; min-width: 18px; padding: 0 4px; border-radius: 4px; font-size: 11px; font-weight: 700; text-align: center; border: 1px solid var(--bordo); color: var(--muto); vertical-align: middle; }
-.pf2-badge.gr-1 { color: var(--testo); border-color: #6b7a8f; }
-.pf2-badge.gr-2 { color: #8fd1ff; border-color: #4a7fa8; }
-.pf2-badge.gr-3 { color: #d9a7ff; border-color: #8a5bb0; }
-.pf2-badge.gr-4 { color: var(--oro); border-color: var(--oro-scuro); }
-.pf2-grado { width: 46px; padding: 2px; font-weight: 700; }
-.pf2-grado.gr-2 { color: #8fd1ff; } .pf2-grado.gr-3 { color: #d9a7ff; } .pf2-grado.gr-4 { color: var(--oro); }
-.pf2-aumenti td, .pf2-aumenti th { text-align: center; }
-.pf2-aumenti th:first-child { text-align: left; white-space: nowrap; }
-.pf2-fisso { color: var(--oro); font-weight: 700; }
-.pf2-difetto { color: var(--rosso); font-weight: 700; }
-.pf2-punteggio { font-size: 22px; font-weight: 700; text-align: center; }
-.pf2-gradi { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 18px; }
-.pf2-grado-riga { display: flex; align-items: center; gap: 8px; padding: 2px 0; border-bottom: 1px solid rgba(57, 51, 71, .5); }
-.pf2-grado-riga > span:first-child { flex: 1; }
-.pf2-sapienza { width: 170px; }
-.pf2-sez .pf-abil input[type="number"] { width: 52px; }
-.pf2-sez .pf-abil .pf-abil-nome { flex: 1; }
-.pf2-trad { text-transform: capitalize; font-size: 18px; }
-.pf2-az { color: var(--oro); font-size: 11px; letter-spacing: -1px; white-space: nowrap; }
-.pf2-req { display: block; font-size: 12px; }
-.pf2-req > span { margin-right: 10px; }
-.pf2-ok { color: #7fc98f; }
-.pf2-tal.stato-no > span { opacity: .55; }
-.pf2-tal.stato-dubbio > span b { color: #e0c27a; }
-.pf2-inc-riga { flex-wrap: wrap; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,.08); }
 /* Tiri dei giocatori dal vivo */
 #dv-tiri-box { flex-basis: 100%; }
 #dv-tiri-box:empty { display: none; }
@@ -1239,9 +1213,6 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
 .ef-campo input { flex: 1; min-width: 160px; }
 .ef-editor { padding: 8px 10px; border: 1px solid var(--oro); border-radius: 6px; }
 .cm-riepilogo { font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
-.pf2-prep { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; }
-.pf2-extra { display: inline-block; }
-.pf2-extra[open] { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pf-liv-btn { display: inline-flex; gap: 2px; }
 .pf-togli-classe { margin-left: auto; }
 .pf-togli-classe:hover { border-color: var(--rosso); }

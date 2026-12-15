@@ -78,10 +78,7 @@
     for (const r of d.regolamenti) if (r.scheda === 'dnd') dnd.migraRegolamento(r);
     // Pathfinder 2 è stato tolto dall'app (codice in archivio/pf2): il suo regolamento sparisce dai dati se nessuna
     // campagna lo usa; se una lo usa resta, con la scheda generica
-    if (window.creaPF2) {
-      for (const r of d.regolamenti) if (r.id === 'pf2' && !r.scheda) r.scheda = 'pf2';
-      for (const r of d.regolamenti) if (r.scheda === 'pf2') pf2.migraRegolamento(r);
-    } else {
+    {
       const usati = new Set(d.campagne.map((c) => c.regolamentoId));
       d.regolamenti = d.regolamenti.filter((r) => !(r.id === 'pf2' || r.scheda === 'pf2') || usati.has(r.id));
       for (const r of d.regolamenti) if (r.scheda === 'pf2') r.scheda = '';
@@ -449,7 +446,7 @@
     const m = pf1.mostroDi(p.mostro || p.nome, c);
     const sis = pf1.sistemaDi(c);
     const app = idx.get(p.id) || [];
-    const dettagli = m ? [sis === 'pf2' ? `Liv ${m[1]}` : `GS ${m[1]}`, `${m[4] || ''} ${m[3] || ''}`.trim(), `CA ${m[8]}`, `PF ${m[11]}`].filter(Boolean).join(' · ') : '';
+    const dettagli = m ? [`GS ${m[1]}`, `${m[4] || ''} ${m[3] || ''}`.trim(), `CA ${m[8]}`, `PF ${m[11]}`].filter(Boolean).join(' · ') : '';
     const filtro = norm([p.nome, p.alias, p.mostro, m?.[3]].join(' '));
     return `<div class="riga-mostro" data-filtro="${esc(filtro)}">
       <a class="mostro-nome" href="#/personaggio/${p.id}">${p.immagine ? `<span class="ritratto ritratto-mini">${ritratto(p)}</span>` : '<span class="mostro-icona">👹</span>'}<b>${esc(p.nome)}</b>
@@ -486,7 +483,7 @@
           <button class="primario">Aggiungi mostro</button>
           ${pf1.sistemaDi(c) === 'pf1' ? `<button type="button" data-azione="mostro-personalizzato" data-campagna="${c.id}" title="Un mostro nuovo con le regole di Creazione Mostri: GS, tipo, taglia, DV, statistiche confrontate con le medie">🛠 Crea mostro personalizzato</button>` : ''}
         </form>
-        ${bestiario.length ? `<datalist id="bestiario-campagna">${bestiario.map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}${pf1.sistemaDi(c) === 'pf2' ? 'Liv' : 'GS'} ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
+        ${bestiario.length ? `<datalist id="bestiario-campagna">${bestiario.map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}GS ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
         <p class="muto pf-aiuto">I mostri ricorrenti della campagna (il drago della montagna, la banda di goblin…): con il nome di un mostro del bestiario prendono le sue statistiche; con un nome inventato puoi collegarli al bestiario dalla loro scheda.</p>
         ${mostri.length ? `<input id="filtro-png" type="search" class="filtro" placeholder="Filtra mostri per nome o tipo…"><div class="lista-mostri">${mostri.map((p) => rigaMostro(c, p, idx)).join('')}</div>` : '<p class="muto">Nessun mostro.</p>'}`;
     }
@@ -589,12 +586,12 @@
   }
   let loreModifica = null; // id della pagina in modifica
 
-  // Dati della scheda di un regolamento (pf1, dnd, pf2, sf) di un personaggio
-  const datiSistema = (pid, sistema) => (['pf1', 'dnd', 'pf2', 'sf', 'vsb'].includes(sistema) ? personaggio(pid)?.[sistema] || null : null);
+  // Dati della scheda di un regolamento (pf1, dnd, sf, vsb) di un personaggio
+  const datiSistema = (pid, sistema) => (['pf1', 'dnd', 'sf', 'vsb'].includes(sistema) ? personaggio(pid)?.[sistema] || null : null);
 
   // ---- Ordine dei blocchi della scheda personaggio (Dati, sezioni del regolamento, Note, Documenti) ----
   // Ogni personaggio ricorda il suo ordine (p.ordineBlocchi); i blocchi nuovi o non elencati restano vicini a dove sono di base.
-  const SCHEDA_SISTEMA = '[data-pf1-scheda], [data-dnd-scheda], [data-pf2-scheda], [data-sf-scheda], [data-vsb-scheda]';
+  const SCHEDA_SISTEMA = '[data-pf1-scheda], [data-dnd-scheda], [data-sf-scheda], [data-vsb-scheda]';
   function blocchiScheda(radice) {
     const col = $('.colonna-scheda', radice);
     if (!col) return null;
@@ -1009,7 +1006,6 @@
       if (r.scheda === 'pf1') { valore = `<span data-calc="init">${esc(sg(pf1.iniziativa(p)))}</span>`; tasto = dado('pf1-tira', 'init'); }
       else if (r.scheda === 'sf') { valore = `<span data-sfcalc="iniz">${esc(sg(sf.calcola(p).iniz))}</span>`; tasto = dado('sf-tira', 'iniz'); }
       else if (r.scheda === 'dnd') { valore = `<span data-dndcalc="iniz">${esc(sg(dnd.infoCombattimento(p).modIniz))}</span>`; tasto = dado('dnd-tira', 'iniz'); }
-      else if (r.scheda === 'pf2') { valore = `<span data-pf2calc="iniz">${esc(sg(pf2.infoCombattimento(p).modIniz))}</span>`; tasto = dado('pf2-tira', 'iniz'); nota = 'con la Percezione'; }
       else if (r.scheda === 'vsb') { valore = `<span data-vsbcalc="iniz">${esc(sg(vsb.infoCombattimento(p).modIniz))}</span>`; tasto = dado('vsb-tira', 'iniz'); nota = 'più 1d10'; }
     } catch { valore = null; }
     if (valore == null) {
@@ -1050,7 +1046,7 @@
       </div>
       ${bestiario.length ? `<datalist id="bestiario-mostro">${bestiario.map((x) => `<option value="${esc(x[0])}">${window.MostriDnd?.sotto(x) || ''}</option>`).join('')}</datalist>` : ''}
       ${m ? `<div class="mostro-griglia">
-          ${voce(sis === 'pf2' ? 'Livello' : 'GS', m[1])}${sis === 'pf2' ? '' : voce('PE', m[2])}${voce('Tipo', `${m[4] || ''} ${m[3] || ''}`.trim())}
+          ${voce('GS', m[1])}${voce('PE', m[2])}${voce('Tipo', `${m[4] || ''} ${m[3] || ''}`.trim())}
           ${voce('CA', m[8])}${voce('PF', m[11])}${voce('Iniziativa', typeof m[6] === 'number' ? (m[6] >= 0 ? '+' : '') + m[6] : m[6])}
           ${ts ? voce('Tiri salvezza', ts.map((v) => (v == null ? '—' : (v >= 0 ? '+' : '') + v)).join(' / ')) : ''}${voce('Velocità', m[15])}
         </div>${sis === 'dnd' && m[24] && window.MostriDnd ? `<details class="md-dettagli"><summary>Attacchi, azioni e capacità</summary><p><b>Attacchi</b>: ${esc([m[16], m[17]].filter(Boolean).join(', ') || '—')}</p>${window.MostriDnd.testo(m)}</details>` : ''}` : `<p class="muto pf-aiuto">${p.mostro ? 'Non trovato nel bestiario: controlla il nome.' : 'Collega un mostro del bestiario per vederne le statistiche e mandarlo nello scontro già pronto; altrimenti scrivi le sue caratteristiche nelle note.'}</p>`}
@@ -1060,14 +1056,12 @@
   // Valore di un campo per l'anteprima: classe, livello, razza e tema vengono dalla scheda automatica
   // (i campi di testo possono essere rimasti indietro, es. «Livello 1» su un PG di 6°)
   function campoPg(p, r, k) {
-    const sch = r.scheda === 'pf2' ? null : p.pf1 || p.sf || p.dnd;
+    const sch = p.pf1 || p.sf || p.dnd;
     const classi = sch?.classi?.filter((x) => x.nome) || [];
     if (k === 'Livello') {
-      if (r.scheda === 'pf2' && p.pf2?.livello) return String(p.pf2.livello);
       if (classi.length) return String(classi.reduce((a, x) => a + (parseInt(x.livello, 10) || 0), 0));
     }
     if (k === 'Classe') {
-      if (r.scheda === 'pf2' && p.pf2?.classe) return p.pf2.classe;
       if (classi.length) return classi.map((x) => `${x.nome} ${x.livello}`).join(' / ');
     }
     if (/^(Razza|Specie \/ Razza)$/.test(k) && sch?.razza?.nome) return sch.razza.nome;
@@ -1080,9 +1074,9 @@
     if (r.scheda === 'vsb') return vsb.identita(p);
     const k = p.campi || {};
     const sch = p.pf1 || p.sf || p.dnd;
-    const classiSch = r.scheda !== 'pf2' && sch?.classi?.filter((x) => x.nome).map((x) => `${x.nome} ${x.livello}`).join(' / ');
-    const razza = r.scheda === 'pf2' ? [p.pf2?.stirpe, p.pf2?.lignaggio].filter(Boolean).join(', ') : sch?.razza?.nome || k['Specie / Razza'] || k.Razza || k.Ascendenza || '';
-    const classe = r.scheda === 'pf2' ? (p.pf2?.classe ? `${p.pf2.classe} ${p.pf2.livello}` : '') : classiSch || k.Classe || '';
+    const classiSch = sch?.classi?.filter((x) => x.nome).map((x) => `${x.nome} ${x.livello}`).join(' / ');
+    const razza = sch?.razza?.nome || k['Specie / Razza'] || k.Razza || k.Ascendenza || '';
+    const classe = classiSch || k.Classe || '';
     const liv = k.Livello && classe && !/\d/.test(classe) ? `livello ${k.Livello}` : '';
     return [razza, [classe, liv].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
   }
@@ -1099,9 +1093,8 @@
     const schedaPf1 = r.scheda === 'pf1';
     const schedaSf = r.scheda === 'sf';
     const schedaDnd = r.scheda === 'dnd';
-    const schedaPf2 = r.scheda === 'pf2';
     const schedaVsb = r.scheda === 'vsb';
-    const campi = r.campi.filter((k) => (!schedaPf1 || !pf1.CAMPI_CALCOLATI.has(k)) && (!schedaSf || !sf.CAMPI_CALCOLATI.has(k)) && (!schedaDnd || !dnd.CAMPI_CALCOLATI.has(k)) && (!schedaPf2 || !pf2.CAMPI_CALCOLATI.has(k)) && (!schedaVsb || !vsb.CAMPI_CALCOLATI.has(k))).map((k) => `<label>${esc(k)}<input value="${esc(valore(p, 'campi', k))}" ${bs('campi', k)}></label>`).join('');
+    const campi = r.campi.filter((k) => (!schedaPf1 || !pf1.CAMPI_CALCOLATI.has(k)) && (!schedaSf || !sf.CAMPI_CALCOLATI.has(k)) && (!schedaDnd || !dnd.CAMPI_CALCOLATI.has(k)) && (!schedaVsb || !vsb.CAMPI_CALCOLATI.has(k))).map((k) => `<label>${esc(k)}<input value="${esc(valore(p, 'campi', k))}" ${bs('campi', k)}></label>`).join('');
     const car = r.caratteristiche.map((k) => {
       const v = valore(p, 'caratteristiche', k.sigla, k.predefinito);
       return `<div class="car">
@@ -1167,7 +1160,7 @@
             </div>
           </section>
           ${p.tipo !== 'Mostro' && !schedaPf1 ? `<div class="barra-azioni no-stampa"><a class="bottone" href="#/personaggio/${p.id}/tavolo" title="Scheda compatta, da stampare o esportare in PDF">📋 Vista da tavolo e stampa</a></div>` : ''}
-          ${p.tipo === 'Mostro' ? pannelloMostro(p, c) : schedaPf1 ? pf1.vistaScheda(p, r) : schedaSf ? sf.vistaScheda(p, r) : schedaDnd ? dnd.vistaScheda(p, r) : schedaPf2 ? pf2.vistaScheda(p, r) : schedaVsb ? vsb.vistaScheda(p, r) : `
+          ${p.tipo === 'Mostro' ? pannelloMostro(p, c) : schedaPf1 ? pf1.vistaScheda(p, r) : schedaSf ? sf.vistaScheda(p, r) : schedaDnd ? dnd.vistaScheda(p, r) : schedaVsb ? vsb.vistaScheda(p, r) : `
           ${r.caratteristiche.length ? `<section class="pannello" data-blocco="caratteristiche"><h3>Caratteristiche</h3><div class="griglia-car">${car}</div></section>` : ''}
           ${r.risorse.length ? `<section class="pannello" data-blocco="risorse"><h3>Risorse</h3><div class="griglia-risorse">${ris}</div></section>` : ''}
           ${r.abilita.length ? `<section class="pannello" data-blocco="abilita"><div class="pannello-testa"><h3>Abilità</h3>${sceltaAttr}</div><div class="griglia-abil">${abil}</div></section>` : ''}`}
@@ -1726,7 +1719,6 @@
     document.body.classList.toggle('tema-sf', schedaTema === 'sf' || p[0] === 'astronave' || p[0] === 'mappa');
     document.body.classList.toggle('tema-pf1', schedaTema === 'pf1'); // Rovine di Thassilon
     document.body.classList.toggle('tema-dnd', schedaTema === 'dnd'); // Grimorio arcano
-    document.body.classList.toggle('tema-pf2', schedaTema === 'pf2'); // Cremisi e oro
     document.body.classList.toggle('tema-vsb', schedaTema === 'vsb'); // Vampiri: Secoli Bui, pergamena e sangue
     if (GIOCATORE && p[0] === 'personaggio' && personaggio(p[1])) html = barraGiocatore(personaggio(p[1])) + html;
     // Master: PG collegato dal vivo (le modifiche fatte qui arrivano al telefono del giocatore)
@@ -2241,7 +2233,6 @@
     // Scheda Starfinder (per il tracker di combattimento)
     sf: () => sf,
     dnd: () => dnd,
-    pf2: () => pf2,
     vsb: () => vsb,
     urlMusica: (b) => urlMusica(b),
     pannelloDalVivo: (c) => pannelloDalVivo(c),
@@ -2316,18 +2307,6 @@
     personaggio: (id) => personaggio(id),
   });
 
-  // Modulo Pathfinder 2 (src/pf2.js)
-  // Senza src/pf2.js (Pathfinder 2 tolto dall'app) un modulo vuoto: nessuna azione, nessuna scheda
-  const PF2_SPENTO = new Proxy({ azioni: {}, input: () => false, change: () => false }, { get: (o, k) => (k in o ? o[k] : () => '') });
-  const pf2 = !window.creaPF2 ? PF2_SPENTO : window.creaPF2({
-    bersagliDalVivo: () => bersagliDalVivo(),
-    esc, uid, norm,
-    salva: () => salva(),
-    render: () => render(),
-    toast: (h, t, extra) => toast(h, t, extra),
-    eseguiTiro: (e, et, o) => eseguiTiro(e, et, o),
-    personaggio: (id) => personaggio(id),
-  });
 
   // Modulo Vampiri: Secoli Bui (src/vsb.js)
   const vsb = window.creaVSB({
@@ -2354,7 +2333,7 @@
     identita: (p) => identita(p, regDi(p)),
     info: (p) => pf1.infoPersonaggio(p),
     scontri: (c) => pf1.scontriPreparati(c),
-    percezione: (p, i) => (i.scheda === 'pf1' ? i.c.abil?.Percezione : i.scheda === 'pf2' ? i.s.perc : i.scheda === 'sf' ? sf.calcola(p).abil?.Percezione?.tot : i.scheda === 'dnd' ? dnd.calcola(p).passiva : null),
+    percezione: (p, i) => (i.scheda === 'pf1' ? i.c.abil?.Percezione : i.scheda === 'sf' ? sf.calcola(p).abil?.Percezione?.tot : i.scheda === 'dnd' ? dnd.calcola(p).passiva : null),
   });
 
   const moduli = {
@@ -3331,7 +3310,7 @@
   }
   // Pulsante dell'iniziativa adatto alla scheda
   const tastoIniziativa = (p) => {
-    const [azione, tiro] = { pf1: ['pf1-tira', 'init'], sf: ['sf-tira', 'iniz'], dnd: ['dnd-tira', 'iniz'], pf2: ['pf2-tira', 'iniz'] }[regDi(p)?.scheda] || ['tira-iniziativa', ''];
+    const [azione, tiro] = { pf1: ['pf1-tira', 'init'], sf: ['sf-tira', 'iniz'], dnd: ['dnd-tira', 'iniz'] }[regDi(p)?.scheda] || ['tira-iniziativa', ''];
     return `<button class="primario" data-azione="${azione}" data-id="${p.id}" data-tiro="${tiro}">🎲 Tira l'iniziativa</button>`;
   };
   const scontroDvGiocatore = () => {
@@ -3743,7 +3722,6 @@
   Object.assign(azioni, nv.azioni);
   Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni);
   Object.assign(azioni, dnd.azioni);
-  Object.assign(azioni, pf2.azioni);
   Object.assign(azioni, vsb.azioni);
   Object.assign(azioni, window.Lancio.azioni(azioni, (h, t) => toast(h, t)));
   Object.assign(moduli, sf.moduli);
@@ -3838,7 +3816,6 @@
     if (pf1.input(el)) return;
     if (sf.input(el)) return;
     if (dnd.input(el)) return;
-    if (pf2.input(el)) return;
     if (vsb.input(el)) return;
     if (el.id === 'testo-sessione') aggiornaSuggerimenti(el);
     if (el.id === 'filtro-png') {
@@ -3858,7 +3835,6 @@
     if (pf1.change(el)) return;
     if (sf.change(el)) return;
     if (dnd.change(el)) return;
-    if (pf2.change(el)) return;
     if (vsb.change(el)) return;
     if (el.dataset.lista) applicaBind(el);
     if (el.id === 'attributo-riserva') attributoRiserva = el.value;

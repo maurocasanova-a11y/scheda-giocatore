@@ -19,7 +19,7 @@
       const [, unita, r] = UNITA.find(([re]) => re.test(parola));
       const round = Math.round(valore * r);
       if (!(round >= 1) || round > MASSIMO) return {};
-      const breve = (sistema === 'dnd' || sistema === 'pf2') && round <= 10;
+      const breve = sistema === 'dnd' && round <= 10;
       return breve || unita === 'round' ? { round, valore: round, unita: 'round', inRound: true } : { round, valore, unita, inRound: false };
     };
     // Finisce quando ci si smette di concentrare: non si sa prima

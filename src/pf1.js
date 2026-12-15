@@ -2344,7 +2344,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <div class="info-testa"><h2>${esc(titolo)}</h2><button class="btn-x" data-azione="pf1-chiudi-info" title="Chiudi">×</button></div>
         <div class="info-corpo">${corpoHtml}</div>
         <div class="info-wiki"><span class="muto">Caricamento della descrizione dal wiki…</span></div>
-        <div class="info-piede"><a href="${esc((sito === 'sf' ? 'https://starfinder.altervista.org/wiki/' : sito === 'dnd' ? 'https://dungeonsanddragons.fandom.com/it/wiki/' : sito === 'pf2' ? 'https://selven.altervista.org/wiki/' : FEDE.wiki) + pagina)}" target="_blank" rel="noopener">Apri la pagina completa su ${sito === 'sf' ? 'Absalom Outsider' : sito === 'dnd' ? 'il wiki di D&amp;D' : sito === 'pf2' ? 'Golarion Insider PF2' : 'Golarion Insider'} ↗</a></div>
+        <div class="info-piede"><a href="${esc((sito === 'sf' ? 'https://starfinder.altervista.org/wiki/' : sito === 'dnd' ? 'https://dungeonsanddragons.fandom.com/it/wiki/' : FEDE.wiki) + pagina)}" target="_blank" rel="noopener">Apri la pagina completa su ${sito === 'sf' ? 'Absalom Outsider' : sito === 'dnd' ? 'il wiki di D&amp;D' : 'Golarion Insider'} ↗</a></div>
       </div>`;
     document.body.appendChild(ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
@@ -2364,7 +2364,7 @@ window.creaPF1 = function creaPF1(ctx) {
       for (const par of testo.split(/\n{2,}/)) { const el = document.createElement('p'); el.textContent = par; box.appendChild(el); }
       const fonte = document.createElement('p');
       fonte.className = 'muto info-fonte';
-      fonte.textContent = sito === 'pf2' ? 'Testo letto ora da Golarion Insider PF2 (selven.altervista.org), wiki non ufficiale di appassionati.' : sito === 'dnd' ? 'Testo letto ora dal wiki Fandom italiano di D&D (dungeonsanddragons.fandom.com), wiki di appassionati.' : sito === 'sf' ? 'Testo letto ora da Absalom Outsider (starfinder.altervista.org), wiki non ufficiale di appassionati.' : 'Testo letto ora da Golarion Insider (golarion.altervista.org), wiki non ufficiale di appassionati.';
+      fonte.textContent = sito === 'dnd' ? 'Testo letto ora dal wiki Fandom italiano di D&D (dungeonsanddragons.fandom.com), wiki di appassionati.' : sito === 'sf' ? 'Testo letto ora da Absalom Outsider (starfinder.altervista.org), wiki non ufficiale di appassionati.' : 'Testo letto ora da Golarion Insider (golarion.altervista.org), wiki non ufficiale di appassionati.';
       box.appendChild(fonte);
     }).catch((err) => {
       // Gli errori dall'app arrivano con un prefisso tecnico ("Error invoking remote method…"): si mostra solo il motivo

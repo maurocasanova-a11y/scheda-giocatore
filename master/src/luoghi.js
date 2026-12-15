@@ -1,5 +1,5 @@
 'use strict';
-// Dove si trova l'equipaggiamento del personaggio: comune a tutte le schede (PF1, PF2, D&D 5e, Starfinder).
+// Dove si trova l'equipaggiamento del personaggio: comune a tutte le schede (PF1, D&D 5e, Starfinder, Vampiri).
 // "porta" = conta per peso/ingombro del personaggio. Borsa conservante e buco portatile sono spazi
 // extradimensionali: il loro contenuto non pesa (pesa solo la borsa, che è un oggetto a sé).
 // Ogni tipo di luogo può avere più copie con il nome dato dal giocatore (es. "Borsa del mago", "Casa a Sandpoint"):

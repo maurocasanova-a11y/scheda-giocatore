@@ -89,14 +89,7 @@
     Luminescenza: [{ nota: 'chi lo attacca ha vantaggio, se lo vede' }],
     Sfocatura: [{ nota: 'chi lo attacca ha svantaggio' }],
   };
-  const PF2 = {
-    Benedizione: [V('colpire', 1, 'stato')], Anatema: [V('colpire', -1, 'stato')],
-    'Ispirare Coraggio': [V('colpire', 1, 'stato'), V('danni', 1, 'stato'), { nota: '+1 anche ai tiri salvezza contro la paura' }],
-    'Ispirare Difesa': [V('ca', 1, 'stato'), V('ts', 1, 'stato')],
-    Eroismo: [V('colpire', 1, 'stato'), V('ts', 1, 'stato'), V('perc', 1, 'stato'), V('abilita', 1, 'stato'), { nota: '+2 se lanciato al 6° livello, +3 al 9°: cambia i numeri con ✎' }],
-    Scudo: [V('ca', 1, 'circostanza')],
-  };
-  const TAB = { pf1: PF1, sf: SF, dnd: DND, pf2: PF2 };
+  const TAB = { pf1: PF1, sf: SF, dnd: DND };
   const trova = (t, nome) => { const k = Object.keys(t || {}).find((x) => norm(x) === norm(nome)); return k ? t[k] : null; };
 
   // preset: bonus pronti della scheda di Pathfinder 1 ({ nome: [{ bersaglio, valore, tipo }] }); avverso: chi lancia è un nemico del bersaglio
@@ -120,7 +113,7 @@
     'classe armatura': 'ca', forza: 'FOR', destrezza: 'DES', costituzione: 'COS', saggezza: 'SAG', 'ts forza': 'tsFOR', 'ts destrezza': 'tsDES', 'ts costituzione': 'tsCOS', 'ts intelligenza': 'tsINT', 'ts saggezza': 'tsSAG', 'ts carisma': 'tsCAR' };
   const CHIAVI = new Map([...Object.entries(NOMI).map(([k, t]) => [norm(t), k]), ...Object.entries(ALTRI)]);
   // «prove di caratteristica» (proveCar) solo in Pathfinder 1, l'unica scheda che le calcola
-  const AMMESSE = { pf1: (k) => !/^ts[A-Z]|^danniMischia$/.test(k), sf: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$|^proveCar$/.test(k) && !SPECIALI.has(k), pf2: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$|^danniMischia$|^proveCar$/.test(k) && !SPECIALI.has(k),
+  const AMMESSE = { pf1: (k) => !/^ts[A-Z]|^danniMischia$/.test(k), sf: (k) => !/^ts[A-Z]|^[A-Z]{3}$|^[bd]mc$|^proveCar$/.test(k) && !SPECIALI.has(k),
     dnd: (k) => !/^[A-Z]{3}$|^[bd]mc$|^(tempra|riflessi|volonta|danniMischia|proveCar)$/.test(k) && !SPECIALI.has(k) };
   const condizione = (nome) => (window.SF_CONDIZIONI || []).find((x) => norm(x.nome) === norm(nome));
   // Restituisce { voci, errori: [pezzi non capiti] }; «0» o «nessuno» = nessun numero
@@ -146,12 +139,12 @@
       const tipo = norm(m[4]);
       if (/d/i.test(m[3])) {
         if (!/^(colpire|mischia|distanza|danni|ts|tempra|riflessi|volonta|ts[A-Z]{3})$/.test(k) || tipo) out.errori.push(pezzo); else out.voci.push(D(k, m[3].toLowerCase().replace(/^d/, '1d'), s));
-      } else out.voci.push(V(k, s * Number(m[3]), tipo || (sistema === 'pf2' ? 'stato' : 'senza tipo')));
+      } else out.voci.push(V(k, s * Number(m[3]), tipo || 'senza tipo'));
     }
     return out;
   }
   const testo = (l, sistema) => l.filter((x) => x.cond || (x.k && NOMI[x.k])).map((x) => (x.cond ? x.cond : SPECIALI.has(x.k) ? NOMI[x.k] : `${NOMI[x.k]} ${x.dado ? (x.s < 0 ? '−' : '+') + x.dado : x.modo ? (x.modo > 0 ? 'vantaggio' : 'svantaggio')
-    : (x.v < 0 ? '−' + Math.abs(x.v) : '+' + x.v) + (x.tipo && x.tipo !== 'senza tipo' && !(sistema === 'pf2' && x.tipo === 'stato') ? ' ' + x.tipo : '')}`)).join(', ');
+    : (x.v < 0 ? '−' + Math.abs(x.v) : '+' + x.v) + (x.tipo && x.tipo !== 'senza tipo' ? ' ' + x.tipo : '')}`)).join(', ');
 
   // Penalità di una condizione di Starfinder per la scheda: la stessa condizione da due parti conta una volta sola (gruppo)
   const effCondizione = (nome) => { const c = condizione(nome); return (c?.eff || []).map(([bersaglio, valore, gruppo]) => ({ bersaglio, valore, tipo: 'senza tipo', gruppo: gruppo || c.nome })); };
@@ -175,15 +168,8 @@
     const di = (chiavi) => tutte.filter((x) => [].concat(chiavi).includes(x.k));
     return {
       v(chiavi, extra = []) {
-        const tipi = new Map();
-        let tot = 0;
-        for (const x of [...di(chiavi), ...extra]) {
-          const v = Number(x.v) || 0, tipo = x.tipo || 'senza tipo';
-          if (sistema !== 'pf2' || tipo === 'senza tipo') { tot += v; continue; }
-          const g = tipo + (v < 0 ? '-' : '+');
-          if (Math.abs(v) > Math.abs(tipi.get(g) || 0)) tipi.set(g, v);
-        }
-        return [...tipi.values()].reduce((a, b) => a + b, tot);
+        // Gli effetti del tracker si sommano (i tipi di bonus li gestiscono le schede)
+        return [...di(chiavi), ...extra].reduce((a, x) => a + (Number(x.v) || 0), 0);
       },
       dado: (chiavi) => di(chiavi).filter((x) => /^\d{1,2}d\d{1,3}$/.test(x.dado || '')).map((x) => (x.s < 0 ? '-' : '+') + x.dado).join(''),
       modi: (chiavi) => ({ piu: di(chiavi).some((x) => x.modo > 0), meno: di(chiavi).some((x) => x.modo < 0) }),

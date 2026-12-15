@@ -81,7 +81,7 @@ window.creaFineScontro = function creaFineScontro(ctx, t) {
         ${st.usaPe ? `<div class="pf-riga"><label>In tutto <input type="number" min="0" class="fs-pe" value="${esc(st.pe)}" placeholder="${k.calcolati}" ${campo('pe')}></label>
           <span>a testa <b>${num(k.testa)}</b></span>
           <label class="pf-chk"><input type="checkbox" ${campo('tutti')} ${st.tutti ? 'checked' : ''}> conta anche i nemici non sconfitti</label></div>
-        <div class="muto pf-aiuto">${k.lista.length ? `${st.tutti ? 'Nemici contati' : 'Sconfitti'}: ${esc(k.lista.map((x) => x.nome || x.mostro).join(', '))}.` : 'Nessun nemico sconfitto.'}${senza ? ` ${senza === 1 ? 'Uno non è' : `${senza} non sono`} nel bestiario: aggiungi tu i PE al totale.` : ''}${k.sis === 'pf2' ? ' In Pathfinder 2 il totale vale per un gruppo di 4: la parte a testa è già adattata ai presenti.' : ''}</div>
+        <div class="muto pf-aiuto">${k.lista.length ? `${st.tutti ? 'Nemici contati' : 'Sconfitti'}: ${esc(k.lista.map((x) => x.nome || x.mostro).join(', '))}.` : 'Nessun nemico sconfitto.'}${senza ? ` ${senza === 1 ? 'Uno non è' : `${senza} non sono`} nel bestiario: aggiungi tu i PE al totale.` : ''}</div>
         <div class="fs-chi">${chiPe}</div>` : ''}</div>`;
     const bloccoMonete = !k.sis ? '' : `<div class="fs-blocco"><b>Monete</b><div class="pf-riga">${E.monete(k.sis).map((m) => `<label>${m === 'crediti' ? 'Crediti' : m} <input type="number" min="0" class="pf-corto" value="${esc(st.borsa[m] ?? '')}" ${campo(`borsa|${m}`)}></label>`).join('')}
         <label>A <select ${campo('aChi')}>${opz([['', 'divise tra i presenti'], ...pg.map((p) => [p.id, p.nome])], st.aChi)}</select></label>
