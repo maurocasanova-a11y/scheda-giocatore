@@ -2122,3 +2122,8 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .sc-scena-nome { width: 8em; }
 .vsb-gen tr.attuale { background: var(--pannello-2); font-weight: 600; }
 .vsb-gen table { margin: 4px 0; }
+/* Vampiri: scelta della generazione, sempre dentro la sua colonna */
+.vsb-gen-scelta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0; max-width: 100%; }
+.vsb-gen-scelta select { min-width: 0; max-width: 100%; flex: 1 1 10em; }
+.vsb-colonne > div { min-width: 0; }
+.vsb-gen table { width: 100%; }

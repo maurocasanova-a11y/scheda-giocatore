@@ -495,8 +495,8 @@ window.creaVSB = function creaVSB(ctx) {
         <div><h4>Punti Sangue</h4><p class="muto">${ghoul ? esc(nomeTipo(d)) : `${c.gen}ª generazione`} · massimo ${c.sangueMax} · ${c.sanguePerTurno} per turno</p>
           ${ghoul ? '' : (() => {
             // Generazione: scelta e tabella dei benefici (Caratteristiche massime, Punti Sangue, sangue per turno)
-            const voce = (g) => (g === 13 ? '13ª · Difetto «Tredicesima Generazione»' : g >= 7 ? `${g}ª · Background Generazione ${'●'.repeat(12 - g) || '0'}` : `${g}ª · decisa dal Narratore (diablerie)`);
-            return `<label class="in-linea">Generazione <select data-vsb-gen data-id="${id}">${[13, 12, 11, 10, 9, 8, 7, 6, 5, 4].map((g) => `<option value="${g}" ${g === c.gen ? 'selected' : ''}>${voce(g)}</option>`).join('')}</select></label>
+            const voce = (g) => (g === 13 ? '13ª · con il Difetto' : g >= 7 ? `${g}ª · Background ${'●'.repeat(12 - g) || '0'}` : `${g}ª · dal Narratore`);
+            return `<label class="vsb-gen-scelta" title="13ª: Difetto «Tredicesima Generazione» · dalla 12ª alla 7ª: pallini del Background Generazione · 6ª-4ª: solo per decisione del Narratore (es. diablerie)">Generazione <select data-vsb-gen data-id="${id}">${[13, 12, 11, 10, 9, 8, 7, 6, 5, 4].map((g) => `<option value="${g}" ${g === c.gen ? 'selected' : ''}>${voce(g)}</option>`).join('')}</select></label>
               <details class="vsb-gen"><summary>Benefici della generazione</summary><table class="pf-tab"><thead><tr><th>Gen.</th><th>Tratti fino a</th><th>Punti Sangue</th><th>Per turno</th></tr></thead><tbody>
               ${Object.entries(D.GENERAZIONI).sort((a, b) => b[0] - a[0]).map(([g, [mx, pt, tu]]) => `<tr class="${Number(g) === c.gen ? 'attuale' : ''}"><td>${g}ª</td><td>${mx}</td><td>${pt}</td><td>${tu}</td></tr>`).join('')}
               </tbody></table><p class="muto">Tratti fino a: il massimo per Attributi, Abilità e Discipline (la scheda lo applica). Dalla 12ª alla 7ª si scende con i pallini del Background Generazione; più in basso solo per decisione del Narratore.</p></details>`;
