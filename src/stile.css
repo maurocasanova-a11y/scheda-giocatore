@@ -2036,6 +2036,7 @@ html.scrittura-dim textarea:not(.mono), html.scrittura-dim .lore-testo, html.scr
 .av-talento { white-space: nowrap; }
 .av-sposta { font-size: 0.8em; padding: 0 2px; margin-left: 2px; max-width: 9em; }
 /* Sconfitti in fondo al tracker, compressi su una riga */
+.comb-sep-round { color: var(--oro-scuro); }
 .comb-sep { margin: 8px 0 2px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muto); border-top: 1px dashed var(--bordo); padding-top: 6px; break-after: avoid; }
 .lista-comb .comb.plancia.comb-compatto { display: flex; align-items: center; gap: 8px; padding: 3px 10px; opacity: .7; filter: grayscale(.6); }
 .lista-comb .comb.plancia.comb-compatto:hover { opacity: 1; }

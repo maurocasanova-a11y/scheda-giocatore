@@ -868,10 +868,17 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const daAggiungere = ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PG' && !presenti.has(p.id));
     const attr = `data-camp="${c.id}"`;
     const giu = new Set(inc.combattenti.filter((cb) => fuoriGioco(cb, inc)).map((cb) => cb.id));
-    const inVista = [...inc.combattenti.filter((cb) => !giu.has(cb.id)), ...inc.combattenti.filter((cb) => giu.has(cb.id))];
+    // Durante lo scontro chi è di turno sta in cima: l'elenco «gira» (prima lui e chi viene dopo, poi chi ha già agito
+    // in questo round), così il master lo vede subito. L'ordine di iniziativa non cambia.
+    const vivi = inc.combattenti.filter((cb) => !giu.has(cb.id));
+    const iA = vivi.findIndex((cb) => cb.id === inc.attivo);
+    const ruota = inc.inCima !== false && iA > 0;
+    const giaAgito = new Set(ruota ? vivi.slice(0, iA).map((cb) => cb.id) : []);
+    const inVista = [...(ruota ? [...vivi.slice(iA), ...vivi.slice(0, iA)] : vivi), ...inc.combattenti.filter((cb) => giu.has(cb.id))];
     const righe = inVista.map((cb, k) => {
       const sconf = giu.has(cb.id);
-      const sep = sconf && (k === 0 || !giu.has(inVista[k - 1].id)) ? `<div class="comb-sep">💀 Fuori combattimento <small>(${giu.size})</small></div>` : '';
+      const sep = sconf && (k === 0 || !giu.has(inVista[k - 1].id)) ? `<div class="comb-sep">💀 Fuori combattimento <small>(${giu.size})</small></div>`
+        : giaAgito.has(cb.id) && (k === 0 || !giaAgito.has(inVista[k - 1].id)) ? `<div class="comb-sep comb-sep-round">↻ Hanno già agito in questo round <small>(${giaAgito.size})</small></div>` : '';
       const tastiSconfitto = (apri) => `<button class="btn-mini" data-azione="inc-sconfitto-apri" ${attr} data-cb="${cb.id}" title="${apri ? 'Mostra tutta la riga' : 'Comprimi la riga'}">${apri ? '▾ riapri' : '▴ comprimi'}</button><button class="btn-mini" data-azione="inc-sconfitto-ordine" ${attr} data-cb="${cb.id}" title="Riportalo al suo posto nell’ordine di iniziativa: i turni non lo saltano più">↺ nell’ordine</button>`;
       if (sconf && !sconfittiAperti.has(cb.id)) {
         const ic = info(cb);
@@ -991,6 +998,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         ${(() => { const da = ctx.daAnnullare?.(c.id) || ''; return `<button data-azione="inc-annulla" ${attr} title="${da ? `Annulla: ${esc(da)} (Ctrl+Z)` : 'Niente da annullare'}" ${da ? '' : 'disabled'}>↩ Annulla</button>`; })()}
         <button class="${area?.camp === c.id ? 'acceso' : ''}" data-azione="inc-area" ${attr} aria-pressed="${area?.camp === c.id}" title="Danno ad area: scegli chi è colpito, scrivi il danno una volta e applicalo a tutti (tasto A)">💥 Area</button>
         <span class="inc-barra-spazio"></span>
+        <button class="${inc.inCima !== false ? 'acceso' : ''}" data-azione="inc-in-cima" ${attr} title="${inc.inCima !== false ? 'Chi è di turno sta in cima all’elenco (chi ha già agito va in fondo): clic per tenere l’ordine fisso di iniziativa' : 'Ordine fisso di iniziativa: clic per mettere in cima chi è di turno'}">${inc.inCima !== false ? '⤒ Di turno in cima' : '☰ Ordine fisso'}</button>
         <button class="${inc.dueColonne ? 'acceso' : ''}" data-azione="inc-colonne" ${attr} title="${inc.dueColonne ? 'Torna a una colonna sola' : 'Mette i combattenti su due colonne, in forma compatta, quando sono tanti, anche sullo schermo dei giocatori (l’ordine di iniziativa scende nella prima colonna e continua nella seconda)'}">${inc.dueColonne ? '▤ Una colonna' : '▥ Due colonne'}</button>
         <button class="${menuAperto ? 'acceso' : ''}" data-azione="inc-menu-schermo" ${attr} aria-expanded="${menuAperto}" title="Finestra per i giocatori, scena, sfondo, messaggio, salute e tiri sullo schermo">🖥 Schermo giocatori ${menuAperto ? '▴' : '▾'}</button>
         <button class="btn-piccolo" data-azione="inc-tasti" ${attr} title="Scorciatoie da tastiera (?)" aria-label="Scorciatoie da tastiera">⌨</button>
@@ -1958,6 +1966,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     'inc-messaggio-x'(el) {
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
       delete inc.messaggio;
+      ctx.salva();
+      ctx.render();
+    },
+    'inc-in-cima'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      inc.inCima = inc.inCima === false;
       ctx.salva();
       ctx.render();
     },
