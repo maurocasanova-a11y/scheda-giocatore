@@ -1051,6 +1051,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <label title="Per i mostri del bestiario si riempiono da soli: lascia vuoto">CA <input name="ca" type="number" placeholder="auto"></label>
         <label title="Vuoto = PF medi del bestiario; un'espressione (es. 2d8+4) si tira">PF <input name="pf" placeholder="medi o 2d8+4"></label>
         <label class="pf-chk" title="Tira i dadi vita del bestiario per ogni mostro invece dei PF medi"><input type="checkbox" name="tira"> tira i PF</label>
+        <label title="Un nome per ogni mostro, separati da virgola (es. Capo, Arciere, Sentinella). Vuoto = numerati: Goblin 1, Goblin 2…">Nomi <input name="nomi" placeholder="facoltativi, separati da virgola"></label>
         <button>Aggiungi</button>
       </form>
       ${testoPe(inc.sistema, inc.combattenti.filter((cb) => cb.mostro).map((cb) => cb.mostro), inc.combattenti.filter((cb) => cb.pgId).map((cb) => ctx.personaggio(cb.pgId)))}
@@ -2650,7 +2651,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const c = ctx.campagna(f.get('camp'));
     const inc = incontroDi(c);
     try {
-      inc.combattenti.push(...creaMostri(c, { nome: f.get('nome').trim(), qta: f.get('qta'), modIniz: f.get('modIniz'), ca: f.get('ca'), pf: f.get('pf'), tira: !!f.get('tira'), gia: inc.combattenti }));
+      const nuovi = creaMostri(c, { nome: f.get('nome').trim(), qta: f.get('qta'), modIniz: f.get('modIniz'), ca: f.get('ca'), pf: f.get('pf'), tira: !!f.get('tira'), gia: inc.combattenti });
+      // Nomi scelti per ognuno (in ordine); quelli che mancano restano numerati
+      String(f.get('nomi') || '').split(',').map((x) => x.trim()).forEach((x, i) => { if (x && nuovi[i]) nuovi[i].nome = x; });
+      inc.combattenti.push(...nuovi);
     } catch (e) { ctx.toast(esc(e.message), 'errore'); return; }
     ordina(inc);
     ctx.salva();

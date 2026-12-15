@@ -34,7 +34,7 @@ window.creaScontri = function creaScontri(ctx, t) {
     const l = c.incontro?.combattenti || [], segni = mappa.segniDi(c, s);
     return [...s.mostri.flatMap((m) => Array.from({ length: Math.max(1, n(m.qta)) }, (_, i) => {
       const g = segni.filter((x) => x.chi === m.id)[i], k = `${m.id}:${i}`;
-      return { k, riga: m.id, i, nome: String(g?.nome || '').trim() || (n(m.qta) > 1 ? `${m.nome} ${i + 1}` : m.nome), tag: g?.tag || '', messo: l.some((cb) => cb.prep === k) };
+      return { k, riga: m.id, i, nome: String(g?.nome || '').trim() || String(m.nomi?.[i] || '').trim() || (n(m.qta) > 1 ? `${m.nome} ${i + 1}` : m.nome), tag: g?.tag || '', messo: l.some((cb) => cb.prep === k) };
     })), ...s.png.map((id) => ctx.personaggio(id)).filter(Boolean).map((p) => ({ k: p.id, riga: 'png', i: 0, nome: p.nome, tag: segni.find((x) => x.chi === p.id)?.tag || '', messo: l.some((cb) => cb.pgId === p.id) }))];
   }
   // Pannello «chi metti in campo?»
@@ -61,7 +61,8 @@ window.creaScontri = function creaScontri(ctx, t) {
         <label title="Vuoto = dal bestiario">Iniz <input type="number" class="mini" value="${esc(m.modIniz)}" placeholder="${noto ? 'auto' : '0'}" ${campo(`mostri#${m.id}|modIniz`)}></label>
         <label title="Vuoto = dal bestiario">CA <input type="number" class="mini" value="${esc(m.ca)}" placeholder="${noto ? 'auto' : '—'}" ${campo(`mostri#${m.id}|ca`)}></label>
         <label title="Vuoto = PF medi del bestiario; un'espressione (2d8+4) si tira per ognuno">PF <input class="sc-pf" value="${esc(m.pf)}" placeholder="${noto ? 'medi' : 'es. 20'}" ${campo(`mostri#${m.id}|pf`)}></label>
-        <button class="btn-x" data-azione="sc-mostro-x" ${a} data-riga="${m.id}" title="Togli">×</button></div>`;
+        <button class="btn-x" data-azione="sc-mostro-x" ${a} data-riga="${m.id}" title="Togli">×</button>
+        ${n(m.qta) > 1 ? `<div class="sc-nomi"><small class="muto">Nomi:</small> ${Array.from({ length: Math.min(30, n(m.qta)) }, (_, i) => `<input class="sc-nome-uno" value="${esc(m.nomi?.[i] || '')}" placeholder="${esc(`${m.nome} ${i + 1}`)}" title="Nome del ${i + 1}° (vuoto = ${esc(`${m.nome} ${i + 1}`)})" ${campo(`mostri#${m.id}|nomi|${i}`)}>`).join('')}</div>` : ''}</div>`;
     }).join('');
     const png = pngCampagna(c);
     const brani = (c.musica?.brani || []).filter((b) => b.tipo !== 'esterno' && !b.temporaneo);
@@ -199,7 +200,8 @@ window.creaScontri = function creaScontri(ctx, t) {
           // I compagni di riga già in campo non spostano i numeri: il Goblin 3 resta il 3 anche se arriva dopo
           const gia = suoi.some((u) => u.messo) ? inc.combattenti : inc.combattenti.filter((cb) => !String(cb.prep || '').startsWith(`${m.id}:`));
           const l = t.creaMostri(c, { ...m, nome: nomeBestiario(m), comeNome: m.scheda ? ctx.personaggio(m.scheda)?.nome || m.nome : '', tira: s.tira, gia: [...gia, ...arrivi] });
-          perRiga[m.id] = l.map((cb, i) => (suoi.some((u) => u.i === i) ? Object.assign(cb, { prep: `${m.id}:${i}` }) : null));
+          // Nome scelto nello scontro per quel mostro (o sul segnalino della mappa), altrimenti quello numerato
+          perRiga[m.id] = l.map((cb, i) => { const u = suoi.find((x) => x.i === i); return u ? Object.assign(cb, { prep: `${m.id}:${i}` }, String(m.nomi?.[i] || '').trim() ? { nome: u.nome } : {}) : null; });
           arrivi.push(...perRiga[m.id].filter(Boolean));
         }
       } catch (e) { ctx.toast(`PF non validi in «${esc(s.nome)}»: ${esc(e.message)}`, 'errore'); return; }
@@ -255,10 +257,14 @@ window.creaScontri = function creaScontri(ctx, t) {
   function scrivi(el) {
     const { s } = daEl(el);
     if (!s) return;
-    const m = el.dataset.sc.match(/^mostri#([^|]+)\|(qta|modIniz|ca|pf)$/);
+    let m = el.dataset.sc.match(/^mostri#([^|]+)\|(qta|modIniz|ca|pf)$/);
     if (m) {
       const r = s.mostri.find((x) => x.id === m[1]);
       if (r) r[m[2]] = m[2] === 'qta' ? Math.min(30, Math.max(1, n(el.value) || 1)) : m[2] === 'pf' ? el.value.trim() : el.value === '' ? '' : n(el.value);
+    } else if ((m = el.dataset.sc.match(/^mostri#([^|]+)\|nomi\|(\d+)$/))) {
+      // Nome di un singolo mostro della riga (Goblin 1, 2… o un nome scelto)
+      const r = s.mostri.find((x) => x.id === m[1]);
+      if (r) { r.nomi = Array.isArray(r.nomi) ? r.nomi : []; r.nomi[Number(m[2])] = el.value.trim(); }
     } else if (['nome', 'note', 'brano', 'bottino'].includes(el.dataset.sc)) s[el.dataset.sc] = el.value;
     else if (['conPg', 'nascosti', 'tira'].includes(el.dataset.sc)) s[el.dataset.sc] = el.checked;
     ctx.salva();

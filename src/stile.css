@@ -2136,3 +2136,6 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .fonti-dichiarazione { margin-top: 18px; }
 .fonti-dichiarazione ul { margin: 6px 0 8px; padding-left: 18px; }
 .fonti-dichiarazione li { margin: 4px 0; }
+/* Scontri preparati: un nome per ogni mostro della riga */
+.sc-nomi { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.sc-nome-uno { width: 9.5em; padding: 2px 6px; font-size: 13px; }
