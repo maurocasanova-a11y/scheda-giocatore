@@ -7234,7 +7234,12 @@ window.creaPF1 = function creaPF1(ctx) {
           const rimasti = inc.tipo === 'preparati' && l.L > 0 ? ` <small>(${Math.max(0, n(s.preparati) - n(s.lanciati))}/${n(s.preparati)})</small>` : '';
           return `<button class="tav-sp" data-azione="pf1-lancia" data-id="${id}" data-inc="${inc.id}" data-inc-sp="${s.id}" title="Lancia">${esc(s.nome)}${rimasti}</button>`;
         }).join('');
-        return `<div class="tav-liv"><b>${l.L}°</b> <span class="muto">CD ${l.cd}</span> <span class="pf-pallini">${usoSlot(p, inc, ci, l)}</span><div class="tav-sp-lista">${sp}</div></div>`;
+        // Incantesimi al giorno del livello, con da dove vengono (classe + caratteristica + scuola o dominio)
+        const parti = [`${n(l.base)} di classe`, l.bonus ? `${l.bonus} ${inc.car}` : '', l.scuola ? '1 di scuola' : '', l.dominio ? '1 di dominio' : ''].filter(Boolean);
+        const giorno = l.troppoAlto ? `<span class="tav-giorno oltre">serve ${esc(inc.car)} ${10 + l.L}</span>`
+          : l.L === 0 ? `<span class="tav-giorno"><b>${n(l.base)}</b> ${inc.tipo === 'preparati' ? 'trucchetti preparati' : 'trucchetti'}</span>`
+            : `<span class="tav-giorno"><b>${l.tot}</b> al giorno <small class="muto">(${esc(parti.join(' + '))})</small></span>`;
+        return `<div class="tav-liv"><b>${l.L}°</b> <span class="muto">CD ${l.cd}</span> ${giorno} <span class="pf-pallini">${usoSlot(p, inc, ci, l)}</span><div class="tav-sp-lista">${sp}</div></div>`;
       }).join('');
       return `<div class="tav-inc"><div class="tav-inc-testa"><b>${esc(inc.classe || 'Incantatore')}</b> <span class="muto">Liv. ${esc(inc.livello)} · Concentrazione ${segno(ci.conc)}</span> ${dado('conc:' + inc.id, 'Concentrazione')}</div>${livelli}</div>`;
     }).join('');
