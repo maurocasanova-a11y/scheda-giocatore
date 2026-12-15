@@ -1304,25 +1304,59 @@ window.creaPF1 = function creaPF1(ctx) {
     return out;
   }
   // Chiede se aggiungere le descrizioni, le prepara, ridisegna la scheda da tavolo, stampa e torna come prima
-  async function stampaConDescrizioni(p, stampa) {
-    const libri = p ? libriDi(dati(p)) : [];
-    if (libri.length) {
-      const quali = libri.map(({ inc, libro }) => `${libro[0].toLowerCase()} (${inc.libro.length} ${libro[1]})`).join(' e il ');
-      libroInStampa = confirm(`Stampare anche il ${quali}, con i dati di ogni incantesimo?`);
-    }
-    const descr = p && confirm(`Aggiungere alla stampa le descrizioni dei poteri di divinità e domini, dei talenti e dei tratti${libroInStampa ? ', e degli incantesimi del libro' : ''} (dove ci sono)?`);
-    if (descr) {
+  // Cosa mettere nella stampa: sezioni della scheda da tavolo (tutte sì di partenza), libro e descrizioni (no di partenza)
+  let opzStampa = null;
+  const siStampa = (k) => !opzStampa || opzStampa[k] !== false;
+  const SEZIONI_STAMPA = [['attacchi', 'Attacchi'], ['incantesimi', 'Incantesimi (con quanti al giorno)'], ['abilita', 'Abilità'],
+    ['poteri', 'Scuola, poteri, divinità e domini'], ['talenti', 'Talenti, tratti, capacità e lingue'], ['resistenze', 'Resistenze'],
+    ['indossati', 'Oggetti magici indossati'], ['equipaggiamento', 'Equipaggiamento, monete e peso']];
+  // Finestra con le caselle: restituisce le scelte, o null se si annulla
+  function chiediStampa(p, titolo) {
+    const libri = libriDi(dati(p));
+    return new Promise((ok) => {
+      document.getElementById('stampa-overlay')?.remove();
+      const ov = document.createElement('div');
+      ov.id = 'stampa-overlay';
+      const casella = (k, testo, si, nota = '') => `<label class="pf-chk stampa-voce"><input type="checkbox" name="${k}"${si ? ' checked' : ''}> ${esc(testo)}${nota ? ` <small class="muto">${esc(nota)}</small>` : ''}</label>`;
+      ov.innerHTML = `<form class="info-box stampa-box">
+          <div class="info-testa"><h3>${esc(titolo)}: cosa includere</h3><button type="button" class="btn-x" data-annulla title="Annulla">×</button></div>
+          <div class="stampa-gruppo"><b>Sezioni della scheda</b>${SEZIONI_STAMPA.map(([k, t]) => casella(k, t, true)).join('')}</div>
+          <div class="stampa-gruppo"><b>In più</b>
+            ${libri.length ? casella('libro', `${libri.map(({ libro, inc }) => `${libro[0]} (${inc.libro.length} ${libro[1]})`).join(', ')}, con i dati di ogni incantesimo`, false, 'in fondo, da una pagina nuova') : ''}
+            ${casella('descrizioni', 'Descrizioni di poteri, talenti e tratti' + (libri.length ? ' (e degli incantesimi del libro, se scelto)' : ''), false, 'lette dal wiki dove ci sono; nella versione da browser solo quelle scritte nella scheda')}</div>
+          <div class="pf-piede"><button class="primario" type="submit">🖨 Continua</button><button type="button" data-annulla>Annulla</button>
+            <button type="button" data-tutto>Tutto</button><button type="button" data-essenziale>Solo statistiche</button></div>
+        </form>`;
+      const chiudi = (v) => { ov.remove(); ok(v); };
+      ov.addEventListener('click', (e) => {
+        if (e.target === ov || e.target.closest('[data-annulla]')) chiudi(null);
+        if (e.target.closest('[data-tutto]')) ov.querySelectorAll('input[type=checkbox]').forEach((x) => { x.checked = true; });
+        if (e.target.closest('[data-essenziale]')) ov.querySelectorAll('input[type=checkbox]').forEach((x) => { x.checked = false; });
+      });
+      ov.querySelector('form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        chiudi(Object.fromEntries([...ov.querySelectorAll('input[type=checkbox]')].map((x) => [x.name, x.checked])));
+      });
+      document.body.appendChild(ov);
+      ov.querySelector('button[type=submit]').focus();
+    });
+  }
+  // scelteDate: le scelte già fatte (nelle prove automatiche, senza la finestra)
+  async function stampaConDescrizioni(p, stampa, titolo = 'Stampa', scelteDate = null) {
+    if (!p) return stampa();
+    const scelte = scelteDate || await chiediStampa(p, titolo);
+    if (!scelte) return null;
+    opzStampa = scelte;
+    libroInStampa = !!scelte.libro;
+    if (scelte.descrizioni) {
       ctx.toast('📖 Preparo le descrizioni…');
       testiStampa = await raccogliTestiStampa(dati(p));
     }
-    if (descr || libroInStampa) {
-      ctx.render();
-      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
-    }
-    try { return await stampa(); } finally {
-      if (testiStampa || libroInStampa) { testiStampa = null; libroInStampa = false; ctx.render(); }
-    }
+    ctx.render();
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
+    try { return await stampa(); } finally { testiStampa = null; libroInStampa = false; opzStampa = null; ctx.render(); }
   }
+
 
   // ---- Tratti dei personaggi (src/pf1-tratti.js, Golarion Insider: Tratti e sottopagine) ----
   const TRATTI = (window.PF1_TRATTI || []).map(([nome, categoria, gruppo, requisito, pagina, effetti]) => ({ nome, categoria, gruppo, requisito, pagina, effetti }));
@@ -7336,15 +7370,15 @@ window.creaPF1 = function creaPF1(ctx) {
             <div class="tav-car">${CARS.map((s) => `<div><span class="muto">${s}</span> <b>${c.punteggio[s]}</b> <small>(${segno(c.m[s])})</small></div>`).join('')}</div>
           </div>
         </div>
-        ${armi ? `<h2>Attacchi</h2><table class="tav-tabella"><thead><tr><th>Arma</th><th>Colpire</th><th>Danni (critico)</th></tr></thead><tbody>${armi}</tbody></table>` : ''}
+        ${armi && siStampa('attacchi') ? `<h2>Attacchi</h2><table class="tav-tabella"><thead><tr><th>Arma</th><th>Colpire</th><th>Danni (critico)</th></tr></thead><tbody>${armi}</tbody></table>` : ''}
         ${c.mitico.grado > 0 ? `<h2>Mitico</h2><div class="pf-riga"><span>Potere mitico</span><span class="pf-pallini">${pallMitici(p, c)}</span><span>Impulso <b>${c.mitico.impeto}</b></span>${dado('impeto', 'Impulso')}</div>` : ''}
-        ${incantesimi ? `<h2>Incantesimi</h2>${incantesimi}` : ''}
-        <h2>Abilità <small class="muto">● di classe · nome in grigio: senza gradi</small></h2>
-        <div class="tav-abilita">${abil}</div>
-        ${scuolaTav ? `<h2>Scuola arcana</h2>${scuolaTav}` : ''}
-        ${energia ? `<h2>Poteri divini</h2>${energia}` : ''}
-        ${fedeTavolo ? `<h2>Divinità e domini</h2>${fedeTavolo}` : ''}
-        ${talenti || lingueTav || trattiTav ? `<h2>Talenti e capacità</h2>${talenti}${trattiTav}${lingueTav}` : ''}
+        ${incantesimi && siStampa('incantesimi') ? `<h2>Incantesimi</h2>${incantesimi}` : ''}
+        ${siStampa('abilita') ? `<h2>Abilità <small class="muto">● di classe · nome in grigio: senza gradi</small></h2>
+        <div class="tav-abilita">${abil}</div>` : ''}
+        ${scuolaTav && siStampa('poteri') ? `<h2>Scuola arcana</h2>${scuolaTav}` : ''}
+        ${energia && siStampa('poteri') ? `<h2>Poteri divini</h2>${energia}` : ''}
+        ${fedeTavolo && siStampa('poteri') ? `<h2>Divinità e domini</h2>${fedeTavolo}` : ''}
+        ${(talenti || lingueTav || trattiTav) && siStampa('talenti') ? `<h2>Talenti e capacità</h2>${talenti}${trattiTav}${lingueTav}` : ''}
         ${(() => {
           // Resistenze, oggetti indossati per slot ed equipaggiamento portato (utili soprattutto sulla scheda stampata)
           const R = resistenzeDi(d);
@@ -7355,9 +7389,9 @@ window.creaPF1 = function creaPF1(ctx) {
           const L = window.Luoghi;
           const portati = d.oggetti.filter((o) => (!L || L.porta(o, d)) && o.nome && (!L || L.tipoDi(L.luogo(o, d), d).k !== 'indossato' || !slotAuto(o, d) && !o.slot));
           const mon = ['mp', 'mo', 'ma', 'mr'].filter((x) => n(d.monete[x])).map((x) => `${n(d.monete[x]).toLocaleString('it-IT')} ${x}`).join(' · ');
-          return `${res.length ? `<h2>Resistenze</h2><div class="tav-cap">${esc(res.join(' · '))}</div>` : ''}
-            ${indossati ? `<h2>Oggetti magici indossati</h2><div class="tav-slot-griglia">${indossati}</div>` : ''}
-            ${portati.length || mon ? `<h2>Equipaggiamento</h2>
+          return `${res.length && siStampa('resistenze') ? `<h2>Resistenze</h2><div class="tav-cap">${esc(res.join(' · '))}</div>` : ''}
+            ${indossati && siStampa('indossati') ? `<h2>Oggetti magici indossati</h2><div class="tav-slot-griglia">${indossati}</div>` : ''}
+            ${(portati.length || mon || siStampa('equipaggiamento') && opzStampa) && siStampa('equipaggiamento') ? `<h2>Equipaggiamento</h2>
               ${portati.length ? `<div class="tav-equip">${portati.map((o) => `<span>${esc(o.nome)}${n(o.qta) > 1 ? ` <small>×${n(o.qta)}</small>` : ''}</span>`).join('')}</div>` : ''}
               <div class="tav-cap">${mon ? `<b>Monete:</b> ${mon} · ` : ''}<b>Peso portato:</b> ${k('peso')} · carico ${k('carico')}</div>` : ''}`;
         })()}
@@ -7995,7 +8029,7 @@ window.creaPF1 = function creaPF1(ctx) {
     async 'pf1-pdf'(el) {
       const p = ctx.personaggio(el.dataset.id);
       try {
-        const file = await stampaConDescrizioni(p, () => ctx.pdf(p?.nome || 'scheda'));
+        const file = await stampaConDescrizioni(p, () => ctx.pdf(p?.nome || 'scheda'), 'Esporta PDF');
         if (file) ctx.toast(`📄 Scheda salvata in PDF: <b>${esc(file)}</b>`);
       } catch (e) {
         ctx.toast(`PDF non creato: ${esc(e.message)}. In alternativa usa Stampa → "Salva come PDF".`, 'errore');
@@ -9511,7 +9545,7 @@ window.creaPF1 = function creaPF1(ctx) {
     sezioneVigilante: (p) => sezioneVigilante(p, dati(p), calcola(p, ctx.regDi(p))),
     sezioneTratti: (p) => sezioneTratti(p, dati(p)),
     raccogliTestiStampa: (p) => raccogliTestiStampa(dati(p)),
-    stampaConDescrizioni: (p, f) => stampaConDescrizioni(p, f),
+    stampaConDescrizioni: (p, f, scelte) => stampaConDescrizioni(p, f, 'Stampa', scelte),
     haPrivilegio: (p, nome) => haPrivilegio(nome, dati(p)),
     sezioneRanger: (p) => sezioneRanger(p, dati(p)),
     sezioneLadro: (p) => sezioneLadro(p, dati(p), calcola(p, ctx.regDi(p))),
