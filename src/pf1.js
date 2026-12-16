@@ -466,7 +466,8 @@ window.creaPF1 = function creaPF1(ctx) {
         dv: L, bab: c.bab, tsBase: { tempra: c.ts.tempra.base, riflessi: c.ts.riflessi.base, volonta: c.ts.volonta.base },
         natArm: n(row[1]) + n(x.natBase), taglia: x.taglia || 'Minuscola', vel: x.vel || '', att: x.att || '',
         speciali: speciali(COMP.famiglio.map((r) => r[3]), Math.ceil(L / 2)), righe: [['Intelligenza minima', row[2]], ['Armatura naturale (bonus)', '+' + row[1]]],
-        pf: Math.floor(c.pfMax / 2),
+        // metà dei PF del padrone; con «PF massimi» metà dei suoi PF con tutti i dadi al massimo
+        pf: Math.floor((x.pfMetodo === 'massimo' ? c.pfMaxMassimo ?? c.pfMax : c.pfMax) / 2),
       });
     } else {
       const row = COMP.eidolon[L - 1];
@@ -489,7 +490,8 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const s of CARS) m[s] = out.car[s] == null ? 0 : Math.floor((out.car[s] - 10) / 2);
     const t = TAGLIE.find((y) => y[0] === out.taglia) || TAGLIE[4];
     out.m = m;
-    if (!out.pf) out.pf = Math.max(1, Math.floor(out.dv * (out.dado / 2 + 0.5)) + m.COS * out.dv);
+    // PF del compagno animale e dell'eidolon: dadi vita medi, o tutti al massimo se scelto «PF massimi»
+    if (!out.pf) out.pf = Math.max(1, (x.pfMetodo === 'massimo' ? out.dv * out.dado : Math.floor(out.dv * (out.dado / 2 + 0.5))) + m.COS * out.dv);
     if (conta('Robustezza')) out.pf += Math.max(3, out.dv);
     const schiva = conta('Schivare') ? 1 : 0;
     out.ca = 10 + m.DES + out.natArm + t[1] + schiva;
@@ -591,6 +593,7 @@ window.creaPF1 = function creaPF1(ctx) {
           <input class="pf-largo" data-pf1="compagni#${x.id}|nome" data-id="${id}" value="${esc(x.nome || '')}" placeholder="Nome">
           ${scelta}
           <label title="Vuoto = calcolato dalle classi del personaggio">Livello ${num(`compagni#${x.id}|livello`, x.livello ?? '', `data-ridisegna-pf1 placeholder="${s.L}" class="pf-corto"`)}</label>
+          <label title="${x.tipo === 'famiglio' ? 'Il famiglio ha metà dei PF del padrone: con «massimi» metà dei suoi PF con tutti i dadi vita al massimo' : 'Dadi vita del compagno: media (regola) o tutti al massimo'}">PF ${sel(`compagni#${x.id}|pfMetodo`, [['', x.tipo === 'famiglio' ? 'metà del padrone' : 'media'], ['massimo', 'massimi']], x.pfMetodo || '', 'data-ridisegna-pf1')}</label>
           ${togli('compagni', x.id)}</div>
         ${!s.L ? '<p class="muto">Nessun livello utile: aggiungi la classe che lo concede (o scrivi il livello a mano).</p>' : `
         <div class="comp-griglia">
@@ -2160,9 +2163,11 @@ window.creaPF1 = function creaPF1(ctx) {
     // Punti ferita: massimo del dado al 1° livello, poi media (dado/2 + 1) o massimo
     const pc = d.pfCalc;
     let dadi = 0;
+    let dadiMassimi = 0; // tutti i dadi vita al massimo (serve ai PF «massimi» del famiglio)
     let primo = true;
     for (const cl of d.classi) {
       const dv = n(cl.dv) || 8;
+      dadiMassimi += dv * n(cl.livello);
       for (let i = 0; i < n(cl.livello); i++) {
         if (primo) { dadi += dv; primo = false; } else dadi += pc.metodo === 'massimo' ? dv : Math.floor(dv / 2) + 1;
       }
@@ -2176,6 +2181,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const pfAuto = Math.max(liv, dadi + pfCos + pfPref + pfRob + pfMit + pfVar);
     // PNG o mostro senza classi (PNG veloce): niente dadi vita da cui calcolare, il massimo si scrive a mano
     const pfMax = pc.auto && !pngVeloce(p, d) ? pfAuto : n(d.pf.max);
+    const pfMaxMassimo = pc.auto && !pngVeloce(p, d) ? Math.max(liv, dadiMassimi + pfCos + pfPref + pfRob + pfMit + pfVar) : pfMax;
     const pfDett = [`dadi vita ${dadi}`, `COS ${segno(pfCos)}`, pfPref ? `classe preferita +${pfPref}` : '', pfRob ? `Robustezza +${pfRob}` : '',
       pfMit ? `mitico +${pfMit}` : '', pfVar ? `varie ${segno(pfVar)}` : ''].filter(Boolean).join(' · ');
     const pfAtt = d.pf.attuali === '' || d.pf.attuali == null ? pfMax : n(d.pf.attuali);
@@ -2217,7 +2223,7 @@ window.creaPF1 = function creaPF1(ctx) {
     return {
       base, punteggio, m, liv, bab, ca, contatto, sorpresa, desMax, penalita, fallimento, ts, init, bmc, dmc,
       abil, diClasse, daClasse, gradiSpesi, gradiDisp, armi, peso, leggero, medio, pesante, livelloCarico, valoreMonete,
-      mitico, pfMax, pfAtt, pfDett, incantatori, cumuli, bonusColpire, bonusDanni, bonusAttivi: d.bonus.filter((b) => b.attivo).map((b) => b.nome),
+      mitico, pfMax, pfMaxMassimo, pfAtt, pfDett, incantatori, cumuli, bonusColpire, bonusDanni, bonusAttivi: d.bonus.filter((b) => b.attivo).map((b) => b.nome),
       // Armature e scudi indossati, con il bonus effettivo (per la riga «Bonus attivi» in cima alla scheda)
       difeseIndossate: indossate.map((a) => `${a.nome || (a.tipo === 'scudo' ? 'Scudo' : 'Armatura')} (${a.tipo === 'scudo' ? 'scudo' : 'armatura'} ${segno(n(a.bonus))})`),
       proveCar: cumula(per('proveCar')), // bonus alle prove di caratteristica (es. Forza per sfondare una porta)
@@ -9665,6 +9671,7 @@ window.creaPF1 = function creaPF1(ctx) {
     ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
     attaccabrigheDi: (p) => attaccabrigheDi(dati(p), calcola(p, ctx.regDi(p)).m),
     rangerDi: (p) => rangerDi(dati(p)),
+    calcolaCompagno: (p, x) => calcolaCompagno(dati(p), calcola(p, ctx.regDi(p)), x),
     intrepidoDi: (p) => intrepidoDi(dati(p), calcola(p, ctx.regDi(p)).m),
     sezioneIntrepido: (p) => sezioneIntrepido(p, dati(p), calcola(p, ctx.regDi(p))),
     motivoNoPrep: (p, incId, L, nome, dominio) => motivoNoPrep(p, dati(p).incantatori.find((x) => x.id === incId), L, nome, dominio),
