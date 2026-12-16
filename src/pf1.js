@@ -433,6 +433,36 @@ window.creaPF1 = function creaPF1(ctx) {
   const TALENTI_ABIL_COMP = { acrobatico: ['Acrobazia', 'Volare'], atletico: ['Nuotare', 'Scalare'], furtivo: ['Artista della Fuga', 'Furtività'] };
   // Talenti scelti (x.talenti è un elenco o un oggetto {0: …, 1: …}), fino al numero della tabella
   const talentiCompagno = (x, quanti) => Array.from({ length: quanti }, (_, i) => String(x.talenti?.[i] || '').trim());
+  // ---- Evoluzioni dell'eidolon (src/pf1-evoluzioni.js) ----
+  const EVOLUZIONI = (window.PF1_EVOLUZIONI || []).map(([nome, costo, liv, piu, richiede, forme, eff, ancora]) => ({ nome, costo, liv, piu, richiede, forme, eff, ancora }));
+  const evoluzione = (nome) => EVOLUZIONI.find((e) => norm(e.nome) === norm(nome));
+  // Attacchi naturali delle evoluzioni: [quanti, dado Medio, Grande, Enorme, primario]
+  const ATT_EVO = { Artigli: [2, '1d4', '1d6', '1d8', 1], Chele: [2, '1d6', '1d8', '2d6', 0], "Colpo d'Ala": [2, '1d4', '1d6', '1d8', 0], 'Colpo di Coda': [1, '1d6', '1d8', '2d6', 0],
+    Morso: [1, '1d6', '1d8', '2d6', 1], Pungiglione: [1, '1d4', '1d6', '1d8', 1], Schianto: [1, '1d8', '2d6', '2d8', 1], Tentacolo: [1, '1d4', '1d6', '1d8', 0], Zoccoli: [2, '1d4', '1d6', '1d8', 0], Corno: [1, '1d6', '1d8', '2d6', 1] };
+  const evoluzioniDi = (x) => { if (!Array.isArray(x.evoluzioni)) x.evoluzioni = []; return x.evoluzioni; };
+  // Evoluzioni gratuite della forma base («Arti (gambe) (2), Morso» → nomi base)
+  const evoForma = (f) => String(f?.evo || '').split(/,\s*/).filter(Boolean).flatMap((t) => { const m = t.match(/^(.*?)(?:\s*\((\d+)\))?$/); return Array(Number(m[2]) || 1).fill(m[1].replace(/\s*\((?:gambe|braccia)\)/, '').trim()); });
+  // Punti evoluzione: totale della tabella, spesi (costo + punti in più), avvisi per ogni scelta
+  function statoEvoluzioni(x, L, forma) {
+    const l = evoluzioniDi(x);
+    const row = COMP.eidolon[L - 1] || [];
+    const totale = n(row[8]) - n(x.aspetto);
+    const spesi = l.reduce((a, v) => a + (evoluzione(v.nome)?.costo || 0) + n(v.extra), 0);
+    const possedute = [...evoForma(COMP.forme[forma]), ...l.map((v) => v.nome)].map(norm);
+    const avvisi = new Map();
+    for (const v of l) {
+      const e = evoluzione(v.nome);
+      if (!e) continue;
+      const a = [];
+      if (e.liv > L) a.push(`dal ${e.liv}° livello del convocatore`);
+      if (e.forme.length && !e.forme.includes(forma)) a.push(`solo forma ${e.forme.join(' o ')}`);
+      for (const r of e.richiede) if (!possedute.includes(norm(r))) a.push(`richiede ${r}`);
+      if (!e.piu && l.filter((y) => norm(y.nome) === norm(e.nome)).length > 1) a.push('si prende una volta sola');
+      if (norm(e.nome) === norm('Armatura Naturale Migliorata') && l.filter((y) => norm(y.nome) === norm(e.nome)).length > 1 + Math.floor(L / 5)) a.push(`al massimo ${1 + Math.floor(L / 5)} volte a questo livello`);
+      avvisi.set(v.id, a);
+    }
+    return { totale, spesi, resto: totale - spesi, avvisi };
+  }
   function calcolaCompagno(d, c, x) {
     const L = livelloPadrone(d, x);
     const extra = x.carExtra || {};
@@ -481,6 +511,22 @@ window.creaPF1 = function creaPF1(ctx) {
         speciali: speciali(COMP.eidolon.map((r) => r[10]), L), dado: 10,
         righe: [['Abilità (gradi)', row[4]], ['Talenti', row[5]], ['Punti evoluzione', row[8]], ['Attacchi naturali max', row[9]], ['Bonus For/Des', row[7]]],
       });
+      // Evoluzioni con effetti sui numeri: armatura naturale, aumenti di caratteristica, taglia; attacchi naturali in più
+      const evo = evoluzioniDi(x);
+      const quante = (nome) => evo.filter((v) => norm(v.nome) === norm(nome));
+      out.natArm += 2 * quante('Armatura Naturale Migliorata').length;
+      for (const v of quante('Aumento di Caratteristica')) { const k = String(v.scelta || '').toUpperCase().slice(0, 3); if (CARS.includes(k)) out.car[k] += 2; }
+      const grande = quante('Grande')[0];
+      if (grande) {
+        const enorme = n(grande.extra) >= 6;
+        out.car.FOR += enorme ? 16 : 8; out.car.COS += enorme ? 8 : 4; out.car.DES -= enorme ? 4 : 2; out.natArm += enorme ? 5 : 2;
+        out.taglia = enorme ? 'Enorme' : 'Grande';
+      }
+      const col = out.taglia === 'Enorme' ? 3 : out.taglia === 'Grande' ? 2 : 1;
+      const attEvo = evo.filter((v) => ATT_EVO[evoluzione(v.nome)?.nome]).map((v) => { const a = ATT_EVO[evoluzione(v.nome).nome]; return `${a[0] > 1 ? `${a[0]} ` : ''}${evoluzione(v.nome).nome.toLowerCase()} ${a[col]} (${a[4] ? 'primario' : 'secondario'})`; });
+      if (attEvo.length) out.att = [out.att, ...attEvo].filter(Boolean).join(', ');
+      out.evo = statoEvoluzioni(x, L, x.forma);
+      out.nAttacchiMax = n(row[9]);
     }
     // Talenti del compagno animale con effetti fissi sui numeri
     out.talenti = x.tipo === 'compagno' ? talentiCompagno(x, n(COMP.compagno[L - 1][6])) : [];
@@ -570,6 +616,28 @@ window.creaPF1 = function creaPF1(ctx) {
       ${altre.length ? `<details><summary class="muto">Altre abilità (INT 3+)</summary><div class="comp-abil-griglia">${altre.map(riga).join('')}</div></details>` : ''}
       <small class="muto">Totali con caratteristica, +3 di classe, taglia (Furtività, Volare) e i talenti Acrobatico, Atletico e Furtivo; i bonus razziali della specie (es. fiuto) restano nelle note.</small></div>`;
   }
+  // Evoluzioni scelte (con scelta e punti in più), punti spesi e menu per aggiungerne
+  function evoluzioniHtml(x, s, id) {
+    const e = s.evo;
+    const chip = (v) => {
+      const ev = evoluzione(v.nome);
+      const a = e.avvisi.get(v.id) || [];
+      return `<div class="comp-evo${a.length ? ' pf-avviso' : ''}"><b>${esc(v.nome)}</b> <small class="muto">${ev ? ev.costo : '?'} p.</small>
+        <input class="pf-medio" data-pf1="compagni#${x.id}|evoluzioni#${v.id}|scelta" data-id="${id}" value="${esc(v.scelta || '')}" placeholder="${norm(v.nome) === norm('Aumento di Caratteristica') ? 'FOR, DES…' : 'scelta (energia, attacco…)'}" ${norm(v.nome) === norm('Aumento di Caratteristica') ? 'data-ridisegna-pf1' : ''}>
+        <label class="muto" title="Punti in più spesi per migliorarla (es. 6 per Grande → Enorme, 2 per Magia 3/giorno)">+ ${`<input type="number" class="pf-corto" min="0" data-pf1="compagni#${x.id}|evoluzioni#${v.id}|extra" data-id="${id}" value="${esc(v.extra ?? '')}" data-ridisegna-pf1>`}</label>
+        <button class="btn-mini" data-azione="pf1-info-evo" data-nome="${esc(v.nome)}" title="Testo dell'evoluzione">i</button>
+        <button class="btn-x" data-azione="pf1-evo-togli" data-id="${id}" data-comp="${x.id}" data-evo="${v.id}" title="Togli">×</button>
+        <small class="muto">${ev ? esc(ev.eff) : ''}${a.length ? ` · ⚠ ${esc(a.join('; '))}` : ''}</small></div>`;
+    };
+    const opzEvo = [1, 2, 3, 4].map((k) => `<optgroup label="${k} punt${k > 1 ? 'i' : 'o'}">${EVOLUZIONI.filter((v) => v.costo === k).map((v) => `<option value="${esc(v.nome)}">${esc(v.nome)}${v.liv > 1 ? ` (${v.liv}°)` : ''}${v.liv > s.L ? ' — non ancora' : ''}</option>`).join('')}</optgroup>`).join('');
+    return `<div class="comp-talenti"><span class="muto">Evoluzioni · punti <b class="${e.resto < 0 ? 'pf-avviso' : ''}">${e.spesi}/${e.totale}</b>${e.resto > 0 ? ` (ne restano ${e.resto})` : e.resto < 0 ? ` (${-e.resto} di troppo)` : ''}${n(x.aspetto) ? ` · ${n(x.aspetto)} presi dal convocatore con Aspetto` : ''}
+        · gratuite della forma: ${esc(COMP.forme[x.forma]?.evo || '—')} · attacchi naturali al massimo ${s.nAttacchiMax}</span>
+      ${evoluzioniDi(x).map(chip).join('')}
+      <div class="pf-riga"><select id="pf1-evo-${x.id}"><option value="">— aggiungi un'evoluzione —</option>${opzEvo}</select>
+        <button class="btn-piccolo" data-azione="pf1-evo" data-id="${id}" data-comp="${x.id}">+ Aggiungi</button>
+        <label class="muto" title="Punti evoluzione presi dal convocatore con Aspetto (10°) o Aspetto Superiore (18°)">Aspetto ${`<input type="number" class="pf-corto" min="0" max="6" data-pf1="compagni#${x.id}|aspetto" data-id="${id}" value="${esc(x.aspetto ?? '')}" data-ridisegna-pf1>`}</label></div>
+      <small class="muto">Armatura naturale, aumenti di caratteristica, taglia Grande o Enorme e attacchi naturali sono già nei numeri. Il testo completo con «i».</small></div>`;
+  }
   function sezioneCompagni(p, d, c, r, aiut) {
     const { chk, sel, num, campo, togli } = aiut;
     const id = p.id;
@@ -610,6 +678,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${nAumenti > 0 ? `<p class="muto pf-aiuto">Aumenti di caratteristica ottenuti: ${nAumenti} (+1 ciascuno): mettili nei campi "+".</p>` : ''}
         ${fam ? `<p class="pf-aiuto"><span class="muto">Al padrone:</span> ${esc(fam[1])}${x.bonusId ? ' <small class="muto">(già tra i bonus attivi)</small>' : ''}</p>` : ''}
         <div class="priv-classe"><span class="muto">Capacità:</span> ${s.speciali.map((z) => esc(z)).join(', ') || '—'}</div>
+        ${x.tipo === 'eidolon' && s.evo ? evoluzioniHtml(x, s, id) : ''}
         ${x.tipo === 'compagno' && s.talenti.length ? talentiCompagnoHtml(x, s, id) : ''}
         ${x.tipo === 'compagno' && s.abilita ? abilitaCompagnoHtml(x, s, id) : ''}`}
         ${campo(`compagni#${x.id}|note`, x.note || '', 'placeholder="note (talenti, trucchi, evoluzioni, oggetti…)" class="pf-largo comp-note"')}
@@ -1967,6 +2036,8 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiRanger(d),
       ...effettiTratti(d),
       ...effettiVigilante(d),
+      // Scudo Alleato del Convocatore: +2 (+4 dal 12°) di circostanza ai TS entro la portata dell'eidolon
+      ...(livelloClasse(d, 'Convocatore') >= 4 && d.convocatore?.scudo ? [{ ...E('ts', livelloClasse(d, 'Convocatore') >= 12 ? 4 : 2, 'circostanza'), fonte: 'Scudo Alleato (Convocatore)' }] : []),
     ];
     const gradiGratis = gradiSegretiMS(d);
     const razza = razzaDi(d);
@@ -2021,6 +2092,9 @@ window.creaPF1 = function creaPF1(ctx) {
     // Intrepido: Leggiadria (schivare, armatura leggera o nessuna)
     const intr = livelloClasse(d, 'Intrepido') ? intrepidoDi(d, m) : null;
     if (intr?.leggiadria) contributi.push({ tipo: 'schivare', valore: intr.leggiadria, fonte: 'Leggiadria (Intrepido)' });
+    // Convocatore: Scudo Alleato (scudo alla CA) entro la portata dell'eidolon
+    const conv = livelloClasse(d, 'Convocatore') ? convocatoreDi(d, m) : null;
+    if (conv?.scudo) contributi.push({ tipo: 'scudo', valore: conv.scudo, fonte: 'Scudo Alleato (Convocatore)' });
     // Attaccabrighe: Bonus alla CA (schivare, anche alla DMC) con armatura leggera o senza; raffica e colpo senz'armi negli attacchi
     const att = livelloClasse(d, 'Attaccabrighe') ? attaccabrigheDi(d, m) : null;
     if (att?.ca) contributi.push({ tipo: 'schivare', valore: att.ca, fonte: 'Bonus alla CA (Attaccabrighe)' });
@@ -4665,6 +4739,44 @@ window.creaPF1 = function creaPF1(ctx) {
       <details><summary class="muto">Ardimenti (al posto di un talento bonus, attivi quando l'eleganza finisce)</summary>
         <ul class="pf-poteri">${ARDIMENTI.map(([nome, eff]) => `<li><b>${esc(nome)}</b> — ${esc(nome === 'In Cerca di Sangue' ? 'intervallo di critico +1 con le armi da mischia perforanti leggere o a una mano' : eff)}</li>`).join('')}</ul></details>`;
   }
+  // ---- Convocatore: Evoca Mostri, Legame Vitale, Scudo Alleato e gli altri privilegi (pagina «Convocatore») ----
+  const PRIVILEGI_CONVOCATORE = [
+    [1, 'Legame Vitale', 'quando l\'eidolon verrebbe rimandato, il convocatore può sacrificare PF per evitargli i danni; oltre 30 m l\'eidolon perde metà dei PF, oltre 300 m tre quarti, oltre 3 km torna sul suo piano'],
+    [2, 'Sensi del Legame', 'azione standard: condivide i sensi dell\'eidolon (round al giorno pari al livello)'],
+    [4, 'Scudo Alleato', 'entro la portata dell\'eidolon: +2 di scudo alla CA e +2 di circostanza ai TS (non se l\'eidolon è in lotta, indifeso, paralizzato, stordito o privo di sensi)'],
+    [6, 'Richiamo del Creatore', 'azione standard: porta l\'eidolon accanto a sé (come porta dimensionale)'],
+    [8, 'Trasposizione', 'con il Richiamo del Creatore può scambiarsi di posto con l\'eidolon'],
+    [10, 'Aspetto', 'prende per sé fino a 2 punti evoluzione dell\'eidolon (non aumenti di caratteristica)'],
+    [12, 'Scudo Alleato Superiore', 'lo Scudo Alleato vale per gli alleati entro la portata dell\'eidolon; per il convocatore diventa +4'],
+    [14, 'Per la Vita', 'i danni che lo porterebbero sotto 0 PF passano all\'eidolon finché questo ha PF'],
+    [16, 'Fondere Forme', 'round completo: si fonde con l\'eidolon, protetto, e lo guida (round al giorno pari al livello)'],
+    [18, 'Aspetto Superiore', 'come Aspetto, fino a 6 punti; l\'eidolon ne perde 1 ogni 2 dati'],
+    [20, 'Doppio Eidolon', 'azione standard: assume la forma dell\'eidolon con evoluzioni e caratteristiche fisiche (minuti al giorno pari al livello)'],
+  ];
+  function convocatoreDi(d, m) {
+    const L = livelloClasse(d, 'Convocatore');
+    const cv = d.convocatore = d.convocatore || { evocaUsati: 0, richiamoUsati: 0, scudo: false };
+    return {
+      L, cv, evoca: Math.max(0, 3 + m.CAR), evocaLiv: Math.min(9, Math.ceil(L / 2)),
+      richiamo: L >= 6 ? 1 + Math.floor((L - 6) / 4) : 0,
+      scudo: L >= 4 && cv.scudo ? (L >= 12 ? 4 : 2) : 0,
+    };
+  }
+  function sezioneConvocatore(p, d, c) {
+    const id = p.id;
+    const cv = convocatoreDi(d, c.m);
+    const L = cv.L;
+    const romano = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][cv.evocaLiv - 1];
+    return `<div class="fede-righe">
+        <div><span class="muto">Evoca Mostri ${romano}</span> <span class="pf-pallini">${pallini(cv.evoca, Math.min(cv.evoca, n(cv.cv.evocaUsati)), `data-azione="pf1-evoca-usi" data-id="${id}"`)}</span>
+          <small class="muto">${cv.evoca} al giorno (3 + CAR) · azione standard, dura 1 minuto per livello; solo quando l'eidolon non è evocato; uno alla volta${L >= 19 ? '; anche come Portale' : ''}</small></div>
+        ${cv.richiamo ? `<div><span class="muto">Richiamo del Creatore</span> <span class="pf-pallini">${pallini(cv.richiamo, Math.min(cv.richiamo, n(cv.cv.richiamoUsati)), `data-azione="pf1-richiamo-usi" data-id="${id}"`)}</span> <small class="muto">${cv.richiamo} al giorno</small></div>` : ''}
+        ${L >= 4 ? `<div><span class="muto">Scudo Alleato</span> <label class="pf-chk"><input type="checkbox" data-pf1="convocatore|scudo" data-id="${id}" ${cv.cv.scudo ? 'checked' : ''} data-ridisegna-pf1> entro la portata dell'eidolon</label>
+          <small class="muto">+${L >= 12 ? 4 : 2} di scudo alla CA e +${L >= 12 ? 4 : 2} di circostanza ai TS${cv.scudo ? ' (già nella scheda)' : ''}</small></div>` : ''}
+        ${PRIVILEGI_CONVOCATORE.map(([liv, nome, eff]) => `<div class="${liv <= L ? '' : 'non-ancora'}"><span class="muto">${esc(nome)}</span> <small class="muto">(${liv}°) ${esc(eff)}${nome === 'Sensi del Legame' || nome === 'Fondere Forme' ? ` · ${L} al giorno` : ''}</small></div>`).join('')}
+        <div><span class="muto">Eidolon</span> <small class="muto">nella sezione Compagni (+ Eidolon): forma base, evoluzioni con i punti, statistiche; evocarlo richiede 1 minuto</small></div>
+      </div>`;
+  }
   // ---- Paladino: Punire il Male, Legame Divino, aure e immunità (pagina «Paladino» di Golarion Insider) ----
   // Indulgenze: [nome, livello da cui si può scegliere, indulgenza richiesta, effetto in breve]
   const INDULGENZE = [
@@ -7268,6 +7380,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, 'Investigatore') ? sezione('investigatore', 'Investigatore: ispirazione, combattimento studiato e doti', sezioneInvestigatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Guerriero') >= 3 ? sezione('guerriero', 'Guerriero: addestramento nelle armature e nelle armi', sezioneGuerriero(p, d, c)) : ''}
       ${livelloClasse(d, 'Attaccabrighe') ? sezione('attaccabrighe', 'Attaccabrighe: colpo senz’armi, raffica, knockout', sezioneAttaccabrighe(p, d, c)) : ''}
+      ${livelloClasse(d, 'Convocatore') ? sezione('convocatore', 'Convocatore: evoca mostri, legame, scudo alleato', sezioneConvocatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Intrepido') ? sezione('intrepido', 'Intrepido: eleganza, gesta, leggiadria', sezioneIntrepido(p, d, c)) : ''}
       ${livelloClasse(d, 'Pistolero') ? sezione('pistolero', 'Pistolero: grinta, gesta, leggiadria', sezionePistolero(p, d, c)) : ''}
       ${livelloClasse(d, 'Paladino') ? sezione('paladino', 'Paladino: punire il male, indulgenze, legame divino', sezionePaladino(p, d, c)) : ''}
@@ -7727,6 +7840,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (d.attaccabrighe) { d.attaccabrighe.flessUsati = 0; d.attaccabrighe.koUsati = 0; }
       if (d.pistolero) d.pistolero.grinta = null; // la grinta torna a SAG (minimo 1)
       if (d.intrepido) { d.intrepido.eleganza = null; d.intrepido.vitaUsati = 0; } // l'eleganza torna a CAR (minimo 1)
+      if (d.convocatore) { d.convocatore.evocaUsati = 0; d.convocatore.richiamoUsati = 0; }
       if (d.aroden) d.aroden = { sguardo: 0, onniscienza: 0, condottiero: 0, aura: 0 };
       if (d.chimico) { d.chimico.mutareUsati = 0; d.chimico.soffioUsato = false; }
       if (d.mistificatore) d.mistificatore = { estemporanei: 0, mistificati: 0, invisibile: 0 };
@@ -7745,6 +7859,21 @@ window.creaPF1 = function creaPF1(ctx) {
       d.aroden[k] = i < n(d.aroden[k]) ? i : i + 1; // clic sull'ultimo pieno = lo libera
       ctx.salva();
       ctx.render();
+    },
+    // ---- Convocatore ----
+    'pf1-evoca-usi'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const cv = d.convocatore = d.convocatore || {};
+      const i = Number(el.dataset.indice);
+      cv.evocaUsati = n(cv.evocaUsati) > i ? i : i + 1;
+      ctx.salva(); ctx.render();
+    },
+    'pf1-richiamo-usi'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const cv = d.convocatore = d.convocatore || {};
+      const i = Number(el.dataset.indice);
+      cv.richiamoUsati = n(cv.richiamoUsati) > i ? i : i + 1;
+      ctx.salva(); ctx.render();
     },
     // ---- Intrepido ----
     'pf1-eleganza'(el) {
@@ -8272,6 +8401,30 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.salva();
       ctx.render();
       ctx.toast(`🪄 <b>${esc(x.nome || 'Bacchetta')}</b>: ${x.cariche} cariche rimaste${x.cariche ? '' : ' (scarica)'}`);
+    },
+    'pf1-evo'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const x = p && dati(p).compagni.find((y) => y.id === el.dataset.comp);
+      const nome = document.getElementById(`pf1-evo-${el.dataset.comp}`)?.value;
+      if (!x || !nome) { ctx.toast('Scegli prima un\'evoluzione', 'errore'); return; }
+      evoluzioniDi(x).push({ id: uid(), nome, scelta: '', extra: '' });
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-evo-togli'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const x = p && dati(p).compagni.find((y) => y.id === el.dataset.comp);
+      if (!x) return;
+      x.evoluzioni = evoluzioniDi(x).filter((v) => v.id !== el.dataset.evo);
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-info-evo'(el, e) {
+      e?.stopPropagation?.();
+      const v = evoluzione(el.dataset.nome);
+      if (!v) return;
+      apriInfo(`Evoluzione: ${v.nome}`, `<div class="info-fatti">${fatto('Costo', `${v.costo} punt${v.costo > 1 ? 'i' : 'o'}`)}${fatto('Livello minimo', v.liv > 1 ? `${v.liv}°` : '')}${fatto('Richiede', v.richiede.join(', '))}${fatto('Solo forma', v.forme.join(', '))}${fatto('In breve', v.eff)}</div>`,
+        'Eidolon', estraiSezione(v.ancora));
     },
     // Ritratto del compagno animale, del famiglio o dell'eidolon (lato lungo 400 px)
     async 'pf1-comp-immagine'(el) {
@@ -9671,6 +9824,8 @@ window.creaPF1 = function creaPF1(ctx) {
     ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
     attaccabrigheDi: (p) => attaccabrigheDi(dati(p), calcola(p, ctx.regDi(p)).m),
     rangerDi: (p) => rangerDi(dati(p)),
+    convocatoreDi: (p) => convocatoreDi(dati(p), calcola(p, ctx.regDi(p)).m),
+    sezioneConvocatore: (p) => sezioneConvocatore(p, dati(p), calcola(p, ctx.regDi(p))),
     calcolaCompagno: (p, x) => calcolaCompagno(dati(p), calcola(p, ctx.regDi(p)), x),
     intrepidoDi: (p) => intrepidoDi(dati(p), calcola(p, ctx.regDi(p)).m),
     sezioneIntrepido: (p) => sezioneIntrepido(p, dati(p), calcola(p, ctx.regDi(p))),
