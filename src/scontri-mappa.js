@@ -74,7 +74,7 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
     const tasti = l.filter((x) => !q.mp || x.messi < x.v.max).map(({ v, messi }) => `<button type="button" class="btn-piccolo sm-voce${p?.chi === v.chi ? ' acceso' : ''}" data-azione="sm-scegli" ${attr(q)} data-chi="${v.chi}" ${messi >= v.max ? 'disabled' : ''}>${esc(v.nome)}${v.max > 1 || messi ? ` <small>${messi}/${v.max}</small>` : ''}</button>`).join('');
     const altri = Object.keys(TIPI).map(voceTipo).map((v) => `<button type="button" class="btn-piccolo sm-voce sm-tipo${p?.chi === v.chi ? ' acceso' : ''}" data-azione="sm-scegli" ${attr(q)} data-chi="${v.chi}"><i class="sm-bollo sm-${v.tipo}"><b>${v.icona}</b></i>${v.nome}</button>`).join('');
     const aiuto = p?.icona ? `Clicca sulla mappa dove mettere: <b>${p.nome}</b>. Ripremi il suo tasto per smettere.` : !q.voci.length ? 'Aggiungi i mostri qui sopra e mettili sulla mappa, oppure scegli un altro segnalino.' : p ? `Clicca sulla mappa dove sta <b>${esc(p.nome)}</b>.` : tasti && q.mp ? 'Per mettere qualcun altro sulla mappa, sceglilo qui e clicca il punto.' : 'Tutti al loro posto. Trascina un segnalino per spostarlo.';
-    return `${tasti ? `<div class="sm-voci">${tasti}</div>` : ''}<div class="sm-voci">${altri}</div><div class="muto">${aiuto}</div>`;
+    return `${tasti ? `<div class="sm-voci">${tasti}</div>` : ''}<div class="sm-voci">${altri}</div><div class="muto">${aiuto} <small>Per precisione: ingrandisci con +, trascina il segnalino o, dopo averlo scelto, spostalo con le frecce (Maiusc: di più).</small></div>`;
   }
   // Sotto la mappa: nello scontro preparato l'elenco con tag e nome da scrivere, in campo solo il segnalino scelto
   const campiTipo = (q, g, v) => `<i class="sm-bollo sm-${v.tipo}" title="${v.nome}"><b>${v.icona}</b></i>
@@ -118,6 +118,26 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
 
   // ---- Trascinamento (mouse e dito) e punto della mappa che si sta guardando ----
   let spostato = false; // il clic che segue un trascinamento non conta
+  let ultima = ''; // mappa dell'ultimo segnalino scelto o messo: le frecce lo spostano
+  // Frecce: spostano di poco il segnalino scelto (con Maiusc di più), per metterlo esattamente nella casella giusta
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('keydown', (e) => {
+      const passo = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!passo || !ultima || e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+      const b = box(ultima), st = statoDi(ultima);
+      const el = b && st.segno ? b.querySelector(`.sm-segno[data-segno="${st.segno}"]`) : null;
+      const q = el && trova(el);
+      const g = q?.lista.find((x) => x.id === st.segno);
+      if (!g) return;
+      e.preventDefault();
+      const f = b.querySelector('.sm-foglio');
+      // un pixel della mappa così com'è disegnata (con Maiusc dieci)
+      const dx = (e.shiftKey ? 10 : 1) / Math.max(1, f.offsetWidth), dy = (e.shiftKey ? 10 : 1) / Math.max(1, f.offsetHeight);
+      g.x = dentro(g.x + passo[0] * dx); g.y = dentro(g.y + passo[1] * dy);
+      el.style.left = `${g.x * 100}%`; el.style.top = `${g.y * 100}%`;
+      ctx.salva();
+    });
+  }
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('pointerdown', (e) => {
       spostato = false;
@@ -176,6 +196,7 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
       q.lista.push(g);
       st.segno = g.id;
       st.scelto = v.chi;
+      ultima = q.k;
       ctx.salva();
       aggiorna(q);
     },
@@ -184,6 +205,7 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
       if (!q || spostato) return;
       const st = statoDi(q.k);
       st.segno = el.dataset.segno;
+      ultima = q.k;
       aggiorna(q);
       box(q.k)?.querySelector(`[data-sm-riga="${st.segno}"]`)?.scrollIntoView({ block: 'nearest' });
     },

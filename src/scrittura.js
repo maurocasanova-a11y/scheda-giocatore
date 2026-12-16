@@ -52,10 +52,13 @@
     if (p.font) r.style.setProperty('--scrittura-font', stackDi(p.font)); else r.style.removeProperty('--scrittura-font');
     if (p.dim) r.style.setProperty('--scrittura-dim', `${p.dim}px`); else r.style.removeProperty('--scrittura-dim');
     for (const [k] of SFONDI_PF1) if (k) r.classList.toggle(`pf1-sfondo-${k}`, p.pf1 === k);
-    // Zoom della pagina: tutta l'interfaccia più grande o più piccola (non in stampa)
-    r.style.zoom = p.zoom ? String(Number(p.zoom) / 100) : '';
-    r.classList.toggle('con-zoom', !!p.zoom);
+    // Zoom della pagina: nell'app del PC è lo zoom vero della finestra (come Ctrl +). Lo «zoom» CSS non si usa più:
+    // sposta le coordinate dei clic e i segnalini sulle mappe finivano nel punto sbagliato. Nel browser c'è Ctrl + / Ctrl −
+    r.style.zoom = '';
+    r.classList.remove('con-zoom');
+    if (zoomVero()) globalThis.gdr.zoom(p.zoom ? Number(p.zoom) / 100 : 1);
   }
+  const zoomVero = () => typeof globalThis.gdr?.zoom === 'function';
   function salva(p) {
     try { localStorage.setItem(CHIAVE, JSON.stringify(p)); } catch { /* niente: vale solo per questa volta */ }
     applica(p);
@@ -71,8 +74,9 @@
     o.className = 'rit-fondo';
     o.innerHTML = `<div class="rit-finestra scr-finestra" role="dialog" aria-label="Carattere e grandezza della scrittura">
       <h3>Aa · Zoom, carattere, grandezza e sfondo</h3>
-      <label>Zoom della pagina <select data-scr="zoom">${ZOOM.map(([v, t]) => `<option value="${v}" ${v === p.zoom ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <p class="muto">Ingrandisce tutta l'app (menu, schede, tracker), utile sugli schermi grandi; solo su questo dispositivo.</p>
+      ${zoomVero() ? `<label>Zoom della pagina <select data-scr="zoom">${ZOOM.map(([v, t]) => `<option value="${v}" ${v === p.zoom ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <p class="muto">Ingrandisce tutta l'app (menu, schede, tracker), utile sugli schermi grandi; solo su questo dispositivo.</p>`
+        : '<p class="muto">Zoom della pagina: nel browser usa <b>Ctrl +</b> e <b>Ctrl −</b> (sul Mac ⌘), o allarga con due dita sul tablet.</p><input type="hidden" data-scr="zoom" value="">'}
       <p class="muto">Carattere e grandezza valgono per tutti i riquadri in cui scrivi e per i testi del diario e della lore, solo su questo dispositivo.</p>
       <label>Carattere <select data-scr="font">${opzioniFont(p.font, 'Quello del tema (normale)')}</select></label>
       <label>Grandezza <select data-scr="dim">${DIM_GENERALI.map(([v, t]) => `<option value="${v}" ${v === p.dim ? 'selected' : ''}>${t}${v ? ` (${v} px)` : ''}</option>`).join('')}</select></label>
