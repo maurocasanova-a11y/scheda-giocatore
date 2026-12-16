@@ -211,12 +211,19 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
     },
     'sm-apri'(el) { const q = trova(el); if (q) { const st = statoDi(q.k); st.chiusa = !st.chiusa; ctx.render(); } },
     'sm-vai'(el) { t.vaiA(el.dataset.cb); },
+    // Pedine sullo schermo dei giocatori: sì o no (solo i combattenti visibili; i segni del master restano nascosti)
+    'sm-pedine'(el) {
+      const q = trova(el);
+      if (!q?.mp) return;
+      q.mp.pedine = !q.mp.pedine;
+      ctx.salva(); ctx.render();
+    },
     'sm-mostra'(el) {
       const q = trova(el);
       if (!q?.mp) return;
-      t.mostraScena(q.inc, q.mp.img, 'Mappa'); // tra le scene dello scontro, mostrata da sola
+      t.mostraScena(q.inc, q.mp.img, 'Mappa', q.mp.id); // tra le scene dello scontro, mostrata da sola
       ctx.salva(); ctx.render();
-      ctx.toast(`🖼 La mappa è sullo schermo dei giocatori, senza segnalini${q.mp.img.length >= 900000 ? '. È troppo grande per i telefoni collegati: lì non compare' : ''}`);
+      ctx.toast(`🖼 La mappa è sullo schermo dei giocatori, ${q.mp.pedine ? 'con le pedine dei combattenti visibili' : 'senza pedine'}${q.mp.img.length >= 900000 ? '. È troppo grande per i telefoni collegati: lì non compare' : ''}`);
     },
   };
   function scrivi(el) {
@@ -242,7 +249,8 @@ window.creaMappaScontro = function creaMappaScontro(ctx, t) {
       return (inc.mappe || []).filter((mp) => immagineOk(mp.img)).map((mp) => {
         const q = inCampo(c, mp), st = statoDi(q.k), a = attr(q);
         return `<div class="inc-musica"><div class="pf-riga"><button class="btn-mini" data-azione="sm-apri" ${a} aria-expanded="${!st.chiusa}" title="${st.chiusa ? 'Apri' : 'Chiudi'}">${st.chiusa ? '▾' : '▴'}</button><b>🗺 Mappa${mp.nome ? `: ${esc(mp.nome)}` : ''}</b> <span class="muto">la vedi solo tu</span>
-          <button class="btn-piccolo" data-azione="sm-mostra" ${a} title="Mette l'immagine, senza segnalini, sullo schermo dei giocatori come scena">🖼 Mostra ai giocatori</button></div>${st.chiusa ? '' : disegna(q)}</div>`;
+          <button class="btn-piccolo" data-azione="sm-mostra" ${a} title="Mette la mappa sullo schermo dei giocatori come scena">🖼 Mostra ai giocatori</button>
+          <button class="btn-piccolo${mp.pedine ? ' acceso' : ''}" data-azione="sm-pedine" ${a} aria-pressed="${!!mp.pedine}" title="${mp.pedine ? 'I giocatori vedono le pedine dei combattenti visibili sulla mappa: clic per nasconderle' : 'I giocatori vedono la mappa senza pedine: clic per mostrarle (chi è nascosto e i tuoi segni restano nascosti)'}">♟ Pedine ${mp.pedine ? 'visibili' : 'nascoste'}</button></div>${st.chiusa ? '' : disegna(q)}</div>`;
       }).join('');
     },
     // Mettendo in campo: «arrivi» = { id della riga o del PNG: [combattenti creati] }. Dà tag e nomi e porta la mappa nel tracker

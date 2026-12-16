@@ -286,7 +286,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       prossimo: prossimo && prossimo !== attivo ? nomeVisto(prossimo, info(prossimo)) : '',
       scena: immagini ? sceneSchermo(inc)[0]?.img || '' : '',
       scenaNome: String(sceneSchermo(inc)[0]?.nome || ''), // la didascalia viaggia anche verso i telefoni (l'immagine va a parte)
-      scene: immagini ? sceneSchermo(inc).map((x) => ({ img: x.img, nome: String(x.nome || '') })) : [],
+      scene: immagini ? sceneSchermo(inc).map((x) => ({ img: x.img, nome: String(x.nome || ''), pedine: pedineScena(inc, x) })) : [],
+      pedine: sceneSchermo(inc)[0] ? pedineScena(inc, sceneSchermo(inc)[0]) : [], // anche verso i telefoni (solo posizioni e tag)
       sfondo: immagini ? sfondoDi(inc) : '',
       messaggio: String(inc.messaggio || ''),
       tiri: inc.tiriPubblici ? (inc.tiriSchermo || []).slice(0, 5) : [],
@@ -303,6 +304,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const sceneVere = fidato ? (Array.isArray(s.scene) ? s.scene : []).filter((x) => x && RE_IMMAGINE.test(String(x.img || ''))) : [];
     const imgScena = fidato ? sceneVere[0]?.img || (s.scena && RE_IMMAGINE.test(s.scena) ? s.scena : '') : scena && RE_IMMAGINE.test(scena) ? scena : '';
     const didascalia = (t) => (t ? `<figcaption>${esc(t)}</figcaption>` : '');
+    // Immagine con le pedine sopra (posizioni da 0 a 1, come sulla mappa del master)
+    const conPedine = (img, alt, pedine) => (Array.isArray(pedine) && pedine.length ? `<span class="sch-mappa"><img src="${img}" alt="${alt}">${pedine.map((p) => `<span class="sch-pedina sch-pedina-${['pg', 'png', 'mostro'].includes(p.tipo) ? p.tipo : 'mostro'}${p.turno ? ' turno' : ''}${p.terra ? ' terra' : ''}" style="left:${Number(p.x) * 100}%;top:${Number(p.y) * 100}%" title="${esc(p.nome || '')}">${esc(String(p.tag || '?').slice(0, 4))}</span>`).join('')}</span>` : `<img src="${img}" alt="${alt}">`);
     const imgSfondo = fidato ? (s.sfondo && RE_IMMAGINE.test(s.sfondo) ? s.sfondo : '') : sfondo && RE_IMMAGINE.test(sfondo) ? sfondo : '';
     const ritratto = (x) => (fidato && x.img ? x.img : `<span class="ritratto-iniziali">${esc(x.iniziali || '?')}</span>`);
     const carte = (s.carte || []).map((x) => (x.sconfitto === true ? `<div class="sch-carta sch-sconfitta${x.attivo ? ' attivo' : ''}">
@@ -340,8 +343,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       </header>
       ${s.messaggio ? `<div class="sch-messaggio">📢 ${esc(s.messaggio)}</div>` : ''}
       ${inScontro && (s.azioni || []).length ? `<div class="sch-ultime-azioni">${s.azioni.map((t, k) => `<div class="sch-ultima${k ? '' : ' recente'}">${esc(t)}</div>`).join('')}</div>` : ''}
-      ${sceneVere.length > 1 ? `<div class="sch-scena sch-scene-griglia${scenaGrande ? ' grande' : ''}" style="--n-scene:${Math.min(sceneVere.length, 4)}">${sceneVere.map((x) => `<figure><img src="${x.img}" alt="${esc(x.nome || 'Scena')}">${didascalia(x.nome)}</figure>`).join('')}</div>`
-        : imgScena ? `<div class="sch-scena${scenaGrande ? ' grande' : ''}"><figure><img src="${imgScena}" alt="${esc((fidato ? sceneVere[0]?.nome : s.scenaNome) || 'Scena')}">${didascalia(fidato ? sceneVere[0]?.nome : s.scenaNome)}</figure></div>` : ''}
+      ${sceneVere.length > 1 ? `<div class="sch-scena sch-scene-griglia${scenaGrande ? ' grande' : ''}" style="--n-scene:${Math.min(sceneVere.length, 4)}">${sceneVere.map((x) => `<figure>${conPedine(x.img, esc(x.nome || 'Scena'), x.pedine)}${didascalia(x.nome)}</figure>`).join('')}</div>`
+        : imgScena ? `<div class="sch-scena${scenaGrande ? ' grande' : ''}"><figure>${conPedine(imgScena, esc((fidato ? sceneVere[0]?.nome : s.scenaNome) || 'Scena'), fidato ? sceneVere[0]?.pedine || s.pedine : s.pedine)}${didascalia(fidato ? sceneVere[0]?.nome : s.scenaNome)}</figure></div>` : ''}
       ${scenaGrande ? '' : `<div class="sch-corpo-lista"><div class="sch-lista${s.dueColonne === true && (s.carte || []).length > 1 ? ' due-colonne' : ''}">${carte ? '<div class="sch-intest" aria-hidden="true"><span>Iniz</span><span></span><span>Nome</span><span>Salute</span><span>Stato</span></div>' : ''}${carte || '<p class="vuoto">Nessuno in combattimento.</p>'}</div>${tiri}</div>`}
     </div>`;
   }
@@ -763,6 +766,21 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // L'immagine collegata a chi è nascosto o «sconosciuto» non si mostra: lo rivelerebbe
   const scenaSegreta = (inc, x) => { const cb = x.cb && inc.combattenti.find((y) => y.id === x.cb); return !!cb && !!(cb.nascosto || cb.ignoto); };
   // Le scene che vedono i giocatori adesso, solo immagini vere
+  // Pedine sullo schermo dei giocatori (tasto «♟ Pedine» della mappa): solo i combattenti visibili, con il loro tag;
+  // i segni del master (trappole, porte, appunti) e chi è nascosto non compaiono, chi è sconosciuto è «?»
+  function pedineScena(inc, x) {
+    const mp = x.mappa && (inc.mappe || []).find((m) => m.id === x.mappa);
+    if (!mp?.pedine) return [];
+    return (mp.segni || []).filter((g) => !g.tipo).map((g) => {
+      const cb = inc.combattenti.find((y) => y.id === g.chi);
+      if (!cb || cb.nascosto) return null;
+      const i = info(cb);
+      const tipo = i.pg ? (i.tipo === 'PG' ? 'pg' : 'png') : 'mostro';
+      const nome = cb.ignoto ? '' : i.nome;
+      return { x: Math.max(0, Math.min(1, Number(g.x) || 0)), y: Math.max(0, Math.min(1, Number(g.y) || 0)), tag: cb.ignoto ? '?' : String(cb.tag || nome.split(/\s+/).map((w) => w[0]).join('').slice(0, 3) || '?'), nome, tipo,
+        turno: cb.id === inc.attivo, terra: i.pfMax > 0 && i.pf <= 0 };
+    }).filter(Boolean);
+  }
   function sceneSchermo(inc) {
     const l = sceneDi(inc).filter((x) => RE_IMMAGINE.test(String(x.img || '')) && !scenaSegreta(inc, x));
     if (inc.scenaTurno && inc.fase) { const sua = l.find((x) => x.cb && x.cb === inc.attivo); if (sua) return [sua]; }
@@ -796,10 +814,11 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       </div>`;
   }
   // Mette un'immagine tra le scene (senza doppioni) e la mostra da sola ai giocatori
-  function mostraScena(inc, img, nome = '') {
+  function mostraScena(inc, img, nome = '', mappa = '') {
     const l = sceneDi(inc);
     let x = l.find((y) => y.img === img);
     if (!x) { x = { id: uid(), img, nome, cb: '' }; l.push(x); }
+    if (mappa) x.mappa = mappa; // scena che è una mappa del tracker: può portare con sé le pedine
     inc.scenaAttiva = x.id;
     inc.scenaModo = 'una';
     return x;

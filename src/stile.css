@@ -2127,3 +2127,12 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .vsb-gen-scelta select { min-width: 0; max-width: 100%; flex: 1 1 10em; }
 .vsb-colonne > div { min-width: 0; }
 .vsb-gen table { width: 100%; }
+/* Schermo dei giocatori: pedine sopra la mappa (tasto «♟ Pedine» del tracker) */
+.sch-mappa { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.sch-mappa img { display: block; }
+.sch-pedina { position: absolute; transform: translate(-50%, -50%); min-width: 1.9em; height: 1.9em; padding: 0 .25em; border-radius: 1em; display: flex; align-items: center; justify-content: center;
+  font: 700 clamp(11px, 1.2vw, 18px)/1 var(--font-titoli, sans-serif); color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .7); background: #8b1a1a; }
+.sch-pedina-pg { background: #2f6b9a; }
+.sch-pedina-png { background: #4f7a3a; }
+.sch-pedina.turno { box-shadow: 0 0 0 3px var(--oro), 0 0 12px var(--oro); }
+.sch-pedina.terra { opacity: .45; }
