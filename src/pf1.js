@@ -1001,7 +1001,9 @@ window.creaPF1 = function creaPF1(ctx) {
   function statoTalento(t, p, d, c0) {
     // Astuzia dell'Attaccabrighe: per i talenti di combattimento l'Intelligenza conta almeno 13
     const astuzia = livelloClasse(d, 'Attaccabrighe') && (t.tipi || []).some((x) => /combattimento/i.test(x)) && (c0.punteggio?.INT ?? 10) < 13;
-    const c = astuzia ? { ...c0, punteggio: { ...c0.punteggio, INT: 13 } } : c0;
+    // Accuratezza dell'Intrepido: per i talenti di combattimento il Carisma vale al posto dell'Intelligenza
+    const carInt = livelloClasse(d, 'Intrepido') && (t.tipi || []).some((x) => /combattimento/i.test(x)) && (c0.punteggio?.CAR ?? 10) > (c0.punteggio?.INT ?? 10);
+    const c = astuzia || carInt ? { ...c0, punteggio: { ...c0.punteggio, INT: Math.max(astuzia ? 13 : 0, carInt ? c0.punteggio.CAR : 0, c0.punteggio?.INT ?? 10) } } : c0;
     const req = TALENTI.requisiti(t).map((r) => {
       const esiti = r.alt.map((a) => verificaAtomo(a, p, d, c));
       return { testo: r.testo, esito: esiti.includes(true) ? true : esiti.every((e) => e === false) ? false : null };
@@ -1212,7 +1214,8 @@ window.creaPF1 = function creaPF1(ctx) {
     const iq = inquisizioneScelta(d);
     const inq = iq ? (TALENTI_INQ[iq.nome] || []).filter(([, l]) => iq.L >= l).map(([nome]) => ({ nome, fonte: `Inquisizione ${iq.nome}` })) : [];
     const att = livelloClasse(d, 'Attaccabrighe') ? [{ nome: 'Colpo Senz\'Armi Migliorato', fonte: 'Colpo Senz’Armi (Attaccabrighe)' }] : [];
-    return [...inq, ...talentiDoti(d), ...att, ...talentiVigilante(d)];
+    const intr = livelloClasse(d, 'Intrepido') ? [{ nome: 'Arma Accurata', fonte: 'Accuratezza dell’Intrepido' }] : [];
+    return [...inq, ...talentiDoti(d), ...att, ...talentiVigilante(d), ...intr];
   }
   // Abilità che usano un'altra caratteristica: Conversione ed Eresia usano la SAG al posto del CAR
   const CAR_INQ = { Conversione: ['Diplomazia', 'Intimidire', 'Raggirare'], Eresia: ['Intimidire', 'Raggirare'] };
@@ -2011,6 +2014,9 @@ window.creaPF1 = function creaPF1(ctx) {
     // Pistolero: Leggiadria (schivare, senza armatura o con armatura leggera)
     const pist = livelloClasse(d, 'Pistolero') ? pistoleroDi(d, m) : null;
     if (pist?.leggiadria) contributi.push({ tipo: 'schivare', valore: pist.leggiadria, fonte: 'Leggiadria (Pistolero)' });
+    // Intrepido: Leggiadria (schivare, armatura leggera o nessuna)
+    const intr = livelloClasse(d, 'Intrepido') ? intrepidoDi(d, m) : null;
+    if (intr?.leggiadria) contributi.push({ tipo: 'schivare', valore: intr.leggiadria, fonte: 'Leggiadria (Intrepido)' });
     // Attaccabrighe: Bonus alla CA (schivare, anche alla DMC) con armatura leggera o senza; raffica e colpo senz'armi negli attacchi
     const att = livelloClasse(d, 'Attaccabrighe') ? attaccabrigheDi(d, m) : null;
     if (att?.ca) contributi.push({ tipo: 'schivare', valore: att.ca, fonte: 'Bonus alla CA (Attaccabrighe)' });
@@ -2039,7 +2045,7 @@ window.creaPF1 = function creaPF1(ctx) {
       });
       ts[k] = { base: b, car: m[car], bonus, varie: n(d.ts[k]?.varie), tot: fisso + bonus, cond };
     }
-    const init = m.DES + n(d.iniz.varie) + cumula(per('iniz')) + (pist?.iniziativa || 0) // Iniziativa del Pistolero con grinta ≥ 1
+    const init = m.DES + n(d.iniz.varie) + cumula(per('iniz')) + Math.max(pist?.iniziativa || 0, intr?.iniziativa || 0) // Iniziativa del Pistolero (grinta ≥ 1) o dell'Intrepido (eleganza ≥ 1)
       + inizInquisitore(d, m.SAG); // Iniziativa Astuta dell'inquisitore
     const bmc = bab + m.FOR + t[2] + n(d.bmc.varie) + cumula(per('bmc')) - apPen; // Attacco Poderoso: la penalità vale anche per le manovre
     const dmc = 10 + bab + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc')) + pugnoCA;
@@ -2088,7 +2094,9 @@ window.creaPF1 = function creaPF1(ctx) {
     const invStudio = d.investigatore?.studio ? investigatoreDi(d).studio : 0;
     const armi = d.armi.map((a) => {
       const mischia = a.tipo !== 'distanza';
-      const usaDes = !mischia || a.accurata;
+      // Accuratezza dell'Intrepido: Arma Accurata con le armi da mischia perforanti leggere o a una mano
+      const daIntrepido = !!intr && armaIntrepido(a);
+      const usaDes = !mischia || a.accurata || daIntrepido;
       // Arma magica (+N a colpire e danni) o perfetta (+1 a colpire): bonus di potenziamento, che non si somma
       // con altri potenziamenti ai tiri per colpire (es. un incantesimo)
       const me0 = armaEffettiva(a);
@@ -2099,13 +2107,14 @@ window.creaPF1 = function creaPF1(ctx) {
       const danni = me.danni ? cumula([...per('danni'), { valore: me.danni, tipo: 'potenziamento', fonte: a.nome || 'arma' }]) : bonusDanni;
       const ta = talentiArma(d, a); // Arma Focalizzata / Specializzata sull'arma
       const ag = bonusAddestramentoArma(gu, a); // Addestramento nelle Armi (guerriero): colpo e danni
-      let colpo = bab + (usaDes ? m.DES : m.FOR) + t[1] + n(a.bonus) + colpire + ta.colpo + ag;
+      const agi = daIntrepido ? intr.armi : 0; // Addestramento nelle Armi dell'Intrepido
+      let colpo = bab + (usaDes ? m.DES : m.FOR) + t[1] + n(a.bonus) + colpire + ta.colpo + ag + agi;
       const bonusFor = a.carDanni === 'FOR15' ? (m.FOR > 0 ? Math.floor(m.FOR * 1.5) : m.FOR)
         : a.carDanni === 'FOR05' ? (m.FOR > 0 ? Math.floor(m.FOR / 2) : m.FOR)
           : a.carDanni === 'nessuno' ? 0 : m.FOR;
       // Addestramento nelle Armi da Fuoco (Pistolero): +DES ai danni con i tipi scelti
       const addestrata = pist && armaAddestrata(d.pistolero, a) ? m.DES : 0;
-      let danniBonus = bonusFor + n(a.bonusDanni) + danni + me.malus + ta.danni + addestrata + ag;
+      let danniBonus = bonusFor + n(a.bonusDanni) + danni + me.malus + ta.danni + addestrata + ag + agi + (daIntrepido ? intr.colpoPreciso : 0);
       // Combattimento Studiato (investigatore): + ½ livello cognitivo al colpo in mischia e ai danni (di precisione) contro il bersaglio studiato
       if (mischia && invStudio) { colpo += invStudio; danniBonus += invStudio; }
       if (mischia && apPen) { colpo -= apPen; danniBonus += apMoltiplicatore(a) * apPen; }
@@ -2125,7 +2134,7 @@ window.creaPF1 = function creaPF1(ctx) {
       // Attaccabrighe: dado del colpo senz'armi per livello e taglia; dal 5° le armi da combattimento ravvicinato usano quello di 4 livelli prima, se maggiore
       const dadoAtt = att ? att.dadoPer(a) : '';
       if (dadoAtt && mediaDadoSacro(dadoAtt) > mediaDadoSacro(dadoArma)) dadoArma = dadoAtt;
-      return { id: a.id, colpo, sequenza, raffica, danni: `${dadoArma}${fmtMod(danniBonus)}`, consacrata: !!(sgd && sgd.consacrata(a)), critico: ta.criticoMigliorato ? critRaddoppiato(a.critico || '20/×2') : a.critico || '20/×2' };
+      return { id: a.id, colpo, sequenza, raffica, danni: `${dadoArma}${fmtMod(danniBonus)}`, consacrata: !!(sgd && sgd.consacrata(a)), critico: critIntrepido(ta.criticoMigliorato || (daIntrepido && intr.armi > 0) ? critRaddoppiato(a.critico || '20/×2') : a.critico || '20/×2', daIntrepido && intr.L >= 20) };
     });
 
     const pesoMonete = (n(d.monete.mp) + n(d.monete.mo) + n(d.monete.ma) + n(d.monete.mr)) / 100;
@@ -2514,7 +2523,7 @@ window.creaPF1 = function creaPF1(ctx) {
   // Livelli di una classe. Il Maestro del Sapere Mod conta come Mago solo per l'accesso (prerequisiti di talenti e
   // classi, scoperte arcane): livelloAccesso; per tutto il resto vale il livello vero (livelloClasse).
   // Attaccabrighe (Addestramento Marziale): i suoi livelli contano come livelli da guerriero e da monaco per i talenti
-  const CONTA_COME = { [MS_MOD]: ['Mago'], Attaccabrighe: ['Guerriero', 'Monaco'] };
+  const CONTA_COME = { [MS_MOD]: ['Mago'], Attaccabrighe: ['Guerriero', 'Monaco'], Intrepido: ['Guerriero'] };
   const livelloClasse = (d, k) => d.classi.filter((cl) => nomeClasse(cl.nome) === k).reduce((a, cl) => a + n(cl.livello), 0);
   const livelloAccesso = (d, k) => d.classi.filter((cl) => { const x = nomeClasse(cl.nome); return x === k || !!CONTA_COME[x]?.includes(k); })
     .reduce((a, cl) => a + n(cl.livello), 0);
@@ -4576,7 +4585,80 @@ window.creaPF1 = function creaPF1(ctx) {
       <details><summary class="muto">Ardimenti (al posto di un talento bonus, attivi quando la grinta finisce)</summary>
         <ul class="pf-poteri">${ARDIMENTI.map(([nome, eff]) => `<li><b>${esc(nome)}</b> — ${esc(eff)}</li>`).join('')}</ul></details>`;
   }
-  // ---- Paladino: Punire il Male, Indulgenze, Legame Divino, aure e immunità (pagina «Paladino» di Golarion Insider) ----
+  // Padronanza delle Armi dell'Intrepido: moltiplicatore del critico +1
+  const critIntrepido = (crit, padronanza) => (padronanza ? String(crit).replace(/[×x](\d+)/, (_, k) => `×${Number(k) + 1}`) : crit);
+  // ---- Intrepido: Eleganza, Gesta, Accuratezza, Vita Affascinante, Leggiadria, Addestramento nelle Armi (pagina «Intrepido») ----
+  // Gesta: [nome, livello, costo in eleganza, effetto in breve]
+  const GESTA_INTREPIDO = [
+    ['Eleganza Schivante', 1, '1 (azione immediata)', 'contro un attacco in mischia: si sposta di 1,5 m e ha +CAR schivare alla CA contro quell\'attacco (armatura leggera o nessuna, carico leggero)'],
+    ['Parata e Risposta di Opportunità', 1, '1 e un attacco di opportunità', 'tiro per colpire contro quello dell\'attaccante (−2 per taglia in più): se è più alto l\'attacco manca; poi può contrattaccare'],
+    ['Temerarietà', 1, '1', '+1d6 a Acrobazia, Artista della Fuga, Cavalcare, Nuotare, Scalare o Volare; con 6 si ritira e si somma (fino a DES volte)'],
+    ['Colpo Preciso', 3, 'almeno 1 (1 per raddoppiarlo)', '+livello da intrepido ai danni di precisione (già negli attacchi con le armi adatte); niente arma nell\'altra mano né scudi diversi dal buckler'],
+    ['Iniziativa dell\'Intrepido', 3, 'almeno 1', '+2 all\'Iniziativa (già nella scheda); con Estrazione Rapida estrae l\'arma con la prova d\'iniziativa'],
+    ['Rialzarsi di Colpo', 3, 'almeno 1 (1 per farlo con azione veloce)', 'si alza da prono con azione di movimento senza attacchi di opportunità'],
+    ['Scherma Minacciosa', 3, 'almeno 1', 'dopo un colpo, Demoralizzare con Intimidire come azione veloce'],
+    ['Colpo Mirato', 7, '1', 'round completo: ali o torso (barcollante 1 round), braccia (lascia cadere un oggetto), gambe (prono), testa (confuso 1 round)'],
+    ['Finta Superiore', 7, 'almeno 1', 'azione standard: manca apposta e il bersaglio perde la DES alla CA fino al suo prossimo turno'],
+    ['Grazia dell\'Intrepido', 7, 'almeno 1', 'Acrobazia a velocità piena attraverso aree minacciate senza penalità'],
+    ['Elusivo', 11, 'almeno 1', 'Eludere, Schivare Prodigioso e Schivare Prodigioso Migliorato'],
+    ['Ferita Sanguinante', 11, '1 (2 per il sanguinamento di caratteristica)', 'sanguinamento pari al mod. DES, o 1 di FOR/DES/COS'],
+    ['Lama Sottile', 11, 'almeno 1', 'immune a Disarmare, Rubare e Spezzare contro l\'arma che impugna'],
+    ['Affondo Perfetto', 15, 'almeno 1', 'round completo: un attacco contro la CA di contatto che ignora la riduzione del danno'],
+    ['Difesa Vertiginosa', 15, '1', 'Combattere sulla Difensiva come azione veloce: +4 schivare, −2 a colpire'],
+    ['Prerogativa dell\'Intrepido', 15, 'almeno 1', 'prende 10 ad Acrobazia, Artista della Fuga, Nuotare, Cavalcare, Scalare e Volare anche se distratto'],
+    ['Pugnalata Letale', 19, '1', 'dopo un critico confermato: Tempra (CD 10 + ½ livello + DES) o muore'],
+    ['Pugnalata Stordente', 19, '2', 'Tempra (CD 10 + ½ livello + DES) o stordito 1 round'],
+    ['Truffare la Morte', 19, 'tutta l\'eleganza (minimo 1)', 'a 0 PF o meno resta invece a 1 PF'],
+  ];
+  // Arma dell'intrepido: da mischia, leggera o a una mano, perforante (tabella del wiki)
+  function armaIntrepido(a) {
+    if (!a || a.tipo === 'distanza') return false;
+    const v = EQUIP.armi.find((x) => norm(x[0]) === norm(tipoArma(a)));
+    return !!v && /Leggere|a una Mano/i.test(v[2]) && /\bP\b/.test(String(v[9] || ''));
+  }
+  function intrepidoDi(d, m) {
+    const L = livelloClasse(d, 'Intrepido');
+    const it = d.intrepido = d.intrepido || { eleganza: null, vitaUsati: 0, extra: '' };
+    const max = Math.max(1, m.CAR) + n(it.extra);
+    const eleganza = it.eleganza === null || it.eleganza === undefined || it.eleganza === '' ? max : Math.max(0, n(it.eleganza));
+    const pesante = d.armature.some((a) => a.indossata && a.tipo !== 'scudo' && /Medie|Pesanti/.test(categoriaArmatura(a)));
+    return {
+      L, it, max, eleganza, pesante,
+      leggiadria: L >= 3 && !pesante ? Math.min(5, 1 + Math.floor((L - 3) / 4)) : 0,
+      vita: L >= 2 ? 3 + Math.floor((L - 2) / 4) : 0,
+      iniziativa: L >= 3 && eleganza >= 1 ? 2 : 0,
+      armi: L >= 5 ? Math.min(4, 1 + Math.floor((L - 5) / 4)) : 0,
+      colpoPreciso: L >= 3 && eleganza >= 1 ? L : 0,
+      nTalenti: Math.floor(L / 4),
+      cd: 10 + Math.floor(L / 2) + m.DES,
+    };
+  }
+  function sezioneIntrepido(p, d, c) {
+    const id = p.id;
+    const it = intrepidoDi(d, c.m);
+    const L = it.L;
+    const gesta = GESTA_INTREPIDO.map(([nome, liv, costo, eff]) => `<li class="${liv <= L ? '' : 'non-ancora'}"><b>${esc(nome)}</b> <small class="muto">(${liv}° · eleganza: ${esc(costo)})</small> — ${esc(eff)}</li>`).join('');
+    const adatte = d.armi.filter(armaIntrepido).map((a) => a.nome).filter(Boolean);
+    return `<div class="fede-righe">
+        <div><span class="muto">Eleganza</span> <b>${it.eleganza}</b> / ${it.max}
+          <button class="btn-mini" data-azione="pf1-eleganza" data-id="${id}" data-d="-1" title="Spendi 1 punto">−1</button><button class="btn-mini" data-azione="pf1-eleganza" data-id="${id}" data-d="1" title="Riguadagna 1 punto (critico confermato o colpo mortale con un'arma perforante leggera o a una mano)">+1</button>
+          <label class="muto" title="Punti in più da talenti (es. Eleganza Extra) o oggetti">extra ${aiutanti(p, c).num('intrepido|extra', it.it.extra ?? '', 'class="pf-corto" min="0" data-ridisegna-pf1')}</label>
+          <small class="muto">ogni giorno torna a CAR (minimo 1); si riguadagna con un critico confermato o un colpo mortale in mischia con un'arma perforante leggera o a una mano (non contro indifesi, ignari o con meno della metà dei suoi DV)${livelloClasse(d, 'Pistolero') ? '; con il Pistolero eleganza e grinta sono una riserva sola' : ''}</small></div>
+        <div><span class="muto">Accuratezza dell'Intrepido</span> <small class="muto">Arma Accurata con le armi da mischia perforanti leggere o a una mano (DES a colpire, già negli attacchi: ${adatte.length ? esc(adatte.join(', ')) : 'nessuna arma adatta negli Attacchi'}); conta come avere Arma Accurata; CAR al posto di INT nei prerequisiti dei talenti di combattimento</small></div>
+        ${it.vita ? `<div><span class="muto">Vita Affascinante</span> <span class="pf-pallini">${pallini(it.vita, Math.min(it.vita, n(it.it.vitaUsati)), `data-azione="pf1-vita-affascinante" data-id="${id}"`)}</span>
+          <small class="muto">${it.vita} al giorno · azione immediata, prima del tiro: +${Math.max(0, c.m.CAR)} (CAR) a un tiro salvezza</small></div>` : ''}
+        ${L >= 3 ? `<div><span class="muto">Leggiadria</span> ${it.pesante ? '<span class="oltre">persa con l\'armatura media o pesante</span>' : `<b>+${it.leggiadria}</b> schivare alla CA <small class="muto">(già nella CA; armatura leggera o nessuna; si perde con la DES alla CA)</small>`}</div>` : ''}
+        ${L >= 3 ? `<div><span class="muto">Iniziativa dell'Intrepido</span> ${it.iniziativa ? '<b>+2</b> <small class="muto">(già nell\'Iniziativa)</small>' : '<span class="muto">serve almeno 1 punto eleganza</span>'}</div>
+          <div><span class="muto">Colpo Preciso</span> ${it.colpoPreciso ? `<b>+${it.colpoPreciso}</b> <small class="muto">danni di precisione con le armi adatte (già negli attacchi; non si moltiplica nel critico, niente contro gli immuni agli attacchi furtivi); 1 eleganza per raddoppiarlo nel prossimo attacco</small>` : '<span class="muto">serve almeno 1 punto eleganza</span>'}</div>` : ''}
+        ${it.armi ? `<div><span class="muto">Addestramento nelle Armi dell'Intrepido</span> <b>+${it.armi}</b> <small class="muto">a colpire e ai danni con le armi adatte, con Critico Migliorato (già negli attacchi)${L >= 20 ? '; Padronanza: conferma automatica dei critici e moltiplicatore +1' : ''}</small></div>` : ''}
+        ${it.nTalenti ? `<div><span class="muto">Talenti bonus</span> ${it.nTalenti} <small class="muto">(di combattimento, uno può essere un ardimento; i livelli da intrepido contano come livelli da guerriero, già nei prerequisiti)</small></div>` : ''}
+        <div><span class="muto">Competenze</span> <small class="muto">armi semplici e da guerra, armature leggere, buckler</small></div>
+      </div>
+      <h4>Gesta <small class="muto">CD ${it.cd}</small></h4><ul class="pf-poteri">${gesta}</ul>
+      <details><summary class="muto">Ardimenti (al posto di un talento bonus, attivi quando l'eleganza finisce)</summary>
+        <ul class="pf-poteri">${ARDIMENTI.map(([nome, eff]) => `<li><b>${esc(nome)}</b> — ${esc(nome === 'In Cerca di Sangue' ? 'intervallo di critico +1 con le armi da mischia perforanti leggere o a una mano' : eff)}</li>`).join('')}</ul></details>`;
+  }
+  // ---- Paladino: Punire il Male, Legame Divino, aure e immunità (pagina «Paladino» di Golarion Insider) ----
   // Indulgenze: [nome, livello da cui si può scegliere, indulgenza richiesta, effetto in breve]
   const INDULGENZE = [
     ['Affaticato', 3, '', 'il bersaglio non è più Affaticato'], ['Infermo', 3, '', 'il bersaglio non è più Infermo'], ['Scosso', 3, '', 'il bersaglio non è più Scosso'],
@@ -7179,6 +7261,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, 'Investigatore') ? sezione('investigatore', 'Investigatore: ispirazione, combattimento studiato e doti', sezioneInvestigatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Guerriero') >= 3 ? sezione('guerriero', 'Guerriero: addestramento nelle armature e nelle armi', sezioneGuerriero(p, d, c)) : ''}
       ${livelloClasse(d, 'Attaccabrighe') ? sezione('attaccabrighe', 'Attaccabrighe: colpo senz’armi, raffica, knockout', sezioneAttaccabrighe(p, d, c)) : ''}
+      ${livelloClasse(d, 'Intrepido') ? sezione('intrepido', 'Intrepido: eleganza, gesta, leggiadria', sezioneIntrepido(p, d, c)) : ''}
       ${livelloClasse(d, 'Pistolero') ? sezione('pistolero', 'Pistolero: grinta, gesta, leggiadria', sezionePistolero(p, d, c)) : ''}
       ${livelloClasse(d, 'Paladino') ? sezione('paladino', 'Paladino: punire il male, indulgenze, legame divino', sezionePaladino(p, d, c)) : ''}
       ${livelloClasse(d, 'Arcanista') ? sezione('arcanista', 'Arcanista: Scorta Arcana ed exploit', sezioneArcanista(p, d, c)) : ''}
@@ -7636,6 +7719,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (d.cacciatore) { d.cacciatore.minuti = 0; d.cacciatore.attivo = false; } // minuti di Animale Focalizzato // la riserva di ispirazione si riempie ogni giorno
       if (d.attaccabrighe) { d.attaccabrighe.flessUsati = 0; d.attaccabrighe.koUsati = 0; }
       if (d.pistolero) d.pistolero.grinta = null; // la grinta torna a SAG (minimo 1)
+      if (d.intrepido) { d.intrepido.eleganza = null; d.intrepido.vitaUsati = 0; } // l'eleganza torna a CAR (minimo 1)
       if (d.aroden) d.aroden = { sguardo: 0, onniscienza: 0, condottiero: 0, aura: 0 };
       if (d.chimico) { d.chimico.mutareUsati = 0; d.chimico.soffioUsato = false; }
       if (d.mistificatore) d.mistificatore = { estemporanei: 0, mistificati: 0, invisibile: 0 };
@@ -7652,6 +7736,23 @@ window.creaPF1 = function creaPF1(ctx) {
       const k = el.dataset.chiave;
       const i = Number(el.dataset.indice);
       d.aroden[k] = i < n(d.aroden[k]) ? i : i + 1; // clic sull'ultimo pieno = lo libera
+      ctx.salva();
+      ctx.render();
+    },
+    // ---- Intrepido ----
+    'pf1-eleganza'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = dati(p);
+      const it = intrepidoDi(d, calcola(p, ctx.regDi(p)).m);
+      d.intrepido.eleganza = Math.max(0, Math.min(it.max, it.eleganza + Number(el.dataset.d)));
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-vita-affascinante'(el) {
+      const d = dati(ctx.personaggio(el.dataset.id));
+      const it = d.intrepido = d.intrepido || { eleganza: null, vitaUsati: 0 };
+      const i = Number(el.dataset.indice);
+      it.vitaUsati = n(it.vitaUsati) > i ? i : i + 1;
       ctx.salva();
       ctx.render();
     },
@@ -9542,6 +9643,8 @@ window.creaPF1 = function creaPF1(ctx) {
     ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
     attaccabrigheDi: (p) => attaccabrigheDi(dati(p), calcola(p, ctx.regDi(p)).m),
     rangerDi: (p) => rangerDi(dati(p)),
+    intrepidoDi: (p) => intrepidoDi(dati(p), calcola(p, ctx.regDi(p)).m),
+    sezioneIntrepido: (p) => sezioneIntrepido(p, dati(p), calcola(p, ctx.regDi(p))),
     motivoNoPrep: (p, incId, L, nome, dominio) => motivoNoPrep(p, dati(p).incantatori.find((x) => x.id === incId), L, nome, dominio),
     vigilanteDi: (p) => vigilanteDi(dati(p)),
     sezioneVigilante: (p) => sezioneVigilante(p, dati(p), calcola(p, ctx.regDi(p))),
