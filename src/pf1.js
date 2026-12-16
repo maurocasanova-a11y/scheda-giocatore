@@ -586,7 +586,8 @@ window.creaPF1 = function creaPF1(ctx) {
       // Quante volte la tabella concede "Aumento di Caratteristica" fino al livello attuale
       const nAumenti = x.tipo === 'famiglio' ? 0 : (x.tipo === 'compagno' ? COMP.compagno : COMP.eidolon).slice(0, s.L).filter((rr) => /Aumento di Caratteristica/i.test(rr[10])).length;
       return `<div class="comp-scheda">
-        <div class="pf-riga"><b class="comp-tipo">${tipo}</b>
+        <div class="pf-riga"><span class="comp-ritratto-box"><button class="ritratto comp-ritratto" data-azione="pf1-comp-immagine" data-id="${id}" data-comp="${x.id}" title="${immagineOk(x.immagine) ? 'Cambia immagine' : 'Aggiungi un\'immagine'}">${immagineOk(x.immagine) ? `<img src="${x.immagine}" alt="">` : '🐾'}</button>${immagineOk(x.immagine) ? `<button class="btn-mini ritratto-togli" data-azione="pf1-comp-immagine-togli" data-id="${id}" data-comp="${x.id}" title="Togli l'immagine">×</button>` : ''}</span>
+          <b class="comp-tipo">${tipo}</b>
           <input class="pf-largo" data-pf1="compagni#${x.id}|nome" data-id="${id}" value="${esc(x.nome || '')}" placeholder="Nome">
           ${scelta}
           <label title="Vuoto = calcolato dalle classi del personaggio">Livello ${num(`compagni#${x.id}|livello`, x.livello ?? '', `data-ridisegna-pf1 placeholder="${s.L}" class="pf-corto"`)}</label>
@@ -8265,6 +8266,27 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.salva();
       ctx.render();
       ctx.toast(`🪄 <b>${esc(x.nome || 'Bacchetta')}</b>: ${x.cariche} cariche rimaste${x.cariche ? '' : ' (scarica)'}`);
+    },
+    // Ritratto del compagno animale, del famiglio o dell'eidolon (lato lungo 400 px)
+    async 'pf1-comp-immagine'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const x = p && dati(p).compagni.find((y) => y.id === el.dataset.comp);
+      if (!x || !ctx.scegliImmagine) return;
+      try {
+        const img = await ctx.scegliImmagine(400);
+        if (!img) return;
+        x.immagine = img;
+        ctx.salva();
+        ctx.render();
+      } catch (e) { ctx.toast(esc(e.message), 'errore'); }
+    },
+    'pf1-comp-immagine-togli'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const x = p && dati(p).compagni.find((y) => y.id === el.dataset.comp);
+      if (!x || !confirm(`Togliere l'immagine di ${x.nome || 'questo compagno'}?`)) return;
+      delete x.immagine;
+      ctx.salva();
+      ctx.render();
     },
     'pf1-off-apri'(el) { officinaAperta = officinaAperta === el.dataset.off ? null : el.dataset.off; ctx.render(); },
     // Immagine dell'oggetto creato: scelta dal computer e ridotta (lato lungo 400 px)

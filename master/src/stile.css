@@ -2136,3 +2136,8 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .sch-pedina-png { background: #4f7a3a; }
 .sch-pedina.turno { box-shadow: 0 0 0 3px var(--oro), 0 0 12px var(--oro); }
 .sch-pedina.terra { opacity: .45; }
+/* Ritratto del compagno animale, del famiglio o dell'eidolon */
+.comp-ritratto-box { position: relative; display: inline-flex; flex: none; }
+.comp-ritratto { width: 56px; height: 56px; font-size: 24px; cursor: pointer; border-color: var(--oro); }
+.comp-ritratto:hover { filter: brightness(1.15); }
+.comp-ritratto-box .ritratto-togli { position: absolute; top: -4px; right: -6px; }
