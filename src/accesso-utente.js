@@ -137,7 +137,8 @@
   // ---------- Archivio con l'account: copia su questo dispositivo + online ----------
   const stato = { ultimo: 0, errore: '', inviando: false, avviso: null, cambio: null };
   const notifica = () => { try { stato.cambio?.(); } catch { /* niente */ } };
-  function avvolgi(archivio) {
+  // chiediSubito: la schermata di accesso all'apertura (app dal browser); nell'app del PC si entra dalle Impostazioni
+  function avvolgi(archivio, { chiediSubito = true } = {}) {
     let timer = null, ultimi = null, coda = Promise.resolve();
     const invia = () => {
       if (!acc || !ultimi) return coda;
@@ -167,12 +168,19 @@
       ...archivio,
       async carica() {
         const locale = await archivio.carica();
-        if (!acc && configurato() && !ls.get('accesso-utente-mai')) await mostraAccesso();
-        if (!acc) return ls.get(PROPRIETARIO) ? null : locale; // senza account: i dati di un account restano nel suo account
+        if (!acc && chiediSubito && configurato() && !ls.get('accesso-utente-mai')) await mostraAccesso();
+        if (!acc) return ls.get(PROPRIETARIO) && chiediSubito ? null : locale; // senza account (dal browser): i dati di un account restano nel suo account
         const mio = ls.get(PROPRIETARIO) === acc.uid;
         try {
           if (mio && ls.get(SOSPESO) && locale) { ultimi = locale; await invia(); return locale; } // modifiche rimaste in sospeso qui
           const online = await leggiOnline();
+          const liberi = locale && (mio || !ls.get(PROPRIETARIO));
+          // Primo accesso da qui con dati sia nell'account sia su questo dispositivo: scegli tu quali tenere, gli altri non si perdono
+          if (online?.dati && liberi && !mio && !confirm(`Il tuo account «${nomeDa(acc.email)}» ha già dei dati, e ce ne sono anche su questo dispositivo.\n\nOK = usa i dati dell'account (prima salvo un backup di quelli di questo dispositivo).\nAnnulla = manda nell'account i dati di questo dispositivo (la versione dell'account resta tra le copie online).`)) {
+            await db('PUT', `copie/${online.aggiornato || Date.now()}`, await db('GET', 'dati'));
+            ls.set(PROPRIETARIO, acc.uid); ls.set(VISTO, String(online.aggiornato)); ultimi = locale; await invia(); return locale;
+          }
+          if (online?.dati && liberi && !mio) { try { await archivio.esporta?.(locale); } catch { /* niente */ } }
           if (online?.dati) {
             await archivio.salva(online.dati);
             ls.set(PROPRIETARIO, acc.uid); ls.set(VISTO, String(online.aggiornato)); ls.set(SOSPESO, null);
@@ -180,7 +188,6 @@
             return online.dati;
           }
           // Account nuovo, ancora vuoto: i dati di questo dispositivo vi entrano solo se non sono di un altro account e lo vuoi tu
-          const liberi = locale && (mio || !ls.get(PROPRIETARIO));
           if (liberi && (mio || confirm(`Il tuo account «${nomeDa(acc.email)}» è ancora vuoto.\n\nCopiarci i dati che ci sono su questo dispositivo?\n\nOK = sì, Annulla = comincia da zero (prima scarico un backup di quelli di questo dispositivo).`))) {
             ls.set(PROPRIETARIO, acc.uid); ultimi = locale; await invia(); return locale;
           }
@@ -194,10 +201,11 @@
           throw e;
         }
       },
-      async salva(d) { const r = await archivio.salva(d); programma(d); return r; },
+      // false = non scritti (app del PC in sola lettura, conflitto): allora non vanno nemmeno online
+      async salva(d) { const r = await archivio.salva(d); if (r !== false) programma(d); return r; },
       invia: () => { clearTimeout(timer); return invia(); },
       inSospeso: () => !!ultimi || !!ls.get(SOSPESO),
-      salvaSync(d) { const r = archivio.salvaSync(d); programma(d); return r; },
+      salvaSync(d) { const r = archivio.salvaSync(d); if (r !== false) programma(d); return r; },
     };
   }
 
@@ -246,5 +254,5 @@
   }
   const entraDiNuovo = () => { ls.set('accesso-utente-mai', null); };
 
-  window.AccessoUtente = { configurato, emailDa, nomeDa, entra, utente, esci, entraDiNuovo, avvolgi, stato, impacchetta, spacchetta, sospeso: () => !!ls.get(SOSPESO) };
+  window.AccessoUtente = { configurato, emailDa, nomeDa, entra, utente, esci, entraDiNuovo, avvolgi, mostraAccesso, stato, impacchetta, spacchetta, sospeso: () => !!ls.get(SOSPESO) };
 })();

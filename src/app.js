@@ -23,9 +23,10 @@
   const CW = window.CartellaWeb?.disponibile && (!window.gdr || window.gdr.web) ? window.CartellaWeb : null;
   const CW_DATI = CW && !(window.MODALITA_GIOCATORE && !window.gdr);
   // Account (src/accesso-utente.js): nell'app del master dal browser i dati di ogni master stanno online nel suo account
-  const ACC = window.AccessoUtente?.configurato() && window.gdr?.web && !window.MODALITA_GIOCATORE && new URLSearchParams(location.search).get('schermo') !== '1' ? window.AccessoUtente : null;
+  // (dal browser chiede l'accesso all'apertura; nell'app del PC è facoltativo, dalle Impostazioni, e i dati restano anche nella cartella)
+  const ACC = window.AccessoUtente?.configurato() && window.gdr && !window.MODALITA_GIOCATORE && new URLSearchParams(location.search).get('schermo') !== '1' ? window.AccessoUtente : null;
   const archivioLocale = CW_DATI ? CW.avvolgi(archivioBase) : archivioBase;
-  const archivio = ACC ? ACC.avvolgi(archivioLocale) : archivioLocale;
+  const archivio = ACC ? ACC.avvolgi(archivioLocale, { chiediSubito: !!window.gdr.web }) : archivioLocale;
 
   // ================= Utilità =================
   const $ = (sel, radice = document) => radice.querySelector(sel);
@@ -1933,6 +1934,7 @@
           <span class="muto" id="apk-stato">${esc(apk.stato)}</span></div>
         <p class="muto pf-aiuto">Sul tablet: copia il file (Drive, cavo USB…), aprilo e premi <b>Installa</b>: va sopra la versione vecchia e i dati restano. Non disinstallare l'app prima di aggiornarla.</p>
       </section>` : ''}
+      ${sezioneAccount()}
       ${sezioneCopiaOnline()}
       ${sezioneStreamDeck(s.streamDeck)}
       <section class="pannello imp-dati">
@@ -2101,11 +2103,11 @@
     const u = ACC.utente();
     if (!u) {
       return `<section class="pannello imp-dati"><h3>Account</h3>
-        <p class="muto">Non sei entrato con un account: i dati restano solo in questo browser. Con un account li ritrovi da qualsiasi computer o tablet.</p>
+        <p class="muto">Non sei entrato con un account: i dati restano solo ${window.gdr?.web ? 'in questo browser' : 'nella cartella dei dati di questo PC'}. Con un account li ritrovi da qualsiasi computer o tablet, anche nell'app del master dal browser.</p>
         <button class="btn-primario" data-azione="acc-entra">👤 Entra o crea un account</button></section>`;
     }
     return `<section class="pannello imp-dati"><h3>Account</h3>
-      <p>Sei entrato come <b>${esc(u.nome)}</b>. I dati stanno online nel tuo account (database Firebase del progetto, leggibili solo da te) e una copia su questo dispositivo.</p>
+      <p>Sei entrato come <b>${esc(u.nome)}</b>. I dati stanno online nel tuo account (database Firebase del progetto, leggibili solo da te) e una copia ${window.gdr?.web ? 'su questo dispositivo' : 'nella cartella dei dati di questo PC'}.</p>
       <p class="muto" id="acc-stato">${esc(statoAccount())}</p>
       <p class="muto">Lavora su un dispositivo alla volta: se due salvano insieme, la versione sostituita resta tra le copie online del tuo account.</p>
       <button data-azione="acc-invia">⬆ Manda online adesso</button> <button data-azione="acc-esci">Esci dall'account</button></section>`;
@@ -2857,7 +2859,12 @@
         render();
       } catch (e) { if (e?.name !== 'AbortError') toast(`Cartella non scelta: ${esc(e.message)}`, 'errore'); }
     },
-    async 'acc-entra'() { ACC.entraDiNuovo(); location.reload(); },
+    async 'acc-entra'() {
+      if (!(await ACC.mostraAccesso())) return;
+      clearTimeout(timerSalva); timerSalva = null;
+      await archivio.salva(S);
+      location.reload(); // alla riapertura i dati arrivano dall'account (o ci vanno, se è nuovo)
+    },
     async 'acc-invia'() {
       await archivio.salva(S);
       await archivio.invia();
