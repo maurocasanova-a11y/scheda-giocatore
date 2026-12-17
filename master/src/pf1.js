@@ -445,10 +445,10 @@ window.creaPF1 = function creaPF1(ctx) {
   // Evoluzioni gratuite della forma base («Arti (gambe) (2), Morso» → nomi base)
   const evoForma = (f) => String(f?.evo || '').split(/,\s*/).filter(Boolean).flatMap((t) => { const m = t.match(/^(.*?)(?:\s*\((\d+)\))?$/); return Array(Number(m[2]) || 1).fill(m[1].replace(/\s*\((?:gambe|braccia)\)/, '').trim()); });
   // Punti evoluzione: totale della tabella, spesi (costo + punti in più), avvisi per ogni scelta
-  function statoEvoluzioni(x, L, forma) {
+  function statoEvoluzioni(x, L, forma, bonus = 0) {
     const l = evoluzioniDi(x);
     const row = COMP.eidolon[L - 1] || [];
-    const totale = n(row[8]) - n(x.aspetto);
+    const totale = n(row[8]) + bonus - n(x.aspetto);
     const spesi = l.reduce((a, v) => a + (evoluzione(v.nome)?.costo || 0) + n(v.extra), 0);
     const possedute = [...evoForma(COMP.forme[forma]), ...l.map((v) => v.nome)].map(norm);
     const avvisi = new Map();
@@ -464,6 +464,28 @@ window.creaPF1 = function creaPF1(ctx) {
       avvisi.set(v.id, a);
     }
     return { totale, spesi, resto: totale - spesi, avvisi };
+  }
+  // Bonus all'eidolon dal convocatore: talento Evoluzione Extra (+1 punto evoluzione ogni volta) e bonus di classe preferita
+  // delle razze (punti evoluzione, PF, gradi, armatura naturale; Scudo Alleato del coboldo)
+  function bonusEidolon(d) {
+    const b = { evo: 0, pf: 0, gradi: 0, natArm: 0, scudo: 0, fonti: [] };
+    const ee = (d.capacita || []).filter((y) => baseTalento(y.nome || '') === 'evoluzione extra').length;
+    if (ee) { b.evo += ee; b.fonti.push(`Evoluzione Extra${ee > 1 ? ` ×${ee}` : ''} +${ee} punt${ee > 1 ? 'i' : 'o'}`); }
+    for (const p of prefPrese(d).filter((y) => y.classe === 'Convocatore')) {
+      const t = p.x.t;
+      if (/riserva di evoluzione/.test(t)) {
+        b.evo += p.tot;
+        b.fonti.push(`classe preferita +${p.tot} punt${p.tot === 1 ? 'o' : 'i'}${/da spendere in (.*)/.test(t) ? ` (${t.match(/da spendere in (.*?)\.?$/)[1]})` : ''}`);
+      } else if (/PF o \+1 grado/.test(t)) {
+        const g = Math.min(p.tot, n(p.scelta));
+        b.gradi += g; b.pf += p.tot - g;
+        b.fonti.push(`classe preferita +${p.tot - g} PF, +${g} gradi`);
+      } else if (/^\+1 PF all'eidolon/.test(t)) { b.pf += p.tot; b.fonti.push(`classe preferita +${p.tot} PF`); }
+      else if (/^\+1 grado di abilità all'eidolon/.test(t)) { b.gradi += p.tot; b.fonti.push(`classe preferita +${p.tot} gradi`); }
+      else if (/armatura naturale alla CA dell'eidolon/.test(t)) { b.natArm += p.tot; b.fonti.push(`classe preferita +${p.tot} armatura naturale`); }
+      else if (/alleato scudo/.test(t)) b.scudo += Math.min(2, p.tot);
+    }
+    return b;
   }
   function calcolaCompagno(d, c, x) {
     const L = livelloPadrone(d, x);
@@ -527,7 +549,10 @@ window.creaPF1 = function creaPF1(ctx) {
       const col = out.taglia === 'Enorme' ? 3 : out.taglia === 'Grande' ? 2 : 1;
       const attEvo = evo.filter((v) => ATT_EVO[evoluzione(v.nome)?.nome]).map((v) => { const a = ATT_EVO[evoluzione(v.nome).nome]; return `${a[0] > 1 ? `${a[0]} ` : ''}${evoluzione(v.nome).nome.toLowerCase()} ${a[col]} (${a[4] ? 'primario' : 'secondario'})`; });
       if (attEvo.length) out.att = [out.att, ...attEvo].filter(Boolean).join(', ');
-      out.evo = statoEvoluzioni(x, L, x.forma);
+      out.bonus = bonusEidolon(d);
+      out.natArm += out.bonus.natArm;
+      out.righe[2] = ['Punti evoluzione', n(row[8]) + out.bonus.evo];
+      out.evo = statoEvoluzioni(x, L, x.forma, out.bonus.evo);
       out.nAttacchiMax = n(row[9]);
     }
     // Talenti del compagno animale con effetti fissi sui numeri
@@ -542,6 +567,7 @@ window.creaPF1 = function creaPF1(ctx) {
     // PF del compagno animale e dell'eidolon: dadi vita medi, o tutti al massimo se scelto «PF massimi»
     if (!out.pf) out.pf = Math.max(1, (x.pfMetodo === 'massimo' ? out.dv * out.dado : Math.floor(out.dv * (out.dado / 2 + 0.5))) + m.COS * out.dv);
     if (conta('Robustezza')) out.pf += Math.max(3, out.dv);
+    if (out.bonus) out.pf += out.bonus.pf;
     const schiva = conta('Schivare') ? 1 : 0;
     out.ca = 10 + m.DES + out.natArm + t[1] + schiva;
     out.contatto = 10 + m.DES + t[1] + schiva;
@@ -565,7 +591,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (libero) for (const a of tutteAbilita()) if (!base.has(a.nome)) base.set(a.nome, { nome: a.nome, car: a.car, classe: eid && classeEid.has(a.nome) });
       for (const nome of Object.keys(gradi)) if (!base.has(nome) && n(gradi[nome])) base.set(nome, { nome, car: tutteAbilita().find((a) => a.nome === nome)?.car || 'DES', classe: false, fuori: !libero });
       // Eidolon: 6 + mod. INT gradi per DV (la tabella vale con INT 7)
-      out.gradiMax = eid ? Math.max(1, 6 + m.INT) * out.dv : n(COMP.compagno[L - 1][5]);
+      out.gradiMax = eid ? Math.max(1, 6 + m.INT) * out.dv + (out.bonus?.gradi || 0) : n(COMP.compagno[L - 1][5]);
       // Evoluzione Addestrato: +8 razziale alle abilità scelte
       const addestrato = eid ? evoluzioniDi(x).filter((v) => norm(v.nome) === 'addestrato').map((v) => norm(v.scelta || '')) : [];
       out.abilita = [...base.values()].map((a) => {
@@ -645,7 +671,7 @@ window.creaPF1 = function creaPF1(ctx) {
     };
     const opzEvo = [1, 2, 3, 4].map((k) => `<optgroup label="${k} punt${k > 1 ? 'i' : 'o'}">${EVOLUZIONI.filter((v) => v.costo === k).map((v) => `<option value="${esc(v.nome)}">${esc(v.nome)}${v.liv > 1 ? ` (${v.liv}°)` : ''}${v.liv > s.L ? ' — non ancora' : ''}</option>`).join('')}</optgroup>`).join('');
     return `<div class="comp-talenti"><span class="muto">Evoluzioni · punti <b class="${e.resto < 0 ? 'pf-avviso' : ''}">${e.spesi}/${e.totale}</b>${e.resto > 0 ? ` (ne restano ${e.resto})` : e.resto < 0 ? ` (${-e.resto} di troppo)` : ''}${n(x.aspetto) ? ` · ${n(x.aspetto)} presi dal convocatore con Aspetto` : ''}
-        · gratuite della forma: ${esc(COMP.forme[x.forma]?.evo || '—')} · attacchi naturali al massimo ${s.nAttacchiMax}</span>
+        ${s.bonus?.fonti.length ? `· dal convocatore: ${esc(s.bonus.fonti.join('; '))} ` : ''}· gratuite della forma: ${esc(COMP.forme[x.forma]?.evo || '—')} · attacchi naturali al massimo ${s.nAttacchiMax}</span>
       ${evoluzioniDi(x).map(chip).join('')}
       <div class="pf-riga"><select id="pf1-evo-${x.id}"><option value="">— aggiungi un'evoluzione —</option>${opzEvo}</select>
         <button class="btn-piccolo" data-azione="pf1-evo" data-id="${id}" data-comp="${x.id}">+ Aggiungi</button>
@@ -2051,7 +2077,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiTratti(d),
       ...effettiVigilante(d),
       // Scudo Alleato del Convocatore: +2 (+4 dal 12°) di circostanza ai TS entro la portata dell'eidolon
-      ...(livelloClasse(d, 'Convocatore') >= 4 && d.convocatore?.scudo ? [{ ...E('ts', livelloClasse(d, 'Convocatore') >= 12 ? 4 : 2, 'circostanza'), fonte: 'Scudo Alleato (Convocatore)' }] : []),
+      ...(livelloClasse(d, 'Convocatore') >= 4 && d.convocatore?.scudo ? [{ ...E('ts', (livelloClasse(d, 'Convocatore') >= 12 ? 4 : 2) + bonusEidolon(d).scudo, 'circostanza'), fonte: 'Scudo Alleato (Convocatore)' }] : []),
     ];
     const gradiGratis = gradiSegretiMS(d);
     const razza = razzaDi(d);
@@ -4441,7 +4467,9 @@ window.creaPF1 = function creaPF1(ctx) {
         const tot = totalePref(x.v, volte);
         const kk = chiavePref(k, i);
         const sceltaEnergia = x.e?.tipo === 'resistenza' && !x.e.energia
-          ? `<select data-pf1="preferitaScelta|${kk}" data-id="${id}" data-ridisegna-pf1>${opz2((x.e.scelta || ['acido', 'elettricita', 'freddo', 'fuoco']).map((e) => [e, e === 'elettricita' ? 'elettricità' : e]), d.preferitaScelta?.[kk] || '')}</select>` : '';
+          ? `<select data-pf1="preferitaScelta|${kk}" data-id="${id}" data-ridisegna-pf1>${opz2((x.e.scelta || ['acido', 'elettricita', 'freddo', 'fuoco']).map((e) => [e, e === 'elettricita' ? 'elettricità' : e]), d.preferitaScelta?.[kk] || '')}</select>`
+          : k === 'Convocatore' && /PF o \+1 grado/.test(x.t) && volte
+            ? `<label class="muto" title="Quanti di questi livelli vanno ai gradi di abilità dell'eidolon (gli altri ai PF)">di cui ai gradi <input type="number" class="pf-corto" min="0" max="${volte}" data-pf1="preferitaScelta|${kk}" data-id="${id}" value="${esc(d.preferitaScelta?.[kk] || '')}" placeholder="0" data-ridisegna-pf1></label>` : '';
         return `<div class="pref-voce${volte ? ' presa' : ''}">
           <label class="pref-volte" title="Livelli in cui hai scelto questo bonus"><input type="number" class="pf-corto" min="0" max="${n(cl.livello)}" data-pf1="preferitaAlt|${kk}" data-id="${id}" data-tipo="numero" value="${volte || ''}" placeholder="0" data-ridisegna-pf1> ×</label>
           <span class="pref-testo">${esc(x.t)} <small class="muto">(${esc(x.f)})</small></span>
@@ -4773,7 +4801,7 @@ window.creaPF1 = function creaPF1(ctx) {
     return {
       L, cv, evoca: Math.max(0, 3 + m.CAR), evocaLiv: Math.min(9, Math.ceil(L / 2)),
       richiamo: L >= 6 ? 1 + Math.floor((L - 6) / 4) : 0,
-      scudo: L >= 4 && cv.scudo ? (L >= 12 ? 4 : 2) : 0,
+      scudo: L >= 4 && cv.scudo ? (L >= 12 ? 4 : 2) + bonusEidolon(d).scudo : 0,
     };
   }
   function sezioneConvocatore(p, d, c) {
