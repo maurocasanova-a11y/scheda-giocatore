@@ -22,7 +22,10 @@
   // aperta dal browser, «schede» per la versione dei giocatori. Nell'app del PC (Electron) non serve.
   const CW = window.CartellaWeb?.disponibile && (!window.gdr || window.gdr.web) ? window.CartellaWeb : null;
   const CW_DATI = CW && !(window.MODALITA_GIOCATORE && !window.gdr);
-  const archivio = CW_DATI ? CW.avvolgi(archivioBase) : archivioBase;
+  // Account (src/accesso-utente.js): nell'app del master dal browser i dati di ogni master stanno online nel suo account
+  const ACC = window.AccessoUtente?.configurato() && window.gdr?.web && !window.MODALITA_GIOCATORE && new URLSearchParams(location.search).get('schermo') !== '1' ? window.AccessoUtente : null;
+  const archivioLocale = CW_DATI ? CW.avvolgi(archivioBase) : archivioBase;
+  const archivio = ACC ? ACC.avvolgi(archivioLocale) : archivioLocale;
 
   // ================= Utilità =================
   const $ = (sel, radice = document) => radice.querySelector(sel);
@@ -1896,6 +1899,7 @@
           sul PC premi «Salva adesso», qui «Ripristina» con lo stesso codice (e viceversa quando torni al PC). Un dispositivo alla volta.</p>
         <p class="muto">${s.notaBackup ? esc(s.notaBackup) : '«Esporta backup» salva un file nella cartella <b>Documenti/Cronache del Master</b> del tablet; «Importa backup» apre un file scelto da te.'}</p>
       </section>
+      ${sezioneAccount()}
       ${sezioneCartellaDati()}
       ${sezioneCopiaOnline()}`;
     }
@@ -2084,6 +2088,28 @@
         <p class="muto pf-aiuto">Funziona solo al computer con Chrome o Edge. Le schede restano salvate anche in questo browser.</p></section>`;
   }
   // App del master aperta dal browser al computer: la stessa cartella dati dell'app del PC
+  // Account dell'app del master dal browser: chi è entrato, stato dell'invio online, Esci
+  function statoAccount() {
+    const st = ACC.stato;
+    if (st.inviando) return 'Invio online in corso…';
+    if (st.errore) return `Non riesco a mandare online le modifiche (${st.errore}): ci riprovo al prossimo salvataggio.`;
+    if (ACC.sospeso()) return 'Modifiche in attesa di andare online (partono dopo qualche secondo).';
+    return st.ultimo ? `Tutto online (ultimo invio o lettura alle ${new Date(st.ultimo).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}).` : 'Tutto online.';
+  }
+  function sezioneAccount() {
+    if (!ACC) return '';
+    const u = ACC.utente();
+    if (!u) {
+      return `<section class="pannello imp-dati"><h3>Account</h3>
+        <p class="muto">Non sei entrato con un account: i dati restano solo in questo browser. Con un account li ritrovi da qualsiasi computer o tablet.</p>
+        <button class="btn-primario" data-azione="acc-entra">👤 Entra o crea un account</button></section>`;
+    }
+    return `<section class="pannello imp-dati"><h3>Account</h3>
+      <p>Sei entrato come <b>${esc(u.nome)}</b>. I dati stanno online nel tuo account (database Firebase del progetto, leggibili solo da te) e una copia su questo dispositivo.</p>
+      <p class="muto" id="acc-stato">${esc(statoAccount())}</p>
+      <p class="muto">Lavora su un dispositivo alla volta: se due salvano insieme, la versione sostituita resta tra le copie online del tuo account.</p>
+      <button data-azione="acc-invia">⬆ Manda online adesso</button> <button data-azione="acc-esci">Esci dall'account</button></section>`;
+  }
   function sezioneCartellaDati() {
     if (!CW_DATI) return '';
     const s = CW.stato('dati');
@@ -2830,6 +2856,17 @@
         toast(`📁 Schede salvate nella cartella <b>${esc(r.nome)}</b>${n ? ` (${n})` : ''}`);
         render();
       } catch (e) { if (e?.name !== 'AbortError') toast(`Cartella non scelta: ${esc(e.message)}`, 'errore'); }
+    },
+    async 'acc-entra'() { ACC.entraDiNuovo(); location.reload(); },
+    async 'acc-invia'() {
+      await archivio.salva(S);
+      await archivio.invia();
+      toast(ACC.stato.errore ? `Non è andato online: ${esc(ACC.stato.errore)}` : 'Dati online', ACC.stato.errore ? 'errore' : 'ok');
+    },
+    async 'acc-esci'() {
+      if (!confirm('Uscire dall\'account? I dati restano online e li ritrovi entrando di nuovo.')) return;
+      clearTimeout(timerSalva); timerSalva = null;
+      try { await archivio.salva(S); await ACC.esci(archivio); location.reload(); } catch (e) { toast(esc(e.message || e), 'errore'); }
     },
     async 'cw-ricollega'(el) {
       try {
@@ -3950,6 +3987,10 @@
       CW.suConflitto((info) => avvisoGrave(`Un altro PC ha modificato i dati della cartella mentre lavoravi: per non perdere nulla le tue ultime modifiche sono nella copia ${esc(info.copia)}. Ricarica la pagina per vedere i dati aggiornati.`));
       CW.suLucchetto((l) => avvisoGrave(`Sola lettura: i dati della cartella sono aperti su «${esc(l.pc || 'un altro PC')}». Chiudi l'app lì e ricarica questa pagina.`));
       await CW.prepara('schede').catch(() => {});
+    }
+    if (ACC) {
+      ACC.stato.avviso = (t) => avvisoGrave(esc(t));
+      ACC.stato.cambio = () => { const el = document.getElementById('acc-stato'); if (el) el.textContent = statoAccount(); };
     }
     try { dati = await archivio.carica(); } catch (e) { console.error(e); erroreLettura = true; }
     if (CW_DATI && CW.stato('dati').permesso === 'ricollega') {
