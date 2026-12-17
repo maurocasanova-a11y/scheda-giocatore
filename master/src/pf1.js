@@ -428,6 +428,8 @@ window.creaPF1 = function creaPF1(ctx) {
   // Abilità del compagno animale (stessa pagina): queste, con l'asterisco = di classe (+3 con almeno un grado); con INT 3+ qualsiasi abilità
   const ABIL_COMPAGNO = [['Acrobazia', 'DES', true], ['Artista della Fuga', 'DES', false], ['Furtività', 'DES', true], ['Intimidire', 'CAR', false], ['Nuotare', 'FOR', true],
     ['Percezione', 'SAG', true], ['Scalare', 'FOR', true], ['Sopravvivenza', 'SAG', false], ['Volare', 'DES', true]];
+  // Abilità di classe dell'eidolon (pagina «Eidolon»)
+  const ABIL_EIDOLON = ['Artigianato', 'Conoscenze (piani)', 'Furtività', 'Intuizione', 'Percezione', 'Raggirare'];
   const tutteAbilita = () => (window.REGOLAMENTI_PREDEFINITI || []).find((r) => r.id === 'pf1')?.abilita || [];
   // Talenti che danno +2 a due abilità (+4 con 10 gradi)
   const TALENTI_ABIL_COMP = { acrobatico: ['Acrobazia', 'Volare'], atletico: ['Nuotare', 'Scalare'], furtivo: ['Artista della Fuga', 'Furtività'] };
@@ -529,7 +531,8 @@ window.creaPF1 = function creaPF1(ctx) {
       out.nAttacchiMax = n(row[9]);
     }
     // Talenti del compagno animale con effetti fissi sui numeri
-    out.talenti = x.tipo === 'compagno' ? talentiCompagno(x, n(COMP.compagno[L - 1][6])) : [];
+    // Talenti: compagno animale (lista del wiki, o tutti con INT 3+) ed eidolon (qualsiasi talento per cui è qualificato)
+    out.talenti = x.tipo === 'compagno' ? talentiCompagno(x, n(COMP.compagno[L - 1][6])) : x.tipo === 'eidolon' ? talentiCompagno(x, n(COMP.eidolon[L - 1][5])) : [];
     const conta = (nome) => out.talenti.filter((y) => baseTalento(y) === norm(nome)).length;
     out.natArm += conta('Armatura Naturale Migliorata');
     const m = {};
@@ -550,19 +553,26 @@ window.creaPF1 = function creaPF1(ctx) {
     out.dmc = 10 + out.bab + m.FOR + m.DES + t[2];
     out.iniz = m.DES + (conta('Iniziativa Migliorata') ? 4 : 0);
     // Abilità del compagno animale: gradi da spendere (tabella), al massimo uno per DV in ciascuna; taglia a Furtività (×4) e Volare (×2)
-    if (x.tipo === 'compagno') {
-      const libero = n(out.car.INT) >= 3;
+    if (x.tipo === 'compagno' || x.tipo === 'eidolon') {
+      const eid = x.tipo === 'eidolon';
+      const libero = eid || n(out.car.INT) >= 3;
       const gradi = x.gradi || {};
       const passi = 4 - Math.max(0, TAGLIE.indexOf(t));
-      const base = new Map(ABIL_COMPAGNO.map(([nome, car, cl]) => [nome, { nome, car, classe: cl }]));
-      if (libero) for (const a of tutteAbilita()) if (!base.has(a.nome)) base.set(a.nome, { nome: a.nome, car: a.car, classe: false });
+      // Eidolon: sei abilità di classe, più le 4 scelte dal convocatore (e Volare se ha l'evoluzione Volare)
+      const classeEid = new Set([...ABIL_EIDOLON, ...(Array.isArray(x.abilClasse) ? x.abilClasse : Object.values(x.abilClasse || {})).filter(Boolean).slice(0, 4),
+        ...(evoluzioniDi(x).some((v) => norm(v.nome) === 'volare') ? ['Volare'] : [])]);
+      const base = new Map(eid ? [] : ABIL_COMPAGNO.map(([nome, car, cl]) => [nome, { nome, car, classe: cl }]));
+      if (libero) for (const a of tutteAbilita()) if (!base.has(a.nome)) base.set(a.nome, { nome: a.nome, car: a.car, classe: eid && classeEid.has(a.nome) });
       for (const nome of Object.keys(gradi)) if (!base.has(nome) && n(gradi[nome])) base.set(nome, { nome, car: tutteAbilita().find((a) => a.nome === nome)?.car || 'DES', classe: false, fuori: !libero });
-      out.gradiMax = n(COMP.compagno[L - 1][5]);
+      // Eidolon: 6 + mod. INT gradi per DV (la tabella vale con INT 7)
+      out.gradiMax = eid ? Math.max(1, 6 + m.INT) * out.dv : n(COMP.compagno[L - 1][5]);
+      // Evoluzione Addestrato: +8 razziale alle abilità scelte
+      const addestrato = eid ? evoluzioniDi(x).filter((v) => norm(v.nome) === 'addestrato').map((v) => norm(v.scelta || '')) : [];
       out.abilita = [...base.values()].map((a) => {
         const g = Math.max(0, n(gradi[a.nome]));
         const tal = Object.entries(TALENTI_ABIL_COMP).filter(([k, l]) => l.includes(a.nome) && conta(k)).length * (g >= 10 ? 4 : 2);
         const taglia = a.nome === 'Furtività' ? 4 * passi : a.nome === 'Volare' ? 2 * passi : 0;
-        return { ...a, gradi: g, oltre: g > out.dv, tot: g + m[a.car] + (a.classe && g > 0 ? 3 : 0) + tal + taglia };
+        return { ...a, gradi: g, oltre: g > out.dv, tot: g + m[a.car] + (a.classe && g > 0 ? 3 : 0) + tal + taglia + (addestrato.includes(norm(a.nome)) ? 8 : 0) };
       });
       out.gradiUsati = out.abilita.reduce((a, y) => a + y.gradi, 0);
     }
@@ -583,7 +593,8 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   // Scelta dei talenti del compagno animale: menu con la lista del wiki; con INT 3+ qualsiasi talento (campo con l'elenco completo)
   function talentiCompagnoHtml(x, s, id) {
-    const libero = n(s.car.INT) >= 3;
+    const eid = x.tipo === 'eidolon';
+    const libero = eid || n(s.car.INT) >= 3;
     const effetti = { 'armatura naturale migliorata': '+1 armatura naturale', 'iniziativa migliorata': '+4 iniziativa', 'riflessi fulminei': '+2 Riflessi', 'tempra possente': '+2 Tempra',
       'volonta di ferro': '+2 Volontà', robustezza: `+${Math.max(3, s.dv)} PF`, schivare: '+1 CA', 'arma accurata': 'colpire con DES' };
     const righe = s.talenti.map((nome, i) => {
@@ -599,8 +610,8 @@ window.creaPF1 = function creaPF1(ctx) {
         t ? `<button class="btn-mini" data-azione="pf1-info-talento" data-nome="${esc(t.nome)}" title="Testo del talento dal wiki">i</button>` : ''].filter(Boolean).join(' ');
       return `<div class="pf-riga"><span class="muto">${i + 1}°</span> ${scelta} ${nota}</div>`;
     }).join('');
-    return `<div class="comp-talenti"><span class="muto">Talenti (${s.talenti.length})${libero ? ' · INT 3+: qualsiasi talento che può usare' : ''}:</span>${righe}
-      <small class="muto">Lista del compagno animale da Golarion Insider; Abilità Focalizzata e Arma Focalizzata: scrivi la scelta tra parentesi nelle note. Il GM può ampliare la lista.</small></div>
+    return `<div class="comp-talenti"><span class="muto">Talenti (${s.talenti.length})${eid ? ' · qualsiasi talento per cui è qualificato (con le appendici adatte)' : libero ? ' · INT 3+: qualsiasi talento che può usare' : ''}:</span>${righe}
+      <small class="muto">${eid ? 'I talenti dell\'eidolon restano fissi anche quando le evoluzioni cambiano.' : 'Lista del compagno animale da Golarion Insider; Abilità Focalizzata e Arma Focalizzata: scrivi la scelta tra parentesi nelle note. Il GM può ampliare la lista.'}</small></div>
       ${libero ? datalistFisso('pf1-talenti-compagno-tutti', () => TALENTI.voci.map((t) => `<option value="${esc(t.nome)}">`).join('')) : ''}`;
   }
   // Gradi nelle abilità del compagno animale: con INT sotto 3 solo le sue nove, con INT 3+ tutte (le altre in un elenco a parte)
@@ -608,12 +619,15 @@ window.creaPF1 = function creaPF1(ctx) {
     const riga = (a) => `<label class="comp-abil${a.oltre || a.fuori ? ' pf-avviso' : ''}" title="${esc(`${a.car}${a.classe ? ' · di classe (+3 con almeno un grado)' : ''}${a.oltre ? ` · al massimo ${s.dv} gradi (uno per DV)` : ''}${a.fuori ? ' · non è tra le abilità del compagno (serve INT 3+)' : ''}`)}">
         ${esc(a.nome)}${a.classe ? '*' : ''} <input type="number" min="0" class="pf-corto" data-pf1="compagni#${x.id}|gradi|${a.nome}" data-id="${id}" data-tipo="numero" value="${a.gradi || ''}" data-ridisegna-pf1 placeholder="0">
         <b>${segno(a.tot)}</b></label>`;
-    const sue = s.abilita.filter((a) => ABIL_COMPAGNO.some(([y]) => y === a.nome) || a.gradi || a.fuori);
+    const eid = x.tipo === 'eidolon';
+    const sue = s.abilita.filter((a) => (eid ? a.classe : ABIL_COMPAGNO.some(([y]) => y === a.nome)) || a.gradi || a.fuori);
+    const scelteClasse = eid ? Array.from({ length: 4 }, (_, i) => `<select data-pf1="compagni#${x.id}|abilClasse|${i}" data-id="${id}" data-ridisegna-pf1><option value="">— abilità di classe —</option>${opz(tutteAbilita().filter((a) => !ABIL_EIDOLON.includes(a.nome)).map((a) => [a.nome, a.nome]), (x.abilClasse || {})[i] || '')}</select>`).join(' ') : '';
     const altre = s.abilita.filter((a) => !sue.includes(a));
     const resto = s.gradiMax - s.gradiUsati;
     return `<div class="comp-talenti"><span class="muto">Abilità · gradi <b class="${resto < 0 ? 'pf-avviso' : ''}">${s.gradiUsati}/${s.gradiMax}</b>${resto > 0 ? ` (ne restano ${resto})` : resto < 0 ? ` (${-resto} di troppo)` : ''} · massimo ${s.dv} per abilità · * di classe</span>
+      ${eid ? `<div class="pf-riga"><small class="muto">4 abilità di classe in più scelte dal convocatore:</small> ${scelteClasse}</div>` : ''}
       <div class="comp-abil-griglia">${sue.map(riga).join('')}</div>
-      ${altre.length ? `<details><summary class="muto">Altre abilità (INT 3+)</summary><div class="comp-abil-griglia">${altre.map(riga).join('')}</div></details>` : ''}
+      ${altre.length ? `<details><summary class="muto">${eid ? 'Altre abilità' : 'Altre abilità (INT 3+)'}</summary><div class="comp-abil-griglia">${altre.map(riga).join('')}</div></details>` : ''}
       <small class="muto">Totali con caratteristica, +3 di classe, taglia (Furtività, Volare) e i talenti Acrobatico, Atletico e Furtivo; i bonus razziali della specie (es. fiuto) restano nelle note.</small></div>`;
   }
   // Evoluzioni scelte (con scelta e punti in più), punti spesi e menu per aggiungerne
@@ -679,8 +693,8 @@ window.creaPF1 = function creaPF1(ctx) {
         ${fam ? `<p class="pf-aiuto"><span class="muto">Al padrone:</span> ${esc(fam[1])}${x.bonusId ? ' <small class="muto">(già tra i bonus attivi)</small>' : ''}</p>` : ''}
         <div class="priv-classe"><span class="muto">Capacità:</span> ${s.speciali.map((z) => esc(z)).join(', ') || '—'}</div>
         ${x.tipo === 'eidolon' && s.evo ? evoluzioniHtml(x, s, id) : ''}
-        ${x.tipo === 'compagno' && s.talenti.length ? talentiCompagnoHtml(x, s, id) : ''}
-        ${x.tipo === 'compagno' && s.abilita ? abilitaCompagnoHtml(x, s, id) : ''}`}
+        ${(x.tipo === 'compagno' || x.tipo === 'eidolon') && s.talenti.length ? talentiCompagnoHtml(x, s, id) : ''}
+        ${(x.tipo === 'compagno' || x.tipo === 'eidolon') && s.abilita ? abilitaCompagnoHtml(x, s, id) : ''}`}
         ${campo(`compagni#${x.id}|note`, x.note || '', 'placeholder="note (talenti, trucchi, evoluzioni, oggetti…)" class="pf-largo comp-note"')}
       </div>`;
     }).join('');
