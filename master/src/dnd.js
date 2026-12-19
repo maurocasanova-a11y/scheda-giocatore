@@ -1179,7 +1179,8 @@ window.creaDND = function creaDND(ctx) {
       const rigaLiv = (lista) => [...new Set(lista.map((s) => s.livello))].map((L) => `<div class="pf-riga"><b>${L ? L + '°' : 'Trucchetti'}</b> ${lista.filter((s) => s.livello === L).map((s) => chipInc(s, L)).join(' ')}</div>`).join('');
       const perLiv = mago
         ? `${rigaLiv(noti.filter((s) => s.livello === 0))}
-          <div class="dnd-libro"><div class="pf-riga"><b>📖 Preparati oggi</b> <span class="muto">${nPrep}/${x.prep} · si cambiano dopo un riposo lungo</span></div>
+          <div class="dnd-libro"><div class="pf-riga"><b>📖 Preparati oggi</b> <span class="muto">${nPrep}/${x.prep} · si cambiano dopo un riposo lungo</span>
+            <button class="btn-piccolo" data-azione="dnd-apri-libro" data-id="${id}" data-classe="Mago" title="Apre il libro in una finestra a parte, da sfogliare con i segnalibri">📖 Apri il libro</button></div>
             ${rigaLiv(noti.filter((s) => s.livello > 0 && (s.preparato || s.sempre))) || '<p class="muto">Nessuno: spunta nel libro quelli da preparare.</p>'}
             <div class="pf-riga"><b>📕 Libro degli incantesimi</b> <span class="muto">${nNoti} incantesimi${nNoti < gratuiti ? ` · puoi ancora aggiungerne ${gratuiti - nNoti} gratuiti` : ''} · prepari fino al ${maxMago}° livello</span></div>
             ${rigaLiv(noti.filter((s) => s.livello > 0)) || '<p class="muto">Libro vuoto: aggiungi gli incantesimi dall\'elenco qui sotto.</p>'}
@@ -1191,6 +1192,7 @@ window.creaDND = function creaDND(ctx) {
       return `<h4>${esc(x.classe)} <small class="muto">${NOMI_CAR[x.car]} · CD ${x.cd} · attacco ${segno(x.attacco)}${x.dado}${conta ? ' · ' : ''}${conta}</small> ${dado('incatt:' + x.classe, `attacco con incantesimo (${x.classe})`)}</h4>
         ${noti.some((s) => s.sempre) ? `<p class="muto pf-aiuto">◆ ${esc([...new Set(noti.filter((s) => s.sempre).map((s) => s.sempre))].join(', '))}: li aggiunge la scheda${noti.some((s) => s.sempre && !s.conta) ? ', fuori dal conteggio' : ''}.</p>` : ''}${x.ampliati ? `<p class="muto pf-aiuto">${esc(x.ampliati.da)}: nell'elenco ci sono anche gli incantesimi della sua lista ampliata.</p>` : ''}
         ${x.classe === 'Stregone' && puntiStreg(c, d) ? `<div class="pf-riga">${tastoFonte(p, d, c)} ${rigaMetamagia(p, d, c)}</div>` : ''}
+        ${CLASSI_BREVIARIO.includes(x.classe) ? `<div class="pf-riga brev-apri"><button class="btn-piccolo" data-azione="dnd-apri-libro" data-id="${id}" data-classe="${esc(x.classe)}" data-tipo="breviario" title="Apre il breviario in una finestra a parte: scegli e prepara gli incantesimi del giorno">✠ Apri il breviario</button></div>` : ''}
         ${perLiv || '<p class="muto">Nessun incantesimo: aggiungili dall\'elenco qui sotto.</p>'}
         ${x.lista ? `<div class="pf-elenco-inc"><div class="pf-riga"><b>Incantesimi da ${esc(x.lista.toLowerCase())}${mago ? ' · + aggiunge al libro (i trucchetti tra quelli conosciuti)' : ''}</b>
           <label>Livello <select data-dnd-sfoglia="${esc(x.classe)}">${opz([['', '— chiuso —'], ...Array.from({ length: maxSlot + 1 }, (_, i) => [String(i), i ? `${i}°` : 'trucchetti'])], Lv)}</select></label>
@@ -1971,6 +1973,21 @@ window.creaDND = function creaDND(ctx) {
       d.incantesimi.push({ id: uid(), classe: el.dataset.classe, nome: el.dataset.nome, livello: L, preparato: L === 0 || !prepara });
       ctx.salva(); ctx.render();
     },
+    async 'dnd-apri-libro'(el) {
+      try { await ctx.apriLibro?.(el.dataset.id, el.dataset.classe, el.dataset.tipo || 'grimorio'); } catch (e) { ctx.toast(`Libro non aperto: ${esc(e.message)}`, 'errore'); }
+    },
+    'dnd-libro-livello'(el) { libro.livello = Number(el.dataset.l); libro.incantesimo = null; ctx.render(); },
+    'dnd-libro-inc'(el) { libro.incantesimo = el.dataset.nome && libro.incantesimo !== el.dataset.nome ? el.dataset.nome : null; ctx.render(); },
+    'dnd-brev-prepara'(el) { const p = ctx.personaggio(el.dataset.id); if (p) preparaBreviario(p, el.dataset.classe, el.dataset.nome); },
+    'dnd-brev-togli'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      if (!p) return;
+      const d = dati(p);
+      const s = d.incantesimi.find((y) => y.classe === el.dataset.classe && norm(y.nome) === norm(el.dataset.nome) && !y.sempre);
+      if (!s) return;
+      d.incantesimi = d.incantesimi.filter((y) => y !== s);
+      ctx.salva(); ctx.render();
+    },
     'dnd-prepara'(el) {
       const d = dati(ctx.personaggio(el.dataset.id));
       const s = d.incantesimi.find((x) => x.id === el.dataset.inc);
@@ -2241,9 +2258,151 @@ window.creaDND = function creaDND(ctx) {
     aggiorna(p);
   }
 
+  // ---- Libro degli incantesimi del mago e breviario di chierico, druido e paladino, in una finestra a parte (come in Pathfinder 1) ----
+  const libro = { p: null, classe: null, livello: null, incantesimo: null, filtro: '' };
+  const NOMI_LIV = ['Trucchetti', 'Primo livello', 'Secondo livello', 'Terzo livello', 'Quarto livello', 'Quinto livello', 'Sesto livello', 'Settimo livello', 'Ottavo livello', 'Nono livello'];
+  const NOMI_PREG = ['Trucchetti', 'Preghiere di 1° livello', 'Preghiere di 2° livello', 'Preghiere di 3° livello', 'Preghiere di 4° livello', 'Preghiere di 5° livello', 'Preghiere di 6° livello', 'Preghiere di 7° livello', 'Preghiere di 8° livello', 'Preghiere di 9° livello'];
+  const ROMANI = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+  const CLASSI_BREVIARIO = ['Chierico', 'Druido', 'Paladino'];
+  // Livello massimo degli incantesimi che la classe prepara (Manuale del Giocatore: tabelle di classe)
+  const livelloMaxInc = (classe, L) => (classe === 'Paladino' ? (L < 2 ? 0 : Math.min(5, Math.ceil(L / 4))) : Math.min(9, Math.ceil(L / 2)));
+  const linkDescrizione = (v) => (v?.wiki ? WIKI + v.wiki.replace(/ /g, '_') : v && PAGINE_DD[v.nome] ? `${DUNGEONEDRAGHI}${PAGINE_DD[v.nome]}/` : '');
+  // Dati dell'incantesimo scelto (pagina destra del libro)
+  const paginaIncantesimo = (v, nome, extra = '') => `<h2 class="grim-titolo">${esc(nome)}</h2>
+      ${v ? `<div class="grim-dati"><div><i>Livello</i> ${v.livello ? `${v.livello}°` : 'trucchetto'} · ${esc(v.scuola || '')}</div>
+        ${v.tempo ? `<div><i>Tempo di lancio</i> ${esc(v.tempo)}${v.rituale ? ' (rituale)' : ''}</div>` : ''}${v.gittata ? `<div><i>Gittata</i> ${esc(v.gittata)}</div>` : ''}
+        ${v.componenti ? `<div><i>Componenti</i> ${esc(v.componenti)}</div>` : ''}${v.durata ? `<div><i>Durata</i> ${v.conc ? 'concentrazione, ' : ''}${esc(v.durata)}</div>` : ''}
+        <div><i>Classi</i> ${esc(v.classi.join(', '))}</div></div>` : ''}
+      ${extra}
+      <div class="grim-fregio">❧</div>
+      <div class="grim-testo">${linkDescrizione(v) ? `<p><a href="${esc(linkDescrizione(v))}" target="_blank" rel="noopener">Descrizione completa ↗</a></p>` : '<p class="grim-carica">La descrizione è sul Manuale del Giocatore.</p>'}</div>`;
+  function datiLibro(p, classe) {
+    const d = dati(p);
+    const c = calcola(p);
+    const x = c.incantatori.find((y) => y.classe === classe);
+    const L = n(d.classi.find((cl) => classeDi(cl.nome)?.nome === classe)?.livello);
+    const voci = d.incantesimi.filter((s) => s.classe === classe);
+    const contati = voci.filter((s) => !s.sempre || s.conta);
+    return { d, c, x, L, voci, max: livelloMaxInc(classe, L), nPrep: contati.filter((s) => s.livello > 0 && s.preparato).length, nTrucchetti: contati.filter((s) => s.livello === 0).length };
+  }
+  function vistaGrimorio(p) {
+    if (!p) return '<p class="vuoto">Personaggio non trovato.</p>';
+    const { x, L: Lcl, voci, max, nPrep } = datiLibro(p, 'Mago');
+    if (!x) return '<p class="vuoto">Questo personaggio non è un mago.</p>';
+    if (globalThis.document) document.title = `Libro degli incantesimi — ${p.nome}`;
+    const perLiv = (k) => voci.filter((s) => s.livello === k).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+    if (libro.p !== p.id || libro.classe !== 'Mago' || libro.livello == null) Object.assign(libro, { p: p.id, classe: 'Mago', livello: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].find((k) => perLiv(k).length) ?? 1, incantesimo: null });
+    const L = libro.livello;
+    const lista = perLiv(L);
+    const nastri = Array.from({ length: 10 }, (_, k) => `<button class="grim-nastro nastro-${k}${k === L ? ' aperto' : ''}${k <= max ? '' : ' lontano'}${perLiv(k).length ? '' : ' vuoto'}" data-azione="dnd-libro-livello" data-l="${k}" title="${NOMI_LIV[k]}: ${perLiv(k).length}${k <= max ? '' : ' (non ancora preparabili)'}">
+        <span class="stoffa"><b>${k}°</b>${perLiv(k).length ? `<small>${perLiv(k).length}</small>` : ''}</span></button>`).join('');
+    const elenco = lista.map((s) => {
+      const v = incantesimoDi(s.nome);
+      return `<button class="grim-voce${libro.incantesimo === s.nome ? ' scelta' : ''}" data-azione="dnd-libro-inc" data-nome="${esc(s.nome)}">
+        <span class="grim-voce-nome">${esc(s.nome)}${v?.rituale ? ' <small title="Rituale">Ⓡ</small>' : ''}${v?.conc ? ' <small title="Concentrazione">Ⓒ</small>' : ''}</span>
+        ${v ? `<small class="grim-scuola">${esc(v.scuola || '')}</small>` : ''}
+        ${L > 0 && (s.preparato || s.sempre) ? '<span class="grim-prep" title="Preparato oggi">✦</span>' : ''}</button>`;
+    }).join('');
+    const sinistra = `<div class="grim-intestazione"><div class="grim-capolettera">${L}</div>
+        <div><h2>${NOMI_LIV[L]}</h2><div class="grim-sotto">${lista.length} ${L ? 'incantesimi scritti' : 'trucchetti conosciuti'}${L && L > max ? ' · non ancora preparabili' : ''}</div></div></div>
+      <div class="grim-fregio">❦</div>
+      <div class="grim-elenco">${elenco || `<p class="grim-vuota">${L ? 'Nessun incantesimo di questo livello è scritto nel libro.' : 'Nessun trucchetto.'}</p>`}</div>`;
+    const scelto = libro.incantesimo && lista.find((s) => s.nome === libro.incantesimo);
+    const prepara = scelto && L > 0 && !scelto.sempre
+      ? `<div class="brev-centro"><button class="brev-prepara grande" data-azione="dnd-prepara" data-remoto data-id="${p.id}" data-inc="${scelto.id}">${scelto.preparato ? '✕ Non prepararlo più' : '✦ Prepara per oggi'}</button></div>
+        <p class="grim-sotto brev-centro">Preparati ${nPrep}/${x.prep ?? '?'} · si cambiano dopo un riposo lungo${incantesimoDi(scelto.nome)?.rituale ? ' · come rituale si lancia anche senza prepararlo' : ''}</p>` : '';
+    const destra = scelto ? paginaIncantesimo(incantesimoDi(scelto.nome), scelto.nome, prepara)
+      : `<div class="grim-frontespizio">
+          <div class="grim-fregio grande">✠</div>
+          <h1>Libro degli incantesimi</h1>
+          <div class="grim-di">di</div>
+          <h2>${esc(p.nome)}</h2>
+          <div class="grim-fregio">❦</div>
+          <p>Mago di livello ${Lcl} · prepara fino al ${max}° livello</p>
+          <p>${voci.filter((s) => s.livello > 0).length} incantesimi scritti · ${nPrep}/${x.prep ?? '?'} preparati oggi</p>
+          <p class="grim-consiglio">Scegli un segnalibro in alto e un incantesimo dalla pagina di sinistra.</p>
+        </div>`;
+    return `<div class="grimorio">
+      <div class="grim-libro">
+        <div class="grim-nastri">${nastri}</div>
+        <div class="grim-pagina grim-sinistra">${sinistra}</div>
+        <div class="grim-dorso" aria-hidden="true"></div>
+        <div class="grim-pagina grim-destra">${destra}<div class="grim-numero">${L * 2 + 2}</div></div>
+      </div>
+      <p class="grim-nota">Il libro si aggiorna da solo quando modifichi la scheda; gli incantesimi nuovi si scrivono nel libro dalla scheda del personaggio.</p>
+    </div>`;
+  }
+  function vistaBreviario(p, classe) {
+    if (!p) return '<p class="vuoto">Personaggio non trovato.</p>';
+    const d0 = dati(p);
+    classe = CLASSI_BREVIARIO.includes(classe) ? classe : CLASSI_BREVIARIO.find((k) => d0.classi.some((cl) => classeDi(cl.nome)?.nome === k));
+    const { x, L: Lcl, voci, max, nPrep, nTrucchetti } = classe ? datiLibro(p, classe) : {};
+    if (!x) return '<p class="vuoto">Questo personaggio non prepara incantesimi divini.</p>';
+    if (globalThis.document) document.title = `Breviario — ${p.nome}`;
+    const minimo = x.trucchetti != null ? 0 : 1;
+    if (libro.p !== p.id || libro.classe !== classe || libro.livello == null) Object.assign(libro, { p: p.id, classe, livello: max >= 1 ? 1 : minimo, incantesimo: null, filtro: '' });
+    const L = libro.livello;
+    const preparati = voci.filter((s) => s.livello === L && (L === 0 || s.preparato || s.sempre)).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+    const attr = `data-remoto data-id="${p.id}" data-classe="${esc(classe)}"`;
+    const nastri = Array.from({ length: 10 }, (_, k) => {
+      if (k === 0 && minimo) return '';
+      const q = voci.filter((s) => s.livello === k && (k === 0 || s.preparato || s.sempre)).length;
+      return `<button class="grim-nastro sacro-${k}${k === L ? ' aperto' : ''}${k <= max ? '' : ' lontano'}" data-azione="dnd-libro-livello" data-l="${k}" title="${NOMI_PREG[k]}${k <= max ? `: ${q}` : ' (non ancora concesse)'}">
+        <span class="stoffa"><b>${ROMANI[k]}</b>${k <= max && q ? `<small>${q}</small>` : ''}</span></button>`;
+    }).join('');
+    const riga = (s) => `<div class="brev-prep"><button class="brev-nome" data-azione="dnd-libro-inc" data-nome="${esc(s.nome)}">${esc(s.nome)}</button>
+        ${s.sempre ? `<small class="muto" title="Sempre preparato: ${esc(s.sempre)}">◆ ${esc(s.sempre)}</small>` : `<button class="brev-tasto meno" data-azione="dnd-brev-togli" ${attr} data-nome="${esc(s.nome)}" title="${L ? 'Non prepararla più' : 'Togli il trucchetto'}">−</button>`}</div>`;
+    const sinistra = `<div class="brev-intestazione"><div class="brev-raggiera">${ROMANI[L]}</div>
+        <h2>${NOMI_PREG[L]}</h2>
+        <div class="grim-sotto">${L === 0 ? `trucchetti conosciuti ${nTrucchetti}/${x.trucchetti ?? '?'}` : L > max ? 'non ancora concesse' : `preparate in tutto ${nPrep}/${x.prep ?? '?'} · si cambiano dopo un riposo lungo`}</div></div>
+      <div class="brev-fregio">✠</div>
+      <h3 class="brev-titoletto">${L ? 'Preparate per oggi' : 'Conosciuti'}</h3>
+      ${preparati.map(riga).join('') || '<p class="grim-vuota">Nessuna ancora: sceglile dalla pagina a destra.</p>'}`;
+    const scelta = libro.incantesimo ? incantesimoDi(libro.incantesimo) : null;
+    const filtro = norm(libro.filtro || '');
+    const lista = INCANTESIMI.filter((v) => (v.classi.includes(x.lista) || x.ampliati?.nomi.includes(v.nome)) && v.livello === L && (!filtro || norm(v.nome).includes(filtro))).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+    const gia = (nome) => voci.find((s) => norm(s.nome) === norm(nome) && (s.livello === 0 || s.preparato || s.sempre));
+    const tasto = (v, grande) => (L > max ? '' : gia(v.nome) ? `<span class="brev-prepara${grande ? ' grande' : ''} presa" title="Già ${L ? 'preparata' : 'conosciuto'}">✦</span>`
+      : `<button class="brev-prepara${grande ? ' grande' : ''}" data-azione="dnd-brev-prepara" ${attr} data-nome="${esc(v.nome)}">${grande ? `✠ ${L ? 'Prepara per oggi' : 'Impara il trucchetto'}` : '✠'}</button>`);
+    const destra = scelta
+      ? `<button class="brev-indietro" data-azione="dnd-libro-inc" data-nome="">← torna all'elenco</button>
+        ${paginaIncantesimo(scelta, scelta.nome, scelta.livello === L ? `<div class="brev-centro">${tasto(scelta, true)}</div>` : '')}`
+      : `<h2 class="brev-lista-titolo">${L ? 'Le preghiere concesse' : 'I trucchetti'}</h2>
+        <div class="grim-sotto brev-centro">${lista.length} incantesimi da ${esc(x.lista.toLowerCase())} di ${L ? `${L}° livello` : 'livello 0'}</div>
+        <input class="brev-cerca" data-dnd-brev-filtro placeholder="Cerca…" value="${esc(libro.filtro || '')}">
+        <div class="brev-lista">${lista.map((v) => `<div class="brev-voce${gia(v.nome) ? ' presa' : ''}">
+            <button class="brev-nome" data-azione="dnd-libro-inc" data-nome="${esc(v.nome)}">${esc(v.nome)}</button>${v.rituale ? ' <small title="Rituale">Ⓡ</small>' : ''}
+            <small class="grim-scuola">${esc(v.scuola || '')}</small>${tasto(v, false)}</div>`).join('') || '<p class="grim-vuota">Nessun incantesimo trovato.</p>'}</div>`;
+    return `<div class="grimorio sacro">
+      <div class="grim-libro">
+        <div class="grim-nastri">${nastri}</div>
+        <div class="grim-pagina grim-sinistra"><div class="brev-cornice">${sinistra}</div></div>
+        <div class="grim-dorso" aria-hidden="true"></div>
+        <div class="grim-pagina grim-destra"><div class="brev-cornice">${destra}</div></div>
+      </div>
+      <p class="grim-nota">✠ Breviario di ${esc(p.nome)} · ${esc(classe)} di livello ${Lcl} · le scelte vengono scritte nella scheda del personaggio.</p>
+    </div>`;
+  }
+  // Prepara (o impara, se trucchetto) dal breviario: controlla livello e quanti
+  function preparaBreviario(p, classe, nome) {
+    const { d, x, voci, max, nPrep, nTrucchetti } = datiLibro(p, classe);
+    const v = incantesimoDi(nome);
+    if (!x || !v) return;
+    if (v.livello > max) return ctx.toast(`Prepari incantesimi fino al ${max}° livello`, 'errore');
+    const s = voci.find((y) => norm(y.nome) === norm(v.nome));
+    if (s && (s.sempre || s.preparato || v.livello === 0)) return;
+    if (v.livello === 0 && x.trucchetti != null && nTrucchetti >= x.trucchetti) return ctx.toast(`Conosci già ${x.trucchetti} trucchetti`, 'errore');
+    if (v.livello > 0 && x.prep && nPrep >= x.prep) return ctx.toast(`Hai già preparato ${x.prep} incantesimi: togline uno prima`, 'errore');
+    if (s) s.preparato = true;
+    else d.incantesimi.push({ id: uid(), classe, nome: v.nome, livello: v.livello, preparato: true });
+    ctx.salva(); ctx.render();
+  }
+
   return {
     CAMPI_CALCOLATI,
     vistaScheda,
+    vistaGrimorio,
+    vistaBreviario,
     azioni,
     moduli: {},
     calcola: (p) => calcola(p),
@@ -2263,6 +2422,14 @@ window.creaDND = function creaDND(ctx) {
     },
     migraRegolamento(r) { r.risorse = []; },
     input(el) {
+      if (el.dataset.dndBrevFiltro !== undefined) {
+        libro.filtro = el.value;
+        const pos = el.selectionStart;
+        ctx.render();
+        const nuovo = document.querySelector('[data-dnd-brev-filtro]');
+        if (nuovo) { nuovo.focus(); nuovo.setSelectionRange(pos, pos); }
+        return true;
+      }
       if (el.dataset.dndSfoglia !== undefined) { sfoglia[el.dataset.dndSfoglia] = el.value; ctx.render(); return true; }
       if (el.dataset.dndCerca !== undefined) { filtroInc[el.dataset.dndCerca] = el.value; return true; }
       if (el.dataset.dndSalita) { if (salita) { salita[el.dataset.dndSalita] = el.value; if (el.dataset.dndSalita === 'classe') { salita.car = []; salita.sottoclasse = ''; } if (el.dataset.dndSalita === 'nomeTalento') salita.carTalento = ''; } ctx.render(); return true; }

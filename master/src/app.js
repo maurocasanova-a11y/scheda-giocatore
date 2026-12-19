@@ -1701,8 +1701,8 @@
         break;
       }
       case 'schermo': html = pf1.vistaSchermo(campagna(p[1])); break;
-      case 'grimorio': html = pf1.vistaGrimorio(personaggio(p[1]), p[2]); break;
-      case 'breviario': html = pf1.vistaBreviario(personaggio(p[1]), p[2]); break;
+      case 'grimorio': html = personaggio(p[1]) && regDi(personaggio(p[1])).scheda === 'dnd' ? dnd.vistaGrimorio(personaggio(p[1])) : pf1.vistaGrimorio(personaggio(p[1]), p[2]); break;
+      case 'breviario': html = personaggio(p[1]) && regDi(personaggio(p[1])).scheda === 'dnd' ? dnd.vistaBreviario(personaggio(p[1]), p[2]) : pf1.vistaBreviario(personaggio(p[1]), p[2]); break;
       case 'olografico': html = sf.vistaOlografico(personaggio(p[1]), p[2]); break;
       case 'astronave': html = vistaNave(p[1]); break;
       case 'mappa': html = vistaMappaGiocatore(); break;
@@ -2371,6 +2371,13 @@
   // Modulo D&D 5e (src/dnd.js)
   const dnd = window.creaDND({
     bersagliDalVivo: () => bersagliDalVivo(),
+    // Libro del mago e breviario in una finestra a parte (come in Pathfinder 1)
+    apriLibro: (pg, classe, tipo = 'grimorio') => {
+      if (window.gdr?.apriLibro) return window.gdr.apriLibro(pg, classe, tipo);
+      if (GIOCATORE) { location.hash = `#/${tipo}/${pg}/${classe}`; return Promise.resolve(true); }
+      const pagina = decodeURIComponent(location.pathname.split('/').pop() || 'index.html');
+      return Promise.resolve(window.open(`${encodeURIComponent(pagina)}?schermo=1#/${tipo}/${pg}/${classe}`, `${tipo}-gdr`, 'width=1280,height=860'));
+    },
     esc, uid, norm,
     salva: () => salva(),
     render: () => render(),
@@ -3885,7 +3892,7 @@
     const cmd = { azione: el.dataset.azione, dataset: { ...el.dataset } };
     if (window.gdr?.inviaComando) window.gdr.inviaComando(cmd); else canaleComandi?.postMessage(cmd);
   }
-  const AZIONI_REMOTE = new Set(['brev-prepara', 'brev-togli', 'brev-lancia', 'brev-ripristina', 'sf-lancia']);
+  const AZIONI_REMOTE = new Set(['brev-prepara', 'brev-togli', 'brev-lancia', 'brev-ripristina', 'sf-lancia', 'dnd-prepara', 'dnd-brev-prepara', 'dnd-brev-togli']);
   function eseguiComando(cmd) {
     if (SCHERMO || !cmd || !AZIONI_REMOTE.has(cmd.azione) || !azioni[cmd.azione]) return;
     azioni[cmd.azione]({ dataset: cmd.dataset, closest: () => null });
