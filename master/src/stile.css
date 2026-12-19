@@ -2155,3 +2155,6 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 /* Gestione degli account dei master (Impostazioni dell'app del PC) */
 .adm-tabella { width: 100%; border-collapse: collapse; margin: 8px 0; }
 .adm-tabella th, .adm-tabella td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bordo); vertical-align: top; }
+
+/* D&D 5: libro degli incantesimi del mago */
+.dnd-libro { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--bordo); background: rgba(255, 255, 255, .03); border-radius: 4px; }

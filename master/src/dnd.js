@@ -1159,16 +1159,32 @@ window.creaDND = function creaDND(ctx) {
       const nTrucchetti = contati.filter((s) => s.livello === 0).length;
       const nPrep = contati.filter((s) => s.livello > 0 && s.preparato).length;
       const nNoti = contati.filter((s) => s.livello > 0).length;
+      // Mago: gli incantesimi di 1° livello e oltre sono il suo libro; ne prepara una parte ogni giorno (Manuale del Giocatore)
+      const mago = x.classe === 'Mago';
+      const Lmago = mago ? n(d.classi.find((cl) => cl.id === x.idClasse)?.livello) : 0;
+      const maxMago = mago ? Math.min(9, Math.ceil(Lmago / 2)) : 0;
+      const gratuiti = mago ? 6 + 2 * Math.max(0, Lmago - 1) : 0;
       const conta = [x.trucchetti != null ? `trucchetti <b class="${nTrucchetti > x.trucchetti ? 'oltre' : ''}">${nTrucchetti}/${x.trucchetti}</b>` : '',
+        mago ? `libro <b>${nNoti}</b> incantesimi <span title="6 al 1° livello, poi 2 a ogni livello; gli altri si copiano">(${gratuiti} gratuiti)</span>` : '',
         x.prep ? `preparati <b class="${nPrep > x.prep ? 'oltre' : ''}">${nPrep}/${x.prep}</b>` : x.conosciuti != null ? `conosciuti <b class="${nNoti > x.conosciuti ? 'oltre' : ''}">${nNoti}/${x.conosciuti}</b>` : ''].filter(Boolean).join(' · ');
-      const perLiv = [...new Set(noti.map((s) => s.livello))].map((L) => `<div class="pf-riga"><b>${L ? L + '°' : 'Trucchetti'}</b> ${noti.filter((s) => s.livello === L).map((s) => {
+      const chipInc = (s, L) => {
         const v = incantesimoDi(s.nome);
-        return `<span class="chip${x.prep && L > 0 && !s.preparato && !s.sempre ? ' muto' : ''}" title="${esc(v ? [v.scuola, v.tempo, v.gittata, v.componenti, v.durata].filter(Boolean).join(' · ') : '')}">
+        const troppo = mago && L > maxMago;
+        return `<span class="chip${x.prep && L > 0 && !s.preparato && !s.sempre ? ' muto' : ''}${troppo ? ' oltre' : ''}" title="${esc([v ? [v.scuola, v.tempo, v.gittata, v.componenti, v.durata].filter(Boolean).join(' · ') : '', troppo ? `nel libro, ma prepari incantesimi fino al ${maxMago}° livello` : ''].filter(Boolean).join(' — '))}">
           ${s.sempre ? `<small title="${s.modo ? MODO_INC[s.modo] : s.livello ? 'Sempre preparato' : 'Trucchetto'}: ${esc(s.sempre)}">◆</small> ` : x.prep && L > 0 ? `<input type="checkbox" data-azione="dnd-prepara" data-id="${id}" data-inc="${s.id}" ${s.preparato ? 'checked' : ''} title="Preparato">` : ''}${esc(s.nome)}${v?.conc ? ' <small title="Concentrazione">Ⓒ</small>' : ''}${v?.rituale ? ' <small title="Rituale">Ⓡ</small>' : ''}
           ${infoInc(v, s.nome)}
           <button class="btn-mini" data-azione="dnd-lancia" data-id="${id}" data-inc="${s.id}" title="${L > 0 ? 'Lancia: scegli lo slot' : 'Lancia il trucchetto (a volontà)'}">✨</button>${DANNI.VOCI[s.nome] ? `<button class="btn-mini" data-azione="dnd-inc-apri" data-id="${id}" data-inc="${s.id}" title="Tiri: ${esc(tiriInc(c, d, s).map((r) => r.espr).join(', '))} (senza consumare slot)">🎲</button>` : ''}
-          ${s.sempre ? '' : `<button class="chip-x" data-azione="dnd-rimuovi" data-id="${id}" data-lista="incantesimi" data-elem="${s.id}" title="Togli">×</button>`}</span>`;
-      }).join(' ')}</div>`).join('');
+          ${s.sempre ? '' : `<button class="chip-x" data-azione="dnd-rimuovi" data-id="${id}" data-lista="incantesimi" data-elem="${s.id}" title="${mago && L > 0 ? 'Togli dal libro' : 'Togli'}">×</button>`}</span>`;
+      };
+      const rigaLiv = (lista) => [...new Set(lista.map((s) => s.livello))].map((L) => `<div class="pf-riga"><b>${L ? L + '°' : 'Trucchetti'}</b> ${lista.filter((s) => s.livello === L).map((s) => chipInc(s, L)).join(' ')}</div>`).join('');
+      const perLiv = mago
+        ? `${rigaLiv(noti.filter((s) => s.livello === 0))}
+          <div class="dnd-libro"><div class="pf-riga"><b>📖 Preparati oggi</b> <span class="muto">${nPrep}/${x.prep} · si cambiano dopo un riposo lungo</span></div>
+            ${rigaLiv(noti.filter((s) => s.livello > 0 && (s.preparato || s.sempre))) || '<p class="muto">Nessuno: spunta nel libro quelli da preparare.</p>'}
+            <div class="pf-riga"><b>📕 Libro degli incantesimi</b> <span class="muto">${nNoti} incantesimi${nNoti < gratuiti ? ` · puoi ancora aggiungerne ${gratuiti - nNoti} gratuiti` : ''} · prepari fino al ${maxMago}° livello</span></div>
+            ${rigaLiv(noti.filter((s) => s.livello > 0)) || '<p class="muto">Libro vuoto: aggiungi gli incantesimi dall\'elenco qui sotto.</p>'}
+            <p class="muto pf-aiuto">Al 1° livello il libro ha 6 incantesimi da mago di 1° livello, e a ogni livello ne aggiungi 2 di un livello che puoi preparare. Quelli trovati (pergamene, altri libri) si copiano: 2 ore e 50 mo per livello dell'incantesimo. Gli incantesimi rituali (Ⓡ) del libro si lanciano come rituali anche senza prepararli.</p></div>`
+        : rigaLiv(noti);
       const Lv = sfoglia[x.classe] ?? '';
       const q = norm(filtroInc[x.classe] || '');
       const elenco = x.lista && Lv !== '' ? INCANTESIMI.filter((v) => (v.classi.includes(x.lista) || x.ampliati?.nomi.includes(v.nome) || (x.segreti && tutteClassi[x.classe])) && v.livello === Number(Lv) && (!q || norm(v.nome).includes(q))) : [];
@@ -1176,7 +1192,7 @@ window.creaDND = function creaDND(ctx) {
         ${noti.some((s) => s.sempre) ? `<p class="muto pf-aiuto">◆ ${esc([...new Set(noti.filter((s) => s.sempre).map((s) => s.sempre))].join(', '))}: li aggiunge la scheda${noti.some((s) => s.sempre && !s.conta) ? ', fuori dal conteggio' : ''}.</p>` : ''}${x.ampliati ? `<p class="muto pf-aiuto">${esc(x.ampliati.da)}: nell'elenco ci sono anche gli incantesimi della sua lista ampliata.</p>` : ''}
         ${x.classe === 'Stregone' && puntiStreg(c, d) ? `<div class="pf-riga">${tastoFonte(p, d, c)} ${rigaMetamagia(p, d, c)}</div>` : ''}
         ${perLiv || '<p class="muto">Nessun incantesimo: aggiungili dall\'elenco qui sotto.</p>'}
-        ${x.lista ? `<div class="pf-elenco-inc"><div class="pf-riga"><b>Incantesimi da ${esc(x.lista.toLowerCase())}</b>
+        ${x.lista ? `<div class="pf-elenco-inc"><div class="pf-riga"><b>Incantesimi da ${esc(x.lista.toLowerCase())}${mago ? ' · + aggiunge al libro (i trucchetti tra quelli conosciuti)' : ''}</b>
           <label>Livello <select data-dnd-sfoglia="${esc(x.classe)}">${opz([['', '— chiuso —'], ...Array.from({ length: maxSlot + 1 }, (_, i) => [String(i), i ? `${i}°` : 'trucchetti'])], Lv)}</select></label>
           ${Lv !== '' ? `<label>Cerca <input type="search" data-dnd-cerca="${esc(x.classe)}" value="${esc(filtroInc[x.classe] || '')}"></label><span class="muto">${elenco.length} incantesimi</span>${x.segreti ? `<label class="pf-chk" title="Segreti Magici: incantesimi di qualsiasi classe"><input type="checkbox" data-azione="dnd-inc-tutte" data-classe="${esc(x.classe)}" ${tutteClassi[x.classe] ? 'checked' : ''}> di tutte le classi (Segreti Magici)</label>` : ''}` : `<span class="muto">${INCANTESIMI.filter((v) => v.classi.includes(x.lista)).length} incantesimi (Manuale del Giocatore)</span>`}</div>
           ${elenco.length ? `<div class="pf-voci-inc">${elenco.map((v) => {
@@ -1958,6 +1974,15 @@ window.creaDND = function creaDND(ctx) {
     'dnd-prepara'(el) {
       const d = dati(ctx.personaggio(el.dataset.id));
       const s = d.incantesimi.find((x) => x.id === el.dataset.inc);
+      // Mago: si prepara dal libro solo fino al livello di slot che ha, e non più di INT + livello
+      if (s && !s.preparato && s.classe === 'Mago') {
+        const cl = d.classi.find((y) => classeDi(y.nome)?.nome === 'Mago');
+        const max = Math.min(9, Math.ceil(n(cl?.livello) / 2));
+        const x = calcola(ctx.personaggio(el.dataset.id)).incantatori.find((y) => y.classe === 'Mago');
+        const gia = d.incantesimi.filter((y) => y.classe === 'Mago' && y.livello > 0 && y.preparato && (!y.sempre || y.conta)).length;
+        if (s.livello > max) { ctx.toast(`Prepari incantesimi fino al ${max}° livello`, 'errore'); ctx.render(); return; }
+        if (x?.prep && gia >= x.prep) { ctx.toast(`Hai già preparato ${x.prep} incantesimi (INT + livello da mago): togline uno prima`, 'errore'); ctx.render(); return; }
+      }
       if (s) s.preparato = !s.preparato;
       ctx.salva(); ctx.render();
     },
