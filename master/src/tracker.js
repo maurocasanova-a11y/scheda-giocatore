@@ -452,6 +452,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   // Iniziativa: modificatore e, in D&D, vantaggio o svantaggio
   function tiraIniz(inc, cb, i) {
+    // Gruppo di mostri con la stessa iniziativa: se un compagno l'ha già, è la sua
+    const compagno = cb.gruppo && cb.inizGruppo ? inc.combattenti.find((x) => x !== cb && x.gruppo === cb.gruppo && x.iniz !== '' && x.iniz != null) : null;
+    if (compagno) return n(compagno.iniz);
     const v = i.scheda ? null : variazioni(inc, cb);
     if (i.scheda === 'vsb' || inc.dadoIniz) return Dadi.tira(inc.dadoIniz || '1d10').totale + i.modIniz + (v?.iniz || 0);
     return Dadi.tira(CMo.tiro('1d20', v?.modo.iniz || i.s?.inizModo || 0).espr).totale + i.modIniz + (v?.iniz || 0);
@@ -615,7 +618,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return `<div class="cm-riepilogo">${voci.length ? `<div><span class="muto">${m ? 'Già contato nei tiri:' : 'Con condizioni ed effetti:'}</span> ${voci.join(' · ')}</div>` : ''}${v.note.map((x) => `<div class="muto">${esc(x)}</div>`).join('')}</div>`;
   }
   function schedaMostro(cb, m, v, inc, attr) {
-    const tiro = (espr, etich, testo, cambio = 0, perche = '', colpire = false) => `<button class="btn-piccolo comb-tiro${cambio ? (cambio < 0 ? ' cm-meno' : ' cm-piu') : ''}" data-azione="inc-tira"${colpire && cb.sistema === 'dnd' ? ' data-critico="20"' : ''} data-espr="${esc(espr)}" data-etich="${esc(`${cb.nome} · ${etich}`)}"${perche ? ` title="${esc(perche)}"` : ''}>${testo}</button>`;
+    const tiro = (espr, etich, testo, cambio = 0, perche = '', colpire = false) => `<button class="btn-piccolo comb-tiro${cambio ? (cambio < 0 ? ' cm-meno' : ' cm-piu') : ''}" data-azione="inc-tira" ${attr} data-cb="${cb.id}" data-tipo-tiro="${colpire ? 'colpo' : /^danni\b/.test(etich) && !/critico/.test(etich) ? 'danni' : ''}"${colpire && cb.sistema === 'dnd' ? ' data-critico="20"' : ''} data-espr="${esc(espr)}" data-etich="${esc(`${cb.nome} · ${etich}`)}"${perche ? ` title="${esc(perche)}"` : ''}>${testo}</button>`;
     // Numero con le condizioni: evidenziato, con il valore di partenza e il perché al passaggio del mouse
     const num = (base, cambio, k, f = (x) => x) => (cambio && base !== '' && base != null ? `<span class="${cambio < 0 ? 'cm-meno' : 'cm-piu'}" title="${esc(`di base ${f(n(base))}: ${v.perche(k)}`)}">${f(n(base) + cambio)}</span>` : f === segno ? segno(base) : base);
     const versoDado = (d) => (!d ? 0 : d[0] === '-' ? -1 : 1);
@@ -637,7 +640,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const danniDnd = (a.varianti || []).map((x) => {
         const primi = v[kd] && /d/.test(x.prima) ? CMo.danni(x.prima, v[kd]) : x.prima, espr = primi + (x.resto ? `+${x.resto}` : '') + dadoDanni;
         return tiro(espr, `danni ${a.nome}`, esc(x.testo.replace(x.prima, primi) + dadoDanni), v[kd] || versoDado(dadoDanni), percheDanni(x.espr))
-          + (window.DndDanni && /d\d/.test(espr) ? tiro(window.DndDanni.critico(espr), `danni ${a.nome} (critico)`, '💥', 0, `Colpo critico: ${window.DndDanni.critico(espr)}`) : '');
+          + (window.DndDanni && /d\d/.test(espr) ? tiro(window.DndDanni.critico(espr), `danni critici ${a.nome}`, '💥', 0, `Colpo critico: ${window.DndDanni.critico(espr)}`) : '');
       }).join('');
       return { bonus: a.bonus.split('/').map((b) => Number(b) + cambio), cambio: cambio || versoDado(dado) || md, md, titolo, dado,
         danni: a.varianti ? danniDnd
@@ -666,10 +669,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       : sf
       ? `<span class="muto">CAE</span> <b>${num(ca, v.ca, 'ca')}</b> <span class="muto">CAC</span> <b>${num(contatto, v.ca, 'ca')}</b> <small class="muto">manovre ${num(n(contatto) + 8, v.ca, 'ca')}${impreparato ? ` · ${esc(impreparato)}` : ''}${perc !== '' ? ` · Percezione ${num(perc, v.perc, 'perc', segno)}` : ''}${vel ? ` · ${esc(vel)}` : ''}</small>`
       : `<span class="muto">CA</span> <b>${num(ca, v.ca, 'ca')}</b> <small class="muto">contatto ${num(contatto, v.contatto, 'contatto')} · impreparato ${num(impreparato, vImpr, 'ca')}${dmc !== '' ? ` · BMC ${num(bmc, v.bmc, 'bmc', segno)} · DMC ${num(dmc, v.dmc, 'dmc')}` : ''}${perc !== '' ? ` · Percezione ${num(perc, v.perc, 'perc', segno)}` : ''}${vel ? ` · ${esc(vel)}` : ''}</small>`;
+    // Bersaglio degli attacchi: il tiro per colpire si confronta con la sua CA, e se colpisce i danni tirati vanno a lui
+    const bersagli = inc.combattenti.filter((x) => x.id !== cb.id && !fuoriGioco(x, inc));
+    const scegliBersaglio = att ? `<label class="comb-bersaglio" title="Scegli chi attacca: il tiro per colpire si confronta con la sua CA e, se colpisce, i danni che tiri dopo gli vengono tolti">🎯 <select data-inc="combattenti#${cb.id}|bersaglio" ${attr}><option value="">— bersaglio —</option>${bersagli.map((x) => `<option value="${x.id}"${x.id === cb.bersaglio ? ' selected' : ''}>${esc(nomeCb(x))}${caAttuale(inc, x) !== '' ? ` (CA ${caAttuale(inc, x)})` : ''}</option>`).join('')}</select></label>${cb.colpo ? ` <span class="badge badge-turno" title="L'ultimo attacco ha colpito: tira i danni">💥 ha colpito ${esc(nomeCb(inc.combattenti.find((x) => x.id === cb.colpo.bersaglio) || { nome: '' }))}${cb.colpo.critico ? ' (critico)' : ''}</span>` : ''}` : '';
     return `<div class="comb-scheda">
       <small class="muto">GS ${esc(gs)} · ${esc(pe)} PE · ${esc(taglia)} ${esc(tipo)}${dv && !dnd ? ` · DV ${esc(dv)}` : ''}</small>
       ${difesa}
       <span class="comb-gruppo">${tsBtn}</span>
+      ${scegliBersaglio}
       ${att ? `<span class="comb-gruppo">${att}</span>` : ''}
       ${difese ? `<small class="muto">${esc(difese)}</small>` : ''}
       <button class="btn-mini" data-azione="inc-info-mostro" data-nome="${esc(nome)}" data-sistema="${esc(cb.sistema || 'pf1')}" title="${m[24] ? 'Tutta la scheda del mostro' : 'Blocco statistiche dal wiki'}">i</button>
@@ -827,7 +834,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const scenaPrincipale = (c) => sceneSchermo(incontroDi(c))[0]?.img || '';
   function vistaIncontro(c) {
     const sfondo = sfondoDi(incontroDi(c));
-    const html = corpoIncontro(c);
+    const html = `<div class="inc-tracker${incontroDi(c).grande ? ' inc-grande' : ''}">${corpoIncontro(c)}</div>`;
     return sfondo ? `<div class="con-sfondo inc-con-sfondo" style="--sfondo:url('${sfondo}')">${html}</div>` : html;
   }
   function corpoIncontro(c) {
@@ -844,12 +851,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const ruota = inc.inCima !== false && iA > 0;
     const giaAgito = new Set(ruota ? vivi.slice(0, iA).map((cb) => cb.id) : []);
     const inVista = [...(ruota ? [...vivi.slice(iA), ...vivi.slice(0, iA)] : vivi), ...inc.combattenti.filter((cb) => giu.has(cb.id))];
-    const righe = inVista.map((cb, k) => {
+    // Vista a pannello (durante lo scontro): elenco compatto a sinistra, scheda completa di chi è scelto (o di turno) a destra
+    const pannello = !!inc.fase && inc.vista !== 'elenco';
+    const sel = selezionatoDi(c, inc);
+    const rigaComb = (cb, k, forza = null) => {
       const sconf = giu.has(cb.id);
-      const sep = sconf && (k === 0 || !giu.has(inVista[k - 1].id)) ? `<div class="comb-sep">💀 Fuori combattimento <small>(${giu.size})</small></div>`
+      const sep = forza != null ? '' : sconf && (k === 0 || !giu.has(inVista[k - 1].id)) ? `<div class="comb-sep">💀 Fuori combattimento <small>(${giu.size})</small></div>`
         : giaAgito.has(cb.id) && (k === 0 || !giaAgito.has(inVista[k - 1].id)) ? `<div class="comb-sep comb-sep-round">↻ Hanno già agito in questo round <small>(${giaAgito.size})</small></div>` : '';
       const tastiSconfitto = (apri) => `<button class="btn-mini" data-azione="inc-sconfitto-apri" ${attr} data-cb="${cb.id}" title="${apri ? 'Mostra tutta la riga' : 'Comprimi la riga'}">${apri ? '▾ riapri' : '▴ comprimi'}</button><button class="btn-mini" data-azione="inc-sconfitto-ordine" ${attr} data-cb="${cb.id}" title="Riportalo al suo posto nell’ordine di iniziativa: i turni non lo saltano più">↺ nell’ordine</button>`;
-      if (sconf && !sconfittiAperti.has(cb.id)) {
+      if (sconf && !sconfittiAperti.has(cb.id) && forza == null) {
         const ic = info(cb);
         return `${sep}<div class="comb plancia comb-compatto sconfitto${cb.id === inc.attivo ? ' attivo' : ''}" data-cb="${cb.id}">
           <span class="comb-iniz-mini" title="Iniziativa">${esc(cb.iniz ?? '—')}</span><span class="comb-nome-mini">${esc(ic.nome)}</span><b class="stato-pf">${esc(statoPf(ic, cb, inc))}</b>
@@ -873,7 +883,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const caOra = haCa && v.ca ? n(cb.ca) + v.ca : '';
       const stati = `${sorpreso ? '<span class="badge badge-sorpreso" title="Non agisce nel round di sorpresa">sorpreso</span>' : ''}${impr ? `<span class="badge badge-impreparato" title="Non ha ancora agito: ${inc.sistema === 'sf' ? '−2 alla CA e niente reazioni' : 'niente bonus di DES alla CA'}${caImpr !== '' ? ` (CA ${caImpr})` : ''}">impreparato${caImpr !== '' ? ` · CA ${caImpr}` : ''}</span>` : ''}`;
       const attivoOra = cb.id === inc.attivo;
-      const aperto = attivoOra ? !dettagliChiusi.has(cb.id) : dettagliAperti.has(cb.id);
+      const aperto = forza ?? (attivoOra ? !dettagliChiusi.has(cb.id) : dettagliAperti.has(cb.id));
       // Effetti a durata che hanno questo combattente tra i bersagli
       const suoiEffetti = (inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => {
         const r = ef.rimanenti === '' || ef.rimanenti == null ? null : n(ef.rimanenti);
@@ -954,7 +964,73 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           </div>
         </div>` : ''}
       </div>`;
-    }).join('');
+    };
+    const righe = pannello ? '' : inVista.map((cb, k) => rigaComb(cb, k)).join('');
+    // Riga compatta dell'elenco a sinistra (i membri di un gruppo di mostri vicini stanno in una riga sola)
+    const rigaLista = (cb, k) => {
+      const sconf = giu.has(cb.id);
+      const sep = sconf && (k === 0 || !giu.has(inVista[k - 1].id)) ? `<div class="comb-sep">💀 Fuori combattimento <small>(${giu.size})</small></div>`
+        : giaAgito.has(cb.id) && (k === 0 || !giaAgito.has(inVista[k - 1].id)) ? `<div class="comb-sep comb-sep-round">↻ Hanno già agito <small>(${giaAgito.size})</small></div>` : '';
+      const i = info(cb);
+      const perc = i.pfMax > 0 ? Math.max(0, Math.min(100, (i.pf / i.pfMax) * 100)) : 0;
+      const colore = i.pfMax > 0 ? (perc > 50 ? 'verde' : perc > 25 ? 'gialla' : 'rossa') : 'verde';
+      const stato = statoPf(i, cb, inc);
+      const ca = caAttuale(inc, cb);
+      const areaQui = area?.camp === c.id, inArea = areaQui && area.tiri.has(cb.id), tsArea = inArea ? area.tiri.get(cb.id) : '';
+      const cond = [...(cb.condizioni || []).map((x) => `<span class="chip chip-cond chip-piccolo" title="${esc(cosaComporta(inc.sistema, x.nome))}">${esc(x.nome)}${x.durata ? ` <b>${x.durata}</b>` : ''}</span>`),
+        ...(inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => `<span class="chip chip-effetto chip-piccolo" title="${esc(ef.nota || 'Effetto a durata')}">✨ ${esc(ef.nome)}</span>`)].join('');
+      return `${sep}<div class="comb comb-lista${cb.id === inc.attivo ? ' attivo' : ''}${cb.id === sel ? ' selez' : ''}${sconf ? ' sconfitto' : ''}${cb.ritardo ? ' in-attesa' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
+        <span class="comb-iniz-mini" title="Iniziativa">${esc(cb.iniz ?? '—')}</span>
+        <button class="comb-lista-nome" data-azione="inc-seleziona" ${attr} data-cb="${cb.id}" title="Mostra la sua scheda a destra">${k < 9 ? `<kbd>${k + 1}</kbd> ` : ''}${cb.id === inc.attivo ? '▶ ' : ''}${esc(i.nome)}${cb.nascosto ? ' 🙈' : ''}${cb.ritardo ? ' ⏸' : ''}</button>
+        <span class="comb-lista-ca" title="Classe Armatura (con condizioni ed effetti)">${ca === '' ? '' : `CA <b>${ca}</b>`}</span>
+        <span class="comb-lista-pf"><span class="barra-pf pf-${colore}"><span style="width:${perc}%"></span></span><small>${i.pf}${i.pfMax ? `/${i.pfMax}` : ''}${stato ? ` <b class="stato-pf">${esc(stato)}</b>` : ''}</small></span>
+        <span class="comb-lista-cond">${cond}</span>
+        <span class="comb-azioni"><input type="text" inputmode="text" class="inc-quanti mini" placeholder="−12/+8" aria-label="Danno o cura" title="−12 Invio = danno, +8 Invio = cura">
+          <button data-azione="inc-pf" data-segno="-1" ${attr} data-cb="${cb.id}" title="Danno" aria-label="Danno">−</button><button data-azione="inc-pf" data-segno="1" ${attr} data-cb="${cb.id}" title="Cura" aria-label="Cura">+</button></span>
+        ${areaQui ? `<div class="comb-area"><button class="btn-mini${inArea ? ' acceso' : ''}" data-azione="inc-area-sel" ${attr} data-cb="${cb.id}" aria-pressed="${inArea}">${inArea ? '☑' : '☐'} colpito</button>
+          ${inArea ? TS_AREA.map(([kk, t, d]) => `<button class="btn-mini${tsArea === kk ? ' acceso' : ''}" data-azione="inc-area-ts" ${attr} data-cb="${cb.id}" data-ts="${kk}" title="${d}">${t}</button>`).join('') : ''}
+          ${inArea ? `<span class="comb-area-quanto">${quantoArea(area.danno, tsArea)}</span>` : ''}</div>` : ''}
+      </div>`;
+    };
+    const rigaGruppo = (membri, k) => {
+      const primo = membri[0];
+      const ca = caAttuale(inc, primo);
+      return `<div class="comb comb-lista comb-gruppo-riga${membri.some((x) => x.id === inc.attivo) ? ' attivo' : ''}${membri.some((x) => x.id === sel) ? ' selez' : ''}" data-cb="${primo.id}">
+        <span class="comb-iniz-mini" title="Iniziativa">${esc(primo.iniz ?? '—')}</span>
+        <span class="comb-lista-nome"><b>${esc(nomeCb(primo).replace(/\s+\d+$/, ''))} ×${membri.length}</b>${membri.some((x) => x.id === inc.attivo) ? ' ▶' : ''}</span>
+        <span class="comb-lista-ca">${ca === '' ? '' : `CA <b>${ca}</b>`}</span>
+        <span class="comb-membri">${membri.map((x, j) => {
+          const i = info(x);
+          const perc = i.pfMax > 0 ? Math.max(0, Math.min(100, (i.pf / i.pfMax) * 100)) : 0;
+          const colore = perc > 50 ? 'verde' : perc > 25 ? 'gialla' : 'rossa';
+          return `<button class="comb-membro${x.id === inc.attivo ? ' attivo' : ''}${x.id === sel ? ' selez' : ''}" data-azione="inc-seleziona" ${attr} data-cb="${x.id}" title="${esc(i.nome)}: PF ${i.pf}/${i.pfMax}${(x.condizioni || []).length ? ` · ${esc(x.condizioni.map((y) => y.nome).join(', '))}` : ''}">
+            ${k + j < 9 ? `<kbd>${k + j + 1}</kbd>` : ''}<span class="barra-pf pf-${colore}"><span style="width:${perc}%"></span></span><small>n° ${esc(String(i.nome).match(/\d+$/)?.[0] || String(j + 1))} · ${i.pf}/${i.pfMax} PF</small></button>`;
+        }).join('')}</span>
+      </div>`;
+    };
+    const elencoPannello = () => {
+      let out = '';
+      for (let k = 0; k < inVista.length; k++) {
+        const cb = inVista[k];
+        const membri = [cb];
+        while (cb.gruppo && !giu.has(cb.id) && k + membri.length < inVista.length) {
+          const y = inVista[k + membri.length];
+          if (y.gruppo !== cb.gruppo || giu.has(y.id) || giaAgito.has(y.id) !== giaAgito.has(cb.id)) break;
+          membri.push(y);
+        }
+        if (membri.length > 1) {
+          const sep = giaAgito.has(cb.id) && (k === 0 || !giaAgito.has(inVista[k - 1].id)) ? `<div class="comb-sep comb-sep-round">↻ Hanno già agito <small>(${giaAgito.size})</small></div>` : '';
+          out += sep + rigaGruppo(membri, k);
+          k += membri.length - 1;
+        } else out += rigaLista(cb, k);
+      }
+      return out;
+    };
+    const scelto = inc.combattenti.find((x) => x.id === sel);
+    const vistaPannello = () => `<div class="inc-pannello">
+        <div class="inc-lista">${elencoPannello()}</div>
+        <div class="inc-dettaglio">${scelto ? `${scelto.id !== inc.attivo ? `<div class="muto inc-dett-testa">Scheda di <b>${esc(nomeCb(scelto))}</b> · <button class="btn-mini" data-azione="inc-seleziona" ${attr} data-cb="${esc(inc.attivo || '')}">torna a chi è di turno</button></div>` : ''}${rigaComb(scelto, 0, true)}` : '<p class="muto">Scegli un combattente dall\'elenco.</p>'}</div>
+      </div>`;
     const attivo = inc.combattenti.find((x) => x.id === inc.attivo);
     // Dopo lo scontro: la bozza appena scritta si apre da qui
     const bz = !inc.fase && c.ultimaBozza?.vista && ctx.sessione ? ctx.sessione(c.ultimaBozza.sessione) : null;
@@ -964,7 +1040,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const mancaIniz = inc.combattenti.some((cb) => cb.iniz === '' || cb.iniz == null);
     const dalVivo = ctx.pannelloDalVivo ? ctx.pannelloDalVivo(c) : '';
     const dalVivoAperto = /dv-master aperta/.test(dalVivo);
-    return `${notaBozza}<div class="inc-barra">
+    return `${notaBozza}<div class="inc-barra inc-barra-turno">
         <div class="inc-round">${inc.fase === 'sorpresa' ? '<b>Round di sorpresa</b>' : `Round <b>${inc.round || '—'}</b>`}${attivo ? `<div class="muto inc-turno-di">turno di <b>${esc(nomeCb(attivo))}</b></div>` : ''}${inc.fase && attivo ? (() => { const p = prossimi(inc); return p.length ? `<div class="muto inc-poi" title="Chi viene dopo, in ordine di iniziativa (saltando chi ritarda o è fuori combattimento)">poi ${p.map((x) => `<span class="inc-poi-nome">${esc(nomeCb(x))}</span>`).join(' · ')}</div>` : ''; })() : ''}</div>
         ${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr} title="Passa a chi viene dopo (Spazio o N)">Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}
         <button data-azione="inc-iniziativa" ${attr} title="Tira l’iniziativa di chi non ce l’ha ancora (I)"${mancaIniz ? '' : ' disabled'}>🎲 Tira iniziativa mancanti</button>
@@ -973,6 +1049,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <span class="inc-barra-spazio"></span>
         <button class="${inc.inCima !== false ? 'acceso' : ''}" data-azione="inc-in-cima" ${attr} title="${inc.inCima !== false ? 'Chi è di turno sta in cima all’elenco (chi ha già agito va in fondo): clic per tenere l’ordine fisso di iniziativa' : 'Ordine fisso di iniziativa: clic per mettere in cima chi è di turno'}">${inc.inCima !== false ? '⤒ Di turno in cima' : '☰ Ordine fisso'}</button>
         <button class="${inc.dueColonne ? 'acceso' : ''}" data-azione="inc-colonne" ${attr} title="${inc.dueColonne ? 'Torna a una colonna sola' : 'Mette i combattenti su due colonne, in forma compatta, quando sono tanti, anche sullo schermo dei giocatori (l’ordine di iniziativa scende nella prima colonna e continua nella seconda)'}">${inc.dueColonne ? '▤ Una colonna' : '▥ Due colonne'}</button>
+        ${inc.fase ? `<button class="${pannello ? 'acceso' : ''}" data-azione="inc-vista" ${attr} title="${pannello ? 'Vista a pannello: elenco compatto a sinistra e scheda a destra. Clic per l\'elenco classico' : 'Elenco classico. Clic per la vista a pannello (elenco compatto + scheda)'}">▥ Pannello</button>` : ''}
+        <button class="${inc.grande ? 'acceso' : ''}" data-azione="inc-grande" ${attr} title="Pulsanti e testi più grandi, per il tablet o lo schermo a sfioramento">🖐 Tablet</button>
         <button class="${menuAperto ? 'acceso' : ''}" data-azione="inc-menu-schermo" ${attr} aria-expanded="${menuAperto}" title="Finestra per i giocatori, scena, sfondo, messaggio, salute e tiri sullo schermo">🖥 Schermo giocatori ${menuAperto ? '▴' : '▾'}</button>
         <button class="btn-piccolo" data-azione="inc-tasti" ${attr} title="Scorciatoie da tastiera (?)" aria-label="Scorciatoie da tastiera">⌨</button>
         <button class="pericolo" data-azione="inc-termina" ${attr}>Termina incontro</button>
@@ -1003,10 +1081,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <button class="primario" data-azione="inc-area-applica" ${attr} ${dentro.length ? '' : 'disabled'} title="Applica il danno a tutti quelli nell’area (un solo Annulla lo toglie)">💥 Applica</button>
         <button class="btn-piccolo" data-azione="inc-area" ${attr} title="Chiudi senza applicare (Esc)">Chiudi</button>
       </div>`; })() : ''}
+      ${inc.fase && attivo && inc.promemoria?.cb === inc.attivo && inc.promemoria.voci?.length ? `<div class="inc-avviso inc-promemoria"><span>📌 <b>Turno di ${esc(nomeCb(attivo))}</b>: ${inc.promemoria.voci.map(esc).join(' · ')}</span></div>` : ''}
       ${fine.sezione(c, inc, attr)}
       ${dalVivoAperto ? dalVivo : ''}
       ${sezioneScontro(c, inc, attr)}
-      <div class="lista-comb${inc.dueColonne && inc.combattenti.length > 1 ? ' due-colonne' : ''}">${righe ? `<div class="comb-testa" aria-hidden="true"><span>Iniz</span><span>Nome</span><span>CA</span><span>Punti ferita</span><span>Condizioni ed effetti</span><span>Danno / cura</span><span></span><span></span></div>` : ''}${righe ||'<p class="vuoto">Nessuno in combattimento. Aggiungi i PG e i mostri qui sotto, poi tira l\'iniziativa.</p>'}</div>
+      ${pannello ? vistaPannello() : `<div class="lista-comb${inc.dueColonne && inc.combattenti.length > 1 ? ' due-colonne' : ''}">${righe ? `<div class="comb-testa" aria-hidden="true"><span>Iniz</span><span>Nome</span><span>CA</span><span>Punti ferita</span><span>Condizioni ed effetti</span><span>Danno / cura</span><span></span><span></span></div>` : ''}${righe ||'<p class="vuoto">Nessuno in combattimento. Aggiungi i PG e i mostri qui sotto, poi tira l\'iniziativa.</p>'}</div>`}
+      ${inc.fase ? `<details class="inc-strumenti"${strumentiAperti.has(c.id) ? ' open' : ''}><summary data-azione="inc-strumenti" ${attr}>🧰 Aggiungi combattenti · scontri preparati · sessione dal vivo · musica</summary>` : ''}
       <div class="inc-aggiungi">
       <h3 class="inc-sotto-titolo">➕ Aggiungi al combattimento</h3>
       ${daAggiungere.length ? `<div class="inc-pg"><span class="muto">PG:</span> ${daAggiungere.map((p) => `<button class="btn-piccolo" data-azione="inc-pg" ${attr} data-pg="${p.id}">+ ${esc(p.nome)}</button>`).join('')}
@@ -1024,15 +1104,17 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <label title="Per i mostri del bestiario si riempiono da soli: lascia vuoto">CA <input name="ca" type="number" placeholder="auto"></label>
         <label title="Vuoto = PF medi del bestiario; un'espressione (es. 2d8+4) si tira">PF <input name="pf" placeholder="medi o 2d8+4"></label>
         <label class="pf-chk" title="Tira i dadi vita del bestiario per ogni mostro invece dei PF medi"><input type="checkbox" name="tira"> tira i PF</label>
+        <label class="pf-chk" title="Se ne aggiungi più di uno: un solo tiro d'iniziativa per tutto il gruppo, che agisce di fila (e nella vista a pannello sta in una riga sola)"><input type="checkbox" name="inizGruppo" checked> stessa iniziativa</label>
         <label title="Un nome per ogni mostro, separati da virgola (es. Capo, Arciere, Sentinella). Vuoto = numerati: Goblin 1, Goblin 2…">Nomi <input name="nomi" placeholder="facoltativi, separati da virgola"></label>
         <button>Aggiungi</button>
       </form>
       ${testoPe(inc.sistema, inc.combattenti.filter((cb) => cb.mostro).map((cb) => cb.mostro), inc.combattenti.filter((cb) => cb.pgId).map((cb) => ctx.personaggio(cb.pgId)))}
       </div>
       ${scontri.sezione(c, inc, attr)}
-      ${scontri.mappaInCampo(c, inc)}
       ${dalVivoAperto ? '' : dalVivo}
       ${sezioneMusica(c, attr)}
+      ${inc.fase ? '</details>' : ''}
+      ${scontri.mappaInCampo(c, inc)}
       ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}GS ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
       ${aiutoTasti ? `<div class="tasti-fondo" data-azione="inc-tasti" ${attr}><div class="tasti-box" role="dialog" aria-label="Scorciatoie da tastiera">
         <h3>⌨ Scorciatoie del tracker</h3>
@@ -1169,6 +1251,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (k === '?') return 'aiuto';
     // sullo spazio un pulsante con il fuoco si preme da solo, come sempre
     if (k === ' ' || k === 'Spacebar') return /^(BUTTON|A|SUMMARY)$/.test(String(t.tagName || '').toUpperCase()) ? '' : 'turno';
+    if (/^[1-9]$/.test(k)) return 'sel' + k;
     return { n: 'turno', i: 'iniziativa', d: 'danno', c: 'cura', a: 'area' }[k.toLowerCase()] || '';
   }
   // Chiude il pannello aperto più in alto: aiuto, area, menu dello schermo, preparazione, dettagli delle righe
@@ -1210,8 +1293,16 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     else if (k === 'area') esegui('inc-area', { camp: campId });
     else if (k === 'aiuto') { aiutoTasti = !aiutoTasti; ctx.render(); }
     else if (k === 'esc') { if (!chiudiPannello(campId)) return false; ctx.render(); }
-    else {
-      const att = inc.combattenti.find((x) => x.id === inc.attivo);
+    else if (k.startsWith('sel')) {
+      // Il numero accanto al nome nell'elenco compatto
+      const voci = [...(globalThis.document?.querySelectorAll?.('.inc-lista [data-azione="inc-seleziona"]') || [])];
+      const x = voci[Number(k.slice(3)) - 1];
+      if (!x) return false;
+      selezionati.set(campId, x.dataset.cb);
+      ctx.render();
+    } else {
+      const pann = !!inc.fase && inc.vista !== 'elenco';
+      const att = inc.combattenti.find((x) => x.id === (pann ? selezionatoDi(c, inc) : inc.attivo));
       if (!att) { ctx.toast('Nessuno è di turno'); e.preventDefault(); return true; }
       const riga = document.querySelector(`.comb[data-cb="${att.id}"]`);
       const campo = riga?.querySelector('.inc-quanti');
@@ -1241,6 +1332,18 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const nemicoArea = (cb) => (ePng(cb) ? cb.parte === 'mostro' : !cb.pgId);
   // Aiuto delle scorciatoie da tastiera aperto
   let aiutoTasti = false;
+  // Vista a pannello: chi è mostrato a destra (per campagna; vuoto = chi è di turno) e strumenti aperti durante lo scontro
+  const selezionati = new Map();
+  const strumentiAperti = new Set();
+  const selezionatoDi = (c, inc) => { const id = selezionati.get(c.id); return id && inc.combattenti.some((x) => x.id === id) ? id : inc.attivo || inc.combattenti[0]?.id || ''; };
+  // CA di adesso (con condizioni ed effetti per chi non ha la scheda); '' se non si sa
+  function caAttuale(inc, cb) {
+    const i = info(cb);
+    if (i.scheda === 'vsb') return '';
+    if (i.scheda) return i.ca ?? '';
+    if (cb.ca === '' || cb.ca == null) return '';
+    return n(cb.ca) + (variazioni(inc, cb).ca || 0);
+  }
   const nomeCb = (cb) => info(cb).nome;
   function annota(inc, testo) {
     inc.registro = inc.registro || [];
@@ -1414,6 +1517,21 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       } else if (inRound && ef.rimanenti === 1) { inScadenza.push(ef.nome); avvisaEffetto(inc, ef, 'ultimo'); }
     }
     const nome = esc(nomeCb(cb));
+    const voci = [];
+    for (const x of cb.condizioni || []) if (n(x.durata) === 1) voci.push(`ultimo round di ${x.nome}`);
+    for (const x of cb.condizioni || []) if (!x.durata && cosaComporta(inc.sistema, x.nome)) voci.push(`${x.nome}: ${cosaComporta(inc.sistema, x.nome)}`);
+    for (const x of (inc.effetti || []).filter((y) => y.conc && y.lanciatoreId === cb.id)) voci.push(`è in concentrazione su ${x.nome}`);
+    for (const x of inScadenza) voci.push(`ultimo round di ${x}`);
+    // Pathfinder e Starfinder: guarigione rapida e rigenerazione del mostro, applicate a inizio turno (in D&D ci pensa la scheda del mostro)
+    const mo = cb.mostro && inc.sistema !== 'dnd' ? mostroDi(cb.mostro, cb.sistema) : null;
+    const rig = mo ? String(mo[14] || '').match(/(guarigione rapida|rigenerazione)\s+(\d+)/i) : null;
+    if (rig && cb.pfMax !== '' && n(cb.pf) < n(cb.pfMax) && !(/guarigione/i.test(rig[1]) && /morto/i.test(statoPf(info(cb), cb, inc)))) {
+      const q = Math.min(n(rig[2]), n(cb.pfMax) - n(cb.pf));
+      cb.pf = n(cb.pf) + q;
+      annota(inc, `${nomeCb(cb)}: ${rig[1].toLowerCase()} +${q} PF`);
+      voci.push(`${rig[1].toLowerCase()}: +${q} PF (già applicati)`);
+    }
+    inc.promemoria = { cb: cb.id, voci };
     // D&D: il mostro riprende le azioni leggendarie e tira le ricariche dei soffi
     const delMostro = inc.sistema === 'dnd' && MD && cb.mostro && !statoPf(info(cb), cb, inc) ? MD.inizioTurno(cb, mostroDi(cb.mostro, cb.sistema), () => Dadi.tira('1d6').totale) : [];
     for (const x of delMostro) if (/ricarica 1d6/.test(x)) annota(inc, `${nomeCb(cb)} · ${x}`);
@@ -1424,6 +1542,33 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // Starfinder: cosa limita il turno e i danni da subire subito (sanguinante, in fiamme)
     const limiti = inc.sistema === 'sf' ? subisceSf(inc, cb).filter((x) => condSf(x.nome)?.turno).map((x) => `<br>${condSf(x.nome).danno !== undefined ? '🩸' : '⛔'} <b>${esc(x.nome)}</b>: ${esc(condSf(x.nome).turno)}${dannoCond(x.nome) ? ' (🎲 accanto alla condizione)' : condSf(x.nome).danno === '' ? ' (danni non scritti)' : ''}`).join('') : '';
     ctx.toast(`⚔ ${inc.fase === 'sorpresa' ? 'Round di sorpresa · ' : `Round ${inc.round} · `}turno di <b>${nome}</b>${ferito}${limiti}${sorpresoDnd ? '<br>😲 Sorpreso: non può muoversi né agire in questo turno' : ''}${inc.fase === 'sorpresa' ? '<br>Solo un\'azione standard o di movimento' : ''}${delMostro.map((x) => `<br>👹 ${esc(x)}`).join('')}${finite.length ? `<br>⏰ Scaduto: ${finite.map(esc).join(', ')}` : ''}${inScadenza.length ? `<br>⚠ Ultimo round: ${inScadenza.map(esc).join(', ')}` : ''}`);
+  }
+  // Attacco di un mostro verso il bersaglio scelto: colpito o mancato contro la sua CA; i danni tirati dopo un colpo gli vengono tolti
+  function esitoAttacco(el, tiro) {
+    const tipo = el.dataset?.tipoTiro;
+    if (!tiro || !tipo || !el.dataset.camp) return;
+    const inc = incontroDi(ctx.campagna(el.dataset.camp));
+    const cb = inc.combattenti.find((x) => x.id === el.dataset.cb);
+    const bers = cb?.bersaglio && inc.combattenti.find((x) => x.id === cb.bersaglio);
+    if (!bers) return;
+    if (tipo === 'colpo') {
+      const ca = caAttuale(inc, bers);
+      if (ca === '') { ctx.toast(`🎯 ${esc(nomeCb(bers))}: CA sconosciuta, decidi tu se colpisce`); return; }
+      const nat = tiro.parti?.[0]?.facce === 20 ? n(tiro.parti[0].sub) : 0;
+      const critico = !!el.dataset.critico && nat >= Number(el.dataset.critico);
+      const colpisce = nat === 1 ? false : nat === 20 || tiro.totale >= ca;
+      cb.colpo = colpisce ? { bersaglio: bers.id, critico } : null;
+      if (inc.fase) annota(inc, `${nomeCb(cb)} attacca ${nomeCb(bers)}: ${tiro.totale} contro CA ${ca}, ${colpisce ? `colpito${critico ? ' (critico)' : ''}` : 'mancato'}`);
+      ctx.toast(`🎯 ${esc(nomeCb(bers))} (CA ${ca}): ${colpisce ? `<b>colpito</b>${critico ? ' — critico: tira i danni da critico (💥)' : ''}. Tira i danni e glieli tolgo.` : '<b>mancato</b>'}`, colpisce ? 'ok' : '');
+    } else if (tipo === 'danni' || tipo === 'critico') {
+      if (cb.colpo?.bersaglio !== bers.id) return;
+      cb.colpo = null;
+      const avvisi = dannoCura(inc, bers, -1, Math.max(0, tiro.totale));
+      ctx.toast(`🎯 ${esc(nomeCb(bers))} subisce <b>${Math.max(0, tiro.totale)}</b> danni (PF ${info(bers).pf}${info(bers).pfMax ? `/${info(bers).pfMax}` : ''})`, 'ok');
+      for (const [t, k] of avvisi) ctx.toast(t, k);
+    }
+    ctx.salva();
+    ctx.render();
   }
   // Avvisi di scadenza degli incantesimi in round: restano in cima al tracker finché il master non li chiude
   function avvisaEffetto(inc, ef, tipo) {
@@ -1684,7 +1829,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // Maiusc = vantaggio, Ctrl = svantaggio (2d20, il più alto o il più basso)
     'inc-tira'(el, e) {
       const t = CMo.tiro(el.dataset.espr, e?.shiftKey ? 1 : e?.ctrlKey ? -1 : 0);
-      ctx.eseguiTiro(t.espr, el.dataset.etich.replace(/ \((?:s?vantaggio)\)$/, '') + (t.modo > 0 ? ' (vantaggio)' : t.modo < 0 ? ' (svantaggio)' : ''), el.dataset.critico ? { critico: Number(el.dataset.critico) } : {});
+      const tiro = ctx.eseguiTiro(t.espr, el.dataset.etich.replace(/ \((?:s?vantaggio)\)$/, '') + (t.modo > 0 ? ' (vantaggio)' : t.modo < 0 ? ' (svantaggio)' : ''), el.dataset.critico ? { critico: Number(el.dataset.critico) } : {});
+      esitoAttacco(el, tiro);
     },
     // D&D: usi, ricariche, azioni leggendarie e rigenerazione del mostro (src/mostri-dnd.js)
     'inc-md'(el) {
@@ -2092,6 +2238,26 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ctx.render();
       if (tirati.length) setTimeout(() => ctx.toast(`🎲 Iniziativa tirata: ${tirati.map(esc).join(' · ')}`), 1600);
     },
+    // Vista a pannello: chi mostrare a destra; elenco classico o pannello; modalità tablet; strumenti durante lo scontro
+    'inc-seleziona'(el) {
+      if (!el.dataset.cb) selezionati.delete(el.dataset.camp); else selezionati.set(el.dataset.camp, el.dataset.cb);
+      ctx.render();
+    },
+    'inc-vista'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      inc.vista = inc.vista === 'elenco' ? 'pannello' : 'elenco';
+      ctx.salva(); ctx.render();
+    },
+    'inc-grande'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      inc.grande = !inc.grande;
+      ctx.salva(); ctx.render();
+    },
+    'inc-strumenti'(el, e) {
+      e?.preventDefault?.();
+      if (strumentiAperti.has(el.dataset.camp)) strumentiAperti.delete(el.dataset.camp); else strumentiAperti.add(el.dataset.camp);
+      ctx.render();
+    },
     'inc-turno'(el) {
       const c = ctx.campagna(el.dataset.camp);
       const inc = incontroDi(c);
@@ -2119,6 +2285,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         prossimo = inc.combattenti.find((x) => !x.ritardo && !fuoriGioco(x, inc)) || inc.combattenti.find((x) => !x.ritardo);
       }
       avviaTurno(inc, prossimo);
+      selezionati.delete(el.dataset.camp);
       ctx.salva();
       ctx.render();
       if (ferita) ctx.toast(esc(ferita), 'errore');
@@ -2558,8 +2725,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Combattenti per un mostro del bestiario (iniziativa, CA e PF dal blocco statistiche, se non scritti a mano) o inventato.
   // comeNome: nome da mostrare (mostri della campagna); gia: combattenti presenti, per continuare la numerazione.
   // Errore se l'espressione dei PF non è valida
-  function creaMostri(c, { nome, qta, modIniz, ca, pf: pfScritti, tira, scheda: schedaMostro, comeNome = '', gia = [] }) {
+  function creaMostri(c, { nome, qta, modIniz, ca, pf: pfScritti, tira, scheda: schedaMostro, comeNome = '', gia = [], inizGruppo = true }) {
     const quanti = Math.min(30, Math.max(1, n(qta) || 1));
+    const gruppo = quanti > 1 ? uid() : '';
     const sistema = sistemaDi(c);
     const m = sistema ? mostroDi(nome, sistema) : null;
     const dadiVita = m?.[12] && /\d+d\d+/.test(m[12]) ? m[12].match(/\d+d\d+(?:\s*[+-]\s*\d+)?/)[0].replace(/\s/g, '') : '';
@@ -2579,7 +2747,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       return {
         id: uid(), nome: quanti > 1 || da ? `${base} ${da + i + 1}` : base, mostro: m ? m[0] : '', sistema: m ? sistema : '', iniz: '',
         modIniz: vuoto(modIniz) ? (m ? n(m[6]) : 0) : n(modIniz),
-        ca: vuoto(ca) ? (m ? m[8] : '') : n(ca), pfMax: pf, pf, condizioni: [], ...(schedaMostro ? { schedaMostro } : {}),
+        ca: vuoto(ca) ? (m ? m[8] : '') : n(ca), pfMax: pf, pf, condizioni: [], ...(schedaMostro ? { schedaMostro } : {}), ...(gruppo ? { gruppo, inizGruppo: !!inizGruppo } : {}),
       };
     });
   }
@@ -2587,7 +2755,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const c = ctx.campagna(f.get('camp'));
     const inc = incontroDi(c);
     try {
-      const nuovi = creaMostri(c, { nome: f.get('nome').trim(), qta: f.get('qta'), modIniz: f.get('modIniz'), ca: f.get('ca'), pf: f.get('pf'), tira: !!f.get('tira'), gia: inc.combattenti });
+      const nuovi = creaMostri(c, { nome: f.get('nome').trim(), qta: f.get('qta'), modIniz: f.get('modIniz'), ca: f.get('ca'), pf: f.get('pf'), tira: !!f.get('tira'), gia: inc.combattenti, inizGruppo: !!f.get('inizGruppo') });
       // Nomi scelti per ognuno (in ordine); quelli che mancano restano numerati
       String(f.get('nomi') || '').split(',').map((x) => x.trim()).forEach((x, i) => { if (x && nuovi[i]) nuovi[i].nome = x; });
       inc.combattenti.push(...nuovi);
