@@ -303,6 +303,8 @@
     if (GIOCATORE) dvGTiro(tiro); // dal vivo il risultato arriva al master
     salva();
     toast(htmlTiro(tiro, true, true));
+    const nat = window.Grafica?.naturale(r);
+    if (nat === 20 || nat === 1) window.Grafica.lampo(nat === 1 ? 'uno' : 'venti');
     setTimeout(() => window.DadiGrafica?.anima(document), 0); // dopo il ridisegno della pagina (Tiradadi)
     return tiro;
   }
@@ -319,7 +321,8 @@
     }).join('');
     const totale = t.riserva ? `${t.totale} success${t.totale === 1 ? 'o' : 'i'}` : t.totale;
     const esito = t.esito ? `<span class="esito esito-${norm(t.esito).replace(/\s+/g, '-')}">${esc(t.esito)}${t.soglia !== undefined ? ` <small>(su ${t.soglia})</small>` : t.storyteller ? ` <small>(${t.storyteller.successi} success${t.storyteller.successi === 1 ? 'o' : 'i'}, ${t.storyteller.uni} «1», diff. ${t.storyteller.diff})</small>` : ''}</span>` : '';
-    return `<div class="tiro${compatto ? ' compatto' : ''}${grafica ? ' con-grafica' : ''}${grafica && lancio ? ' lancio' : ''}">
+    const nat = window.Grafica?.naturale(t);
+    return `<div class="tiro${compatto ? ' compatto' : ''}${grafica ? ' con-grafica' : ''}${grafica && lancio ? ' lancio' : ''}${nat === 20 ? ' nat20' : nat === 1 ? ' nat1' : ''}">
       <div class="tiro-testa">${t.etichetta ? `<span class="tiro-etichetta">${esc(t.etichetta)}</span>` : ''}<code>${esc(t.espr)}</code>${compatto ? '' : `<span class="tiro-ora">${new Date(t.quando).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>`}</div>
       <div class="tiro-corpo"><span class="tiro-totale">${totale}</span><span class="tiro-dettaglio">${parti}</span></div>
       ${esito || t.nota ? `<div class="tiro-piede">${esito}${t.nota ? `<span class="esito">${esc(t.nota)}</span>` : ''}</div>` : ''}
@@ -424,25 +427,34 @@
       ${corpo}`;
   }
 
+  // Prima immagine allegata alla sessione (anteprima nel diario e apertura della pagina)
+  const immagineApertura = (s) => {
+    const x = (s.allegati || []).find((y) => y.tipo === 'immagine' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(y.mini || y.dati || ''));
+    return x ? x.mini || x.dati : '';
+  };
   function schedaDiario(c) {
     const pers = personaggiDi(c.id);
     const ss = sessioniDi(c.id).reverse();
     const voci = ss.map((s) => {
       const testo = ripulisci(s.testo).replace(/\s+/g, ' ').trim();
       const chip = chipCitati(s.testo, pers, false);
-      return `<a class="voce-sessione" href="#/sessione/${s.id}">
+      const img = immagineApertura(s);
+      const citati = (chip.match(/class="chip/g) || []).length;
+      return `<a class="voce-sessione${img ? ' con-immagine' : ''}" href="#/sessione/${s.id}">
         <button class="btn-cestino" data-azione="elimina-sessione" data-id="${s.id}" title="Elimina la sessione">🗑</button>
         <div class="voce-num">#${esc(s.numero)}</div>
+        ${img ? `<div class="voce-img"><img src="${img}" alt="" loading="lazy"></div>` : ''}
         <div class="voce-corpo">
           <div class="voce-titolo">${esc(titoloSessione(s))}</div>
           <div class="voce-data">${esc(fmtData(s.data))}${s.allegati?.length ? ` · 📎 ${s.allegati.length}` : ''}</div>
           ${testo ? `<div class="voce-anteprima">${esc(testo.slice(0, 260))}${testo.length > 260 ? '…' : ''}</div>` : '<div class="voce-anteprima muto">Nessun testo ancora.</div>'}
           ${chip ? `<div class="chips">${chip}</div>` : ''}
+          <div class="voce-icone">${citati ? `<span title="Personaggi citati">${window.Grafica?.svg('personaggi') || ''}${citati}</span>` : ''}${s.allegati?.length ? `<span title="Allegati">${window.Grafica?.svg('diario') || ''}${s.allegati.length}</span>` : ''}${testo ? `<span title="Parole">${window.Grafica?.svg('lore') || ''}${testo.split(' ').length} parole</span>` : ''}</div>
         </div>
       </a>`;
     }).join('');
     return `<div class="barra-azioni"><button class="primario" data-azione="nuova-sessione" data-campagna="${c.id}">+ Nuova sessione</button></div>
-      ${ss.length ? `<div class="lista-sessioni">${voci}</div>` : '<p class="vuoto">Il diario è vuoto. Crea la prima sessione.</p>'}`;
+      ${ss.length ? `<div class="lista-sessioni gr-cronaca">${voci}</div>` : '<p class="vuoto">Il diario è vuoto. Crea la prima sessione.</p>'}`;
   }
 
   // Riga di un mostro della campagna: nome, voce del bestiario con le statistiche principali
@@ -467,6 +479,34 @@
     </div>`;
   }
 
+  // Carte dei PNG e dei mostri (src/grafica.css): ritratto, ruolo, statistiche; girandola, le note
+  const cartaAttiva = () => { try { return localStorage.getItem('vista-carta') === '1'; } catch { return false; } };
+  const vistaCarte = () => { try { return localStorage.getItem('vista-png') !== 'tabella'; } catch { return true; } };
+  const SCHIERAMENTI = { alleato: '🤝 alleato', neutrale: '⚖ neutrale', nemico: '⚔ nemico' };
+  const tastiVista = () => `<span class="gr-vista"><button class="btn-piccolo gr-carta-tasto${vistaCarte() ? ' acceso' : ''}" data-azione="png-vista" data-v="carte" title="Carte con il ritratto">🃏 Carte</button><button class="btn-piccolo gr-carta-tasto${vistaCarte() ? '' : ' acceso'}" data-azione="png-vista" data-v="tabella" title="Elenco a tabella">☰ Elenco</button></span>`;
+  function cartaPersonaggio(c, p, idx, stat = '', tasti = '') {
+    const app = idx.get(p.id) || [];
+    const sch = SCHIERAMENTI[p.schieramento] ? p.schieramento : p.tipo === 'Mostro' ? 'nemico' : 'neutrale';
+    const note = ripulisci(p.note || '').replace(/\s+/g, ' ').trim();
+    const filtro = norm([p.nome, p.alias, p.ruolo, p.mostro].join(' '));
+    return `<div class="gr-carta gr-${sch}" data-filtro="${esc(filtro)}">
+      <div class="gr-carta-interno">
+        <a class="gr-fronte" href="#/personaggio/${p.id}">
+          <div class="gr-carta-img">${p.immagine ? ritratto(p) : `<span class="gr-iniziale">${esc(iniziali(p.nome))}</span>`}</div>
+          <div class="gr-carta-nome">${esc(p.nome)}</div>
+          <div class="gr-carta-ruolo">${esc(p.ruolo || p.alias || (p.tipo === 'Mostro' ? p.mostro || 'Mostro' : 'PNG'))}</div>
+          <div class="gr-carta-stat">${stat}<span><b>${app.length}</b> session${app.length === 1 ? 'e' : 'i'}</span></div>
+        </a>
+        <div class="gr-retro"><h4>${esc(p.nome)}</h4>${note ? `${esc(note.slice(0, 700))}${note.length > 700 ? '…' : ''}` : '<span class="muto">Nessuna nota: scrivile nella sua scheda.</span>'}</div>
+      </div>
+      <div class="gr-carta-tasti"><button type="button" class="gr-schier" data-azione="png-schieramento" data-id="${p.id}" title="Cambia: alleato, neutrale, nemico">${SCHIERAMENTI[sch]}</button><button type="button" data-azione="carta-gira" title="Gira la carta: le note">↻ note</button>${tasti}</div>
+    </div>`;
+  }
+  function cartaMostro(c, p, idx) {
+    const m = pf1.mostroDi(p.mostro || p.nome, c);
+    const stat = m ? [`<span>GS <b>${esc(m[1])}</b></span>`, `<span>CA <b>${esc(m[8])}</b></span>`, `<span>PF <b>${esc(m[11])}</b></span>`].join('') : '';
+    return cartaPersonaggio(c, p, idx, stat, `<button type="button" data-azione="mostro-scontro" data-id="${p.id}" title="Aggiunge il mostro al tracker di combattimento">⚔ scontro</button>`);
+  }
   function schedaPersonaggi(c, sotto) {
     const pers = personaggiDi(c.id);
     const idx = indiceApparizioni(c.id);
@@ -489,7 +529,7 @@
         </form>
         ${bestiario.length ? `<datalist id="bestiario-campagna">${bestiario.map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}GS ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
         <p class="muto pf-aiuto">I mostri ricorrenti della campagna (il drago della montagna, la banda di goblin…): con il nome di un mostro del bestiario prendono le sue statistiche; con un nome inventato puoi collegarli al bestiario dalla loro scheda.</p>
-        ${mostri.length ? `<input id="filtro-png" type="search" class="filtro" placeholder="Filtra mostri per nome o tipo…"><div class="lista-mostri">${mostri.map((p) => rigaMostro(c, p, idx)).join('')}</div>` : '<p class="muto">Nessun mostro.</p>'}`;
+        ${mostri.length ? `<div class="barra-azioni"><input id="filtro-png" type="search" class="filtro" placeholder="Filtra mostri per nome o tipo…">${tastiVista()}</div>${vistaCarte() ? `<div class="gr-carte">${mostri.map((p) => cartaMostro(c, p, idx)).join('')}</div>` : `<div class="lista-mostri">${mostri.map((p) => rigaMostro(c, p, idx)).join('')}</div>`}` : '<p class="muto">Nessun mostro.</p>'}`;
     }
     const schedePG = pg.map((p) => {
       const riass = r.campi.slice(0, 3).map((k) => campoPg(p, r, k)).filter(Boolean).join(' · ');
@@ -521,8 +561,8 @@
     if (vista === 'png') {
       return `${tabs}${modulo('PNG', 'Aggiungi PNG', 'Nome del PNG')}
         <div class="barra-azioni"><button data-azione="pg-importa" data-campagna="${c.id}" data-tipo="PNG" title="Carica il file di una scheda (fatta con il kit o salvata da un'altra campagna) come PNG">📥 Importa scheda</button></div>
-        ${png.length ? `<input id="filtro-png" type="search" class="filtro" placeholder="Filtra PNG per nome, alias o ruolo…">
-          <div class="tabella-png"><div class="riga-png testa"><span>Nome</span><span>Ruolo</span><span>Apparizioni</span><span>Ultima apparizione</span><span></span></div>${righePNG}</div>`
+        ${png.length ? `<div class="barra-azioni"><input id="filtro-png" type="search" class="filtro" placeholder="Filtra PNG per nome, alias o ruolo…">${tastiVista()}</div>
+          ${vistaCarte() ? `<div class="gr-carte">${png.map((p) => cartaPersonaggio(c, p, idx)).join('')}</div>` : ''}<div class="tabella-png"${vistaCarte() ? ' hidden' : ''}><div class="riga-png testa"><span>Nome</span><span>Ruolo</span><span>Apparizioni</span><span>Ultima apparizione</span><span></span></div>${righePNG}</div>`
           : '<p class="muto">Nessun PNG. Puoi crearli qui o direttamente dal diario scrivendo <b>@</b>.</p>'}`;
     }
     return `${tabs}${modulo('PG', 'Aggiungi PG', 'Nome del personaggio giocante')}
@@ -830,7 +870,8 @@
     const ignote = citazioniIgnote(s.testo, pers);
     return `${briciole}
       <header class="intest"><h1><span class="muto">#${esc(s.numero)}</span> ${esc(titoloSessione(s))}</h1>
-        <div class="intest-sotto">${esc(fmtData(s.data))}</div></header>
+        <div class="intest-sotto gr-data-calligrafica">${esc(fmtData(s.data))}</div></header>
+      ${immagineApertura(s) ? `<div class="gr-apertura"><img src="${(s.allegati.find((y) => y.tipo === 'immagine' && /^data:image\//.test(y.dati || '')) || {}).dati || immagineApertura(s)}" alt=""></div>` : ''}
       <div class="barra-azioni"><a class="bottone primario" href="#/sessione/${s.id}/modifica">Modifica</a>
         <button class="pericolo" data-azione="elimina-sessione" data-id="${s.id}">Elimina sessione</button></div>
       <div class="layout-sessione">
@@ -1148,7 +1189,8 @@
             ${r.scheda === 'pf1' ? `<label class="muto">progressione <select ${b('peVia', 'data-ridisegna')}>${opzioni(window.Esperienza.VIE.map((x) => [x, x]), p.peVia || 'media')}</select></label>` : ''}
             ${e.sale ? `<b class="intest-sale">⬆ puoi salire al ${e.livello + 1}° livello</b>` : ''}</div>`;
         })()}
-        <div class="intest-sotto">${esc(r.nome)}${app.length ? ` · citato in ${app.length} session${app.length === 1 ? 'e' : 'i'}` : ''}</div></div>
+        <div class="intest-sotto">${esc(r.nome)}${app.length ? ` · citato in ${app.length} session${app.length === 1 ? 'e' : 'i'}` : ''}
+          ${SCHERMO ? '' : `<button class="btn-piccolo" data-azione="vista-carta" title="La scheda come un foglio di carta, come la scheda cartacea (solo su questo dispositivo)">${cartaAttiva() ? '🌙 Vista normale' : '📜 Vista carta'}</button>`}</div></div>
         ${bloccoIniziativa(p, r)}</header>
       <div class="layout-scheda">
         <div class="colonna-scheda">
@@ -1736,6 +1778,8 @@
     // Il libro cambia il titolo della finestra: uscendo si torna a quello della pagina
     if (!['grimorio', 'breviario', 'olografico'].includes(p[0])) document.title = TITOLO_PAGINA;
     document.body.classList.toggle('modo-olo', p[0] === 'olografico');
+    // Scheda come documento di carta (preferenza di questo dispositivo)
+    document.body.classList.toggle('vista-carta', p[0] === 'personaggio' && p[2] !== 'tavolo' && !SCHERMO && cartaAttiva());
     const contenuto = $('#contenuto');
     contenuto.innerHTML = html + PIEDE_LICENZE();
     // Arrivando dalla ricerca: parola evidenziata nella pagina della lore
@@ -1747,6 +1791,7 @@
     if (p[0] === 'personaggio' && q.get('cerca')) evidenziaLore($('.doc-pg .lore-pagina:not(.lore-in-modifica) .lore-testo', contenuto), q.get('cerca'));
     renderBarra(p);
     seguiScheda(p);
+    window.Grafica?.dopoRender(document); // icone, numeri di danno e cura (src/grafica.js)
     const nuovaPagina = hash !== ultimoHash;
     ultimoHash = hash;
     if (nuovaPagina) {
@@ -2592,6 +2637,17 @@
       salva();
       location.hash = `#/personaggio/${p.id}`;
     },
+    'png-vista'(el) { try { localStorage.setItem('vista-png', el.dataset.v === 'tabella' ? 'tabella' : 'carte'); } catch { /* solo per ora */ } render(); },
+    'carta-gira'(el) { el.closest('.gr-carta')?.classList.toggle('girata'); },
+    'png-schieramento'(el) {
+      const p = personaggio(el.dataset.id);
+      if (!p) return;
+      const giro = ['alleato', 'neutrale', 'nemico'];
+      const ora = SCHIERAMENTI[p.schieramento] ? p.schieramento : p.tipo === 'Mostro' ? 'nemico' : 'neutrale';
+      p.schieramento = giro[(giro.indexOf(ora) + 1) % 3];
+      salva(); render();
+    },
+    'vista-carta'() { try { if (localStorage.getItem('vista-carta') === '1') localStorage.removeItem('vista-carta'); else localStorage.setItem('vista-carta', '1'); } catch { /* solo per ora */ } render(); },
     'mostro-scontro'(el) {
       const p = personaggio(el.dataset.id);
       const c = p && campagna(p.campagnaId);
@@ -3958,7 +4014,7 @@
     if (el.id === 'testo-sessione') aggiornaSuggerimenti(el);
     if (el.id === 'filtro-png') {
       const q = norm(el.value.trim());
-      document.querySelectorAll('.riga-png[data-filtro], .riga-mostro[data-filtro]').forEach((r) => { r.hidden = q && !r.dataset.filtro.includes(q); });
+      document.querySelectorAll('.riga-png[data-filtro], .riga-mostro[data-filtro], .gr-carta[data-filtro]').forEach((r) => { r.hidden = q && !r.dataset.filtro.includes(q); });
     }
     if (el.id === 'cerca-pagina') {
       $('#risultati-cerca').innerHTML = risultatiCerca(el.value);

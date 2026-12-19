@@ -299,6 +299,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Disegno dello schermo. fidato = dati prodotti da questa finestra (immagini e HTML del volo ammessi);
   // dai telefoni dei giocatori arrivano dalla sessione dal vivo e si usano solo come testo.
   let turnoAnnunciato = null;
+  let scenaVista = null; // scena mostrata l’ultima volta (per la dissolvenza)
   function renderSchermo(s, { fidato = true, scena = '', sfondo = '', mioPg = '' } = {}) {
     if (!s) return '<div class="schermo"><p class="vuoto">In attesa del master…</p></div>';
     const sceneVere = fidato ? (Array.isArray(s.scene) ? s.scene : []).filter((x) => x && RE_IMMAGINE.test(String(x.img || ''))) : [];
@@ -310,7 +311,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const ritratto = (x) => (fidato && x.img ? x.img : `<span class="ritratto-iniziali">${esc(x.iniziali || '?')}</span>`);
     const carte = (s.carte || []).map((x) => (x.sconfitto === true ? `<div class="sch-carta sch-sconfitta${x.attivo ? ' attivo' : ''}">
         <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div><div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="muto">${esc(x.stato || 'fuori combattimento')}</span></div>
-      </div>` : `<div class="sch-carta${x.attivo ? ' attivo' : ''}${x.attesa ? ' in-attesa' : ''}${x.aTerra ? ' a-terra' : ''}${x.sorpreso ? ' sorpreso' : ''}${mioPg && x.pgId === mioPg ? ' mio' : ''}">
+      </div>` : `<div class="sch-carta${x.attivo ? ' attivo' : ''}${x.attesa ? ' in-attesa' : ''}${x.aTerra ? ' a-terra' : ''}${x.sorpreso ? ' sorpreso' : ''}${mioPg && x.pgId === mioPg ? ' mio' : ''}"${x.vita && Number.isFinite(Number(x.vita.perc)) ? ` data-gr-id="${esc(String(x.id || x.nome))}" data-gr-pf="${Number(x.vita.colore === 'nera' ? 0 : x.vita.perc)}" data-gr-num="0"` : ''}>
         <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div>
         <span class="ritratto sch-img">${ritratto(x)}</span>
         <div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="badge ${x.pgId ? (x.badgePg ? 'badge-pg' : '') : 'badge-mostro'}">${esc(x.badge)}</span>${x.remoto ? '<span class="badge-remoto" title="Collegato dal vivo">📡</span>' : ''}
@@ -319,7 +320,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <div class="sch-col-stato sch-chips">${fidato && x.voloHtml ? `<span class="sch-volo">${x.voloHtml}</span>` : ''}${(x.condizioni || []).map((k) => `<span class="chip sch-cond" title="${esc(k.titolo)}">${esc(k.nome)}${k.durata ? ` <b>${esc(k.durata)} r</b>` : ''}</span>`).join('')}${(x.effetti || []).map((ef) => `<span class="chip chip-effetto">✨ ${esc(ef.nome)}${ef.rimanenti ? ` <b>${esc(ef.rimanenti)} r</b>` : ''}</span>`).join('')}</div>
       </div>`)).join('');
     const a = s.attivo;
-    const tiri = (s.tiri || []).length ? `<aside class="sch-tiri"><h3>🎲 Tiri</h3>${s.tiri.map((t) => `<div class="sch-tiro"><span>${esc(t.etichetta || t.espr)}</span><b>${esc(t.totale)}</b></div>`).join('')}</aside>` : '';
+    const tiri = (s.tiri || []).length ? `<aside class="sch-tiri"><h3>🎲 Tiri</h3>${s.tiri.map((t) => `<div class="sch-tiro${Number(t.nat) === 20 ? ' nat20' : Number(t.nat) === 1 ? ' nat1' : ''}"><span>${esc(t.etichetta || t.espr)}</span><b>${esc(t.totale)}</b></div>`).join('')}</aside>` : '';
     // Fuori dallo scontro: modalità scena (immagine a tutto schermo) o attesa
     const inScontro = !!s.fase;
     const scenaGrande = !inScontro && imgScena;
@@ -330,8 +331,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       setTimeout(() => annunciaTurno(mio ? 'È il tuo turno!' : `Tocca a ${a.nome}`, mio || !mioPg), 0);
     }
     turnoAnnunciato = chiave ?? turnoAnnunciato ?? '';
+    // Cambio di scena: dissolvenza (non alla prima apertura)
+    const chiaveScena = sceneVere.map((x) => x.img.length + ':' + x.img.slice(-24)).join('|') || (imgScena ? imgScena.length + ':' + imgScena.slice(-24) : '');
+    const dissolvi = scenaVista !== null && chiaveScena && chiaveScena !== scenaVista;
+    scenaVista = chiaveScena;
+    const pgATerra = inScontro && (s.carte || []).some((x) => x.pgId && (x.aTerra || x.sconfitto === true));
     setTimeout(() => document.querySelector('.sch-carta.attivo')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50);
-    return `<div class="schermo tabellone${scenaGrande ? ' modo-scena' : ''}${imgSfondo ? ' con-sfondo' : ''}" style="--sch-scala:${scalaSchermo()}${imgSfondo ? `;--sfondo:url('${imgSfondo}')` : ''}">
+    return `<div class="schermo tabellone${scenaGrande ? ' modo-scena' : ''}${imgSfondo ? ' con-sfondo' : ''}${pgATerra ? ' pg-a-terra' : ''}${dissolvi ? ' gr-dissolvi' : ''}" style="--sch-scala:${scalaSchermo()}${imgSfondo ? `;--sfondo:url('${imgSfondo}')` : ''}">
       <header class="sch-testa">
         <div class="sch-round">${s.fase === 'sorpresa' ? 'Round di sorpresa' : inScontro ? `Round ${s.round}` : scenaGrande ? esc(s.campagna) : 'In attesa dello scontro'}</div>
         ${inScontro && a ? `<div class="sch-turno"><span class="ritratto sch-img-grande">${ritratto(a)}</span>
@@ -385,7 +391,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const c = campagne.find((x) => x.incontro?.tiriPubblici && x.incontro.fase);
     if (!c || !tiro) return;
     const inc = c.incontro;
-    inc.tiriSchermo = [{ etichetta: String(tiro.etichetta || '').slice(0, 80), espr: String(tiro.espr || ''), totale: String(tiro.totale) }, ...(inc.tiriSchermo || [])].slice(0, 5);
+    inc.tiriSchermo = [{ etichetta: String(tiro.etichetta || '').slice(0, 80), espr: String(tiro.espr || ''), totale: String(tiro.totale), ...(globalThis.Grafica?.naturale(tiro) ? { nat: globalThis.Grafica.naturale(tiro) } : {}) }, ...(inc.tiriSchermo || [])].slice(0, 5);
   }
   // ---- Mostri del bestiario (dati in src/pf1-mostri.js) ----
   // Più i mostri ufficiali non ancora tradotti su Golarion Insider (src/pf1-mostri-extra.js, da d20pfsrd)
@@ -913,7 +919,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           ${inArea ? `<span class="comb-area-quanto" data-ts="${tsArea}">${quantoArea(area.danno, tsArea)}</span>` : ''}
         </div>` : '';
       const coloreVita = i.pfMax > 0 ? (perc > 50 ? 'verde' : perc > 25 ? 'gialla' : 'rossa') : 'verde';
-      return `${sep}<div class="comb plancia${sconf ? ' sconfitto' : ''}${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
+      return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" class="comb plancia${sconf ? ' sconfitto' : ''}${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
         <input class="comb-iniz" type="number" value="${esc(cb.iniz ?? '')}" data-inc="combattenti#${cb.id}|iniz" ${attr} data-tipo="numero" title="Iniziativa" placeholder="—">
         <div class="comb-nome">
           ${i.pg ? `<div class="comb-nome-riga">${i.p?.immagine && ctx.ritratto ? `<span class="ritratto ritratto-mini">${ctx.ritratto(i.p)}</span>` : ''}<a href="#/personaggio/${cb.pgId}${i.scheda === 'pf1' ? '/tavolo' : ''}">${esc(i.nome)}</a> <span class="badge ${i.tipo === 'PG' ? 'badge-pg' : ''}">${i.tipo}</span>${(inc.collegati || []).includes(cb.pgId) ? '<span class="badge-remoto" title="Collegato dal vivo dalla sua scheda (tablet o telefono)">📡</span>' : ''}</div>`
@@ -979,7 +985,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const areaQui = area?.camp === c.id, inArea = areaQui && area.tiri.has(cb.id), tsArea = inArea ? area.tiri.get(cb.id) : '';
       const cond = [...(cb.condizioni || []).map((x) => `<span class="chip chip-cond chip-piccolo" title="${esc(cosaComporta(inc.sistema, x.nome))}">${esc(x.nome)}${x.durata ? ` <b>${x.durata}</b>` : ''}</span>`),
         ...(inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => `<span class="chip chip-effetto chip-piccolo" title="${esc(ef.nota || 'Effetto a durata')}">✨ ${esc(ef.nome)}</span>`)].join('');
-      return `${sep}<div class="comb comb-lista${cb.id === inc.attivo ? ' attivo' : ''}${cb.id === sel ? ' selez' : ''}${sconf ? ' sconfitto' : ''}${cb.ritardo ? ' in-attesa' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
+      return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" class="comb comb-lista${cb.id === inc.attivo ? ' attivo' : ''}${cb.id === sel ? ' selez' : ''}${sconf ? ' sconfitto' : ''}${cb.ritardo ? ' in-attesa' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
         <span class="comb-iniz-mini" title="Iniziativa">${esc(cb.iniz ?? '—')}</span>
         <button class="comb-lista-nome" data-azione="inc-seleziona" ${attr} data-cb="${cb.id}" title="Mostra la sua scheda a destra">${k < 9 ? `<kbd>${k + 1}</kbd> ` : ''}${cb.id === inc.attivo ? '▶ ' : ''}${esc(i.nome)}${cb.nascosto ? ' 🙈' : ''}${cb.ritardo ? ' ⏸' : ''}</button>
         <span class="comb-lista-ca" title="Classe Armatura (con condizioni ed effetti)">${ca === '' ? '' : `CA <b>${ca}</b>`}</span>
@@ -1003,7 +1009,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           const i = info(x);
           const perc = i.pfMax > 0 ? Math.max(0, Math.min(100, (i.pf / i.pfMax) * 100)) : 0;
           const colore = perc > 50 ? 'verde' : perc > 25 ? 'gialla' : 'rossa';
-          return `<button class="comb-membro${x.id === inc.attivo ? ' attivo' : ''}${x.id === sel ? ' selez' : ''}" data-azione="inc-seleziona" ${attr} data-cb="${x.id}" title="${esc(i.nome)}: PF ${i.pf}/${i.pfMax}${(x.condizioni || []).length ? ` · ${esc(x.condizioni.map((y) => y.nome).join(', '))}` : ''}">
+          return `<button class="comb-membro${x.id === inc.attivo ? ' attivo' : ''}${x.id === sel ? ' selez' : ''}" data-azione="inc-seleziona" ${attr} data-cb="${x.id}" data-gr-id="${x.id}" data-gr-pf="${i.pf}" title="${esc(i.nome)}: PF ${i.pf}/${i.pfMax}${(x.condizioni || []).length ? ` · ${esc(x.condizioni.map((y) => y.nome).join(', '))}` : ''}">
             ${k + j < 9 ? `<kbd>${k + j + 1}</kbd>` : ''}<span class="barra-pf pf-${colore}"><span style="width:${perc}%"></span></span><small>n° ${esc(String(i.nome).match(/\d+$/)?.[0] || String(j + 1))} · ${i.pf}/${i.pfMax} PF</small></button>`;
         }).join('')}</span>
       </div>`;

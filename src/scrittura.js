@@ -83,6 +83,8 @@
       <div class="scr-anteprima">Il drago si posò sulla torre: «Chi osa svegliarmi?» — 1234567890</div>
       <label>Sfondo di Pathfinder 1 <select data-scr="pf1">${SFONDI_PF1.map(([v, t]) => `<option value="${v}" ${v === p.pf1 ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <p class="muto">Lo sfondo cambia le pagine delle campagne di Pathfinder 1, solo su questo dispositivo.</p>
+      ${globalThis.Grafica ? `<label>Effetti grafici <select data-scr-grafica>${[['', 'Tutti, se Windows non ha le animazioni spente'], ['sempre', 'Tutti, sempre (anche con le animazioni di Windows spente)'], ['statici', 'Senza particelle dello sfondo'], ['spenti', 'Nessuna animazione (computer lenti)']].map(([v, t]) => `<option value="${v}" ${v === globalThis.Grafica.livello() ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <p class="muto">Particelle a tema (braci, scintille arcane, stelle, nebbia), numeri di danno e cura, lampi dei dadi: solo su questo dispositivo.</p>` : ''}
       <div class="pf-piede"><button type="button" class="primario" data-scr-k="ok">Fatto</button><button type="button" data-scr-k="reset">Torna come prima</button></div>
     </div>`;
     const anteprima = () => {
@@ -94,7 +96,7 @@
     };
     const chiudi = () => { document.removeEventListener('keydown', esce); o.remove(); };
     const esce = (e) => { if (e.key === 'Escape') chiudi(); };
-    o.addEventListener('change', anteprima);
+    o.addEventListener('change', (e) => { if (e.target.matches?.('[data-scr-grafica]')) { globalThis.Grafica?.imposta(e.target.value); return; } anteprima(); });
     o.addEventListener('click', (e) => {
       const b = e.target.closest('[data-scr-k]');
       if (b?.dataset.scrK === 'reset') { for (const k of ['font', 'dim', 'pf1', 'zoom']) o.querySelector(`[data-scr="${k}"]`).value = ''; anteprima(); return; }
