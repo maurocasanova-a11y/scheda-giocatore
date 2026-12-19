@@ -2151,3 +2151,7 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .accesso-pulsanti { display: flex; gap: 8px; flex-wrap: wrap; }
 .accesso-errore { color: #ff8a80; min-height: 1.2em; margin: 0; }
 .accesso-senza { background: none; border: none; color: var(--muto, #aaa); text-decoration: underline; cursor: pointer; padding: 0; text-align: left; }
+
+/* Gestione degli account dei master (Impostazioni dell'app del PC) */
+.adm-tabella { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.adm-tabella th, .adm-tabella td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bordo); vertical-align: top; }

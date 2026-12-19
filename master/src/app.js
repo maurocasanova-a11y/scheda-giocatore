@@ -1935,6 +1935,7 @@
         <p class="muto pf-aiuto">Sul tablet: copia il file (Drive, cavo USB…), aprilo e premi <b>Installa</b>: va sopra la versione vecchia e i dati restano. Non disinstallare l'app prima di aggiornarla.</p>
       </section>` : ''}
       ${sezioneAccount()}
+      ${sezioneAdmin()}
       ${sezioneCopiaOnline()}
       ${sezioneStreamDeck(s.streamDeck)}
       <section class="pannello imp-dati">
@@ -2111,6 +2112,49 @@
       <p class="muto" id="acc-stato">${esc(statoAccount())}</p>
       <p class="muto">Lavora su un dispositivo alla volta: se due salvano insieme, la versione sostituita resta tra le copie online del tuo account.</p>
       <button data-azione="acc-invia">⬆ Manda online adesso</button> <button data-azione="acc-esci">Esci dall'account</button></section>`;
+  }
+  // Amministrazione degli account dei master (solo app del PC): la chiave dell'account di servizio resta nel processo principale
+  const adm = { stato: null, lista: null, carico: false, errore: '' };
+  const kb = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+  const quando = (t) => (t ? new Date(t).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+  async function caricaAdmin() {
+    adm.carico = true; adm.errore = ''; render();
+    const r = await window.gdr.admin.utenti();
+    adm.carico = false;
+    if (r.ok) adm.lista = r.v; else adm.errore = r.errore;
+    render();
+  }
+  function sezioneAdmin() {
+    if (!window.gdr?.admin || window.gdr.web) return '';
+    if (!adm.stato) { window.gdr.admin.stato().then((x) => { adm.stato = x; if (x.chiave) caricaAdmin(); else render(); }); return ''; }
+    if (!adm.stato.chiave) {
+      return `<section class="pannello imp-dati"><h3>Gestione degli account dei master</h3>
+        <p class="muto">Per vedere, cancellare e cambiare la password degli account serve la <b>chiave dell'account di servizio</b> del progetto Firebase, che solo tu puoi scaricare:
+          console.firebase.google.com → progetto cronache-del-master → ⚙ Impostazioni progetto → <b>Account di servizio</b> → <b>Genera nuova chiave privata</b>. Poi caricala qui.</p>
+        <p class="muto">La chiave dà pieni poteri sul progetto: il programma ne tiene una copia solo nella sua cartella su questo PC (non nella cartella dei dati, non nei kit, non online). Dopo averla caricata, cancella il file scaricato; se la perdi o la dai a qualcuno, revocala dalla stessa pagina della console.</p>
+        ${adm.stato.errore ? `<p class="oltre">${esc(adm.stato.errore)}</p>` : ''}
+        <button class="primario" data-azione="adm-chiave">🔑 Carica la chiave…</button></section>`;
+    }
+    const AU = window.AccessoUtente;
+    const nome = (e) => (AU ? AU.nomeDa(e) : e);
+    const l = adm.lista;
+    const tot = l ? [...l.utenti, ...l.orfani].reduce((a, x) => a + (x.spazio?.byte || 0), 0) : 0;
+    const riga = (u) => `<tr class="${u.disattivato ? 'muto' : ''}">
+        <td><b>${esc(nome(u.email))}</b>${u.email !== nome(u.email) ? '' : ''}${u.disattivato ? ' <small class="oltre">disattivato</small>' : ''}<br><small class="muto">creato ${quando(u.creato)} · ultimo accesso ${quando(u.ultimoAccesso)}</small></td>
+        <td>${u.spazio ? `<b>${kb(u.spazio.byte)}</b><br><small class="muto">dati ${kb(u.spazio.dimensione || 0)} non compressi · salvati ${quando(u.spazio.aggiornato)}${u.spazio.copie ? ` · ${u.spazio.copie} copie (${kb(u.spazio.byteCopie)}) <button class="btn-mini" data-azione="adm-copie" data-uid="${esc(u.uid)}" title="Cancella le copie conservate dopo i salvataggi in contemporanea">svuota</button>` : ''}</small>` : '<span class="muto">nessun dato</span>'}</td>
+        <td><input type="password" class="pf-medio" id="adm-pw-${esc(u.uid)}" placeholder="nuova password" autocomplete="new-password"> <button class="btn-piccolo" data-azione="adm-password" data-uid="${esc(u.uid)}">Cambia</button></td>
+        <td><button class="btn-piccolo" data-azione="adm-disattiva" data-uid="${esc(u.uid)}" data-si="${u.disattivato ? '' : '1'}">${u.disattivato ? 'Riattiva' : 'Disattiva'}</button>
+          <button class="btn-piccolo pericolo" data-azione="adm-cancella" data-uid="${esc(u.uid)}" data-nome="${esc(nome(u.email))}">Cancella</button></td></tr>`;
+    return `<section class="pannello imp-dati"><h3>Gestione degli account dei master</h3>
+      <p class="muto">Progetto <b>${esc(adm.stato.progetto)}</b>. ${l ? `${l.utenti.length} account · spazio usato dai loro dati <b>${kb(tot)}</b> (il database gratuito ha 1 GB, condiviso con sessioni dal vivo e copie di sicurezza)` : ''}</p>
+      ${adm.errore ? `<p class="oltre">${esc(adm.errore)}</p>` : ''}
+      ${adm.carico ? '<p class="muto">Carico l\'elenco…</p>' : ''}
+      ${l ? `<table class="tabella adm-tabella"><thead><tr><th>Account</th><th>Spazio</th><th>Password</th><th></th></tr></thead><tbody>${l.utenti.map(riga).join('') || '<tr><td colspan="4" class="muto">Nessun account.</td></tr>'}</tbody></table>
+        ${l.orfani.length ? `<p class="muto">Dati rimasti senza account: ${l.orfani.map((o) => `${esc(o.uid.slice(0, 8))}… ${kb(o.spazio.byte)} <button class="btn-mini" data-azione="adm-cancella-dati" data-uid="${esc(o.uid)}">cancella</button>`).join(' · ')}</p>` : ''}` : ''}
+      <div class="barra-azioni"><input id="adm-nuovo-nome" class="pf-medio" placeholder="nome utente o email"> <input id="adm-nuovo-pw" type="password" class="pf-medio" placeholder="password (almeno 6)" autocomplete="new-password">
+        <button class="btn-piccolo" data-azione="adm-crea">+ Crea account</button>
+        <button class="btn-piccolo" data-azione="adm-aggiorna">↻ Aggiorna</button> <button class="btn-piccolo" data-azione="adm-togli">Togli la chiave da questo PC</button></div>
+    </section>`;
   }
   function sezioneCartellaDati() {
     if (!CW_DATI) return '';
@@ -2858,6 +2902,49 @@
         toast(`📁 Schede salvate nella cartella <b>${esc(r.nome)}</b>${n ? ` (${n})` : ''}`);
         render();
       } catch (e) { if (e?.name !== 'AbortError') toast(`Cartella non scelta: ${esc(e.message)}`, 'errore'); }
+    },
+    async 'adm-chiave'() {
+      const r = await window.gdr.admin.chiave();
+      if (!r.ok) { if (r.errore) toast(esc(r.errore), 'errore'); return; }
+      toast(`Chiave caricata. Ora puoi cancellare il file scaricato (${esc(r.v.file)}).`, 'ok');
+      adm.stato = null; render();
+    },
+    async 'adm-togli'() {
+      if (!confirm('Togliere la chiave di amministrazione da questo PC? Per gestire di nuovo gli account dovrai ricaricarla.')) return;
+      await window.gdr.admin.togliChiave(); adm.stato = null; adm.lista = null; render();
+    },
+    'adm-aggiorna'() { caricaAdmin(); },
+    async 'adm-password'(el) {
+      const inp = document.getElementById(`adm-pw-${el.dataset.uid}`);
+      const r = await window.gdr.admin.password(el.dataset.uid, inp?.value || '');
+      if (r.ok) { inp.value = ''; toast('Password cambiata', 'ok'); } else toast(esc(r.errore), 'errore');
+    },
+    async 'adm-disattiva'(el) {
+      const r = await window.gdr.admin.disattiva(el.dataset.uid, !!el.dataset.si);
+      if (r.ok) caricaAdmin(); else toast(esc(r.errore), 'errore');
+    },
+    async 'adm-cancella'(el) {
+      if (!confirm(`Cancellare l'account «${el.dataset.nome}»?\n\nNon si può annullare: chi lo usa non potrà più entrare.`)) return;
+      const conDati = confirm(`Cancellare anche tutti i dati online dell'account «${el.dataset.nome}» (campagne, personaggi, copie)?\n\nOK = cancella anche i dati (non si recuperano)\nAnnulla = lascia i dati nel database`);
+      const r = await window.gdr.admin.cancella(el.dataset.uid, conDati);
+      if (r.ok) { toast('Account cancellato', 'ok'); caricaAdmin(); } else toast(esc(r.errore), 'errore');
+    },
+    async 'adm-cancella-dati'(el) {
+      if (!confirm('Cancellare questi dati rimasti senza account? Non si recuperano.')) return;
+      const r = await window.gdr.admin.cancellaDati(el.dataset.uid);
+      if (r.ok) caricaAdmin(); else toast(esc(r.errore), 'errore');
+    },
+    async 'adm-copie'(el) {
+      if (!confirm('Cancellare le copie conservate di questo account (le versioni sostituite quando due dispositivi salvavano insieme)? I dati attuali restano.')) return;
+      const r = await window.gdr.admin.svuotaCopie(el.dataset.uid);
+      if (r.ok) caricaAdmin(); else toast(esc(r.errore), 'errore');
+    },
+    async 'adm-crea'() {
+      const nomeU = document.getElementById('adm-nuovo-nome')?.value || '';
+      const email = window.AccessoUtente?.emailDa(nomeU) || '';
+      if (!email) { toast('Nome utente troppo corto (almeno 3 caratteri)', 'errore'); return; }
+      const r = await window.gdr.admin.crea(email, document.getElementById('adm-nuovo-pw')?.value || '');
+      if (r.ok) { toast(`Account «${esc(nomeU.trim())}» creato`, 'ok'); caricaAdmin(); } else toast(esc(r.errore), 'errore');
     },
     async 'acc-entra'() {
       if (!(await ACC.mostraAccesso())) return;
