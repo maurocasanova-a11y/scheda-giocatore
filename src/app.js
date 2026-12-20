@@ -388,7 +388,7 @@
       return `<a class="scheda gr-copertina gr-cop-${esc(r?.scheda || 'base')}" href="#/campagna/${c.id}/diario" draggable="true" data-camp-trascina="${c.id}" title="Trascina per cambiare l'ordine">
         <span class="camp-sposta"><button class="btn-mini" data-azione="campagna-sposta" data-id="${c.id}" data-d="-1" title="Sposta prima"${n ? '' : ' disabled'}>◀</button><button class="btn-mini" data-azione="campagna-sposta" data-id="${c.id}" data-d="1" title="Sposta dopo"${n < tutte.length - 1 ? '' : ' disabled'}>▶</button></span>
         <div class="gr-cop-img">${copertina ? `<img src="${copertina}" alt="">` : `<span class="gr-cop-emblema">${esc(String(c.nome || '?').split(/\s+/).map((w) => w.match(/\p{L}/u)?.[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?')}</span>`}
-          <button class="btn-mini gr-cop-cambia" data-azione="campagna-copertina" data-id="${c.id}" title="${copertina ? 'Cambia l\'immagine di copertina (Maiusc + clic: toglila)' : 'Scegli un\'immagine di copertina'}">🖼</button></div>
+          <span class="gr-cop-cambia">${copertina ? `<button class="btn-mini" data-azione="campagna-copertina" data-adatta="1" data-id="${c.id}" title="Ridimensiona e centra la copertina">✥</button>` : ''}<button class="btn-mini" data-azione="campagna-copertina" data-id="${c.id}" title="${copertina ? 'Cambia l\'immagine di copertina (Maiusc + clic: toglila)' : 'Scegli un\'immagine di copertina'}">🖼</button></span></div>
         <div class="scheda-titolo">${esc(c.nome)}<button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna">🗑</button></div>
         <div class="scheda-sotto">${esc(r ? r.nome : 'Regolamento mancante')} <span class="badge stato-${norm(c.stato).replace(/\s+/g, '-')}">${esc(c.stato)}</span></div>
         <div class="scheda-num"><b>${ss.length}</b> sessioni · <b>${pp.filter((p) => p.tipo === 'PG').length}</b> PG · <b>${pp.filter((p) => p.tipo === 'PNG').length}</b> PNG${pp.some((p) => p.tipo === 'Mostro') ? ` · <b>${pp.filter((p) => p.tipo === 'Mostro').length}</b> mostri` : ''}</div>
@@ -984,30 +984,33 @@
       lettore.readAsDataURL(file);
     });
   }
-  function regolaRitratto(img, lato = 320) {
+  // Con { larg, alt } diventa un ritaglio rettangolare (copertine delle campagne), senza cerchio
+  function regolaRitratto(img, lato = 320, { larg = 0, alt = 0, titolo = 'Adatta l\'immagine' } = {}) {
     return new Promise((fine) => {
       const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
-      const V = 260; // lato dell'anteprima in pixel
-      const base = V / Math.min(W, H); // scala minima: l'immagine copre tutto il cerchio
+      const rett = larg > 0 && alt > 0;
+      const VW = rett ? Math.min(420, Math.round(window.innerWidth * 0.8)) : 260; // anteprima in pixel
+      const VH = rett ? Math.round(VW * alt / larg) : 260;
+      const base = Math.max(VW / W, VH / H); // scala minima: l'immagine copre tutta l'anteprima
       // Posizione automatica: centrata in orizzontale; in verticale, per le immagini alte, verso l'alto (testa)
       const st = { zoom: 1, x: 0, y: 0 };
       const misura = () => ({ w: W * base * st.zoom, h: H * base * st.zoom });
-      const limita = () => { const m = misura(); st.x = Math.min(0, Math.max(V - m.w, st.x)); st.y = Math.min(0, Math.max(V - m.h, st.y)); };
+      const limita = () => { const m = misura(); st.x = Math.min(0, Math.max(VW - m.w, st.x)); st.y = Math.min(0, Math.max(VH - m.h, st.y)); };
       const automatico = () => {
         st.zoom = 1;
         const m = misura();
-        st.x = (V - m.w) / 2;
-        st.y = m.h > V * 1.05 ? -Math.min(m.h - V, m.h * 0.06) : (V - m.h) / 2;
+        st.x = (VW - m.w) / 2;
+        st.y = rett ? (VH - m.h) / 2 : m.h > VH * 1.05 ? -Math.min(m.h - VH, m.h * 0.06) : (VH - m.h) / 2;
         limita();
       };
       automatico();
       const fondo = document.createElement('div');
       fondo.className = 'rit-fondo';
-      fondo.innerHTML = `<div class="rit-finestra" role="dialog" aria-label="Adatta l'immagine del personaggio">
-          <h3>Adatta l'immagine</h3>
-          <div class="rit-anteprima" style="width:${V}px;height:${V}px"><img alt="" draggable="false"><div class="rit-cerchio"></div></div>
+      fondo.innerHTML = `<div class="rit-finestra${rett ? ' rit-largo' : ''}" role="dialog" aria-label="${esc(titolo)}">
+          <h3>${esc(titolo)}</h3>
+          <div class="rit-anteprima${rett ? ' rit-rettangolo' : ''}" style="width:${VW}px;height:${VH}px"><img alt="" draggable="false">${rett ? '' : '<div class="rit-cerchio"></div>'}</div>
           <label class="rit-zoom">🔍 <input type="range" min="1" max="4" step="0.01" value="1" aria-label="Ingrandimento"></label>
-          <p class="muto rit-aiuto">Trascina l'immagine per spostarla; usa la barra (o la rotellina) per ingrandire. Conta quello che sta nel cerchio.</p>
+          <p class="muto rit-aiuto">Trascina l'immagine per spostarla; usa la barra (o la rotellina) per ingrandire. ${rett ? 'Conta quello che si vede nel riquadro.' : 'Conta quello che sta nel cerchio.'}</p>
           <div class="rit-comandi"><button type="button" data-rit="auto">↺ Adatta di nuovo</button><span></span>
             <button type="button" data-rit="annulla">Annulla</button><button type="button" class="primario" data-rit="usa">Usa questa immagine</button></div>
         </div>`;
@@ -1018,7 +1021,7 @@
       const barra = fondo.querySelector('input[type=range]');
       const disegna = () => { const m = misura(); Object.assign(immagine.style, { width: `${m.w}px`, height: `${m.h}px`, transform: `translate(${st.x}px, ${st.y}px)` }); barra.value = st.zoom; };
       // Ingrandisce mantenendo fermo il punto (cx, cy) dell'anteprima
-      const ingrandisci = (z, cx = V / 2, cy = V / 2) => {
+      const ingrandisci = (z, cx = VW / 2, cy = VH / 2) => {
         const prima = misura();
         const px = (cx - st.x) / prima.w, py = (cy - st.y) / prima.h;
         st.zoom = Math.min(4, Math.max(1, z));
@@ -1040,12 +1043,13 @@
         // Ritaglio: la parte visibile nell'anteprima, riportata alle misure originali
         const k = 1 / (base * st.zoom);
         const tela = document.createElement('canvas');
-        tela.width = lato; tela.height = lato;
+        const OW = rett ? larg : lato, OH = rett ? alt : lato;
+        tela.width = OW; tela.height = OH;
         const g = tela.getContext('2d');
         g.fillStyle = '#ffffff';
-        g.fillRect(0, 0, lato, lato);
+        g.fillRect(0, 0, OW, OH);
         g.imageSmoothingQuality = 'high';
-        g.drawImage(img, -st.x * k, -st.y * k, V * k, V * k, 0, 0, lato, lato);
+        g.drawImage(img, -st.x * k, -st.y * k, VW * k, VH * k, 0, 0, OW, OH);
         chiudi(tela.toDataURL('image/jpeg', 0.88));
       };
       document.addEventListener('keydown', tasti);
@@ -2663,16 +2667,39 @@
     'campagna-sposta'(el) {
       if (spostaCampagna(el.dataset.id, { delta: Number(el.dataset.d) })) { salva(); render(); }
     },
-    async 'campagna-copertina'(el, e) {
+    'campagna-copertina'(el, e) {
       const c = campagna(el.dataset.id);
       if (!c) return;
-      if (e?.shiftKey && c.copertina) { delete c.copertina; salva(); render(); return; }
-      try {
-        const img = await scegliImmagine(700);
-        if (!img) return;
-        c.copertina = img;
+      if (e?.shiftKey && c.copertina) { delete c.copertina; delete c.copertinaOrig; salva(); render(); return; }
+      // Riadatta quella già scelta (dall'originale, se c'è) oppure sceglie un file
+      const adatta = async (img) => {
+        const fatto = await regolaRitratto(img, 0, { larg: 960, alt: 640, titolo: 'Adatta la copertina' });
+        if (!fatto) return false;
+        c.copertina = fatto;
         salva(); render();
-      } catch (err) { toast(`Copertina non caricata: ${esc(err.message)}`, 'errore'); }
+        return true;
+      };
+      const daDato = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Immagine non leggibile')); i.src = src; });
+      if (el.dataset.adatta && (c.copertinaOrig || c.copertina)) { daDato(c.copertinaOrig || c.copertina).then(adatta).catch((err) => toast(esc(err.message), 'errore')); return; }
+      const scelta = document.createElement('input');
+      scelta.type = 'file';
+      scelta.accept = 'image/png,image/jpeg,image/webp';
+      scelta.addEventListener('change', async () => {
+        const file = scelta.files?.[0];
+        if (!file) return;
+        if (file.size > 20 * 1024 * 1024) { toast('Immagine troppo grande (massimo 20 MB)', 'errore'); return; }
+        try {
+          const img = await caricaImmagineFile(file);
+          // L'originale, ridotto, resta salvato per poter riadattare la copertina in seguito
+          const W = img.naturalWidth, H = img.naturalHeight, r = Math.min(1, 1600 / Math.max(W, H));
+          const tela = document.createElement('canvas');
+          tela.width = Math.round(W * r); tela.height = Math.round(H * r);
+          tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+          const orig = tela.toDataURL('image/jpeg', 0.85);
+          if (await adatta(img)) { c.copertinaOrig = orig; salva(); }
+        } catch (err) { toast(`Copertina non caricata: ${esc(err.message)}`, 'errore'); }
+      });
+      scelta.click();
     },
     'png-vista'(el) { try { localStorage.setItem('vista-png', el.dataset.v === 'tabella' ? 'tabella' : 'carte'); } catch { /* solo per ora */ } render(); },
     'carta-gira'(el) { el.closest('.gr-carta')?.classList.toggle('girata'); },
