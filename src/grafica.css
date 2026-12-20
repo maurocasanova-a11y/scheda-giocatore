@@ -367,3 +367,12 @@ html.gr-spenti #contenuto.gr-entra > * { animation: none !important; }
   html.gr-chiaro body :is(.inc-azione, .azione-turno).usata, html.gr-chiaro body button:disabled { opacity: .55; }
 }
 html.gr-spenti .gr-trema :is(.ritratto, .sch-img, .comb-ritratto, .intest-ritratto) { animation: none !important; }
+@media screen {
+  .gr-copertina { position: relative; }
+  .camp-sposta { position: absolute; top: 8px; right: 8px; z-index: 2; display: flex; gap: 4px; opacity: 0; transition: opacity .2s; }
+  .gr-copertina:hover .camp-sposta, .gr-copertina:focus-within .camp-sposta { opacity: 1; }
+  @media (hover: none) { .camp-sposta { opacity: 1; } }
+  .camp-in-volo { opacity: .45; }
+  .camp-prima { box-shadow: -6px 0 0 var(--oro), 0 0 18px color-mix(in srgb, var(--oro) 40%, transparent) !important; }
+  .camp-dopo { box-shadow: 6px 0 0 var(--oro), 0 0 18px color-mix(in srgb, var(--oro) 40%, transparent) !important; }
+}

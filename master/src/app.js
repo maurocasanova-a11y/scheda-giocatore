@@ -360,16 +360,33 @@
   const opzioni = (lista, sel) => lista.map(([v, t]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const bind = (tipo, id, campo, extra = '') => `data-bind="${tipo}" data-id="${esc(id)}" data-campo="${esc(campo)}" ${extra}`;
 
+  // Ordine delle campagne scelto dal master (c.ordine); quelle senza numero vanno in fondo, per stato e nome
+  const posto = (c) => (Number.isFinite(c.ordine) ? c.ordine : 1e9);
+  const ordinaCampagne = (l) => l.slice().sort((a, b) => posto(a) - posto(b) || STATI.indexOf(a.stato) - STATI.indexOf(b.stato) || a.nome.localeCompare(b.nome));
+  // Sposta una campagna: davanti a un'altra (prima = id, '' = in fondo) o di un posto (delta ±1)
+  function spostaCampagna(id, { prima, delta } = {}) {
+    const l = ordinaCampagne(S.campagne);
+    const i = l.findIndex((c) => c.id === id);
+    if (i < 0) return false;
+    let j;
+    if (delta) j = Math.max(0, Math.min(l.length - 1, i + delta));
+    const [c] = l.splice(i, 1);
+    if (delta) l.splice(j, 0, c);
+    else { const k = prima ? l.findIndex((x) => x.id === prima) : -1; l.splice(k < 0 ? l.length : k, 0, c); }
+    l.forEach((x, n) => { x.ordine = n; });
+    return true;
+  }
   function vistaCampagne() {
     const opzReg = opzioni(S.regolamenti.map((r) => [r.id, r.nome]));
-    const schede = S.campagne.slice().sort((a, b) => STATI.indexOf(a.stato) - STATI.indexOf(b.stato) || a.nome.localeCompare(b.nome)).map((c) => {
+    const schede = ordinaCampagne(S.campagne).map((c, n, tutte) => {
       const r = regolamento(c.regolamentoId);
       const ss = sessioniDi(c.id);
       const pp = personaggiDi(c.id);
       const ultima = ss[ss.length - 1];
       // Copertina del libro della campagna: l'immagine scelta o l'emblema del regolamento
       const copertina = /^data:image\/(png|jpe?g|webp);base64,/.test(c.copertina || '') ? c.copertina : '';
-      return `<a class="scheda gr-copertina gr-cop-${esc(r?.scheda || 'base')}" href="#/campagna/${c.id}/diario">
+      return `<a class="scheda gr-copertina gr-cop-${esc(r?.scheda || 'base')}" href="#/campagna/${c.id}/diario" draggable="true" data-camp-trascina="${c.id}" title="Trascina per cambiare l'ordine">
+        <span class="camp-sposta"><button class="btn-mini" data-azione="campagna-sposta" data-id="${c.id}" data-d="-1" title="Sposta prima"${n ? '' : ' disabled'}>◀</button><button class="btn-mini" data-azione="campagna-sposta" data-id="${c.id}" data-d="1" title="Sposta dopo"${n < tutte.length - 1 ? '' : ' disabled'}>▶</button></span>
         <div class="gr-cop-img">${copertina ? `<img src="${copertina}" alt="">` : `<span class="gr-cop-emblema">${esc(String(c.nome || '?').split(/\s+/).map((w) => w.match(/\p{L}/u)?.[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?')}</span>`}
           <button class="btn-mini gr-cop-cambia" data-azione="campagna-copertina" data-id="${c.id}" title="${copertina ? 'Cambia l\'immagine di copertina (Maiusc + clic: toglila)' : 'Scegli un\'immagine di copertina'}">🖼</button></div>
         <div class="scheda-titolo">${esc(c.nome)}<button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna">🗑</button></div>
@@ -2014,7 +2031,7 @@
     if (p[0] === 'campagna') cid = p[1];
     if (p[0] === 'sessione') cid = sessione(p[1])?.campagnaId;
     if (p[0] === 'personaggio') cid = personaggio(p[1])?.campagnaId;
-    const attive = S.campagne.filter((c) => c.stato !== 'Conclusa').sort((a, b) => a.nome.localeCompare(b.nome));
+    const attive = ordinaCampagne(S.campagne.filter((c) => c.stato !== 'Conclusa'));
     $('#barra-campagne').innerHTML = attive.map((c) => `<a href="#/campagna/${c.id}/diario" class="${c.id === cid ? 'attiva' : ''}">${esc(c.nome)}</a>`).join('')
       || '<span class="muto">Nessuna campagna attiva</span>';
   }
@@ -2642,6 +2659,9 @@
       p.creatoMostro = pf1.creaMostroVuoto();
       salva();
       location.hash = `#/personaggio/${p.id}`;
+    },
+    'campagna-sposta'(el) {
+      if (spostaCampagna(el.dataset.id, { delta: Number(el.dataset.d) })) { salva(); render(); }
     },
     async 'campagna-copertina'(el, e) {
       const c = campagna(el.dataset.id);
@@ -4075,6 +4095,46 @@
   });
   document.addEventListener('keyup', (e) => {
     if (e.target.id === 'testo-sessione' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) aggiornaSuggerimenti(e.target);
+  });
+  // Trascinamento delle copertine nella pagina delle campagne
+  let campTrascinata = null;
+  const pulisciCamp = () => document.querySelectorAll('.camp-prima, .camp-dopo, .camp-in-volo').forEach((x) => x.classList.remove('camp-prima', 'camp-dopo', 'camp-in-volo'));
+  document.addEventListener('dragstart', (e) => {
+    const m = e.target.closest?.('[data-camp-trascina]');
+    if (!m) return;
+    campTrascinata = m.dataset.campTrascina;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', campTrascinata);
+    m.classList.add('camp-in-volo');
+  });
+  document.addEventListener('dragover', (e) => {
+    if (!campTrascinata) return;
+    const t = e.target.closest?.('[data-camp-trascina]');
+    if (!t || t.dataset.campTrascina === campTrascinata) return;
+    e.preventDefault();
+    const r = t.getBoundingClientRect();
+    const prima = e.clientX < r.left + r.width / 2;
+    document.querySelectorAll('.camp-prima, .camp-dopo').forEach((x) => x !== t && x.classList.remove('camp-prima', 'camp-dopo'));
+    t.classList.toggle('camp-prima', prima);
+    t.classList.toggle('camp-dopo', !prima);
+  });
+  document.addEventListener('dragend', () => { if (campTrascinata) { campTrascinata = null; pulisciCamp(); } });
+  document.addEventListener('drop', (e) => {
+    if (!campTrascinata) return;
+    const t = e.target.closest?.('[data-camp-trascina]');
+    const id = campTrascinata;
+    campTrascinata = null;
+    if (!t || t.dataset.campTrascina === id) { pulisciCamp(); return; }
+    e.preventDefault();
+    const dopo = t.classList.contains('camp-dopo');
+    pulisciCamp();
+    let prima = t.dataset.campTrascina;
+    if (dopo) {
+      let x = t.nextElementSibling;
+      while (x && (!x.dataset.campTrascina || x.dataset.campTrascina === id)) x = x.nextElementSibling;
+      prima = x ? x.dataset.campTrascina : '';
+    }
+    if (spostaCampagna(id, { prima })) { salva(); render(); }
   });
   // Trascinamento dei blocchi della scheda personaggio (dalla maniglia ⠿)
   let bloccoTrascinato = null;
