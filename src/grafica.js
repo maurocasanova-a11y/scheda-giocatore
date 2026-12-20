@@ -93,9 +93,11 @@
       if (!Number.isFinite(v)) continue;
       const prima = pfVisti.get(k);
       pfVisti.set(k, v);
-      if (prima === undefined || prima === v || livello === 'spenti' || menoMoto()) continue;
+      if (prima === undefined || prima === v || livello === 'spenti') continue;
       const d = v - prima;
-      els.forEach((el) => { el.classList.remove('gr-colpito', 'gr-curato'); void el.offsetWidth; el.classList.add(d < 0 ? 'gr-colpito' : 'gr-curato'); setTimeout(() => el.classList.remove('gr-colpito', 'gr-curato'), 900); });
+      // Il ritratto di chi è colpito trema (anche con le animazioni di sistema ridotte; si spegne solo con «Effetti spenti»)
+      els.forEach((el) => { el.classList.remove('gr-colpito', 'gr-curato', 'gr-trema'); void el.offsetWidth; el.classList.add(d < 0 ? 'gr-colpito' : 'gr-curato'); if (d < 0) el.classList.add('gr-trema'); setTimeout(() => el.classList.remove('gr-colpito', 'gr-curato', 'gr-trema'), 900); });
+      if (menoMoto()) continue;
       const bersaglio = els.find((el) => el.offsetParent) || els[0];
       if (bersaglio.dataset.grNum === '0' || !bersaglio.getBoundingClientRect) continue;
       const r = bersaglio.getBoundingClientRect();
