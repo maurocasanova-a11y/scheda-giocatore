@@ -1323,12 +1323,15 @@ window.creaPF1 = function creaPF1(ctx) {
     'Polvere Nera': [['Armaiolo', 1], ['Competenza nelle Armi Esotiche (Armi da Fuoco)', 1]],
     Crimine: [['Rubare Migliorato', 8], ['Rubare Superiore', 8], ['Rubare Rapido', 8]],
   };
+  // Talenti dati dagli oggetti magici creati nell'officina, finché sono indossati
+  const talentiOggetti = (d) => (d.oggetti || []).filter((o) => Array.isArray(o.talenti) && (window.Luoghi ? window.Luoghi.tipoDi(o.dove, d).k : o.dove || 'indossato') === 'indossato')
+    .flatMap((o) => o.talenti.map((nome) => ({ nome, fonte: o.nome || 'oggetto magico' })));
   function talentiConcessi(d) {
     const iq = inquisizioneScelta(d);
     const inq = iq ? (TALENTI_INQ[iq.nome] || []).filter(([, l]) => iq.L >= l).map(([nome]) => ({ nome, fonte: `Inquisizione ${iq.nome}` })) : [];
     const att = livelloClasse(d, 'Attaccabrighe') ? [{ nome: 'Colpo Senz\'Armi Migliorato', fonte: 'Colpo Senz’Armi (Attaccabrighe)' }] : [];
     const intr = livelloClasse(d, 'Intrepido') ? [{ nome: 'Arma Accurata', fonte: 'Accuratezza dell’Intrepido' }] : [];
-    return [...inq, ...talentiDoti(d), ...att, ...talentiVigilante(d), ...intr];
+    return [...inq, ...talentiDoti(d), ...att, ...talentiVigilante(d), ...intr, ...talentiOggetti(d)];
   }
   // Abilità che usano un'altra caratteristica: Conversione ed Eresia usano la SAG al posto del CAR
   const CAR_INQ = { Conversione: ['Diplomazia', 'Intimidire', 'Raggirare'], Eresia: ['Intimidire', 'Raggirare'] };
@@ -3827,7 +3830,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const out = [];
     const visti = new Set();
     const gradi = (a) => n(d.abil[a]?.gradi);
-    for (const x of d.capacita) {
+    for (const x of [...d.capacita, ...talentiOggetti(d)]) {
       const k = baseTalento(x.nome || '');
       const chiave = norm(x.nome || '');
       if (visti.has(chiave)) continue; // lo stesso talento preso due volte non si somma
@@ -5186,7 +5189,7 @@ window.creaPF1 = function creaPF1(ctx) {
   const DURATE_POTERE = [['', 'durata normale'], ['round', 'in round (×4)'], ['1min', '1 min/livello (×2)'], ['10min', '10 min/livello (×1,5)'], ['24h', '24 ore o più (×½)']];
   const NUOVA_CREAZIONE = () => ({
     id: uid(), nome: '', categoria: 'meraviglioso', rarita: 'magico', li: '', livelloCreazione: '', creatore: '',
-    potenziamento: '', capacita: [], poteri: [], effetti: [], slot: true, richiedeAbilita: false, richiedeClasse: false,
+    potenziamento: '', capacita: [], poteri: [], effetti: [], talenti: [], slot: true, richiedeAbilita: false, richiedeClasse: false,
     prezzoBase: '', prezzoManuale: '', componenti: '', peso: '', bonusBase: '', forma: '', sostanza: '', spessore: '', taglia: 'Media',
     pfAttuali: '', note: '', collegato: '',
   });
@@ -5211,6 +5214,11 @@ window.creaPF1 = function creaPF1(ctx) {
     if (e.bersaglio === 'colpire' || e.bersaglio === 'danni') return b * b * 2000;
     return b * b * 2000;
   }
+  // Talento conferito da un oggetto. La tabella del wiki non ha una riga per i talenti: si confronta con gli oggetti
+  // ufficiali, che danno un talento sempre attivo a 10.000 mo (Maschera del Figlio della Terra, slot testa; Pietra
+  // Magica cabochon scarlatto e verde, senza slot: non raddoppia) e uno solo in certe situazioni a 4.000 mo (Amuleto del Pugno del Giusto)
+  const PREZZI_TALENTO = { sempre: 10000, situazioni: 4000 };
+  const prezzoTalento = (t) => (String(t?.nome || '').trim() ? (n(t.prezzo) > 0 ? n(t.prezzo) : PREZZI_TALENTO[t.quando] || PREZZI_TALENTO.sempre) : 0);
   function prezzoPotere(pw, li) {
     const att = ATTIVAZIONI.find((a) => a[0] === pw.attivazione) || ATTIVAZIONI[0];
     let v = LIV_INC(pw.livInc) * Math.max(1, n(li)) * att[2];
@@ -5308,12 +5316,17 @@ window.creaPF1 = function creaPF1(ctx) {
       if (d && incs.length && Math.max(...incs.map((i) => clDi(d, i))) < regole.li) avvisi.push(`${regole.talento} richiede un incantatore di ${regole.li}° livello.`);
     } else {
       // Effetti con bonus + poteri: si sommano; negli oggetti con slot ogni capacità in più costa +50%, senza slot tutto ×2
-      const voci = [...(x.effetti || []).map(prezzoEffetto), ...(x.poteri || []).map((pw) => prezzoPotere(pw, x.li))].filter((v) => v > 0).sort((a, b) => b - a);
-      prezzo = voci.reduce((a, v, i) => a + (i === 0 || !x.slot ? v : v * 1.5), 0);
-      if (!x.slot) prezzo *= 2;
+      // (i talenti hanno già il prezzo degli oggetti ufficiali: senza slot non raddoppiano)
+      const tal = (x.talenti || []).map((t) => ({ v: prezzoTalento(t), talento: true }));
+      const voci = [...(x.effetti || []).map((e) => ({ v: prezzoEffetto(e) })), ...(x.poteri || []).map((pw) => ({ v: prezzoPotere(pw, x.li) })), ...tal].filter((o) => o.v > 0).sort((a, b) => b.v - a.v);
+      prezzo = voci.reduce((a, o, i) => a + o.v * (i === 0 || !x.slot ? 1 : 1.5) * (!x.slot && !o.talento ? 2 : 1), 0);
       prezzo += n(x.prezzoBase);
       nonMagico = n(x.prezzoBase);
-      dettaglio = voci.length ? [`${voci.length} capacità${x.slot ? (voci.length > 1 ? ' (le aggiuntive +50%)' : '') : ' · senza slot ×2'}`] : [];
+      const nTal = voci.filter((o) => o.talento).length;
+      dettaglio = voci.length ? [`${voci.length} capacità${x.slot ? (voci.length > 1 ? ' (le aggiuntive +50%)' : '') : ' · senza slot ×2'}`, nTal ? `${nTal === 1 ? 'talento' : `${nTal} talenti`} ${voci.filter((o) => o.talento).map((o) => fmtMo(o.v)).join(' + ')}${x.slot ? '' : ' (non raddoppiano)'}` : ''].filter(Boolean) : [];
+      for (const t of (x.talenti || []).filter((t) => String(t.nome || '').trim())) {
+        if (d && !haTalento(d, t.nome)) avvisi.push(`Requisito di solito richiesto: il talento ${t.nome} (come nella Maschera del Figlio della Terra). Senza, la CD della prova di creazione sale di +5.`);
+      }
       if (cat === 'bastone') avvisi.push('I bastoni seguono le formule solo in parte: controlla il prezzo con il master.');
     }
     if (!artefatto && x.rarita !== 'normale') {
@@ -5417,6 +5430,9 @@ window.creaPF1 = function creaPF1(ctx) {
     } else {
       voce.note = [CATEGORIE_OGG.find((c) => c[0] === x.categoria)?.[1], RARITA_OGG.find((r) => r[0] === x.rarita)?.[1], cv.oi?.pw.nome || ''].filter(Boolean).join(' · ');
       if (x.categoria === 'bacchetta' && (x.peso === '' || x.peso == null)) voce.peso = 0.03;
+      // Talenti sempre attivi: valgono sulla scheda mentre l'oggetto è indossato
+      const talOgg = (x.talenti || []).filter((t) => String(t.nome || '').trim() && (t.quando || 'sempre') === 'sempre').map((t) => t.nome.trim());
+      if (talOgg.length) voce.talenti = talOgg; else delete voce.talenti;
       // Effetti sulla scheda: un bonus collegato, attivo se l'oggetto è indossato
       const eff = [...(x.effetti || []).filter((e) => e.bersaglio && n(e.valore)),
         ...(x.crescita ? (x.livelli || []).filter((r) => r.bersaglio && n(r.valore)).map((r) => ({ id: r.id, bersaglio: r.bersaglio, valore: r.valore, tipo: r.tipo, livMin: n(r.livello) })) : [])];
@@ -5847,7 +5863,17 @@ window.creaPF1 = function creaPF1(ctx) {
           <span class="muto">${prezzoEffetto(e) ? fmtMo(prezzoEffetto(e)) : ''}</span>
           <button class="btn-x" data-azione="pf1-off-riga-togli" data-id="${id}" data-off="${x.id}" data-lista="effetti" data-i="${i}" title="Togli">×</button></div>`).join('')}
         <div class="pf-piede"><button class="btn-piccolo" data-azione="pf1-off-riga" data-id="${id}" data-off="${x.id}" data-lista="effetti">+ Effetto</button>
-          <span class="muto">es. Anello di protezione: CA +2 deviazione · Mantello della resistenza: TS +1 resistenza</span></div>` : '';
+          <span class="muto">es. Anello di protezione: CA +2 deviazione · Mantello della resistenza: TS +1 resistenza</span></div>
+        <h4>Talenti conferiti <small class="muto">chi indossa l'oggetto ha il talento (anche senza i prerequisiti)</small></h4>
+        ${(x.talenti || []).map((t, i) => `<div class="pf-riga">
+          <input list="pf1-talenti-oggetto" data-pf1="creazioni#${x.id}|talenti|${i}|nome" data-id="${id}" value="${esc(t.nome || '')}" placeholder="nome del talento" class="pf-largo" data-ridisegna-pf1>
+          ${sel(`creazioni#${x.id}|talenti|${i}|quando`, [['sempre', 'sempre attivo (10.000 mo)'], ['situazioni', 'solo in certe situazioni (4.000 mo)']], t.quando || 'sempre', 'data-ridisegna-pf1')}
+          <label title="Lascia vuoto per il prezzo indicato; scrivi un valore se il master decide diversamente">prezzo ${num(`creazioni#${x.id}|talenti|${i}|prezzo`, t.prezzo, 'min="0" placeholder="auto" data-ridisegna-pf1')}</label>
+          <span class="muto">${prezzoTalento(t) ? fmtMo(prezzoTalento(t)) : ''}</span>
+          <button class="btn-x" data-azione="pf1-off-riga-togli" data-id="${id}" data-off="${x.id}" data-lista="talenti" data-i="${i}" title="Togli">×</button></div>`).join('')}
+        <div class="pf-piede"><button class="btn-piccolo" data-azione="pf1-off-riga" data-id="${id}" data-off="${x.id}" data-lista="talenti">+ Talento</button>
+          <span class="muto">La tabella dei prezzi non ha i talenti: il prezzo viene dagli oggetti ufficiali che li danno (es. Maschera del Figlio della Terra, 10.000 mo; Amuleto del Pugno del Giusto, solo quando punisce, 4.000 mo).</span></div>
+        ${(x.talenti || []).length ? `<datalist id="pf1-talenti-oggetto">${TALENTI.voci.map((t) => `<option value="${esc(t.nome)}">`).join('')}</datalist>` : ''}` : '';
       // Oggetti che crescono con il livello di chi li porta (reliquie): una riga per livello, con potere, bonus e resistenze
       const opzBersagli = [['', '— nessun bonus —'], ...BERSAGLI.filter((b) => !SPECIALI.has(b[0])).map((b) => [b[0], b[1]]), ...ctx.regDi(p).abilita.map((a) => ['abil:' + a.nome, 'Abilità: ' + a.nome])];
       const cr = poteriCrescita(d, x);
@@ -8794,7 +8820,9 @@ window.creaPF1 = function creaPF1(ctx) {
         // Prossimo livello libero (dopo l'ultimo scritto)
         const ultimo = Math.max(0, ...x.livelli.map((r) => n(r.livello)));
         x.livelli.push({ id: uid(), livello: Math.min(20, ultimo + 1), testo: '', bersaglio: '', valore: '', tipo: 'senza tipo', resistenza: '' });
-      } else x[lista].push(lista === 'effetti' ? { id: uid(), bersaglio: '', valore: '', tipo: 'senza tipo' } : { id: uid(), nome: '', livInc: '', attivazione: 'continuo', cariche: '', durata: '', componente: '', descrizione: '' });
+      } else if (lista === 'talenti') x.talenti.push({ id: uid(), nome: '', quando: 'sempre', prezzo: '' });
+      else x[lista].push(lista === 'effetti' ? { id: uid(), bersaglio: '', valore: '', tipo: 'senza tipo' } : { id: uid(), nome: '', livInc: '', attivazione: 'continuo', cariche: '', durata: '', componente: '', descrizione: '' });
+      sincronizzaCreazione(d, x);
       ctx.salva();
       ctx.render();
     },
