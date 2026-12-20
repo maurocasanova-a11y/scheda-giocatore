@@ -377,3 +377,22 @@ html.gr-spenti .gr-trema :is(.ritratto, .sch-img, .comb-ritratto, .intest-ritrat
   .camp-prima { box-shadow: -6px 0 0 var(--oro), 0 0 18px color-mix(in srgb, var(--oro) 40%, transparent) !important; }
   .camp-dopo { box-shadow: 6px 0 0 var(--oro), 0 0 18px color-mix(in srgb, var(--oro) 40%, transparent) !important; }
 }
+
+/* ---------- Schermo dei giocatori: cornice a LED gialla (ferito) o rossa (grave) che gira attorno alla carta ---------- */
+@property --gr-giro { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@media screen {
+  .sch-carta.gr-led { position: relative; border-color: var(--gr-led-col) !important;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--gr-led-col) 55%, transparent), inset 0 0 12px color-mix(in srgb, var(--gr-led-col) 22%, transparent) !important; }
+  .sch-carta.gr-led-gialla { --gr-led-col: #f2c230; --gr-led-durata: 2.6s; }
+  .sch-carta.gr-led-rossa { --gr-led-col: #ff3b30; --gr-led-durata: 1.4s; }
+  /* striscia LED: tutto il rettangolo acceso, con un tratto più luminoso che gli corre attorno */
+  .sch-carta.gr-led::after { content: ''; position: absolute; inset: -4px; border-radius: 14px; padding: 4px; pointer-events: none; z-index: 2;
+    background: conic-gradient(from var(--gr-giro), color-mix(in srgb, var(--gr-led-col) 55%, transparent) 0deg, color-mix(in srgb, var(--gr-led-col) 55%, transparent) 220deg, var(--gr-led-col) 320deg, #fff 352deg, var(--gr-led-col) 358deg, color-mix(in srgb, var(--gr-led-col) 55%, transparent) 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    filter: drop-shadow(0 0 5px var(--gr-led-col)); animation: gr-led-giro var(--gr-led-durata) linear infinite; animation-delay: var(--gr-led-da, 0ms); }
+  .sch-carta.gr-led-rossa { animation: gr-led-pulsa 1.4s ease-in-out infinite !important; animation-delay: var(--gr-led-da, 0ms) !important; }
+  @keyframes gr-led-giro { to { --gr-giro: 360deg; } }
+  @keyframes gr-led-pulsa { 50% { box-shadow: 0 0 26px color-mix(in srgb, var(--gr-led-col) 80%, transparent), inset 0 0 16px color-mix(in srgb, var(--gr-led-col) 35%, transparent); } }
+}
+html.gr-spenti .sch-carta.gr-led::after { animation: none; }
+html.gr-spenti .sch-carta.gr-led-rossa { animation: none !important; }
