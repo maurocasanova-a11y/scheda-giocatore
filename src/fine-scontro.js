@@ -153,6 +153,12 @@ window.creaFineScontro = function creaFineScontro(ctx, t) {
       const k = conti(c, t.incontroDi(c));
       if (!k.presenti.length && k.sis && (k.totale || (E.testoMonete(st.borsa) && !st.aChi))) { ctx.toast('Segna almeno un PG in «Chi c\'era»: non c\'è nessuno a cui dare PE e monete', 'errore'); return; }
       if (k.sis) c.senzaPe = !st.usaPe; // la campagna ricorda se si usano i PE
+      // Riepilogo animato (src/grafica.js), qui e sullo schermo dei giocatori
+      const rie = riepilogo(c, t.incontroDi(c), k);
+      const mvp = rie.pg.slice().sort((a, b) => b.fatti - a.fatti)[0];
+      c.vittoria = { quando: Date.now(), round: rie.round, sconfitti: rie.sconfitti.slice(0, 12), pe: rie.pe?.totale || 0, testa: rie.pe?.testa || 0,
+        mvp: mvp && mvp.fatti > 0 ? { nome: mvp.nome, fatti: mvp.fatti } : null };
+      globalThis.Grafica?.vittoria(c.vittoria);
       const r = consegna(k);
       const diario = st.diario;
       st = null;

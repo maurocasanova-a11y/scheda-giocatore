@@ -293,13 +293,16 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       tiri: inc.tiriPubblici ? (inc.tiriSchermo || []).slice(0, 5) : [],
       azioni: (inc.azioniSchermo || []).slice(0, 3).map((x) => String(x.testo || '').slice(0, 300)),
       dueColonne: !!inc.dueColonne, // come nel tracker del master (tasto «▥ Due colonne»)
+      // Riepilogo animato di fine scontro (per un minuto dopo la chiusura)
+      vittoria: c.vittoria && Date.now() - n(c.vittoria.quando) < 60000 ? c.vittoria : null,
       carte,
     };
   }
   // Disegno dello schermo. fidato = dati prodotti da questa finestra (immagini e HTML del volo ammessi);
   // dai telefoni dei giocatori arrivano dalla sessione dal vivo e si usano solo come testo.
   let turnoAnnunciato = null;
-  let scenaVista = null; // scena mostrata l’ultima volta (per la dissolvenza)
+  let scenaVista = null;
+  let vittoriaVista = null; // ultimo riepilogo di fine scontro mostrato // scena mostrata l’ultima volta (per la dissolvenza)
   function renderSchermo(s, { fidato = true, scena = '', sfondo = '', mioPg = '' } = {}) {
     if (!s) return '<div class="schermo"><p class="vuoto">In attesa del master…</p></div>';
     const sceneVere = fidato ? (Array.isArray(s.scene) ? s.scene : []).filter((x) => x && RE_IMMAGINE.test(String(x.img || ''))) : [];
@@ -331,6 +334,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       setTimeout(() => annunciaTurno(mio ? 'È il tuo turno!' : `Tocca a ${a.nome}`, mio || !mioPg), 0);
     }
     turnoAnnunciato = chiave ?? turnoAnnunciato ?? '';
+    if (s.vittoria && s.vittoria.quando !== vittoriaVista) { const v = s.vittoria; if (vittoriaVista !== null) setTimeout(() => globalThis.Grafica?.vittoria(v), 0); vittoriaVista = v.quando; }
+    if (vittoriaVista === null) vittoriaVista = s.vittoria?.quando ?? '';
     // Cambio di scena: dissolvenza (non alla prima apertura)
     const chiaveScena = sceneVere.map((x) => x.img.length + ':' + x.img.slice(-24)).join('|') || (imgScena ? imgScena.length + ':' + imgScena.slice(-24) : '');
     const dissolvi = scenaVista !== null && chiaveScena && chiaveScena !== scenaVista;
@@ -919,7 +924,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           ${inArea ? `<span class="comb-area-quanto" data-ts="${tsArea}">${quantoArea(area.danno, tsArea)}</span>` : ''}
         </div>` : '';
       const coloreVita = i.pfMax > 0 ? (perc > 50 ? 'verde' : perc > 25 ? 'gialla' : 'rossa') : 'verde';
-      return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" class="comb plancia${sconf ? ' sconfitto' : ''}${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
+      return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" data-gr-tipo="${tipiRecenti.get(cb.id) || ''}" class="comb plancia${sconf ? ' sconfitto' : ''}${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
         <input class="comb-iniz" type="number" value="${esc(cb.iniz ?? '')}" data-inc="combattenti#${cb.id}|iniz" ${attr} data-tipo="numero" title="Iniziativa" placeholder="—">
         <div class="comb-nome">
           ${i.pg ? `<div class="comb-nome-riga">${i.p?.immagine && ctx.ritratto ? `<span class="ritratto ritratto-mini">${ctx.ritratto(i.p)}</span>` : ''}<a href="#/personaggio/${cb.pgId}${i.scheda === 'pf1' ? '/tavolo' : ''}">${esc(i.nome)}</a> <span class="badge ${i.tipo === 'PG' ? 'badge-pg' : ''}">${i.tipo}</span>${(inc.collegati || []).includes(cb.pgId) ? '<span class="badge-remoto" title="Collegato dal vivo dalla sua scheda (tablet o telefono)">📡</span>' : ''}</div>`
@@ -985,7 +990,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const areaQui = area?.camp === c.id, inArea = areaQui && area.tiri.has(cb.id), tsArea = inArea ? area.tiri.get(cb.id) : '';
       const cond = [...(cb.condizioni || []).map((x) => `<span class="chip chip-cond chip-piccolo" title="${esc(cosaComporta(inc.sistema, x.nome))}">${esc(x.nome)}${x.durata ? ` <b>${x.durata}</b>` : ''}</span>`),
         ...(inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => `<span class="chip chip-effetto chip-piccolo" title="${esc(ef.nota || 'Effetto a durata')}">✨ ${esc(ef.nome)}</span>`)].join('');
-      return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" class="comb comb-lista${cb.id === inc.attivo ? ' attivo' : ''}${cb.id === sel ? ' selez' : ''}${sconf ? ' sconfitto' : ''}${cb.ritardo ? ' in-attesa' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
+      return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" data-gr-tipo="${tipiRecenti.get(cb.id) || ''}" class="comb comb-lista${cb.id === inc.attivo ? ' attivo' : ''}${cb.id === sel ? ' selez' : ''}${sconf ? ' sconfitto' : ''}${cb.ritardo ? ' in-attesa' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
         <span class="comb-iniz-mini" title="Iniziativa">${esc(cb.iniz ?? '—')}</span>
         <button class="comb-lista-nome" data-azione="inc-seleziona" ${attr} data-cb="${cb.id}" title="Mostra la sua scheda a destra">${k < 9 ? `<kbd>${k + 1}</kbd> ` : ''}${cb.id === inc.attivo ? '▶ ' : ''}${esc(i.nome)}${cb.nascosto ? ' 🙈' : ''}${cb.ritardo ? ' ⏸' : ''}</button>
         <span class="comb-lista-ca" title="Classe Armatura (con condizioni ed effetti)">${ca === '' ? '' : `CA <b>${ca}</b>`}</span>
@@ -1009,7 +1014,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           const i = info(x);
           const perc = i.pfMax > 0 ? Math.max(0, Math.min(100, (i.pf / i.pfMax) * 100)) : 0;
           const colore = perc > 50 ? 'verde' : perc > 25 ? 'gialla' : 'rossa';
-          return `<button class="comb-membro${x.id === inc.attivo ? ' attivo' : ''}${x.id === sel ? ' selez' : ''}" data-azione="inc-seleziona" ${attr} data-cb="${x.id}" data-gr-id="${x.id}" data-gr-pf="${i.pf}" title="${esc(i.nome)}: PF ${i.pf}/${i.pfMax}${(x.condizioni || []).length ? ` · ${esc(x.condizioni.map((y) => y.nome).join(', '))}` : ''}">
+          return `<button class="comb-membro${x.id === inc.attivo ? ' attivo' : ''}${x.id === sel ? ' selez' : ''}" data-azione="inc-seleziona" ${attr} data-cb="${x.id}" data-gr-id="${x.id}" data-gr-pf="${i.pf}" data-gr-tipo="${tipiRecenti.get(x.id) || ''}" title="${esc(i.nome)}: PF ${i.pf}/${i.pfMax}${(x.condizioni || []).length ? ` · ${esc(x.condizioni.map((y) => y.nome).join(', '))}` : ''}">
             ${k + j < 9 ? `<kbd>${k + j + 1}</kbd>` : ''}<span class="barra-pf pf-${colore}"><span style="width:${perc}%"></span></span><small>n° ${esc(String(i.nome).match(/\d+$/)?.[0] || String(j + 1))} · ${i.pf}/${i.pfMax} PF</small></button>`;
         }).join('')}</span>
       </div>`;
@@ -1047,6 +1052,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const dalVivo = ctx.pannelloDalVivo ? ctx.pannelloDalVivo(c) : '';
     const dalVivoAperto = /dv-master aperta/.test(dalVivo);
     return `${notaBozza}<div class="inc-barra inc-barra-turno">
+        ${inc.fase && attivo ? `<div class="gr-ritratto-turno gr-parte-${parteDi(attivo) === 'mostro' ? 'nemico' : 'alleato'}" title="Di turno: ${esc(nomeCb(attivo))}">${immagineCb(attivo, info(attivo))}</div>` : ''}
         <div class="inc-round">${inc.fase === 'sorpresa' ? '<b>Round di sorpresa</b>' : `Round <b>${inc.round || '—'}</b>`}${attivo ? `<div class="muto inc-turno-di">turno di <b>${esc(nomeCb(attivo))}</b></div>` : ''}${inc.fase && attivo ? (() => { const p = prossimi(inc); return p.length ? `<div class="muto inc-poi" title="Chi viene dopo, in ordine di iniziativa (saltando chi ritarda o è fuori combattimento)">poi ${p.map((x) => `<span class="inc-poi-nome">${esc(nomeCb(x))}</span>`).join(' · ')}</div>` : ''; })() : ''}</div>
         ${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr} title="Passa a chi viene dopo (Spazio o N)">Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}
         <button data-azione="inc-iniziativa" ${attr} title="Tira l’iniziativa di chi non ce l’ha ancora (I)"${mancaIniz ? '' : ' disabled'}>🎲 Tira iniziativa mancanti</button>
@@ -1174,8 +1180,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Fine del turno: il morente perde Punti Risolutezza, il mostro in agonia si avvicina alla morte
   // Danno (segno −1) o cura (+1) di q PF a un combattente: PF temporanei, schede, ferite di Starfinder, registro, concentrazione.
   // Usata dal danno singolo e dal danno ad area; restituisce gli avvisi da mostrare ([html, tipo])
-  function dannoCura(inc, cb, segno, q, { nonLetale = false } = {}) {
+  function dannoCura(inc, cb, segno, q, { nonLetale = false, tipo = '' } = {}) {
     const avvisi = [];
+    if (segno < 0) tipiRecenti.set(cb.id, tipo || '');
     const i = info(cb);
     let delta = segno * q;
     // Senza scheda: il danno toglie prima i PF temporanei scritti nella riga (con la scheda ci pensa la scheda)
@@ -1242,10 +1249,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const gruppiTasti = () => (window.SCORCIATOIE || []).filter((g) => g.id === 'tracker' || g.id === 'riga');
   // Danno o cura scritti nel campo della riga: «-12» danno, «+8» cura, «12» = predef (danno, o cura se aperto con C). null se non è un numero
   function leggiQuanti(testo, predef = -1) {
-    const m = String(testo ?? '').trim().replace(/^[−–]/, '-').match(/^([+-])?\s*(\d+)$/);
+    const m = String(testo ?? '').trim().replace(/^[−–]/, '-').match(/^([+-])?\s*(\d+)(?:\s+([a-zà-ù]+))?$/i);
     if (!m || !(Number(m[2]) > 0)) return null;
-    return { segno: m[1] === '+' ? 1 : m[1] === '-' ? -1 : predef < 0 ? -1 : 1, q: Number(m[2]) };
+    return { segno: m[1] === '+' ? 1 : m[1] === '-' ? -1 : predef < 0 ? -1 : 1, q: Number(m[2]), tipo: tipoDanno(m[3]) };
   }
+  // Tipo di danno da un testo («12 fuoco», «1d6 taglienti», «danni necrotici»): per il colore del numero che sale
+  const TIPI_DANNO = [[/fuoc|fiamm|incendi/, 'fuoco'], [/fredd|gel|ghiacc/, 'freddo'], [/elettric|fulmin|folgor/, 'elettricita'], [/acid/, 'acido'], [/velen/, 'veleno'],
+    [/necrot|negativ/, 'necrotico'], [/radios|positiv|sacr/, 'radioso'], [/psichic|mental/, 'psichico'], [/tuon|sonor/, 'tuono'], [/forza/, 'forza']];
+  const tipoDanno = (t) => TIPI_DANNO.find(([re]) => re.test(String(t || '').toLowerCase()))?.[1] || '';
+  const tipiRecenti = new Map(); // combattente → tipo dell'ultimo danno (solo in memoria)
   // Quale scorciatoia è il tasto premuto ('' = nessuna)
   function scorciatoia(e) {
     const t = e.target || {};
@@ -1285,7 +1297,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         e.preventDefault();
         const v = leggiQuanti(t.value, Number(t.dataset?.tasto) || -1);
         if (!v) { if (String(t.value).trim()) ctx.toast('Scrivi un numero: −12 per un danno, +8 per una cura', 'errore'); return true; }
-        esegui('inc-pf', { camp: campId, cb: riga?.dataset.cb, segno: String(v.segno), quanti: String(v.q) });
+        esegui('inc-pf', { camp: campId, cb: riga?.dataset.cb, segno: String(v.segno), quanti: String(v.q), tipo: v.tipo || '' });
         return true;
       }
       if (e.key === 'Escape' && t.dataset?.tasto) { delete t.dataset.tasto; riga?.classList.remove('tasto-danno', 'tasto-cura'); t.blur(); return true; }
@@ -1569,7 +1581,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     } else if (tipo === 'danni' || tipo === 'critico') {
       if (cb.colpo?.bersaglio !== bers.id) return;
       cb.colpo = null;
-      const avvisi = dannoCura(inc, bers, -1, Math.max(0, tiro.totale));
+      const avvisi = dannoCura(inc, bers, -1, Math.max(0, tiro.totale), { tipo: tipoDanno(`${tiro.etichetta || ''} ${el.textContent || ''}`) });
       ctx.toast(`🎯 ${esc(nomeCb(bers))} subisce <b>${Math.max(0, tiro.totale)}</b> danni (PF ${info(bers).pf}${info(bers).pfMax ? `/${info(bers).pfMax}` : ''})`, 'ok');
       for (const [t, k] of avvisi) ctx.toast(t, k);
     }
@@ -2431,9 +2443,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const { inc, cb } = cbDa(el);
       // la quantità arriva dal campo della riga, o già scritta nel pulsante (Stream Deck)
       // (nel campo: «12», «-12» o «+8»; il segno lo decide il pulsante)
-      const q = el.dataset.quanti != null ? Math.abs(n(el.dataset.quanti)) : leggiQuanti(el.closest('.comb')?.querySelector('.inc-quanti')?.value)?.q || 0;
+      const letto = leggiQuanti(el.closest?.('.comb')?.querySelector('.inc-quanti')?.value);
+      const q = el.dataset.quanti != null ? Math.abs(n(el.dataset.quanti)) : letto?.q || 0;
       if (!cb || !q) return;
-      for (const [h, tipo] of dannoCura(inc, cb, Number(el.dataset.segno), q, { nonLetale: !!el.dataset.nonletale })) ctx.toast(h, tipo);
+      for (const [h, tipo] of dannoCura(inc, cb, Number(el.dataset.segno), q, { nonLetale: !!el.dataset.nonletale, tipo: el.dataset.tipo ?? letto?.tipo ?? '' })) ctx.toast(h, tipo);
       ctx.salva();
       ctx.render();
     },

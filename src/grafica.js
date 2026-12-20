@@ -101,13 +101,47 @@
       const r = bersaglio.getBoundingClientRect();
       if (!r.width) continue;
       const n = doc.createElement('div');
-      n.className = `gr-numero ${d < 0 ? 'danno' : 'cura'}`;
+      const tipo = d < 0 ? String(bersaglio.dataset.grTipo || '').replace(/[^a-z]/g, '') : '';
+      n.className = `gr-numero ${d < 0 ? 'danno' : 'cura'}${tipo ? ` gr-tipo-${tipo}` : ''}`;
       n.textContent = `${d < 0 ? '−' : '+'}${Math.abs(d)}`;
+      if (tipo && SIMBOLI[tipo]) n.dataset.simbolo = SIMBOLI[tipo];
       n.style.left = `${Math.round(r.left + Math.min(r.width - 40, Math.max(20, r.width * 0.55)))}px`;
       n.style.top = `${Math.round(r.top + Math.min(r.height / 2, 40))}px`;
       doc.body.appendChild(n);
       setTimeout(() => n.remove(), 1500);
     }
+  }
+
+  const SIMBOLI = { fuoco: '🔥', freddo: '❄', elettricita: '⚡', acido: '🧪', veleno: '☠', necrotico: '💀', radioso: '☀', psichico: '🌀', tuono: '💥', forza: '✦' };
+
+  // ---------- Riepilogo di fine scontro: numeri che si contano ----------
+  function vittoria(v) {
+    if (!doc?.body || !v) return;
+    doc.getElementById('gr-vittoria')?.remove();
+    const el = doc.createElement('div');
+    el.id = 'gr-vittoria';
+    const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const num = (k, valore, etichetta) => `<div class="gr-vit-voce"><b data-conta="${Math.max(0, Math.floor(Number(valore) || 0))}">0</b><span>${etichetta}</span></div>`;
+    el.innerHTML = `<div class="gr-vit-carta" role="dialog" aria-label="Fine dello scontro">
+      <div class="gr-vit-fregio">⚔</div><h2>Vittoria!</h2>
+      <div class="gr-vit-numeri">${num('r', v.round, 'round')}${num('s', (v.sconfitti || []).length, 'nemici sconfitti')}${v.pe ? num('pe', v.pe, `PE · ${Number(v.testa || 0).toLocaleString('it-IT')} a testa`) : ''}</div>
+      ${v.mvp ? `<div class="gr-vit-mvp">🏆 <b>${esc(v.mvp.nome)}</b> ha fatto più danni: <b data-conta="${Math.floor(Number(v.mvp.fatti) || 0)}">0</b></div>` : ''}
+      ${(v.sconfitti || []).length ? `<div class="gr-vit-elenco">${v.sconfitti.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
+      <button type="button" class="primario gr-vit-chiudi">Continua</button></div>`;
+    const chiudi = () => { el.classList.add('via'); setTimeout(() => el.remove(), 400); };
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('.gr-vit-chiudi')) chiudi(); });
+    doc.body.appendChild(el);
+    const conta = [...el.querySelectorAll('[data-conta]')];
+    const fermo = livello === 'spenti' || menoMoto();
+    const inizio = performance.now();
+    const passo = (ora) => {
+      const t = fermo ? 1 : Math.min(1, (ora - inizio) / 1600);
+      const e = 1 - Math.pow(1 - t, 3);
+      conta.forEach((b) => { b.textContent = Math.round(Number(b.dataset.conta) * e).toLocaleString('it-IT'); });
+      if (t < 1) requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+    setTimeout(chiudi, 12000);
   }
 
   // ---------- Lampo del 20 naturale, crepa dell'1 ----------
@@ -209,8 +243,15 @@
     }
   }
 
+  // Tema chiaro per tutta l'app (localStorage «grafica-chiaro» = '1')
+  const chiaro = () => { try { return localStorage.getItem('grafica-chiaro') === '1'; } catch { return false; } };
+  function impostaChiaro(si) {
+    try { if (si) localStorage.setItem('grafica-chiaro', '1'); else localStorage.removeItem('grafica-chiaro'); } catch { /* vale solo per ora */ }
+    applica();
+  }
   function applica() {
     if (!doc?.documentElement) return;
+    doc.documentElement.classList.toggle('gr-chiaro', chiaro());
     doc.documentElement.classList.toggle('gr-statici', livello === 'statici');
     doc.documentElement.classList.toggle('gr-spenti', livello === 'spenti');
     doc.documentElement.classList.toggle('gr-sempre', livello === 'sempre');
@@ -231,5 +272,5 @@
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', applica); else applica();
     globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', applica);
   }
-  globalThis.Grafica = { dopoRender, imposta, livello: () => livello, lampo, naturale, svg, iconaCondizione, ICONE: Object.keys(P) };
+  globalThis.Grafica = { dopoRender, imposta, livello: () => livello, chiaro, impostaChiaro, lampo, naturale, vittoria, svg, iconaCondizione, ICONE: Object.keys(P) };
 })();

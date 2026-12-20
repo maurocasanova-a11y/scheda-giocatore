@@ -367,7 +367,11 @@
       const ss = sessioniDi(c.id);
       const pp = personaggiDi(c.id);
       const ultima = ss[ss.length - 1];
-      return `<a class="scheda" href="#/campagna/${c.id}/diario">
+      // Copertina del libro della campagna: l'immagine scelta o l'emblema del regolamento
+      const copertina = /^data:image\/(png|jpe?g|webp);base64,/.test(c.copertina || '') ? c.copertina : '';
+      return `<a class="scheda gr-copertina gr-cop-${esc(r?.scheda || 'base')}" href="#/campagna/${c.id}/diario">
+        <div class="gr-cop-img">${copertina ? `<img src="${copertina}" alt="">` : `<span class="gr-cop-emblema">${esc(String(c.nome || '?').split(/\s+/).map((w) => w.match(/\p{L}/u)?.[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?')}</span>`}
+          <button class="btn-mini gr-cop-cambia" data-azione="campagna-copertina" data-id="${c.id}" title="${copertina ? 'Cambia l\'immagine di copertina (Maiusc + clic: toglila)' : 'Scegli un\'immagine di copertina'}">🖼</button></div>
         <div class="scheda-titolo">${esc(c.nome)}<button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna">🗑</button></div>
         <div class="scheda-sotto">${esc(r ? r.nome : 'Regolamento mancante')} <span class="badge stato-${norm(c.stato).replace(/\s+/g, '-')}">${esc(c.stato)}</span></div>
         <div class="scheda-num"><b>${ss.length}</b> sessioni · <b>${pp.filter((p) => p.tipo === 'PG').length}</b> PG · <b>${pp.filter((p) => p.tipo === 'PNG').length}</b> PNG${pp.some((p) => p.tipo === 'Mostro') ? ` · <b>${pp.filter((p) => p.tipo === 'Mostro').length}</b> mostri` : ''}</div>
@@ -1796,6 +1800,8 @@
     ultimoHash = hash;
     if (nuovaPagina) {
       contenuto.scrollTop = 0;
+      // Passaggio morbido tra le pagine (src/grafica.css)
+      contenuto.classList.remove('gr-entra'); void contenuto.offsetWidth; contenuto.classList.add('gr-entra');
       const ev = $('.evidenziato', contenuto);
       if (ev) ev.scrollIntoView({ block: 'center' });
       if (p[0] === 'sessione' && p[2] === 'modifica') {
@@ -2636,6 +2642,17 @@
       p.creatoMostro = pf1.creaMostroVuoto();
       salva();
       location.hash = `#/personaggio/${p.id}`;
+    },
+    async 'campagna-copertina'(el, e) {
+      const c = campagna(el.dataset.id);
+      if (!c) return;
+      if (e?.shiftKey && c.copertina) { delete c.copertina; salva(); render(); return; }
+      try {
+        const img = await scegliImmagine(700);
+        if (!img) return;
+        c.copertina = img;
+        salva(); render();
+      } catch (err) { toast(`Copertina non caricata: ${esc(err.message)}`, 'errore'); }
     },
     'png-vista'(el) { try { localStorage.setItem('vista-png', el.dataset.v === 'tabella' ? 'tabella' : 'carte'); } catch { /* solo per ora */ } render(); },
     'carta-gira'(el) { el.closest('.gr-carta')?.classList.toggle('girata'); },

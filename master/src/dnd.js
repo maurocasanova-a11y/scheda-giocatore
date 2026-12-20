@@ -1205,8 +1205,7 @@ window.creaDND = function creaDND(ctx) {
           }).join('')}</div>` : ''}</div>` : ''}`;
     }).join('');
     const corpoInc = c.incantatori.length || c.patto ? `${riquadroTiri(p, c, d)}${blocchiInc}
-      ${c.slot.length ? `<div class="pf-riga">${c.slot.map((tot, i) => `<span class="chip">${i + 1}°: <b>${Math.max(0, tot - n(slotUsati[i + 1]))}</b>/${tot}
-        <button class="btn-mini" data-azione="dnd-slot" data-id="${id}" data-l="${i + 1}" data-d="1" title="Usa uno slot">−</button><button class="btn-mini" data-azione="dnd-slot" data-id="${id}" data-l="${i + 1}" data-d="-1" title="Recupera">+</button></span>`).join(' ')}</div>` : ''}
+      ${c.slot.length ? `<div class="pf-riga gr-slot-riga">${c.slot.map((tot, i) => { const resto = Math.max(0, tot - n(slotUsati[i + 1])); return `<span class="chip gr-slot" title="Slot di ${i + 1}° livello: ${resto} di ${tot}">${i + 1}° <span class="pf-pallini">${Array.from({ length: tot }, (_, j) => `<button class="pallino${j < resto ? '' : ' usato'}" data-azione="dnd-slot" data-id="${id}" data-l="${i + 1}" data-d="${j < resto ? 1 : -1}" title="${j < resto ? 'Usa uno slot' : 'Recupera uno slot'}"></button>`).join('')}</span> <b>${resto}</b>/${tot}</span>`; }).join(' ')}</div>` : ''}
       ${c.patto ? `<div class="pf-riga"><b>Magia del Patto</b> <span class="chip">${c.patto.slot - n(d.pattoUsati)}/${c.patto.slot} slot di ${c.patto.livello}° <button class="btn-mini" data-azione="dnd-patto" data-id="${id}" data-d="1">−</button><button class="btn-mini" data-azione="dnd-patto" data-id="${id}" data-d="-1">+</button></span> <span class="muto">si recuperano con un riposo breve</span></div>` : ''}
       <p class="muto pf-aiuto">Slot calcolati con la tabella dell'incantatore multiclasse (incantatori completi, a metà e a un terzo); il warlock ha gli slot del patto a parte.</p>` : '';
 
