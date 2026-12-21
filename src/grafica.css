@@ -662,3 +662,18 @@ html.gr-chiaro .gr-meteo-nebbia i { filter: brightness(.85); }
     html body::after { inset: 6px !important; }
   }
 }
+
+/* ---- Dadi 3D (src/dadi-3d.js): vassoio di panno con sponda di legno ---- */
+.dadi3d-comandi { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 10px 0 6px; font-size: 13px; color: var(--muto); }
+.dadi3d-posto { position: relative; height: 280px; margin: 0 0 14px; border-radius: 14px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #2c4a36 0%, #1d3326 55%, #12211a 100%);
+  box-shadow: inset 0 0 0 6px #4a2f1a, inset 0 0 0 8px #2a1a0e, inset 0 0 0 9px rgba(212, 166, 74, .35), inset 0 10px 30px rgba(0, 0, 0, .55), 0 8px 22px rgba(0, 0, 0, .45); }
+.dadi3d-posto::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .35;
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px), repeating-linear-gradient(-45deg, rgba(0, 0, 0, .05) 0 1px, transparent 1px 3px); }
+body.tema-vsb .dadi3d-posto { background: radial-gradient(ellipse at 50% 40%, #4a1a1e 0%, #2e0f12 55%, #1a0709 100%); }
+body.tema-sf .dadi3d-posto { background: radial-gradient(ellipse at 50% 40%, #16324a 0%, #0e2032 55%, #08121e 100%); box-shadow: inset 0 0 0 2px rgba(69, 214, 255, .45), inset 0 10px 30px rgba(0, 0, 0, .55); }
+.dadi3d-tela { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dadi3d-tela.sovrapposta { position: fixed; z-index: 9000; pointer-events: none; transition: opacity .6s; }
+.dadi3d-tela.sovrapposta.via { opacity: 0; }
+@media (max-width: 700px) { .dadi3d-posto { height: 220px; } }
+@media print { .dadi3d-posto, .dadi3d-comandi, .dadi3d-tela { display: none !important; } }

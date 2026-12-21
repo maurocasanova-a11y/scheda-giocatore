@@ -306,6 +306,7 @@
     const nat = window.Grafica?.naturale(r);
     if (nat === 20 || nat === 1) window.Grafica.lampo(nat === 1 ? 'uno' : 'venti');
     setTimeout(() => window.DadiGrafica?.anima(document), 0); // dopo il ridisegno della pagina (Tiradadi)
+    setTimeout(() => window.Dadi3D?.lancia(tiro), 0); // dadi 3D che rotolano (src/dadi-3d.js): nel vassoio del Tiradadi o sopra la pagina
     return tiro;
   }
   // Tiro disegnato: con pochi dadi (src/dadi-grafica.js) ogni dado ha la sua forma; «lancio» = appena tirato, con l'animazione
@@ -1600,6 +1601,7 @@
         <button class="primario">Tira</button>
       </form>
       <div class="dadi-rapidi">${rapidi}<span class="separatore"></span>${preset}</div>
+      ${window.Dadi3D ? `${window.Dadi3D.comandi()}${window.Dadi3D.vassoio()}` : ''}
       <form class="riga-form dadi-riserva" data-form="riserva" autocomplete="off" title="Riserva di d10 dello Storyteller System (Vampiri: Secoli Bui)">
         <b>Riserva</b>
         <label>Dadi <input name="dadi" type="number" min="1" max="200" value="${esc(riservaTiradadi.dadi)}" required></label>
@@ -1906,6 +1908,7 @@
     renderBarra(p);
     seguiScheda(p);
     window.Grafica?.dopoRender(document); // icone, numeri di danno e cura (src/grafica.js)
+    window.Dadi3D?.aggancia(document); // il vassoio dei dadi 3D ritrova il suo canvas
     const nuovaPagina = hash !== ultimoHash;
     ultimoHash = hash;
     if (nuovaPagina) {
