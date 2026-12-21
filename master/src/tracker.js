@@ -948,8 +948,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
             : `<div>${i.psMax > 0 ? 'PF ' : ''}<b>${i.pf}</b> / ${i.pfMax || '?'} ${stato ? `<b class="stato-pf">${stato}</b>` : ''}</div>`}
           ${pfTemp ? campoPfTemp(cb, i, attr) : ''}
         </div>
-        <div class="comb-effetti">${condizioni}${suoiEffetti}${!aperto && cb.volo ? chipVolo(cb, inc) : ''}${condizioni || suoiEffetti || (!aperto && cb.volo) || (!inc.round && !aperto) ? '' : '<span class="muto comb-vuoto">—</span>'}
-          ${!inc.round && !aperto ? `<span class="comb-cond comb-cond-rapida" title="Condizione già presente prima dello scontro (es. prono, invisibile, spaventato)"><select class="inc-cond-sel"><option value="">+ condizione…</option>${condizioniDi(inc.sistema).map((x) => `<option value="${esc(x)}" title="${esc(effettiCond(x))}">${esc(x)}</option>`).join('')}</select><input class="inc-cond-nome mini" list="pf1-condizioni" placeholder="o scrivi"><input class="inc-cond-durata mini" type="number" min="1" placeholder="round"><button class="btn-mini" data-azione="inc-cond" ${attr} data-cb="${cb.id}" title="Aggiungi la condizione">+</button></span>` : ''}</div>
+        <div class="comb-effetti">${condizioni}${suoiEffetti}${!aperto && cb.volo ? chipVolo(cb, inc) : ''}${condizioni || suoiEffetti || (!aperto && cb.volo) || !aperto ? '' : '<span class="muto comb-vuoto">—</span>'}
+          ${!aperto ? `<span class="comb-cond comb-cond-rapida" title="${inc.round ? 'Aggiungi una condizione (con i round di durata, se serve)' : 'Condizione già presente prima dello scontro (es. prono, invisibile, spaventato)'}"><select class="inc-cond-sel"><option value="">+ condizione…</option>${condizioniDi(inc.sistema).map((x) => `<option value="${esc(x)}" title="${esc(effettiCond(x))}">${esc(x)}</option>`).join('')}</select><input class="inc-cond-nome mini" list="pf1-condizioni" placeholder="o scrivi"><input class="inc-cond-durata mini" type="number" min="1" placeholder="round"><button class="btn-mini" data-azione="inc-cond" ${attr} data-cb="${cb.id}" title="Aggiungi la condizione">+</button></span>` : ''}</div>
         <div class="comb-azioni">
           <input type="text" inputmode="text" class="inc-quanti mini" placeholder="−12 / +8" aria-label="Danno o cura" title="Scrivi −12 per un danno o +8 per una cura e premi Invio (senza segno è un danno); oppure scrivi il numero e usa − o +">
           <button data-azione="inc-pf" data-segno="-1" ${attr} data-cb="${cb.id}" title="Danno: toglie i PF scritti a sinistra (tasto D per chi è di turno)" aria-label="Danno">−</button>
@@ -964,10 +964,6 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           <div class="comb-sotto comb-schermo"><span>Schermo dei giocatori:</span>${tastiSchermo(true)}</div>
           ${pfTemp ? '' : `<div class="comb-sotto">${campoPfTemp(cb, i, attr)}</div>`}
           ${modificabile ? `<div class="comb-sotto">Mod. iniziativa <input type="number" class="mini" value="${esc(cb.modIniz ?? '')}" data-inc="combattenti#${cb.id}|modIniz" ${attr} data-tipo="numero"> · PF max <input type="number" class="mini" value="${esc(cb.pfMax ?? '')}" data-inc="combattenti#${cb.id}|pfMax" ${attr} data-tipo="numero"></div>` : `<div class="comb-sotto">Mod. iniziativa <b>${segno(i.modIniz)}</b>${i.scheda === 'sf' ? ` · CAE <b>${i.ca}</b> / CAC <b>${i.cac}</b>` : ''}</div>`}
-          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'vsb' ? schedaVsbCombattimento(i, cb, attr) : cb.mostro && mo ? schedaMostro(cb, mo, v, inc, attr) : ''}
-          ${v?.cambia ? riepilogoCondizioni(v, mo, cb) : ''}
-          ${inc.fase ? pulsantiAzioni(inc, cb, attr) : ''}
-          ${voloTracker(cb, inc, attr)}
           <div class="comb-cond">
             <select class="inc-cond-sel" title="Condizione dal wiki"><option value="">+ condizione…</option>${condizioniDi(inc.sistema).map((x) => `<option value="${esc(x)}" title="${esc(effettiCond(x))}">${esc(x)}</option>`).join('')}</select>
             <input class="inc-cond-nome" list="pf1-condizioni" placeholder="o scrivi"${inc.sistema === 'sf' ? ' title="Per Sanguinante e In Fiamme scegli la condizione e scrivi qui i danni, es. 1d6"' : ''}>
@@ -975,6 +971,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
             <button class="btn-piccolo" data-azione="inc-cond" ${attr} data-cb="${cb.id}">+</button>
             ${(cb.condizioni || []).map((x) => effettiCond(x.nome) ? `<div class="cond-effetto"><b>${esc(x.nome)}</b>: ${esc(effettiCond(x.nome))}</div>` : '').join('')}
           </div>
+          ${i.scheda === 'pf1' ? schedaInCombattimento(i) : i.scheda === 'sf' ? schedaSfCombattimento(i) : i.scheda === 'dnd' ? schedaDndCombattimento(i) : i.scheda === 'vsb' ? schedaVsbCombattimento(i, cb, attr) : cb.mostro && mo ? schedaMostro(cb, mo, v, inc, attr) : ''}
+          ${v?.cambia ? riepilogoCondizioni(v, mo, cb) : ''}
+          ${inc.fase ? pulsantiAzioni(inc, cb, attr) : ''}
+          ${voloTracker(cb, inc, attr)}
         </div>` : ''}
       </div>`;
     };
