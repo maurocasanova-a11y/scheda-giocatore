@@ -2152,6 +2152,14 @@ window.creaPF1 = function creaPF1(ctx) {
     const contatto = 10 + desCA + t[1] + cumula(contributi.filter((x) => !['armatura', 'scudo', 'armatura naturale', 'potenziamento arm. naturale'].includes(x.tipo)));
     const sorpresa = 10 + Math.min(desCA, 0) + t[1] + cumula(contributi.filter((x) => x.tipo !== 'schivare'));
 
+    // Da dove viene un valore (cruscotto della scheda): le parti fisse e i bonus che contano davvero, poi «altro» se manca qualcosa
+    const parti = (tot, fisse, lista = []) => {
+      const voci = [...fisse.filter(([, v]) => n(v)).map(([t2, v]) => `${t2} ${segno(n(v))}`),
+        ...analizzaCumulo(lista).voci.filter((x) => x.conta && x.v).map((x) => `${x.fonte || x.tipo} ${segno(x.v)}${x.tipo && x.tipo !== 'senza tipo' ? ` ${x.tipo}` : ''}`)];
+      const somma = fisse.reduce((a, [, v]) => a + n(v), 0) + cumula(lista);
+      if (somma !== tot) voci.push(`altro ${segno(tot - somma)}`);
+      return voci.join(' · ') || 'nessun bonus';
+    };
     const ts = {};
     // Grazia Divina (Paladino) / Resistenza Sacrilega (Antipaladino) dal 2° livello: modificatore di CAR (se positivo) a tutti i TS
     const grazia = livelloClasse(d, 'Paladino') >= 2 || livelloClasse(d, 'Antipaladino') >= 2 ? Math.max(0, m.CAR) : 0;
@@ -2166,10 +2174,17 @@ window.creaPF1 = function creaPF1(ctx) {
         return { id: x.id, testo: x.testo, valore: n(x.valore), tipo: x.tipo, tratto: x.tratto || '', tot, guadagno: tot - (fisso + bonus) };
       });
       ts[k] = { base: b, car: m[car], bonus, varie: n(d.ts[k]?.varie), tot: fisso + bonus, cond };
+      ts[k].dett = parti(fisso + bonus, [['base', b], [car, m[car]], ['varie', d.ts[k]?.varie], ['Grazia Divina', grazia]], lista);
     }
     const init = m.DES + n(d.iniz.varie) + cumula(per('iniz')) + Math.max(pist?.iniziativa || 0, intr?.iniziativa || 0) // Iniziativa del Pistolero (grinta ≥ 1) o dell'Intrepido (eleganza ≥ 1)
       + inizInquisitore(d, m.SAG); // Iniziativa Astuta dell'inquisitore
     const bmc = bab + m.FOR + t[2] + n(d.bmc.varie) + cumula(per('bmc')) - apPen; // Attacco Poderoso: la penalità vale anche per le manovre
+    const dettagli = {
+      ca: parti(ca, [['base', 10], ['DES', desCA], ['taglia', t[1]]], contributi),
+      contatto: parti(contatto, [['base', 10], ['DES', desCA], ['taglia', t[1]]], contributi.filter((x) => !['armatura', 'scudo', 'armatura naturale', 'potenziamento arm. naturale'].includes(x.tipo))),
+      init: parti(init, [['DES', m.DES], ['varie', d.iniz.varie]], per('iniz')),
+      bmc: parti(bmc, [['BAB', bab], ['FOR', m.FOR], ['taglia', t[2]], ['varie', d.bmc.varie], ['Attacco Poderoso', -apPen]], per('bmc')),
+    };
     const dmc = 10 + bab + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc')) + pugnoCA;
 
     const daClasse = abilDiClasse(d);
@@ -2339,7 +2354,7 @@ window.creaPF1 = function creaPF1(ctx) {
     });
 
     return {
-      base, punteggio, m, liv, bab, ca, contatto, sorpresa, desMax, penalita, fallimento, ts, init, bmc, dmc,
+      base, punteggio, m, liv, bab, ca, contatto, sorpresa, dettagli, desMax, penalita, fallimento, ts, init, bmc, dmc,
       abil, diClasse, daClasse, gradiSpesi, gradiDisp, armi, peso, leggero, medio, pesante, livelloCarico, valoreMonete,
       mitico, pfMax, pfMaxMassimo, pfAtt, pfDett, incantatori, cumuli, bonusColpire, bonusDanni, bonusAttivi: d.bonus.filter((b) => b.attivo).map((b) => b.nome),
       // Armature e scudi indossati, con il bonus effettivo (per la riga «Bonus attivi» in cima alla scheda)
@@ -2366,9 +2381,11 @@ window.creaPF1 = function creaPF1(ctx) {
       'mitico:max': String(c.mitico.max), 'mitico:impeto': c.mitico.impeto,
       pfmax: String(c.pfMax), pfdett: c.pfDett, pfatt: String(c.pfAtt),
       bonusAttivi: [...c.difeseIndossate, ...c.bonusAttivi].join(', ') || 'nessuno',
+      'dett:ca': `CA: ${c.dettagli?.ca || ''} · contatto: ${c.dettagli?.contatto || ''}`, 'dett:init': c.dettagli?.init || '', 'dett:bmc': c.dettagli?.bmc || '',
     });
     for (const [k] of TS) {
       const t = c.ts[k];
+      o['dett:ts:' + k] = t.dett || '';
       Object.assign(o, { ['ts:' + k]: segno(t.tot), ['tsb:' + k]: segno(t.base), ['tscar:' + k]: segno(t.car), ['tsbon:' + k]: segno(t.bonus) });
       for (const x of t.cond) o[`tsc:${k}:${x.id}`] = segno(x.tot);
     }
@@ -6918,13 +6935,94 @@ window.creaPF1 = function creaPF1(ctx) {
       });
   }
 
+  // ---- Organizzazione della scheda: linguette per categoria, modalità «Al tavolo», ricerca, promemoria ----
+  const CATEGORIE_SCHEDA = [['tutto', 'Tutto', '📜'], ['personaggio', 'Personaggio', '🧝'], ['combattimento', 'Combattimento', '⚔'], ['abilita', 'Abilità e talenti', '🎯'],
+    ['magia', 'Magia', '✨'], ['classe', 'Classe', '🛡'], ['equip', 'Equipaggiamento', '🎒']];
+  const CAT_SEZ = {
+    razza: 'personaggio', lingue: 'personaggio', classi: 'personaggio', preferita: 'personaggio', avanzamento: 'personaggio', prestigio: 'personaggio', archetipi: 'personaggio',
+    fede: 'personaggio', mitico: 'personaggio', progressione: 'personaggio', tratti: 'abilita',
+    bonus: 'combattimento', caratteristiche: 'combattimento', ts: 'combattimento', difese: 'combattimento', resistenze: 'combattimento', attacchi: 'combattimento',
+    abilita: 'abilita', capacita: 'abilita', incantesimi: 'magia', energia: 'magia', mago: 'magia', stirpe: 'magia', 'stirpe-ira': 'classe', oracolo: 'magia', mistificatore: 'magia',
+    fattucchiere: 'magia', arcanista: 'magia', maestro: 'magia', equip: 'equip', officina: 'equip', compagni: 'classe',
+  };
+  // Sezioni che servono a costruire il personaggio: «Al tavolo» si nascondono
+  const SEZ_COSTRUZIONE = new Set(['razza', 'lingue', 'classi', 'preferita', 'avanzamento', 'prestigio', 'archetipi', 'progressione', 'officina', 'tratti']);
+  const leggi = (k2, def) => { try { return localStorage.getItem(k2) || def; } catch { return def; } };
+  const scrivi = (k2, v) => { try { localStorage.setItem(k2, v); } catch { /* vale per ora */ } };
+  let catScheda = leggi('pf1-categoria', 'tutto');
+  let modoScheda = leggi('pf1-modo', 'costruzione');
+  let cercaScheda = '';
+  // Filtra le sezioni con il testo cercato (senza ridisegnare: il campo resta com'è)
+  function filtraScheda() {
+    const box = document.querySelector('.pf-scheda');
+    if (!box) return;
+    const q = norm(cercaScheda.trim());
+    box.classList.toggle('pf-cercando', !!q);
+    let trovate = 0;
+    for (const sz of box.querySelectorAll('.pf-sez')) {
+      const si = !q || norm(sz.textContent).includes(q) || [...sz.querySelectorAll('input, select, textarea')].some((x) => norm(x.value || x.selectedOptions?.[0]?.text || '').includes(q));
+      sz.classList.toggle('pf-trovata', !!q && si);
+      sz.classList.toggle('pf-esclusa', !!q && !si);
+      if (q && si) { trovate++; if (!sz.open) sz.open = true; }
+    }
+    const conto = box.querySelector('.pf-cerca-conto');
+    if (conto) conto.textContent = q ? (trovate ? `${trovate} sezion${trovate > 1 ? 'i' : 'e'}` : 'nessuna sezione') : '';
+  }
+  document.addEventListener('input', (e) => {
+    if (e.target?.id !== 'pf1-cerca') return;
+    cercaScheda = e.target.value;
+    filtraScheda();
+  });
+  // Cose da fare sulla scheda, ognuna con la sezione dove si fa
+  function daFare(p, d, c) {
+    const dove = (t) => (/razza/.test(t) ? 'razza' : /classe/.test(t) ? 'classi' : /gradi/.test(t) ? 'abilita' : /talent/.test(t) ? 'capacita' : /aument/.test(t) ? 'avanzamento' : '');
+    const out = mancaPerSalire(p, d, c).map((t) => ({ testo: t, sez: dove(t) }));
+    const l = lingueDi(d, c);
+    if (l.scelte.length < l.max) out.push({ testo: `puoi scegliere ${l.max - l.scelte.length === 1 ? 'una lingua' : `${l.max - l.scelte.length} lingue`}`, sez: 'lingue' });
+    if (l.scelte.length > l.max) out.push({ testo: `troppe lingue (${l.scelte.length}/${l.max})`, sez: 'lingue' });
+    if (livelloClasse(d, 'Stregone') && !stirpeDi(d)) out.push({ testo: 'scegli la stirpe dello stregone', sez: 'stirpe' });
+    for (const ii of d.incantatori || []) {
+      if (ii.tipo === 'spontanei' || ibrido(ii)) continue;
+      const ci = c.incantatori.find((x) => x.id === ii.id);
+      const manca = (ci?.livelli || []).find((lv) => lv.L > 0 && lv.base !== '' && !lv.troppoAlto && n(lv.tot) > 0
+        && (ii.incantesimi || []).filter((x) => n(x.livello) === lv.L).reduce((a, x) => a + n(x.preparati) * (x.opposta ? 2 : 1), 0) < n(lv.tot));
+      if (manca) out.push({ testo: `${ii.classe || 'Incantesimi'}: prepara gli incantesimi di ${manca.L}° livello`, sez: 'incantesimi' });
+    }
+    return out;
+  }
+  // Cruscotto in cima alla scheda: i numeri che servono in gioco, sempre visibili; clic sul numero = tiro, sopra = da dove viene
+  function cruscotto(p, d, c, k) {
+    const id = p.id;
+    const voce = (etich, chiave, tiro, dett, extra = '') => `<div class="pf-cr-voce">
+        ${tiro ? `<button class="pf-cr-num" data-azione="pf1-tira" data-id="${id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(etich)}">${k(chiave)}</button>` : `<b class="pf-cr-num">${k(chiave)}</b>`}
+        <span class="pf-cr-etich">${etich}${extra}</span>${dett ? `<span class="pf-cr-dett" role="tooltip">${k(dett)}</span>` : ''}</div>`;
+    const vel = velocitaRazza(d);
+    return `<div class="pf-cruscotto" aria-label="Valori principali">
+      <div class="pf-cr-pf" title="${esc(c.pfDett || '')}">
+        <span class="pf-cr-etich">PF</span>
+        <span class="pf-cr-pfval"><b>${k('pfatt')}</b><small>/ ${k('pfmax')}</small></span>
+        <span class="pf-cr-pfbar"><i style="width:${c.pfMax > 0 ? Math.max(0, Math.min(100, Math.round((c.pfAtt / c.pfMax) * 100))) : 0}%"></i></span>
+        <span class="pf-cr-pfmod"><input type="number" class="mini pf-cr-quanti" min="1" placeholder="1" aria-label="Quanti PF">
+          <button class="btn-mini" data-azione="pf1-pf-cr" data-id="${id}" data-segno="-1" title="Danno: toglie i PF scritti (1 se vuoto)">−</button>
+          <button class="btn-mini" data-azione="pf1-pf-cr" data-id="${id}" data-segno="1" title="Cura: aggiunge i PF scritti (1 se vuoto), fino al massimo">+</button></span>
+      </div>
+      ${voce('CA', 'ca', '', 'dett:ca', ` <small>cont. ${k('contatto')} · impr. ${k('sorpresa')}</small>`)}
+      ${TS.map(([k2, nome]) => voce(nome, 'ts:' + k2, 'ts:' + k2, 'dett:ts:' + k2)).join('')}
+      ${voce('Iniziativa', 'init', 'init', 'dett:init')}
+      ${voce('BAB', 'bab', '', '')}
+      ${voce('BMC', 'bmc', 'bmc', 'dett:bmc', ` <small>DMC ${k('dmc')}</small>`)}
+      ${vel ? `<div class="pf-cr-voce"><b class="pf-cr-num">${esc(metri(vel))}</b><span class="pf-cr-etich">Velocità</span></div>` : ''}
+    </div>`;
+  }
+
   function vistaScheda(p, r) {
     const d = dati(p);
     const c = calcola(p, r);
     const id = p.id;
     const { k, campo, num, chk, sel, dado, togli, aggiungi } = aiutanti(p, c);
-    const sezione = (chiave, titolo, corpo, extraTesta = '') => `<details class="pannello pf-sez" data-sez="${chiave}" ${chiuse.has(chiave) ? '' : 'open'}>
+    const sezione = (chiave, titolo, corpo, extraTesta = '') => `<details class="pannello pf-sez" data-sez="${chiave}" data-cat="${CAT_SEZ[chiave] || 'classe'}"${SEZ_COSTRUZIONE.has(chiave) ? ' data-costr="1"' : ''} ${chiuse.has(chiave) ? '' : 'open'}>
         <summary><h3>${titolo}</h3>${extraTesta}</summary>${corpo}</details>`;
+    if (cercaScheda) setTimeout(filtraScheda, 0);
 
     // Classi
     const classi = d.classi.map((cl) => `<div class="pf-riga">
@@ -7409,7 +7507,20 @@ window.creaPF1 = function creaPF1(ctx) {
     // Mitico
     const corpoMitico = sezioneMitica(p, d, c);
 
-    return `<div class="pf-scheda" data-pf1-scheda="${id}">
+    const fare = GIOCATORE ? [] : daFare(p, d, c);
+    return `<div class="pf-scheda${modoScheda === 'tavolo' ? ' pf-modo-tavolo' : ''}" data-pf1-scheda="${id}" data-cat-vista="${esc(catScheda)}">
+      ${cruscotto(p, d, c, k)}
+      <nav class="pf-linguette" aria-label="Parti della scheda">
+        ${CATEGORIE_SCHEDA.map(([k2, t, ic]) => `<button class="${catScheda === k2 ? 'attiva' : ''}" data-azione="pf1-categoria" data-k="${k2}" aria-pressed="${catScheda === k2}"><span aria-hidden="true">${ic}</span> ${t}</button>`).join('')}
+        <span class="pf-ling-destra">
+          <span class="pf-modo" role="group" aria-label="Modalità della scheda">
+            <button class="${modoScheda !== 'tavolo' ? 'attiva' : ''}" data-azione="pf1-modo" data-k="costruzione" title="Tutte le sezioni, anche quelle per costruire il personaggio">🔨 Costruzione</button>
+            <button class="${modoScheda === 'tavolo' ? 'attiva' : ''}" data-azione="pf1-modo" data-k="tavolo" title="Solo quello che si usa in partita: razza, classi, avanzamento, tratti e officina si nascondono">🎲 Al tavolo</button>
+          </span>
+          <label class="pf-cerca"><span aria-hidden="true">🔍</span><input id="pf1-cerca" type="search" value="${esc(cercaScheda)}" placeholder="Cerca nella scheda…" aria-label="Cerca nella scheda"><small class="pf-cerca-conto muto"></small></label>
+        </span>
+      </nav>
+      ${fare.length ? `<div class="pf-da-fare"><b>📌 Da fare:</b>${fare.map((x) => `<button class="pf-fare" ${x.sez ? `data-azione="pf1-vai" data-sez="${x.sez}"` : 'disabled'}>${esc(x.testo)}</button>`).join('')}</div>` : ''}
       <div class="pf-barra">
         <span class="muto">Bonus attivi: <b class="pf-attivi">${k('bonusAttivi')}</b></span>
         <a class="bottone" href="#/personaggio/${id}/tavolo">📋 Vista da tavolo</a>
@@ -7823,6 +7934,41 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.render();
     },
     'pf1-tira'(el) { const p = ctx.personaggio(el.dataset.id); if (p) tira(p, el.dataset.tiro); },
+    'pf1-categoria'(el) {
+      catScheda = CATEGORIE_SCHEDA.some(([k2]) => k2 === el.dataset.k) ? el.dataset.k : 'tutto';
+      scrivi('pf1-categoria', catScheda);
+      ctx.render();
+    },
+    'pf1-modo'(el) {
+      modoScheda = el.dataset.k === 'tavolo' ? 'tavolo' : 'costruzione';
+      scrivi('pf1-modo', modoScheda);
+      ctx.render();
+    },
+    // Promemoria: porta alla sezione (cambiando linguetta e modalità se serve) e la apre
+    'pf1-vai'(el) {
+      const k2 = el.dataset.sez;
+      const cat = CAT_SEZ[k2] || 'classe';
+      if (catScheda !== 'tutto' && catScheda !== cat) { catScheda = cat; scrivi('pf1-categoria', cat); }
+      if (modoScheda === 'tavolo' && SEZ_COSTRUZIONE.has(k2)) { modoScheda = 'costruzione'; scrivi('pf1-modo', modoScheda); }
+      chiuse.delete(k2);
+      ctx.render();
+      setTimeout(() => {
+        const sz = document.querySelector(`.pf-sez[data-sez="${k2}"]`);
+        if (!sz) return;
+        sz.open = true;
+        sz.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        sz.classList.remove('pf-lampeggia'); void sz.offsetWidth; sz.classList.add('pf-lampeggia');
+      }, 30);
+    },
+    // Cruscotto: danno o cura dei PF (il numero nel campo accanto, 1 se vuoto), come nella vista da tavolo
+    'pf1-pf-cr'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      if (!p) return;
+      const q = Math.max(1, Math.floor(n(el.closest('.pf-cr-pfmod')?.querySelector('.pf-cr-quanti')?.value) || 1));
+      modificaPf(p, (Number(el.dataset.segno) < 0 ? -1 : 1) * q);
+      ctx.salva();
+      ctx.render();
+    },
     'pf1-slot'(el) {
       const p = ctx.personaggio(el.dataset.id);
       const inc = dati(p).incantatori.find((x) => x.id === el.dataset.inc);

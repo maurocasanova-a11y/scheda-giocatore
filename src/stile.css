@@ -2197,3 +2197,63 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .inc-grande .btn-mini { min-width: 36px; }
 .inc-grande .comb-lista { padding: 8px; }
 .inc-grande .comb-lista .barra-pf { height: 10px; }
+
+/* ---- Scheda di Pathfinder 1: cruscotto, linguette, modalità, ricerca, promemoria ---- */
+.pf-cruscotto { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 0 0 10px; padding: 8px;
+  background: var(--pannello, #1d1712); border: 1px solid var(--oro-scuro, #6b5326); border-radius: 10px; box-shadow: 0 8px 18px rgba(0, 0, 0, .45); }
+.pf-cr-voce { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 64px; padding: 4px 8px; border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.pf-cr-num { font: 700 22px/1.1 var(--titoli, serif); color: var(--oro-chiaro, var(--oro, #d4a64a)); background: none; border: 0; padding: 0 4px; min-height: 0; cursor: default; }
+button.pf-cr-num { cursor: pointer; border-radius: 6px; }
+button.pf-cr-num:hover { background: rgba(212, 166, 74, .16); }
+.pf-cr-etich { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muto, #a99); text-align: center; }
+.pf-cr-etich small { text-transform: none; letter-spacing: 0; }
+.pf-cr-dett { display: none; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 30; width: max-content; max-width: 320px; padding: 8px 10px;
+  font-size: 12px; line-height: 1.45; color: var(--testo, #eee); background: var(--pannello-2, #241c15); border: 1px solid var(--oro-scuro, #6b5326); border-radius: 8px; box-shadow: 0 10px 24px rgba(0, 0, 0, .55); }
+.pf-cr-voce:hover .pf-cr-dett, .pf-cr-voce:focus-within .pf-cr-dett { display: block; }
+.pf-cr-pf { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "e v" "b b" "m m"; gap: 2px 8px; align-items: center; min-width: 190px; padding: 4px 10px; border-radius: 8px; background: rgba(180, 40, 40, .12); }
+.pf-cr-pf > .pf-cr-etich { grid-area: e; }
+.pf-cr-pfval { grid-area: v; font: 700 22px/1.1 var(--titoli, serif); color: #f08a7a; text-align: right; }
+.pf-cr-pfval small { font-size: 13px; color: var(--muto, #a99); margin-left: 3px; }
+.pf-cr-pfbar { grid-area: b; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.pf-cr-pfbar i { display: block; height: 100%; background: linear-gradient(90deg, #b3202f, #e2483c); transition: width .6s; }
+.pf-cr-pfmod { grid-area: m; display: flex; gap: 4px; justify-content: flex-end; }
+.pf-cr-quanti { width: 54px; }
+.pf-linguette { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.pf-linguette > button, .pf-modo button { border-radius: 18px; padding: 5px 12px; font-size: 13px; }
+.pf-linguette button.attiva { border-color: var(--oro, #d4a64a); color: var(--oro-chiaro, var(--oro, #d4a64a)); background: rgba(212, 166, 74, .14); }
+.pf-ling-destra { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pf-modo { display: inline-flex; gap: 2px; }
+.pf-cerca { display: inline-flex; align-items: center; gap: 4px; }
+.pf-cerca input { width: 190px; }
+.pf-da-fare { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px dashed #c9853a; border-radius: 8px; background: rgba(201, 133, 58, .08); }
+.pf-fare { font-size: 13px; padding: 3px 10px; border-radius: 14px; border-color: #c9853a; }
+/* Linguette: si vedono solo le sezioni della categoria (la ricerca le mostra tutte) */
+.pf-scheda:not(.pf-cercando)[data-cat-vista="personaggio"] .pf-sez:not([data-cat="personaggio"]),
+.pf-scheda:not(.pf-cercando)[data-cat-vista="combattimento"] .pf-sez:not([data-cat="combattimento"]),
+.pf-scheda:not(.pf-cercando)[data-cat-vista="abilita"] .pf-sez:not([data-cat="abilita"]),
+.pf-scheda:not(.pf-cercando)[data-cat-vista="magia"] .pf-sez:not([data-cat="magia"]),
+.pf-scheda:not(.pf-cercando)[data-cat-vista="classe"] .pf-sez:not([data-cat="classe"]),
+.pf-scheda:not(.pf-cercando)[data-cat-vista="equip"] .pf-sez:not([data-cat="equip"]) { display: none; }
+.pf-scheda.pf-modo-tavolo:not(.pf-cercando) .pf-sez[data-costr] { display: none; }
+.pf-sez.pf-esclusa { display: none; }
+.pf-sez.pf-trovata { outline: 1px solid var(--oro, #d4a64a); outline-offset: 2px; }
+.pf-sez.pf-lampeggia { animation: pf-lampeggia 1.4s ease; }
+@keyframes pf-lampeggia { 0%, 60% { box-shadow: 0 0 0 3px var(--oro, #d4a64a), 0 0 22px rgba(212, 166, 74, .6); } 100% { box-shadow: none; } }
+@media print { .pf-cruscotto, .pf-linguette, .pf-da-fare { display: none !important; } .pf-scheda .pf-sez { display: block !important; } }
+/* Tablet e telefono: una colonna, pulsanti grandi, cruscotto compatto */
+@media (max-width: 760px) {
+  .pf-cruscotto { position: static; gap: 4px; padding: 6px; } /* sul telefono occuperebbe troppo schermo restando fisso */
+  .pf-cr-voce { min-width: 0; flex: 1 1 30%; padding: 4px 2px; }
+  .pf-cr-etich { font-size: 9.5px; letter-spacing: .03em; overflow-wrap: anywhere; }
+  .pf-cr-num { font-size: 18px; }
+  .pf-cr-pf { flex: 1 1 100%; grid-template-columns: auto 1fr auto; grid-template-areas: "e v m" "b b b"; }
+  .pf-cr-dett { max-width: 80vw; }
+  .pf-linguette { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .pf-linguette > button { flex: none; }
+  .pf-ling-destra { flex: none; margin-left: 0; }
+  .pf-cerca input { width: 150px; }
+  .pf-scheda button, .pf-scheda .bottone { min-height: 40px; }
+  .pf-scheda .btn-mini, .pf-scheda .btn-x, .pf-scheda .pallino { min-height: 32px; min-width: 32px; }
+  .pf-scheda input, .pf-scheda select { min-height: 36px; font-size: 16px; }
+  .pf-scheda .pf-griglia, .pf-scheda .griglia-car { grid-template-columns: 1fr !important; }
+}
