@@ -630,3 +630,35 @@ html.gr-chiaro .gr-meteo-nebbia i { filter: brightness(.85); }
   .gr-fr-campagna { font: 600 12pt/1 var(--titoli, serif); letter-spacing: .15em; text-transform: uppercase; color: #6a4f1d; }
   .gr-fr-data { font-size: 10pt; color: #6a4f1d; margin-top: 8mm; }
 }
+
+/* =====================================================================
+   Sfondo «Tavolo del master» (src/img/sfondo-tavolo.webp): pagine generali,
+   campagne di D&D e, se scelto, di Pathfinder 1. Riflesso: la lanterna va a destra,
+   lontano dalla barra laterale. Sopra, una cornice dorata disegnata qui (segue la finestra)
+   ===================================================================== */
+@media screen {
+  html:not(.sfondo-semplice):not(.gr-chiaro) body:not(.tema-sf):not(.tema-vsb):not(.tema-pf1):not(.modo-schermo):not(.modo-libro):not(.vista-carta)::before,
+  html.pf1-sfondo-tavolo:not(.gr-chiaro) body.tema-pf1:not(.modo-schermo):not(.modo-libro):not(.vista-carta)::before {
+    content: ''; position: fixed; inset: -5vh -4vw; z-index: -2; pointer-events: none; /* più grande della finestra: la cornice disegnata nell'immagine resta fuori */
+    background: linear-gradient(90deg, rgba(8, 6, 4, .55), rgba(8, 6, 4, .25) 45%, rgba(8, 6, 4, .1)), url("img/sfondo-tavolo.webp") left center / cover no-repeat; /* il lato della lanterna resta sempre in vista (a destra, dopo il riflesso) */
+    transform: scaleX(-1);
+  }
+  html:not(.sfondo-semplice):not(.gr-chiaro) body:not(.tema-sf):not(.tema-vsb):not(.tema-pf1):not(.modo-schermo):not(.modo-libro):not(.vista-carta)::after,
+  html.pf1-sfondo-tavolo:not(.gr-chiaro) body.tema-pf1:not(.modo-schermo):not(.modo-libro):not(.vista-carta)::after {
+    content: ''; position: fixed; inset: 10px 10px 10px 250px; z-index: -1; pointer-events: none; border-radius: 4px;
+    border: 1px solid rgba(201, 162, 90, .45); outline: 1px solid rgba(201, 162, 90, .18); outline-offset: 4px;
+    background:
+      radial-gradient(circle at 0 0, rgba(212, 166, 74, .55) 0 2px, transparent 3px), radial-gradient(circle at 100% 0, rgba(212, 166, 74, .55) 0 2px, transparent 3px),
+      radial-gradient(circle at 0 100%, rgba(212, 166, 74, .55) 0 2px, transparent 3px), radial-gradient(circle at 100% 100%, rgba(212, 166, 74, .55) 0 2px, transparent 3px),
+      linear-gradient(90deg, rgba(212, 166, 74, .6), transparent 40px) top left / 60px 1px no-repeat,
+      linear-gradient(180deg, rgba(212, 166, 74, .6), transparent 40px) top left / 1px 60px no-repeat,
+      linear-gradient(270deg, rgba(212, 166, 74, .6), transparent 40px) bottom right / 60px 1px no-repeat,
+      linear-gradient(0deg, rgba(212, 166, 74, .6), transparent 40px) bottom right / 1px 60px no-repeat;
+  }
+  /* La barra laterale lascia intravedere lo sfondo */
+  html:not(.sfondo-semplice):not(.gr-chiaro) body:not(.tema-sf):not(.tema-vsb):not(.tema-pf1):not(.modo-schermo):not(.modo-libro) #barra,
+  html.pf1-sfondo-tavolo:not(.gr-chiaro) body.tema-pf1:not(.modo-schermo):not(.modo-libro) #barra { background-color: color-mix(in srgb, var(--barra) 88%, transparent); backdrop-filter: blur(3px); }
+  @media (max-width: 860px) {
+    html body::after { inset: 6px !important; }
+  }
+}
