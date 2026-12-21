@@ -127,7 +127,7 @@
         console.error(e);
         registra(`salvataggio fallito: ${e.stack || e}`);
         statoSalvataggio('⚠ Errore di salvataggio');
-        avvisoGrave(`I dati NON sono stati salvati su disco (${esc(e.message || e)}). Non chiudere l'app: usa "Esporta backup" per metterli al sicuro.`);
+        avvisoGrave(`I dati NON sono stati salvati su disco (${esc(e.message || e)}). Non chiudere l'app: usa «Esporta backup» (pagina Archivio) per metterli al sicuro.`);
       }
     }, 400);
   }
@@ -376,6 +376,53 @@
     l.forEach((x, n) => { x.ordine = n; });
     return true;
   }
+  // Frase di copertina: quella scritta nei dettagli, altrimenti l'inizio della descrizione
+  const fraseCampagna = (c) => {
+    const f = String(c.motto || '').trim() || String(c.descrizione || '').trim().split(/\n/)[0].trim();
+    return f.length > 150 ? `${f.slice(0, 147).replace(/\s+\S*$/, '')}…` : f;
+  };
+  const sigla = (c) => String(c.nome || '?').split(/\s+/).map((w) => w.match(/\p{L}/u)?.[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
+  const immagineCopertina = (c) => (/^data:image\/(png|jpe?g|webp);base64,/.test(c.copertina || '') ? c.copertina : '');
+  let menuCopertina = null; // campagna con il menu ⋯ aperto
+  // Campagna in evidenza: quella con la sessione giocata più di recente (fra le non concluse)
+  function campagnaInEvidenza() {
+    const vive = ordinaCampagne(S.campagne.filter((c) => c.stato !== 'Conclusa'));
+    const ultimaData = (c) => String(sessioniDi(c.id).slice(-1)[0]?.data || '');
+    return vive.slice().sort((a, b) => ultimaData(b).localeCompare(ultimaData(a)))[0] || null;
+  }
+  function riquadroEvidenza() {
+    const c = campagnaInEvidenza();
+    if (!c) return '';
+    const r = regolamento(c.regolamentoId);
+    const ss = sessioniDi(c.id);
+    const ultima = ss[ss.length - 1];
+    const img = immagineCopertina(c);
+    const frase = fraseCampagna(c);
+    return `<section class="gr-evidenza gr-cop-${esc(r?.scheda || 'base')}">
+        <div class="gr-ev-fondo">${img ? `<img src="${img}" alt="">` : `<span class="gr-ev-emblema">${esc(sigla(c))}</span>`}</div>
+        <div class="gr-ev-testo">
+          <div class="gr-ev-occhiello">Campagna in evidenza</div>
+          <h2>${esc(c.nome)}</h2>
+          ${frase ? `<p class="gr-ev-frase">${esc(frase)}</p>` : ''}
+          <div class="gr-ev-info">${esc(r ? r.nome : 'Regolamento mancante')} · <b>${ss.length}</b> sessioni${ultima ? ` · ultima: ${esc(titoloSessione(ultima))}, ${esc(fmtData(ultima.data))}` : ''}</div>
+          <div class="barra-azioni"><a class="bottone primario" href="#/campagna/${c.id}/diario">Apri campagna →</a>
+            <a class="bottone" href="#/campagna/${c.id}/prima">Prima della sessione</a><a class="bottone" href="#/campagna/${c.id}/combattimento">Combattimento</a></div>
+        </div>
+      </section>`;
+  }
+  function menuDellaCopertina(c) {
+    if (menuCopertina !== c.id) return '';
+    const img = immagineCopertina(c);
+    return `<div class="gr-cop-menu" role="menu">
+        <button data-azione="rinomina-campagna" data-id="${c.id}">✎ Rinomina e dettagli</button>
+        <button data-azione="campagna-copertina" data-id="${c.id}">🖼 ${img ? 'Cambia la copertina' : 'Scegli una copertina'}</button>
+        ${img ? `<button data-azione="campagna-copertina" data-adatta="1" data-id="${c.id}">✥ Adatta la copertina</button>` : ''}
+        <div class="gr-cop-menu-titolo">Stato</div>
+        ${STATI.map((st) => `<button data-azione="campagna-stato" data-id="${c.id}" data-stato="${esc(st)}"${c.stato === st ? ' class="scelto"' : ''}>${c.stato === st ? '✓' : '·'} ${esc(st === 'Conclusa' ? 'Conclusa (in archivio)' : st)}</button>`).join('')}
+        <div class="gr-cop-menu-titolo"></div>
+        <button class="pericolo" data-azione="elimina-campagna" data-id="${c.id}">🗑 Elimina la campagna</button>
+      </div>`;
+  }
   function vistaCampagne() {
     const opzReg = opzioni(S.regolamenti.map((r) => [r.id, r.nome]));
     const schede = ordinaCampagne(S.campagne).map((c, n, tutte) => {
@@ -384,24 +431,29 @@
       const pp = personaggiDi(c.id);
       const ultima = ss[ss.length - 1];
       // Copertina del libro della campagna: l'immagine scelta o l'emblema del regolamento
-      const copertina = /^data:image\/(png|jpe?g|webp);base64,/.test(c.copertina || '') ? c.copertina : '';
+      const copertina = immagineCopertina(c);
+      const frase = fraseCampagna(c);
       return `<a class="scheda gr-copertina gr-cop-${esc(r?.scheda || 'base')}" href="#/campagna/${c.id}/diario" draggable="true" data-camp-trascina="${c.id}" title="Trascina per cambiare l'ordine">
         <span class="camp-sposta"><button class="btn-mini" data-azione="campagna-sposta" data-id="${c.id}" data-d="-1" title="Sposta prima"${n ? '' : ' disabled'}>◀</button><button class="btn-mini" data-azione="campagna-sposta" data-id="${c.id}" data-d="1" title="Sposta dopo"${n < tutte.length - 1 ? '' : ' disabled'}>▶</button></span>
         <div class="gr-cop-img">${copertina ? `<img src="${copertina}" alt="">` : `<span class="gr-cop-emblema">${esc(String(c.nome || '?').split(/\s+/).map((w) => w.match(/\p{L}/u)?.[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?')}</span>`}
           <span class="gr-cop-cambia">${copertina ? `<button class="btn-mini" data-azione="campagna-copertina" data-adatta="1" data-id="${c.id}" title="Ridimensiona e centra la copertina">✥</button>` : ''}<button class="btn-mini" data-azione="campagna-copertina" data-id="${c.id}" title="${copertina ? 'Cambia l\'immagine di copertina (Maiusc + clic: toglila)' : 'Scegli un\'immagine di copertina'}">🖼</button></span></div>
-        <div class="scheda-titolo">${esc(c.nome)}<button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna">🗑</button></div>
+        <button class="btn-mini gr-cop-menu-tasto${menuCopertina === c.id ? ' acceso' : ''}" data-azione="campagna-menu" data-id="${c.id}" title="Altre azioni: rinomina, copertina, stato, elimina" aria-haspopup="menu">⋯</button>
+        ${menuDellaCopertina(c)}
+        <div class="scheda-titolo">${esc(c.nome)}</div>
+        ${frase ? `<div class="gr-cop-frase">${esc(frase)}</div>` : ''}
         <div class="scheda-sotto">${esc(r ? r.nome : 'Regolamento mancante')} <span class="badge stato-${norm(c.stato).replace(/\s+/g, '-')}">${esc(c.stato)}</span></div>
         <div class="scheda-num"><b>${ss.length}</b> sessioni · <b>${pp.filter((p) => p.tipo === 'PG').length}</b> PG · <b>${pp.filter((p) => p.tipo === 'PNG').length}</b> PNG${pp.some((p) => p.tipo === 'Mostro') ? ` · <b>${pp.filter((p) => p.tipo === 'Mostro').length}</b> mostri` : ''}</div>
         ${ultima ? `<div class="scheda-sotto">Ultima: ${esc(titoloSessione(ultima))} · ${esc(fmtData(ultima.data))}</div>` : ''}
       </a>`;
     }).join('');
-    return `<header class="intest"><h1>Campagne</h1></header>
+    return `<header class="intest"><h1>Campagne</h1><div class="intest-sotto">Bentornato, Master: il tuo archivio di avventure.</div></header>
+      ${riquadroEvidenza()}
       <form class="riga-form" data-form="nuova-campagna" autocomplete="off">
         <input name="nome" placeholder="Nome della nuova campagna" required>
         <select name="regolamentoId" aria-label="Regolamento">${opzReg}</select>
         <button class="primario">Crea campagna</button>
       </form>
-      ${S.campagne.length ? `<div class="griglia">${schede}</div>` : '<p class="vuoto">Nessuna campagna ancora. Creane una qui sopra.</p>'}
+      ${S.campagne.length ? `<h2 class="gr-sezione">Archivio delle campagne</h2><div class="griglia">${schede}</div>` : '<p class="vuoto">Nessuna campagna ancora. Creane una qui sopra.</p>'}
       ${dichiarazioneFonti()}`;
   }
   // Da dove vengono le regole e con quale licenza (in home e in fondo a ogni pagina, come chiede la Open Game License)
@@ -852,6 +904,7 @@
         <label>Regolamento<select ${b('regolamentoId', 'data-ridisegna')}>${opzioni(S.regolamenti.map((r) => [r.id, r.nome]), c.regolamentoId)}</select></label>
         <label>Master<input value="${esc(c.master || '')}" ${b('master')}></label>
         <label>Stato<select ${b('stato', 'data-ridisegna')}>${opzioni(STATI.map((s) => [s, s]), c.stato)}</select></label>
+        <label class="largo">Frase di copertina <small class="muto">— una riga che compare sulla copertina della campagna (vuota: l'inizio della descrizione)</small><input maxlength="160" value="${esc(c.motto || '')}" ${b('motto')}></label>
         <label class="largo">Descrizione, ambientazione, appunti<textarea rows="10" ${b('descrizione')}>${esc(c.descrizione || '')}</textarea></label>
       </div>
       <p class="muto">Cambiando regolamento i valori già inseriti nelle schede restano, ma compaiono solo i campi con lo stesso nome.</p>
@@ -1430,20 +1483,41 @@
       document.body.appendChild(ov);
     });
   }
+  // Biblioteca: i wiki come scaffali di libri, con indice laterale e ricerca; poi credits, licenze e regolamenti
+  const SCAFFALI = [['pf1', 'pf1'], ['sf', 'sf'], ['dnd', 'dnd']];
   function vistaFonti() {
-    const link = ([nome, url, cosa]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener"><b>${esc(nome)}</b> ↗</a><div class="muto">${esc(cosa)}</div></li>`;
-    const wiki = WIKI_FONTI.map(([gioco, l]) => `<section class="pannello"><h3>${esc(gioco)}</h3><ul class="fonti-elenco">${l.map(link).join('')}</ul></section>`).join('');
-    return `<header class="intest"><h1>Wiki e credits</h1>
-        <div class="intest-sotto">I wiki da cui vengono le regole della scheda, i link «📖» e le pagine aperte dall'app.</div></header>
-      <div class="griglia">${wiki}</div>
-      <section class="pannello fonti-credits">
+    const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+    const libro = ([nome, url, cosa], tema) => `<a class="bibl-libro gr-cop-${tema}" href="${esc(url)}" target="_blank" rel="noopener" data-filtro="${esc(norm(`${nome} ${cosa} ${host(url)}`))}">
+        <span class="bibl-dorso"></span><span class="bibl-testo"><b>${esc(nome)} ↗</b><small>${esc(cosa)}</small><span class="bibl-sito">${esc(host(url))}</span></span></a>`;
+    const scaffali = WIKI_FONTI.map(([gioco, l], i) => {
+      const k = SCAFFALI[i]?.[0] || `w${i}`;
+      return `<section class="pannello bibl-scaffale" id="bibl-${k}"><h3>${esc(gioco)}</h3><div class="bibl-libri">${l.map((x) => libro(x, SCAFFALI[i]?.[1] || 'base')).join('')}</div></section>`;
+    }).join('');
+    const regolamenti = GIOCATORE ? '' : `<section class="pannello bibl-scaffale" id="bibl-regolamenti"><h3>Regolamenti delle schede</h3>
+        <p class="muto">I campi delle schede generiche e i regolamenti personalizzati.</p>
+        <div class="bibl-libri">${S.regolamenti.map((r) => `<a class="bibl-libro gr-cop-${esc(r.scheda || 'base')}" href="#/regolamento/${r.id}" data-filtro="${esc(norm(`${r.nome} ${r.descrizione || ''}`))}">
+          <span class="bibl-dorso"></span><span class="bibl-testo"><b>${esc(r.nome)}</b><small>${esc(r.descrizione || 'regolamento dell\'app')}</small></span></a>`).join('')}</div>
+        <a class="btn-piccolo" href="#/regolamenti">Tutti i regolamenti →</a></section>`;
+    const indice = [...WIKI_FONTI.map(([gioco], i) => [SCAFFALI[i]?.[0] || `w${i}`, gioco]), ...(GIOCATORE ? [] : [['regolamenti', 'Regolamenti delle schede']]), ['credits', 'Credits'], ['licenze', 'Licenze']];
+    return `<header class="intest"><h1>Biblioteca</h1>
+        <div class="intest-sotto">I wiki da cui vengono le regole della scheda, i link «📖» e le pagine aperte dall'app; credits e licenze.</div></header>
+      <div class="bibl">
+      <aside class="bibl-indice">
+        <input id="bibl-cerca" type="search" placeholder="Cerca nella biblioteca…" aria-label="Cerca nella biblioteca" autocomplete="off">
+        <nav aria-label="Indice della biblioteca">${indice.map(([k, t]) => `<button data-azione="bibl-vai" data-k="${k}">${esc(t)}</button>`).join('')}</nav>
+      </aside>
+      <div class="bibl-corpo">
+      ${scaffali}
+      ${regolamenti}
+      <p class="vuoto bibl-nessuno" hidden>Nessun libro trovato.</p>
+      <section class="pannello fonti-credits" id="bibl-credits">
         <h3>Credits</h3>
         <p><b>Cronache del Master 2.0</b>, programmata con l'aiuto di Claude (Anthropic).</p>
         <p>Un grazie agli autori e ai volontari dei wiki qui sopra, che traducono e tengono in ordine le regole.</p>
         <p class="muto">Pathfinder e Starfinder sono marchi di Paizo Inc.; Dungeons & Dragons è un marchio di Wizards of the Coast.
           Quest'app non è ufficiale né approvata da loro. I mostri di D&D vengono dal System Reference Document 5.1 (licenza Creative Commons Attribuzione 4.0).</p>
       </section>
-      <section class="pannello fonti-licenze">
+      <section class="pannello fonti-licenze" id="bibl-licenze">
         <h3>Licenze dei contenuti di gioco</h3>
         <p><b>Open Game License 1.0a.</b> Le regole di Pathfinder e Starfinder dell'app (classi, razze, talenti, incantesimi, capacità, oggetti, mostri, tabelle,
           i loro riassunti e le descrizioni lette dai wiki) sono Open Game Content e sono rilasciate sotto la Open Game License 1.0a.
@@ -1467,9 +1541,7 @@
         <p class="muto">Software: Electron, PDF.js (Mozilla), mammoth, word-extractor, Capacitor per il tablet, Firebase per la copia online.
           Caratteri: Alegreya, Cinzel, Exo 2 e Orbitron (SIL Open Font License).</p>
       </section>
-      ${GIOCATORE ? '' : `<section class="pannello"><h3>Regolamenti delle schede</h3>
-        <p class="muto">I campi delle schede generiche e i regolamenti personalizzati.</p>
-        <a class="btn-piccolo" href="#/regolamenti">Apri i regolamenti →</a></section>`}`;
+      </div></div>`;
   }
 
   function vistaRegolamento(id) {
@@ -1781,6 +1853,7 @@
       case 'dadi': html = vistaDadi(); break;
       case 'cerca': html = vistaCerca(q.get('q') || ''); break;
       case 'impostazioni': html = vistaImpostazioni(); break;
+      case 'archivio': html = vistaArchivio(); break;
       default: html = vistaCampagne();
     }
     // Tema grafico della campagna aperta: sci-fi tecnologico per Starfinder, rovine di Thassilon per Pathfinder 1, grimorio arcano per D&D 5e, cremisi e oro per Pathfinder 2, fantasy per il resto
@@ -1957,6 +2030,39 @@
         <p class="muto pf-aiuto">Istruzioni passo passo nel file <b>GUIDA Stream Deck.md</b> nella cartella del programma.</p>
       </section>`;
   }
+  // Archivio: backup su file, cartella dei dati, copia online e contenuto, in una pagina
+  function vistaArchivio() {
+    const s = statoDati;
+    if (window.gdr?.statoDati && !s) window.gdr.statoDati().then((x) => { statoDati = x; render(); });
+    const conta = [['📜', 'campagne', S.campagne.length], ['🗓', 'sessioni', S.sessioni.length], ['🧝', 'personaggi', S.personaggi.length],
+      ['📚', 'regolamenti', S.regolamenti.length], ['🚀', 'astronavi', (S.astronavi || []).length]].filter(([, , n]) => n || true);
+    const co = S.copiaOnline?.codice;
+    return `<header class="intest"><h1>Archivio</h1><div class="intest-sotto">Backup, cartella dei dati e copie di sicurezza.</div></header>
+      <div class="arc-conta">${conta.map(([ic, t, n]) => `<div class="arc-voce"><span>${ic}</span><b>${n}</b><small>${t}</small></div>`).join('')}</div>
+      <div class="griglia arc-griglia">
+        <section class="pannello arc-pannello">
+          <h3>📦 Backup su file</h3>
+          <p class="muto">Un file con tutto l'archivio (campagne, diario, personaggi, regolamenti), da tenere al sicuro o da portare su un altro PC.
+            Importandolo, i dati attuali vengono sostituiti da quelli del file.</p>
+          <div class="barra-azioni"><button class="primario" data-azione="esporta">⤓ Esporta backup</button><button data-azione="importa">⤒ Importa backup</button></div>
+          ${s?.notaBackup ? `<p class="muto pf-aiuto">${esc(s.notaBackup)}</p>` : ''}
+        </section>
+        <section class="pannello arc-pannello">
+          <h3>📁 Cartella dei dati</h3>
+          ${s ? `<p class="imp-cartella"><b>${esc(s.cartella)}</b></p>
+            <p class="muto">${s.tablet ? 'I dati restano nell\'app di questo tablet.' : s.locale ? 'Cartella locale di questo PC.' : 'Cartella scelta da te (ad esempio Google Drive).'}</p>`
+            : `<p class="muto">${window.gdr?.statoDati ? 'Carico…' : 'In questa versione nel browser i dati restano nel browser di questo dispositivo: usa «Esporta backup» per metterli al sicuro.'}</p>`}
+          <div class="barra-azioni">${window.gdr ? '<button data-azione="apri-cartella">Apri la cartella</button>' : ''}
+            ${window.gdr?.statoDati ? '<a class="bottone" href="#/impostazioni" data-azione="imp-sezione" data-k="dati">Cambia cartella…</a>' : ''}</div>
+        </section>
+        <section class="pannello arc-pannello">
+          <h3>☁ Copia di sicurezza online</h3>
+          <p class="muto">${!CO ? 'Non disponibile in questa versione.' : co ? 'Attiva: ogni modifica viene copiata, cifrata, sul tuo database Firebase.' : 'Spenta. Con la copia online, se il PC si rompe ritrovi tutto con il codice di ripristino.'}</p>
+          ${CO ? `<div class="barra-azioni"><a class="bottone${co ? '' : ' primario'}" href="#/impostazioni" data-azione="imp-sezione" data-k="dati">${co ? 'Gestisci la copia online…' : 'Attiva la copia online…'}</a></div>` : ''}
+        </section>
+      </div>`;
+  }
+  let impSezione = (() => { try { return localStorage.getItem('impostazioni-sezione') || ''; } catch { return ''; } })();
   function vistaImpostazioni() {
     const s = statoDati;
     if (!window.gdr?.statoDati) return '<header class="intest"><h1>Impostazioni</h1></header><p class="vuoto">Le impostazioni dei dati sono disponibili solo nell\'app.</p>';
@@ -1976,8 +2082,9 @@
       ${sezioneCartellaDati()}
       ${sezioneCopiaOnline()}`;
     }
-    return `<header class="intest"><h1>Impostazioni</h1></header>
-      <section class="pannello imp-dati">
+    // Pannelli divisi per categoria, una scheda alla volta
+    const categorie = [
+      ['dati', '💾 Dati e copie', `      <section class="pannello imp-dati">
         <h3>Dove sono salvati i dati</h3>
         <p class="imp-cartella"><b>${esc(s.cartella)}</b></p>
         <p class="muto">${s.locale ? 'Cartella locale di questo PC: i dati si vedono solo qui.' : 'Cartella scelta da te: se è dentro Google Drive, i dati si sincronizzano su tutti i PC che la usano.'}
@@ -1989,7 +2096,19 @@
         </div>
         <p class="muto pf-aiuto">Scegliendo una cartella nuova, i dati di questo PC vengono copiati lì (anche la musica). Se la cartella contiene già i dati salvati da un altro PC, puoi usare quelli. Sugli altri PC scegli la stessa cartella: troverai le stesse campagne.</p>
       </section>
+      ${sezioneCopiaOnline()}
       <section class="pannello imp-dati">
+        <h3>Uso su più PC</h3>
+        <p>Questo PC: <b>${esc(s.pc)}</b>${s.solaLettura ? ' · <span class="oltre">aperto in sola lettura</span>' : ''}</p>
+        <p class="muto">${s.locale ? 'Con la cartella locale il controllo tra PC non serve.' : l ? `Dati aperti ora da: <b>${esc(l.pc)}</b> (ultimo segnale alle ${new Date(l.aggiornato).toLocaleTimeString('it-IT')}).` : 'Nessun altro PC li ha aperti.'}</p>
+        <ul class="muto imp-regole">
+          <li>Usa l'app su <b>un PC alla volta</b>: se la apri dove è già aperta, ti propone la sola lettura.</li>
+          <li>Prima di passare all'altro PC, <b>chiudi l'app</b> e aspetta che Google Drive finisca di sincronizzare (icona di Drive senza frecce).</li>
+          <li>Se un altro PC modifica i dati mentre lavori, le tue modifiche non vanno perse: vengono salvate in una copia «dati.conflitto…» nella cartella.</li>
+          <li>Il registro diagnostico (registro.log) resta su ogni PC, nella cartella dell'app.</li>
+        </ul>
+      </section>`],
+      ['giocatori', '🎁 Giocatori e tablet', `      <section class="pannello imp-dati">
         <h3>Kit per i giocatori</h3>
         <p class="muto">Una versione ridotta dell'app che i giocatori aprono nel browser (Chrome o Edge), senza installare nulla: creano il personaggio con le stesse schede automatiche e ti mandano il file, che importi dalla scheda <b>Personaggi</b> della campagna (📥 Importa la scheda di un giocatore).</p>
         <div class="barra-azioni"><button class="primario" data-azione="kit-crea">🎁 Crea il kit per i giocatori…</button>
@@ -2006,21 +2125,20 @@
           <span class="muto" id="apk-stato">${esc(apk.stato)}</span></div>
         <p class="muto pf-aiuto">Sul tablet: copia il file (Drive, cavo USB…), aprilo e premi <b>Installa</b>: va sopra la versione vecchia e i dati restano. Non disinstallare l'app prima di aggiornarla.</p>
       </section>` : ''}
-      ${sezioneAccount()}
-      ${sezioneAdmin()}
-      ${sezioneCopiaOnline()}
-      ${sezioneStreamDeck(s.streamDeck)}
-      <section class="pannello imp-dati">
-        <h3>Uso su più PC</h3>
-        <p>Questo PC: <b>${esc(s.pc)}</b>${s.solaLettura ? ' · <span class="oltre">aperto in sola lettura</span>' : ''}</p>
-        <p class="muto">${s.locale ? 'Con la cartella locale il controllo tra PC non serve.' : l ? `Dati aperti ora da: <b>${esc(l.pc)}</b> (ultimo segnale alle ${new Date(l.aggiornato).toLocaleTimeString('it-IT')}).` : 'Nessun altro PC li ha aperti.'}</p>
-        <ul class="muto imp-regole">
-          <li>Usa l'app su <b>un PC alla volta</b>: se la apri dove è già aperta, ti propone la sola lettura.</li>
-          <li>Prima di passare all'altro PC, <b>chiudi l'app</b> e aspetta che Google Drive finisca di sincronizzare (icona di Drive senza frecce).</li>
-          <li>Se un altro PC modifica i dati mentre lavori, le tue modifiche non vanno perse: vengono salvate in una copia «dati.conflitto…» nella cartella.</li>
-          <li>Il registro diagnostico (registro.log) resta su ogni PC, nella cartella dell'app.</li>
-        </ul>
-      </section>`;
+`],
+      ['account', '👤 Account', `${sezioneAccount()}
+      ${sezioneAdmin()}`],
+      ['aspetto', '🎨 Aspetto', `<section class="pannello imp-dati">
+        <h3>Aspetto e leggibilità</h3>
+        <p class="muto">Zoom della pagina, carattere e grandezza dei testi, colori chiari o scuri, effetti grafici (particelle, numeri di danno, lampi dei dadi), sfondo di Pathfinder 1. Valgono solo su questo dispositivo.</p>
+        <div class="barra-azioni"><button class="primario" data-azione="scrittura-apri">Aa Apri zoom, caratteri e colori</button></div>
+      </section>`],
+      ['strumenti', '🎛 Strumenti', `${sezioneStreamDeck(s.streamDeck)}`],
+    ].filter(([, , h]) => h.trim());
+    const scelta = categorie.find(([k]) => k === impSezione) || categorie[0];
+    return `<header class="intest"><h1>Impostazioni</h1><div class="intest-sotto">Backup e cartella dei dati anche in <a href="#/archivio">Archivio</a>.</div></header>
+      <nav class="imp-schede" aria-label="Categorie delle impostazioni">${categorie.map(([k, t]) => `<button data-azione="imp-sezione" data-k="${k}"${k === scelta[0] ? ' class="attiva" aria-current="page"' : ''}>${t}</button>`).join('')}</nav>
+      ${scelta[2]}`;
   }
 
   function renderBarra(p) {
@@ -2663,6 +2781,26 @@
       p.creatoMostro = pf1.creaMostroVuoto();
       salva();
       location.hash = `#/personaggio/${p.id}`;
+    },
+    'bibl-vai'(el) {
+      document.getElementById(`bibl-${el.dataset.k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    'imp-sezione'(el) {
+      impSezione = el.dataset.k;
+      try { localStorage.setItem('impostazioni-sezione', impSezione); } catch { /* solo per ora */ }
+      if (!location.hash.startsWith('#/impostazioni')) location.hash = '#/impostazioni'; else render();
+    },
+    'campagna-menu'(el) {
+      menuCopertina = menuCopertina === el.dataset.id ? null : el.dataset.id;
+      render();
+    },
+    'campagna-stato'(el) {
+      const c = campagna(el.dataset.id);
+      if (!c || !STATI.includes(el.dataset.stato)) return;
+      c.stato = el.dataset.stato;
+      menuCopertina = null;
+      salva(); render();
+      toast(`📜 <b>${esc(c.nome)}</b>: ${esc(c.stato.toLowerCase())}`);
     },
     'campagna-sposta'(el) {
       if (spostaCampagna(el.dataset.id, { delta: Number(el.dataset.d) })) { salva(); render(); }
@@ -4076,6 +4214,14 @@
     if (dnd.input(el)) return;
     if (vsb.input(el)) return;
     if (el.id === 'testo-sessione') aggiornaSuggerimenti(el);
+    if (el.id === 'bibl-cerca') {
+      const q = norm(el.value.trim());
+      document.querySelectorAll('.bibl-libro[data-filtro]').forEach((r) => { r.hidden = !!q && !r.dataset.filtro.includes(q); });
+      document.querySelectorAll('.bibl-scaffale').forEach((sez) => { sez.hidden = !!q && !sez.querySelector('.bibl-libro:not([hidden])'); });
+      document.querySelectorAll('.fonti-credits, .fonti-licenze').forEach((sez) => { sez.hidden = !!q; });
+      const vuoto = $('.bibl-nessuno');
+      if (vuoto) vuoto.hidden = !q || !!document.querySelector('.bibl-libro:not([hidden])');
+    }
     if (el.id === 'filtro-png') {
       const q = norm(el.value.trim());
       document.querySelectorAll('.riga-png[data-filtro], .riga-mostro[data-filtro], .gr-carta[data-filtro]').forEach((r) => { r.hidden = q && !r.dataset.filtro.includes(q); });
@@ -4122,6 +4268,12 @@
   });
   document.addEventListener('keyup', (e) => {
     if (e.target.id === 'testo-sessione' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) aggiornaSuggerimenti(e.target);
+  });
+  document.addEventListener('click', (e) => {
+    if (!menuCopertina) return;
+    const dentro = e.target.closest?.('.gr-cop-menu');
+    if (dentro && !e.target.closest('[data-azione]')) { e.preventDefault(); return; }
+    if (!dentro && !e.target.closest?.('[data-azione="campagna-menu"]')) { menuCopertina = null; render(); }
   });
   // Trascinamento delle copertine nella pagina delle campagne
   let campTrascinata = null;
