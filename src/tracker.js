@@ -246,6 +246,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
 
   // ---- Schermo dei giocatori: dati già filtrati (nascosti, sconosciuti, niente numeri dei PF) e disegno ----
   // datiSchermo serve sia alla finestra locale (con immagini) sia ai telefoni dei giocatori (sessione dal vivo, senza immagini).
+  // Meteo sullo schermo dei giocatori (solo grafica, src/grafica.css)
+  const METEO = [['', 'Nessuno'], ['pioggia', '🌧 Pioggia'], ['neve', '❄ Neve'], ['nebbia', '🌫 Nebbia'], ['cenere', '🔥 Cenere'], ['tempesta', '⛈ Tempesta']];
+  // Condizioni che si vedono sul ritratto dello schermo dei giocatori
+  const CONDIZIONI_RITRATTO = [[/^pron/, 'prono'], [/^invisibil/, 'invisibile'], [/^avvelenat/, 'avvelenato'], [/^(paralizzat|pietrificat|trattenut|bloccat)/, 'paralizzato'],
+    [/^(spaventat|terrorizzat|scoss|in preda al panico|panico)/, 'spaventato'], [/^(accecat)/, 'accecato']];
+  const classiCondizioni = (x) => [...new Set((x.condizioni || []).map((k) => CONDIZIONI_RITRATTO.find(([re]) => re.test(norm(String(k.nome || ''))))?.[1]).filter(Boolean))]
+    .map((k) => ` gr-c-${k}`).join('');
   function datiSchermo(c, { immagini = true } = {}) {
     const inc = incontroDi(c);
     const visibile = (cb) => cb && !cb.nascosto;
@@ -275,6 +282,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           titolo: cosaComporta(inc.sistema, x.nome) })),
         effetti: (inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => ({ nome: String(ef.nome), rimanenti: ef.rimanenti === '' || ef.rimanenti == null ? '' : String(ef.rimanenti) })),
         voloHtml: immagini && cb.volo ? chipVolo(cb, inc, true) : '', vita,
+        conc: concentrazioniDi(inc, cb).map((x) => String(x.nome)).slice(0, 2), // aura di concentrazione sul ritratto
       };
     });
     const azioni = attivo ? azioniDi(inc).filter(([k]) => inc.fase !== 'sorpresa' || k !== 'movimento')
@@ -293,6 +301,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       tiri: inc.tiriPubblici ? (inc.tiriSchermo || []).slice(0, 5) : [],
       azioni: (inc.azioniSchermo || []).slice(0, 3).map((x) => String(x.testo || '').slice(0, 300)),
       dueColonne: !!inc.dueColonne, // come nel tracker del master (tasto «▥ Due colonne»)
+      meteo: METEO.some(([k]) => k === inc.meteo) ? inc.meteo : '', // effetto sopra la scena (pioggia, neve…)
       // Riepilogo animato di fine scontro (per un minuto dopo la chiusura)
       vittoria: c.vittoria && Date.now() - n(c.vittoria.quando) < 60000 ? c.vittoria : null,
       carte,
@@ -312,12 +321,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const conPedine = (img, alt, pedine) => (Array.isArray(pedine) && pedine.length ? `<span class="sch-mappa"><img src="${img}" alt="${alt}">${pedine.map((p) => `<span class="sch-pedina sch-pedina-${['pg', 'png', 'mostro'].includes(p.tipo) ? p.tipo : 'mostro'}${p.turno ? ' turno' : ''}${p.terra ? ' terra' : ''}" style="left:${Number(p.x) * 100}%;top:${Number(p.y) * 100}%" title="${esc(p.nome || '')}">${esc(String(p.tag || '?').slice(0, 4))}</span>`).join('')}</span>` : `<img src="${img}" alt="${alt}">`);
     const imgSfondo = fidato ? (s.sfondo && RE_IMMAGINE.test(s.sfondo) ? s.sfondo : '') : sfondo && RE_IMMAGINE.test(sfondo) ? sfondo : '';
     const ritratto = (x) => (fidato && x.img ? x.img : `<span class="ritratto-iniziali">${esc(x.iniziali || '?')}</span>`);
-    const carte = (s.carte || []).map((x) => (x.sconfitto === true ? `<div class="sch-carta sch-sconfitta${x.attivo ? ' attivo' : ''}">
+    const carte = (s.carte || []).map((x) => (x.sconfitto === true ? `<div class="sch-carta sch-sconfitta${x.attivo ? ' attivo' : ''}" data-gr-ordine="${esc(String(x.id || x.nome))}">
         <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div>
         <span class="ritratto sch-img gr-ritratto-morto">${ritratto(x)}</span><div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="muto">${esc(x.stato || 'fuori combattimento')}</span></div>
-      </div>` : `<div class="sch-carta${x.attivo ? ' attivo' : ''}${x.attesa ? ' in-attesa' : ''}${x.aTerra ? ' a-terra' : ''}${x.sorpreso ? ' sorpreso' : ''}${mioPg && x.pgId === mioPg ? ' mio' : ''}${x.vita && ['gialla', 'rossa'].includes(x.vita.colore) ? ` gr-led gr-led-${x.vita.colore}" style="--gr-led-da:-${Date.now() % (x.vita.colore === 'rossa' ? 1400 : 2600)}ms` : ''}"${x.vita && Number.isFinite(Number(x.vita.perc)) ? ` data-gr-id="${esc(String(x.id || x.nome))}" data-gr-pf="${Number(x.vita.colore === 'nera' ? 0 : x.vita.perc)}" data-gr-num="0"` : ''}>
+      </div>` : `<div class="sch-carta${x.attivo ? ' attivo' : ''}${x.attesa ? ' in-attesa' : ''}${x.aTerra ? ' a-terra' : ''}${x.sorpreso ? ' sorpreso' : ''}${mioPg && x.pgId === mioPg ? ' mio' : ''}${classiCondizioni(x)}${Array.isArray(x.conc) && x.conc.length ? ' gr-conc' : ''}${x.vita && ['gialla', 'rossa'].includes(x.vita.colore) ? ` gr-led gr-led-${x.vita.colore}" style="--gr-led-da:-${Date.now() % (x.vita.colore === 'rossa' ? 1400 : 2600)}ms` : ''}" data-gr-ordine="${esc(String(x.id || x.nome))}"${x.vita && Number.isFinite(Number(x.vita.perc)) ? ` data-gr-id="${esc(String(x.id || x.nome))}" data-gr-pf="${Number(x.vita.colore === 'nera' ? 0 : x.vita.perc)}" data-gr-num="0"` : ''}>
         <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div>
-        <span class="ritratto sch-img">${ritratto(x)}</span>
+        <span class="ritratto sch-img"${Array.isArray(x.conc) && x.conc.length ? ` title="In concentrazione: ${esc(x.conc.join(', '))}"` : ''}>${ritratto(x)}</span>
         <div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="badge ${x.pgId ? (x.badgePg ? 'badge-pg' : '') : 'badge-mostro'}">${esc(x.badge)}</span>${x.remoto ? '<span class="badge-remoto" title="Collegato dal vivo">📡</span>' : ''}
           ${x.sorpreso ? '<span class="badge badge-sorpreso">sorpreso</span>' : ''}${x.impreparato ? '<span class="badge badge-impreparato">impreparato</span>' : ''}${x.attesa ? '<span class="badge badge-attesa">⏸ in attesa</span>' : ''}</div>
         <div class="sch-col-vita">${x.vita ? `${x.vita.ps != null ? `<div class="sch-vita sch-vita-ps" title="Stamina"><span style="width:${Number(x.vita.ps) || 0}%"></span></div>` : ''}<div class="sch-vita sch-vita-${['verde', 'gialla', 'rossa', 'nera'].includes(x.vita.colore) ? x.vita.colore : 'verde'}" title="${esc(x.vita.titolo)}"><span style="width:${Number(x.vita.perc) || 0}%"></span></div>${x.vita.temp ? '<div class="sch-vita-scudo" title="Ha PF temporanei">🛡 PF temporanei</div>' : ''}` : ''}</div>
@@ -353,6 +362,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         ${scenaGrande ? '' : `<div class="muto sch-camp">${esc(s.campagna)}</div>`}
         <div class="sch-scala"><button class="btn-mini" data-azione="sch-scala" data-d="-1" title="Testo più piccolo">A−</button><button class="btn-mini" data-azione="sch-scala" data-d="1" title="Testo più grande">A+</button></div>
       </header>
+      ${METEO.some(([k]) => k && k === s.meteo) ? `<div class="gr-meteo gr-meteo-${s.meteo}" aria-hidden="true"><i></i><i></i><i></i></div>` : ''}
       ${s.messaggio ? `<div class="sch-messaggio">📢 ${esc(s.messaggio)}</div>` : ''}
       ${inScontro && (s.azioni || []).length ? `<div class="sch-ultime-azioni">${s.azioni.map((t, k) => `<div class="sch-ultima${k ? '' : ' recente'}">${esc(t)}</div>`).join('')}</div>` : ''}
       ${sceneVere.length > 1 ? `<div class="sch-scena sch-scene-griglia${scenaGrande ? ' grande' : ''}" style="--n-scene:${Math.min(sceneVere.length, 4)}">${sceneVere.map((x) => `<figure>${conPedine(x.img, esc(x.nome || 'Scena'), x.pedine)}${didascalia(x.nome)}</figure>`).join('')}</div>`
@@ -824,6 +834,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <button class="btn-mini" data-azione="inc-scena-sposta" ${attr} data-scena="${x.id}" data-d="1" title="Più giù" ${k < l.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="chip-x" data-azione="inc-scena-x" ${attr} data-scena="${x.id}" title="Togli questa immagine">×</button></div>`).join('');
     return `<div class="inc-scene">
+        <div class="inc-meteo"><span class="muto">🌦 Meteo sullo schermo:</span>${METEO.map(([k, t]) => `<button class="btn-mini${(inc.meteo || '') === k ? ' acceso' : ''}" data-azione="inc-meteo" ${attr} data-m="${k}" aria-pressed="${(inc.meteo || '') === k}">${t}</button>`).join('')}</div>
         <span class="muto">🖼 Scene${l.length ? ` (${l.length})` : ''}:</span>
         <button class="btn-piccolo" data-azione="inc-scena" ${attr} title="Aggiungi un’immagine o una mappa (per esempio una per ogni mostro)">+ Immagine di scena</button>
         ${l.length ? `${tastoModo('una', 'Una alla volta', 'I giocatori vedono una scena; scorri con ◀ ▶')}${modo === 'una' && l.length > 1 ? `<button class="btn-mini" data-azione="inc-scena-scorri" ${attr} data-d="-1" title="Scena precedente">◀</button><button class="btn-mini" data-azione="inc-scena-scorri" ${attr} data-d="1" title="Scena successiva">▶</button>` : ''}
@@ -2091,6 +2102,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     'inc-in-cima'(el) {
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
       inc.inCima = inc.inCima === false;
+      ctx.salva();
+      ctx.render();
+    },
+    'inc-meteo'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      inc.meteo = METEO.some(([k]) => k === el.dataset.m) ? el.dataset.m : '';
       ctx.salva();
       ctx.render();
     },

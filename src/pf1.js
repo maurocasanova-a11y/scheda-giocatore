@@ -1444,6 +1444,7 @@ window.creaPF1 = function creaPF1(ctx) {
           <div class="stampa-gruppo"><b>Sezioni della scheda</b>${SEZIONI_STAMPA.map(([k, t]) => casella(k, t, true)).join('')}</div>
           <div class="stampa-gruppo"><b>In più</b>
             ${libri.length ? casella('libro', `${libri.map(({ libro, inc }) => `${libro[0]} (${inc.libro.length} ${libro[1]})`).join(', ')}, con i dati di ogni incantesimo`, false, 'in fondo, da una pagina nuova') : ''}
+            ${casella('frontespizio', 'Frontespizio miniato', true, 'una pagina decorata all\'inizio, con il ritratto nel medaglione')}
             ${casella('descrizioni', 'Descrizioni di poteri, talenti e tratti' + (libri.length ? ' (e degli incantesimi del libro, se scelto)' : ''), false, 'lette dal wiki dove ci sono; nella versione da browser solo quelle scritte nella scheda')}</div>
           <div class="pf-piede"><button class="primario" type="submit">🖨 Continua</button><button type="button" data-annulla>Annulla</button>
             <button type="button" data-tutto>Tutto</button><button type="button" data-essenziale>Solo statistiche</button></div>
@@ -7612,6 +7613,7 @@ window.creaPF1 = function creaPF1(ctx) {
 
     return `<div class="briciole no-stampa"><a href="#/personaggio/${id}">← Scheda completa</a></div>
       <div class="tavolo" data-pf1-scheda="${id}">
+        ${opzStampa?.frontespizio && window.Grafica?.frontespizio ? window.Grafica.frontespizio({ nome: p.nome, sotto, ritratto: p.immagine && ctx.ritratto ? ctx.ritratto(p) : '', tema: 'pf1' }) : ''}
         <header class="tav-testa">
           <div class="tav-titolo">${p.immagine && ctx.ritratto ? `<span class="ritratto ritratto-tavolo">${ctx.ritratto(p)}</span>` : ''}
             <div><h1>${esc(p.nome)}</h1><div class="muto">${sotto}</div></div></div>

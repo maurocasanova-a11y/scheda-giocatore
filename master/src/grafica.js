@@ -265,15 +265,82 @@
     try { if (livello) localStorage.setItem(CHIAVE, livello); else localStorage.removeItem(CHIAVE); } catch { /* vale solo per ora */ }
     applica();
   }
+  // ---------- Frontespizio miniato della scheda stampata ----------
+  // Cornice decorata, ritratto in un medaglione, nome con il capolettera; poi la scheda da una pagina nuova
+  function frontespizio({ nome = '', sotto = '', campagna = '', ritratto = '', tema = 'base' } = {}) {
+    const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const n = String(nome || '?').trim();
+    const iniz = n.charAt(0).toUpperCase() || '?';
+    return `<section class="gr-frontespizio solo-stampa gr-cop-${esc(tema)}">
+      <div class="gr-fr-cornice"><i class="gr-fr-angolo a1"></i><i class="gr-fr-angolo a2"></i><i class="gr-fr-angolo a3"></i><i class="gr-fr-angolo a4"></i>
+        <div class="gr-fr-occhiello">Cronache del Master</div>
+        <div class="gr-fr-medaglione">${ritratto || `<span class="gr-fr-iniziale">${esc(iniz)}</span>`}</div>
+        <h1 class="gr-fr-nome"><span class="gr-fr-capolettera">${esc(iniz)}</span>${esc(n.slice(1))}</h1>
+        <div class="gr-fr-fregio">✦ ❦ ✦</div>
+        ${sotto ? `<div class="gr-fr-sotto">${sotto}</div>` : ''}
+        ${campagna ? `<div class="gr-fr-campagna">${esc(campagna)}</div>` : ''}
+        <div class="gr-fr-data">${esc(new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }))}</div>
+      </div></section>`;
+  }
+
+  // ---------- Iniziativa che si mescola (schermo dei giocatori) ----------
+  // Le carte con data-gr-ordine: se l'ordine cambia, ognuna scivola dal posto di prima al nuovo, con una piccola rotazione
+  let ordineVisto = { pagina: '', chiavi: '', pos: new Map() };
+  function mescola(radice) {
+    const carte = [...radice.querySelectorAll('[data-gr-ordine]')];
+    const qui = String(globalThis.location?.hash || '').split('?')[0];
+    const chiavi = carte.map((el) => el.dataset.grOrdine).join('|');
+    const prima = ordineVisto;
+    const pos = new Map(carte.map((el) => [el.dataset.grOrdine, el.getBoundingClientRect?.()]));
+    ordineVisto = { pagina: qui, chiavi, pos };
+    if (prima.pagina !== qui || !prima.chiavi || prima.chiavi === chiavi || carte.length < 2 || livello === 'spenti' || menoMoto()) return;
+    // Solo un riordino (stesse carte, ordine diverso): un combattente aggiunto o tolto non mescola
+    const a = prima.chiavi.split('|'), b = chiavi.split('|');
+    if (a.length !== b.length || a.slice().sort().join('|') !== b.slice().sort().join('|')) return;
+    carte.forEach((el, k) => {
+      const r0 = prima.pos.get(el.dataset.grOrdine), r1 = pos.get(el.dataset.grOrdine);
+      if (!r0 || !r1 || !el.animate) return;
+      const dx = r0.left - r1.left, dy = r0.top - r1.top;
+      if (!dx && !dy) return;
+      const giro = (k % 2 ? 1 : -1) * (4 + (k % 3) * 2);
+      el.animate([
+        { transform: `translate(${dx}px, ${dy}px)` },
+        { transform: `translate(${dx * 0.4 + (k % 2 ? 30 : -30)}px, ${dy * 0.5}px) rotate(${giro}deg) scale(1.04)`, offset: 0.45 },
+        { transform: 'none' },
+      ], { duration: 750 + k * 60, easing: 'cubic-bezier(.3, .7, .2, 1)' });
+    });
+  }
+
+  // ---------- Passaggio di livello ----------
+  // L'intestazione del personaggio porta data-gr-livello="id:livello": se il livello sale, raggi dorati e il nuovo numero
+  const livelliVisti = new Map();
+  function livelli(radice) {
+    for (const el of radice.querySelectorAll('[data-gr-livello]')) {
+      const [id, v] = String(el.dataset.grLivello).split(':');
+      const lv = Number(v);
+      if (!id || !Number.isFinite(lv)) continue;
+      const prima = livelliVisti.get(id);
+      livelliVisti.set(id, lv);
+      if (prima === undefined || lv <= prima || livello === 'spenti') continue;
+      el.querySelector('.gr-livello-su')?.remove();
+      const fx = doc.createElement('div');
+      fx.className = 'gr-livello-su';
+      fx.setAttribute('aria-hidden', 'true');
+      fx.innerHTML = `<i class="gr-raggi"></i><b>${lv}</b><span>Livello ${lv}!</span>`;
+      el.appendChild(fx);
+      setTimeout(() => fx.remove(), 3200);
+    }
+  }
+
   // Dopo ogni ridisegno della pagina
   function dopoRender(radice = doc) {
     if (!radice?.querySelectorAll) return;
-    try { icone(radice); numeri(radice); } catch { /* la grafica non deve mai fermare l'app */ }
+    try { icone(radice); numeri(radice); mescola(radice); livelli(radice); } catch { /* la grafica non deve mai fermare l'app */ }
     if (tela && temaPagina() !== temaAttivo) punti = [];
   }
   if (doc?.addEventListener) {
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', applica); else applica();
     globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', applica);
   }
-  globalThis.Grafica = { dopoRender, imposta, livello: () => livello, chiaro, impostaChiaro, lampo, naturale, vittoria, svg, iconaCondizione, ICONE: Object.keys(P) };
+  globalThis.Grafica = { dopoRender, frontespizio, imposta, livello: () => livello, chiaro, impostaChiaro, lampo, naturale, vittoria, svg, iconaCondizione, ICONE: Object.keys(P) };
 })();

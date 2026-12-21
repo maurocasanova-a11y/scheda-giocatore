@@ -505,10 +505,20 @@
     const x = (s.allegati || []).find((y) => y.tipo === 'immagine' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(y.mini || y.dati || ''));
     return x ? x.mini || x.dati : '';
   };
+  // Sigillo di ceralacca delle sessioni chiuse (tutte tranne l'ultima), con la sigla e il colore della campagna
+  const sigillo = (c) => `<span class="gr-sigillo gr-cop-${esc(regolamento(c?.regolamentoId)?.scheda || 'base')}" title="Sessione conclusa" aria-hidden="true"><b>${esc(sigla(c || {}))}</b></span>`;
+  // Pagina che si gira tra una sessione e l'altra (avanti o indietro, secondo il numero)
+  let sessioneVista = null;
+  function giroPagina(s) {
+    const prima = sessioneVista;
+    sessioneVista = { id: s.id, n: Number(s.numero) || 0, camp: s.campagnaId };
+    if (!prima || prima.id === s.id || prima.camp !== s.campagnaId) return '';
+    return sessioneVista.n >= prima.n ? ' gr-gira-avanti' : ' gr-gira-indietro';
+  }
   function schedaDiario(c) {
     const pers = personaggiDi(c.id);
     const ss = sessioniDi(c.id).reverse();
-    const voci = ss.map((s) => {
+    const voci = ss.map((s, k) => {
       const testo = ripulisci(s.testo).replace(/\s+/g, ' ').trim();
       const chip = chipCitati(s.testo, pers, false);
       const img = immagineApertura(s);
@@ -516,6 +526,7 @@
       return `<a class="voce-sessione${img ? ' con-immagine' : ''}" href="#/sessione/${s.id}">
         <button class="btn-cestino" data-azione="elimina-sessione" data-id="${s.id}" title="Elimina la sessione">🗑</button>
         <div class="voce-num">#${esc(s.numero)}</div>
+        ${k ? sigillo(c) : ''}
         ${img ? `<div class="voce-img"><img src="${img}" alt="" loading="lazy"></div>` : ''}
         <div class="voce-corpo">
           <div class="voce-titolo">${esc(titoloSessione(s))}</div>
@@ -942,8 +953,10 @@
     }
     const chip = chipCitati(s.testo, pers);
     const ignote = citazioniIgnote(s.testo, pers);
+    const gira = giroPagina(s);
     return `${briciole}
-      <header class="intest"><h1><span class="muto">#${esc(s.numero)}</span> ${esc(titoloSessione(s))}</h1>
+      <div class="gr-pagina-libro${gira}">
+      <header class="intest">${succ ? sigillo(c) : ''}<h1><span class="muto">#${esc(s.numero)}</span> ${esc(titoloSessione(s))}</h1>
         <div class="intest-sotto gr-data-calligrafica">${esc(fmtData(s.data))}</div></header>
       ${immagineApertura(s) ? `<div class="gr-apertura"><img src="${(s.allegati.find((y) => y.tipo === 'immagine' && /^data:image\//.test(y.dati || '')) || {}).dati || immagineApertura(s)}" alt=""></div>` : ''}
       <div class="barra-azioni"><a class="bottone primario" href="#/sessione/${s.id}/modifica">Modifica</a>
@@ -960,7 +973,8 @@
       <nav class="prec-succ">
         ${prec ? `<a href="#/sessione/${prec.id}">← #${esc(prec.numero)} ${esc(titoloSessione(prec))}</a>` : '<span></span>'}
         ${succ ? `<a href="#/sessione/${succ.id}">#${esc(succ.numero)} ${esc(titoloSessione(succ))} →</a>` : '<span></span>'}
-      </nav>`;
+      </nav>
+      </div>`;
   }
 
   function testoMod(r, v) {
@@ -1251,7 +1265,7 @@
       </a>`).join('');
 
     return `<div class="briciole"><a href="#/campagne">Campagne</a> › <a href="#/campagna/${c?.id}/personaggi">${esc(c?.nome || '')}</a></div>
-      <header class="intest intest-ritratto">
+      <header class="intest intest-ritratto" data-gr-livello="${p.id}:${['pf1', 'dnd', 'sf'].reduce((t, k) => t + (p[k]?.classi || []).reduce((u, x) => u + (Number(x.livello) || 0), 0), 0)}">
         <div class="ritratto-box">
           <button class="ritratto ritratto-grande" data-azione="ritratto-carica" data-id="${p.id}" title="${p.immagine ? 'Cambia immagine' : 'Aggiungi un\'immagine del personaggio'}">${ritratto(p)}</button>
           ${p.immagine ? `<button class="btn-mini ritratto-togli" data-azione="ritratto-togli" data-id="${p.id}" title="Togli l'immagine">×</button>` : ''}
@@ -1454,6 +1468,7 @@
     const sez = o.sezioni.filter((x) => siSez(x.k) && x.html);
     return `<div class="barra-azioni no-stampa"><a class="bottone" href="#/personaggio/${p.id}">← Scheda completa</a></div>
       <div class="tavolo">
+        ${opzStampaGen?.frontespizio && window.Grafica?.frontespizio ? window.Grafica.frontespizio({ nome: p.nome, sotto: esc(o.sotto || r.nome || ''), campagna: campagna(p.campagnaId)?.nome || '', ritratto: p.immagine ? ritratto(p) : '', tema: r.scheda || 'base' }) : ''}
         <header class="tav-testa"><div class="tav-titolo">${p.immagine ? `<span class="ritratto ritratto-tavolo">${ritratto(p)}</span>` : ''}<div><h1>${esc(p.nome)}</h1><div class="muto">${esc(o.sotto || r.nome || '')}</div></div></div>
           <div class="barra-azioni no-stampa"><button data-azione="stampa-gen" data-id="${p.id}">🖨 Stampa</button><button data-azione="stampa-gen" data-id="${p.id}" data-pdf="1" title="Salva questa scheda come file PDF">📄 Esporta PDF</button></div></header>
         <div class="tav-griglia">${box}${car}</div>
@@ -1475,6 +1490,7 @@
       const ov = document.createElement('div');
       ov.id = 'stampa-overlay';
       ov.innerHTML = `<form class="info-box stampa-box"><div class="info-testa"><h3>${esc(titolo)}: cosa includere</h3><button type="button" class="btn-x" data-annulla title="Annulla">×</button></div>
+          <div class="stampa-gruppo"><b>In più</b><label class="pf-chk stampa-voce"><input type="checkbox" name="frontespizio" checked> Frontespizio miniato <small class="muto">una pagina decorata all'inizio, con il ritratto nel medaglione</small></label></div>
           <div class="stampa-gruppo"><b>Sezioni della scheda</b>${[...new Set(chiavi)].map((k) => `<label class="pf-chk stampa-voce"><input type="checkbox" name="${k}" checked> ${esc(o.sezioni.find((x) => x.k === k)?.titolo || TITOLI_SEZ[k] || k)}</label>`).join('')}</div>
           <div class="pf-piede"><button class="primario" type="submit">🖨 Continua</button><button type="button" data-annulla>Annulla</button></div></form>`;
       const chiudi = (v) => { ov.remove(); ok(v); };

@@ -493,3 +493,140 @@ html.gr-spenti .sch-carta.gr-led-rossa { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { html:not(.gr-sempre) :is(.bibl-libro, .gr-cop-menu) { transition: none; animation: none; } }
 html.gr-spenti :is(.bibl-libro, .gr-cop-menu) { transition: none !important; animation: none !important; }
 @media screen { .gr-ev-testo .barra-azioni { display: flex; flex-wrap: wrap; gap: 8px; } .gr-ev-testo .barra-azioni .bottone { white-space: nowrap; } }
+
+/* =====================================================================
+   Condizioni sul ritratto, aura di concentrazione, meteo, fiala dei PF,
+   passaggio di livello, diario come libro, frontespizio miniato
+   ===================================================================== */
+@media screen {
+  /* Condizioni sul ritratto (schermo dei giocatori) */
+  .sch-carta .sch-img { position: relative; transition: transform .5s, opacity .5s, filter .5s; }
+  .sch-carta.gr-c-prono .sch-img { transform: rotate(-78deg) translateY(4px); }
+  .sch-carta.gr-c-invisibile .sch-img { opacity: .28; filter: blur(.5px) saturate(.4); box-shadow: 0 0 14px rgba(170, 210, 255, .45); }
+  .sch-carta.gr-c-avvelenato .sch-img { box-shadow: 0 0 0 2px #5fbf3a, 0 0 16px 3px rgba(95, 191, 58, .75); filter: hue-rotate(40deg) saturate(1.2); }
+  .sch-carta.gr-c-accecato .sch-img { filter: brightness(.45) contrast(.8); }
+  .sch-carta.gr-c-paralizzato .sch-img { filter: saturate(.3) brightness(1.15) hue-rotate(170deg); box-shadow: 0 0 0 2px #a8e0ff, 0 0 14px rgba(168, 224, 255, .8); }
+  .sch-carta.gr-c-paralizzato .sch-img::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(135deg, rgba(255, 255, 255, .55), transparent 35%, rgba(200, 235, 255, .4) 60%, transparent 80%); mix-blend-mode: screen; }
+  .sch-carta.gr-c-spaventato .sch-img { animation: gr-paura 1.6s ease-in-out infinite; }
+  @keyframes gr-paura { 0%, 100% { transform: translate(0, 0); } 10% { transform: translate(-1px, 0); } 20% { transform: translate(1px, -1px); } 30% { transform: translate(-1px, 1px); } 40% { transform: none; } }
+
+  /* Aura di concentrazione: un anello che gira attorno al ritratto */
+  .sch-carta.gr-conc .sch-img { overflow: visible; }
+  .sch-carta.gr-conc .sch-img::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; z-index: 1;
+    background: conic-gradient(from var(--gr-giro, 0deg), transparent 0 15%, #b48cff 25%, transparent 35% 55%, #6fd0ff 65%, transparent 75%);
+    -webkit-mask: radial-gradient(circle, transparent calc(50% - 3px), #000 calc(50% - 2px)); mask: radial-gradient(circle, transparent calc(50% - 3px), #000 calc(50% - 2px));
+    animation: gr-conc-gira 3s linear infinite; filter: drop-shadow(0 0 4px #b48cff); }
+  @keyframes gr-conc-gira { to { --gr-giro: 360deg; } }
+
+  /* Meteo sopra la scena (schermo dei giocatori) */
+  .gr-meteo { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+  .gr-meteo i { position: absolute; inset: -20% -10%; }
+  .gr-meteo-pioggia i { background-image: repeating-linear-gradient(105deg, transparent 0 18px, rgba(190, 215, 255, .5) 18px 20px, transparent 19px 46px);
+    background-size: 120px 120px; animation: gr-pioggia .5s linear infinite; }
+  .gr-meteo-pioggia i:nth-child(2) { opacity: .6; background-size: 90px 90px; animation-duration: .7s; }
+  .gr-meteo-pioggia i:nth-child(3) { display: none; }
+  @keyframes gr-pioggia { to { background-position: -30px 120px; } }
+  .gr-meteo-neve i { background-image: radial-gradient(circle at 20px 30px, #fff 0 3px, transparent 4px), radial-gradient(circle at 80px 90px, #fff 0 2px, transparent 3px),
+    radial-gradient(circle at 140px 50px, rgba(255, 255, 255, .95) 0 3.5px, transparent 4.5px), radial-gradient(circle at 170px 150px, #fff 0 2px, transparent 3px), radial-gradient(circle at 50px 170px, #fff 0 2.5px, transparent 3.5px);
+    filter: drop-shadow(0 0 3px rgba(255, 255, 255, .8)); background-size: 200px 200px; animation: gr-neve 9s linear infinite; opacity: .85; }
+  .gr-meteo-neve i:nth-child(2) { background-size: 140px 140px; animation-duration: 6s; opacity: .6; }
+  .gr-meteo-neve i:nth-child(3) { background-size: 280px 280px; animation-duration: 14s; opacity: .5; }
+  @keyframes gr-neve { to { background-position: 60px 600px; } }
+  .gr-meteo-nebbia i { background: radial-gradient(ellipse 40% 25% at 30% 60%, rgba(220, 225, 235, .3), transparent 70%), radial-gradient(ellipse 45% 30% at 75% 40%, rgba(220, 225, 235, .25), transparent 70%);
+    animation: gr-nebbia 26s ease-in-out infinite alternate; }
+  .gr-meteo-nebbia i:nth-child(2) { animation-duration: 34s; animation-direction: alternate-reverse; opacity: .8; }
+  .gr-meteo-nebbia i:nth-child(3) { background: linear-gradient(0deg, rgba(200, 205, 215, .28), transparent 45%); animation: none; inset: 0; }
+  @keyframes gr-nebbia { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
+  .gr-meteo-cenere i { background-image: radial-gradient(circle at 30px 40px, #ff9a3c 0 2.5px, transparent 3.5px), radial-gradient(circle at 110px 120px, #ffcf7a 0 2px, transparent 3px),
+    radial-gradient(circle at 160px 70px, rgba(150, 140, 130, .95) 0 2.5px, transparent 3.5px); background-size: 190px 190px; animation: gr-cenere 10s linear infinite; }
+  .gr-meteo-cenere i:nth-child(2) { background-size: 130px 130px; animation-duration: 7s; opacity: .7; }
+  .gr-meteo-cenere i:nth-child(3) { background: linear-gradient(0deg, rgba(255, 90, 20, .14), transparent 40%); animation: none; inset: 0; }
+  @keyframes gr-cenere { to { background-position: -80px -600px; } }
+  .gr-meteo-tempesta i { background-image: repeating-linear-gradient(110deg, transparent 0 14px, rgba(190, 215, 255, .55) 14px 16px, transparent 15px 36px);
+    background-size: 100px 100px; animation: gr-pioggia .35s linear infinite; }
+  .gr-meteo-tempesta i:nth-child(2) { opacity: .5; animation-duration: .5s; }
+  .gr-meteo-tempesta i:nth-child(3) { background: #e8f0ff; inset: 0; opacity: 0; animation: gr-lampo-tempesta 7s infinite; }
+  @keyframes gr-lampo-tempesta { 0%, 88%, 100% { opacity: 0; } 89% { opacity: .55; } 90% { opacity: .05; } 91.5% { opacity: .4; } 93% { opacity: 0; } }
+  .inc-meteo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: 100%; margin-bottom: 6px; }
+
+  /* Barra dei PF come fiala: il liquido ondeggia, scende piano e fa le bollicine quando si cura */
+  .sch-vita, .barra-pf { position: relative; }
+  .sch-vita span, .barra-pf > span { position: relative; transition: width .9s cubic-bezier(.4, .1, .2, 1), background .4s !important; }
+  .sch-vita span::after, .barra-pf > span::after { content: ''; position: absolute; top: -3px; right: -5px; width: 10px; height: calc(100% + 6px); border-radius: 50%;
+    background: inherit; filter: brightness(1.25); animation: gr-onda 1.8s ease-in-out infinite; }
+  @keyframes gr-onda { 0%, 100% { transform: scaleX(.6) skewY(8deg); } 50% { transform: scaleX(1) skewY(-8deg); } }
+  .gr-curato :is(.sch-vita, .barra-pf)::before, :is(.sch-vita, .barra-pf).gr-curato::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background-image: radial-gradient(circle at 15% 100%, rgba(255, 255, 255, .8) 1.5px, transparent 2px), radial-gradient(circle at 45% 100%, rgba(255, 255, 255, .7) 1px, transparent 1.5px),
+      radial-gradient(circle at 70% 100%, rgba(255, 255, 255, .8) 1.5px, transparent 2px), radial-gradient(circle at 88% 100%, rgba(255, 255, 255, .6) 1px, transparent 1.5px);
+    animation: gr-bolle 1.2s ease-out 2; }
+  @keyframes gr-bolle { from { transform: translateY(6px); opacity: 1; } to { transform: translateY(-10px); opacity: 0; } }
+
+  /* Passaggio di livello */
+  .intest-ritratto { position: relative; }
+  .gr-livello-su { position: absolute; left: 0; top: 50%; width: 220px; height: 220px; margin: -110px 0 0 -40px; pointer-events: none; z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; animation: gr-livello-via 3.2s ease forwards; }
+  .gr-raggi { position: absolute; inset: 0; border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg, rgba(255, 214, 120, .55) 0 6deg, transparent 6deg 22deg);
+    -webkit-mask: radial-gradient(circle, #000 18%, transparent 70%); mask: radial-gradient(circle, #000 18%, transparent 70%); animation: gr-raggi 3.2s linear; }
+  .gr-livello-su b { position: relative; font: 700 72px/1 var(--titoli, serif); color: #ffe3a0; text-shadow: 0 0 20px #d4a64a, 0 0 40px #d4a64a; animation: gr-timbro .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .gr-livello-su span { position: relative; font: 600 14px/1 var(--titoli, serif); letter-spacing: .2em; text-transform: uppercase; color: #ffe3a0; margin-top: 6px; }
+  @keyframes gr-raggi { from { transform: rotate(0) scale(.4); } 20% { transform: rotate(30deg) scale(1); } to { transform: rotate(140deg) scale(1.1); } }
+  @keyframes gr-timbro { from { transform: scale(3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes gr-livello-via { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+  /* Diario come libro: sigilli di ceralacca e pagina che si gira */
+  .voce-sessione { position: relative; }
+  .gr-sigillo { position: absolute; right: 44px; top: 10px; z-index: 2; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 47% 53% 50% 48% / 52% 46% 54% 48%;
+    background: radial-gradient(circle at 35% 30%, #d0453b, #8e1a16 60%, #5e0d0a); box-shadow: 0 2px 5px rgba(0, 0, 0, .55), inset 0 0 0 3px rgba(0, 0, 0, .18), inset 0 0 0 5px rgba(255, 255, 255, .08);
+    transform: rotate(-12deg); }
+  .gr-sigillo b { font: 700 13px/1 var(--titoli, serif); color: rgba(255, 225, 200, .82); text-shadow: 0 -1px 0 rgba(0, 0, 0, .5); letter-spacing: .02em; }
+  .gr-sigillo.gr-cop-pf1 { background: radial-gradient(circle at 35% 30%, #4aa86c, #1d5a35 60%, #0f3320); }
+  .gr-sigillo.gr-cop-dnd { background: radial-gradient(circle at 35% 30%, #9a6ad6, #4b2380 60%, #2a1048); }
+  .gr-sigillo.gr-cop-sf { background: radial-gradient(circle at 35% 30%, #4bb6d6, #1d5f7a 60%, #0d3445); }
+  .intest > .gr-sigillo { position: relative; right: auto; top: auto; float: right; width: 52px; height: 52px; margin-left: 10px; }
+  .intest > .gr-sigillo b { font-size: 17px; }
+  .gr-pagina-libro { perspective: 1600px; }
+  .gr-gira-avanti > * { transform-origin: left center; animation: gr-gira-avanti .6s cubic-bezier(.3, .6, .3, 1) both; }
+  .gr-gira-indietro > * { transform-origin: right center; animation: gr-gira-indietro .6s cubic-bezier(.3, .6, .3, 1) both; }
+  @keyframes gr-gira-avanti { from { transform: rotateY(-35deg) translateX(30px); opacity: 0; filter: brightness(.6); } to { transform: none; opacity: 1; filter: none; } }
+  @keyframes gr-gira-indietro { from { transform: rotateY(35deg) translateX(-30px); opacity: 0; filter: brightness(.6); } to { transform: none; opacity: 1; filter: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(.gr-sempre) :is(.gr-meteo i, .sch-carta.gr-c-spaventato .sch-img, .sch-carta.gr-conc .sch-img::before, .sch-vita span::after, .barra-pf > span::after,
+    .gr-curato :is(.sch-vita, .barra-pf)::before, .gr-raggi, .gr-livello-su, .gr-livello-su b, .gr-gira-avanti > *, .gr-gira-indietro > *) { animation: none !important; }
+}
+html.gr-spenti :is(.gr-meteo i, .sch-carta.gr-c-spaventato .sch-img, .sch-carta.gr-conc .sch-img::before, .sch-vita span::after, .barra-pf > span::after,
+  .gr-curato :is(.sch-vita, .barra-pf)::before, .gr-gira-avanti > *, .gr-gira-indietro > *) { animation: none !important; }
+html.gr-spenti .gr-meteo { display: none; }
+html.gr-chiaro .gr-meteo-nebbia i { filter: brightness(.85); }
+
+/* Frontespizio miniato (solo in stampa) */
+.gr-frontespizio { display: none; }
+@media print {
+  .gr-frontespizio.solo-stampa { display: flex; align-items: center; justify-content: center; height: 260mm; break-after: page; page-break-after: always; color: #2a1d0e; }
+  .gr-fr-cornice { position: relative; width: 100%; height: 100%; box-sizing: border-box; padding: 26mm 18mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6mm; text-align: center;
+    border: 3px double #8a6a2a; outline: 1px solid #8a6a2a; outline-offset: -9px; background: radial-gradient(ellipse at center, #fffaf0, #f3e6c8);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .gr-fr-angolo { position: absolute; width: 28mm; height: 28mm; border: 2px solid #8a6a2a; }
+  .gr-fr-angolo::after { content: '❦'; position: absolute; font-size: 18px; color: #8a6a2a; }
+  .gr-fr-angolo.a1 { top: 6mm; left: 6mm; border-right: 0; border-bottom: 0; border-radius: 10mm 0 0 0; } .gr-fr-angolo.a1::after { top: 3mm; left: 3mm; }
+  .gr-fr-angolo.a2 { top: 6mm; right: 6mm; border-left: 0; border-bottom: 0; border-radius: 0 10mm 0 0; } .gr-fr-angolo.a2::after { top: 3mm; right: 3mm; }
+  .gr-fr-angolo.a3 { bottom: 6mm; left: 6mm; border-right: 0; border-top: 0; border-radius: 0 0 0 10mm; } .gr-fr-angolo.a3::after { bottom: 3mm; left: 3mm; }
+  .gr-fr-angolo.a4 { bottom: 6mm; right: 6mm; border-left: 0; border-top: 0; border-radius: 0 0 10mm 0; } .gr-fr-angolo.a4::after { bottom: 3mm; right: 3mm; }
+  .gr-fr-occhiello { font: 600 11pt/1 var(--titoli, serif); letter-spacing: .3em; text-transform: uppercase; color: #8a6a2a; }
+  .gr-fr-medaglione { flex: none; width: 70mm; height: 70mm; border-radius: 50%; overflow: hidden; display: grid; place-items: center; border: 4px solid #8a6a2a;
+    box-shadow: 0 0 0 3px #f3e6c8, 0 0 0 5px #8a6a2a; background: #e9d9b4; }
+  .gr-fr-medaglione .ritratto, .gr-fr-medaglione img { width: 100% !important; height: 100% !important; border: 0 !important; border-radius: 0 !important; object-fit: cover; font-size: 40pt; }
+  .gr-fr-iniziale { font: 700 60pt/1 var(--titoli, serif); color: #8a6a2a; }
+  .gr-fr-nome, .gr-fr-nome * { background: none !important; -webkit-text-fill-color: currentColor !important; }
+  .gr-fr-nome { margin: 4mm 0 0; font: 700 34pt/1.1 var(--titoli, serif); color: #2a1d0e; }
+  .gr-fr-capolettera { font-size: 1.7em; color: #8e1a16; margin-right: 1px; text-shadow: 1px 1px 0 #d4a64a; }
+  .gr-frontespizio.gr-cop-pf1 .gr-fr-capolettera { color: #1d5a35; }
+  .gr-frontespizio.gr-cop-dnd .gr-fr-capolettera { color: #4b2380; }
+  .gr-frontespizio.gr-cop-sf .gr-fr-capolettera { color: #1d5f7a; }
+  .gr-fr-fregio { color: #8a6a2a; letter-spacing: .6em; font-size: 14pt; }
+  .gr-fr-sotto { font: italic 14pt/1.4 var(--testo-font, serif); max-width: 140mm; }
+  .gr-fr-campagna { font: 600 12pt/1 var(--titoli, serif); letter-spacing: .15em; text-transform: uppercase; color: #6a4f1d; }
+  .gr-fr-data { font-size: 10pt; color: #6a4f1d; margin-top: 8mm; }
+}
