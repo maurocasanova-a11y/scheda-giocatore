@@ -396,3 +396,16 @@ html.gr-spenti .gr-trema :is(.ritratto, .sch-img, .comb-ritratto, .intest-ritrat
 }
 html.gr-spenti .sch-carta.gr-led::after { animation: none; }
 html.gr-spenti .sch-carta.gr-led-rossa { animation: none !important; }
+
+/* ---------- Schermo dei giocatori: ritratto tinto di rosso con la salute rossa, grigio da morto o sconfitto ---------- */
+@media screen {
+  .sch-carta.gr-led-rossa .sch-img { position: relative; box-shadow: 0 0 0 2px #ff3b30, 0 0 14px rgba(255, 59, 48, .7); }
+  .sch-carta.gr-led-rossa .sch-img img { filter: sepia(.6) saturate(3.5) hue-rotate(-35deg) brightness(.85) contrast(1.1); }
+  .sch-carta.gr-led-rossa .sch-img::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(circle, rgba(255, 30, 20, .15), rgba(160, 0, 0, .55)); mix-blend-mode: multiply; }
+  .sch-carta.gr-led-rossa .sch-img .ritratto-iniziali { color: #ff5a50; text-shadow: 0 0 8px rgba(255, 59, 48, .7); }
+  .sch-carta.gr-led-rossa .sch-img-grande, .sch-turno .gr-led-rossa img { filter: none; }
+  .sch-carta.sch-sconfitta .gr-ritratto-morto { width: 36px; height: 36px; flex: none; }
+  .gr-ritratto-morto img { filter: grayscale(1) brightness(.75) contrast(1.05) !important; }
+  .gr-ritratto-morto .ritratto-iniziali { color: #9a9a9a !important; text-shadow: none !important; }
+  .gr-ritratto-morto { box-shadow: 0 0 0 2px #6a6a6a !important; }
+}

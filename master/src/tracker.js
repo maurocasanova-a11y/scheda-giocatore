@@ -313,7 +313,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const imgSfondo = fidato ? (s.sfondo && RE_IMMAGINE.test(s.sfondo) ? s.sfondo : '') : sfondo && RE_IMMAGINE.test(sfondo) ? sfondo : '';
     const ritratto = (x) => (fidato && x.img ? x.img : `<span class="ritratto-iniziali">${esc(x.iniziali || '?')}</span>`);
     const carte = (s.carte || []).map((x) => (x.sconfitto === true ? `<div class="sch-carta sch-sconfitta${x.attivo ? ' attivo' : ''}">
-        <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div><div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="muto">${esc(x.stato || 'fuori combattimento')}</span></div>
+        <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div>
+        <span class="ritratto sch-img gr-ritratto-morto">${ritratto(x)}</span><div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="muto">${esc(x.stato || 'fuori combattimento')}</span></div>
       </div>` : `<div class="sch-carta${x.attivo ? ' attivo' : ''}${x.attesa ? ' in-attesa' : ''}${x.aTerra ? ' a-terra' : ''}${x.sorpreso ? ' sorpreso' : ''}${mioPg && x.pgId === mioPg ? ' mio' : ''}${x.vita && ['gialla', 'rossa'].includes(x.vita.colore) ? ` gr-led gr-led-${x.vita.colore}" style="--gr-led-da:-${Date.now() % (x.vita.colore === 'rossa' ? 1400 : 2600)}ms` : ''}"${x.vita && Number.isFinite(Number(x.vita.perc)) ? ` data-gr-id="${esc(String(x.id || x.nome))}" data-gr-pf="${Number(x.vita.colore === 'nera' ? 0 : x.vita.perc)}" data-gr-num="0"` : ''}>
         <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div>
         <span class="ritratto sch-img">${ritratto(x)}</span>
