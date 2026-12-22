@@ -52,7 +52,8 @@
 
   // ---- Dati ----
   const brani = (d) => (d.campagne || []).flatMap((c) => c.musica?.brani || []);
-  const allegatiDi = (d) => (d.sessioni || []).flatMap((s) => s.allegati || []);
+  // Anche quelli delle sessioni nel cestino: si possono ancora ripristinare
+  const allegatiDi = (d) => [...(d.sessioni || []), ...(d.cestino || []).flatMap((v) => v.cosa?.sessioni || [])].flatMap((s) => s.allegati || []);
   // File usati da questi dati, divisi per cartella
   const fileUsati = (d) => ({ allegati: [...new Set(allegatiDi(d).map((x) => x.file).filter(Boolean))], musica: [...new Set(brani(d).map((b) => b.file).filter(Boolean))] });
   // Solo alcune campagne, con tutto quello che è loro (senza il codice della copia online e la sessione dal vivo, che restano a questo PC)

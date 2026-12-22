@@ -27,7 +27,35 @@
   area: `${rot(10,`<polygon points="88,62 100,14 112,62" ${F}/>`)}<circle cx="100" cy="100" r="42" fill="#a3281a" stroke="url(#io-oro)" stroke-width="6"/><circle cx="100" cy="100" r="22" ${B}/>`,
   cura: `<path d="M100 172 C40 132 24 102 28 72 C34 36 82 32 100 64 C118 32 166 36 172 72 C176 102 160 132 100 172Z" fill="#1f6b3c" stroke="url(#io-oro)" stroke-width="10" stroke-linejoin="round"/><path d="M100 72 V126 M73 99 H127" stroke="url(#io-luce)" stroke-width="16" stroke-linecap="round"/>`,
   schermo: `<polygon points="22,56 66,42 66,150 22,164" ${C()}/><polygon points="66,42 134,42 134,150 66,150" ${C()}/><polygon points="134,42 178,56 178,164 134,150" ${C()}/><path d="M76 96 C86 76 114 76 124 96 C114 116 86 116 76 96Z" ${F}/><circle cx="100" cy="96" r="9" ${B}/>`,
-  termina: `<rect x="42" y="22" width="12" height="156" rx="5" ${F}/><path d="M54 32 C86 16 112 52 166 32 V108 C112 128 86 92 54 108Z" ${F}/><path d="M64 48 C90 38 114 66 156 52" fill="none" stroke="var(--io-1)" stroke-width="4"/><circle cx="48" cy="20" r="9" ${B}/>`};
+  termina: `<rect x="42" y="22" width="12" height="156" rx="5" ${F}/><path d="M54 32 C86 16 112 52 166 32 V108 C112 128 86 92 54 108Z" ${F}/><path d="M64 48 C90 38 114 66 156 52" fill="none" stroke="var(--io-1)" stroke-width="4"/><circle cx="48" cy="20" r="9" ${B}/>`,
+  // Missioni, calendario, relazioni
+  missioni: `<path d="M44 26 H142 V146 H44Z" ${C()}/><path d="M36 20 H150 V40 H36Z" ${F}/><path d="M62 66 H124 M62 90 H124 M62 114 H98" fill="none" stroke="var(--io-2)" stroke-width="8" stroke-linecap="round"/><path d="M118 140 L112 182 L132 168 L152 182 L146 140Z" ${F}/><circle cx="132" cy="132" r="27" ${F}/><polygon points="132,114 137,127 150,132 137,137 132,150 127,137 114,132 127,127" ${B}/>`,
+  calendario: `<rect x="30" y="38" width="140" height="132" rx="10" ${C()}/><path d="M30 72 V48 Q30 38 40 38 H160 Q170 38 170 48 V72Z" ${F}/><rect x="60" y="20" width="13" height="34" rx="6" ${F}/><rect x="127" y="20" width="13" height="34" rx="6" ${F}/><path d="M118 88 A36 36 0 1 0 134 146 A30 30 0 0 1 118 88Z" ${B}/><path d="M134 98 L139 109 L150 114 L139 119 L134 130 L129 119 L118 114 L129 109Z" ${F}/>`,
+  relazioni: `<path d="M100 52 L48 140 H152Z M100 52 V110 M48 140 L100 110 L152 140" fill="none" stroke="url(#io-oro2)" stroke-width="8"/><circle cx="100" cy="46" r="26" ${F}/><circle cx="44" cy="144" r="26" ${F}/><circle cx="156" cy="144" r="26" ${F}/><circle cx="100" cy="110" r="15" ${C(7)}/><circle cx="100" cy="46" r="11" ${B}/><circle cx="44" cy="144" r="11" ${B}/><circle cx="156" cy="144" r="11" ${B}/>`,
+  // Condizioni del combattimento: disegni pieni e semplici, perché si vedono piccoli
+  'c-prono': `<circle cx="42" cy="104" r="24" ${F}/><path d="M72 128 C92 92 130 104 180 118 V140 H72Z" ${F}/><path d="M18 164 H182" ${L(13)}/>`,
+  'c-accecato': `<path d="M14 100 C52 46 148 46 186 100 C148 154 52 154 14 100Z" ${C(13)}/><circle cx="100" cy="100" r="25" ${F}/><path d="M34 30 L166 170" stroke="var(--io-bordo)" stroke-width="30" stroke-linecap="round"/><path d="M34 30 L166 170" ${L(18)}/>`,
+  'c-assordato': `<path d="M62 92 C56 38 146 30 146 92 C146 128 112 124 110 156 C106 186 70 182 70 156" ${L(17)}/><path d="M88 96 C88 72 120 72 118 96" ${L(12)}/><path d="M30 30 L172 172" stroke="var(--io-bordo)" stroke-width="28" stroke-linecap="round"/><path d="M30 30 L172 172" ${L(16)}/>`,
+  'c-afferrato': `<path d="M56 98 V52 Q56 40 67 40 T78 52 V40 Q78 26 90 26 T102 40 V38 Q102 26 113 26 T124 40 V56 Q124 44 135 44 T146 56 V122 C146 160 126 182 98 182 C70 182 56 164 42 136 L30 110 C26 96 42 90 50 104Z" ${F}/><path d="M78 56 V100 M102 46 V100 M124 58 V102" ${I}/>`,
+  'c-avvelenato': `<path d="M80 24 H120 V72 L160 146 C168 164 158 178 140 178 H60 C42 178 32 164 40 146 L80 72Z" ${C(11)}/><path d="M60 128 H140 L152 152 C156 162 150 168 140 168 H60 C50 168 44 162 48 152Z" ${B}/><rect x="70" y="16" width="60" height="18" rx="7" ${F}/><circle cx="92" cy="106" r="8" ${B}/>`,
+  'c-paralizzato': `<polygon points="116,14 38,112 88,112 74,186 164,80 110,80" ${F}/>`,
+  'c-pietrificato': `<polygon points="28,170 48,86 92,34 142,52 176,170" ${F}/><path d="M92 34 L100 92 L48 86 M100 92 L142 52 M100 92 L82 170 M100 92 L150 120" ${I}/>`,
+  'c-spaventato': `<path d="M100 18 C48 18 34 60 40 104 C46 152 74 184 100 184 C126 184 154 152 160 104 C166 60 152 18 100 18Z" ${F}/><g fill="var(--io-fondo)"><ellipse cx="74" cy="82" rx="14" ry="19"/><ellipse cx="126" cy="82" rx="14" ry="19"/><ellipse cx="100" cy="142" rx="17" ry="25"/></g>`,
+  'c-stordito': `<ellipse cx="100" cy="134" rx="78" ry="34" ${L(12)}/><polygon points="100,16 113,56 155,56 121,81 134,121 100,96 66,121 79,81 45,56 87,56" ${F}/><circle cx="26" cy="122" r="13" ${B}/><circle cx="174" cy="122" r="13" ${B}/>`,
+  'c-svenuto': `<path d="M126 28 A78 78 0 1 0 176 124 A62 62 0 0 1 126 28Z" ${F}/><path d="M132 40 H168 L134 78 H172" ${L(11)}/>`,
+  'c-affascinato': `<path d="M100 176 C36 132 18 100 26 68 C36 32 82 30 100 64 C118 30 164 32 174 68 C182 100 164 132 100 176Z" ${F}/><polygon points="100,74 107,95 128,102 107,109 100,130 93,109 72,102 93,95" fill="var(--io-fondo)"/>`,
+  'c-invisibile': `<path d="M100 20 C56 20 46 60 46 96 V178 L68 160 L84 178 L100 160 L116 178 L132 160 L154 178 V96 C154 60 144 20 100 20Z" fill="var(--io-fondo)" stroke="url(#io-oro)" stroke-width="11" stroke-linejoin="round" stroke-dasharray="19 11"/><circle cx="80" cy="84" r="11" ${B}/><circle cx="120" cy="84" r="11" ${B}/>`,
+  'c-intralciato': `<path d="M20 42 C76 42 72 158 180 158 M20 158 C76 158 72 42 180 42" ${L(16)}/><path d="M100 20 V180 M20 100 H180" fill="none" stroke="url(#io-oro2)" stroke-width="9"/><circle cx="100" cy="100" r="20" ${F}/>`,
+  'c-esausto': `<path d="M42 22 H158 V40 C158 74 122 86 114 100 C122 114 158 126 158 160 V178 H42 V160 C42 126 78 114 86 100 C78 86 42 74 42 40Z" ${C(11)}/><path d="M58 168 C62 140 90 142 100 126 C110 142 138 140 142 168Z" ${B}/><path d="M34 22 H166 M34 178 H166" ${L(15)}/>`,
+  'c-confuso': `<path d="M100 100 C100 84 124 84 124 104 C124 132 78 132 74 100 C70 58 132 46 150 90 C170 146 96 184 50 146 C6 104 40 28 104 26" ${L(16)}/>`,
+  'c-nauseato': `<circle cx="100" cy="92" r="72" ${F}/><g fill="none" stroke="var(--io-fondo)" stroke-width="12" stroke-linecap="round"><path d="M58 68 L82 80 M142 68 L118 80 M62 122 C76 104 88 138 100 120 C112 104 124 138 138 120"/></g><path d="M104 130 C118 130 124 150 118 178 C112 190 98 190 94 178 C90 158 92 130 104 130Z" ${B}/>`,
+  'c-indifeso': `<path d="M100 18 L168 44 V96 C168 142 136 170 100 184 C64 170 32 142 32 96 V44Z" ${F}/><path d="M112 14 L84 74 L118 98 L88 186" fill="none" stroke="var(--io-fondo)" stroke-width="15" stroke-linejoin="round"/>`,
+  'c-concentrazione': `<circle cx="100" cy="100" r="78" ${C(12)}/><circle cx="100" cy="100" r="44" ${L(11)}/><circle cx="100" cy="100" r="17" ${B}/>`,
+  'c-morente': `<path d="M100 18 C52 18 26 50 26 90 C26 116 40 132 58 140 V176 H142 V140 C160 132 174 116 174 90 C174 50 148 18 100 18Z" ${F}/><g fill="var(--io-fondo)"><circle cx="70" cy="92" r="19"/><circle cx="130" cy="92" r="19"/><path d="M100 108 L112 132 H88Z"/></g><path d="M84 150 V176 M100 150 V176 M116 150 V176" ${I}/>`,
+  'c-sanguinante': `<path d="M100 14 C126 62 156 92 156 126 A56 56 0 0 1 44 126 C44 92 74 62 100 14Z" fill="#a3201c" stroke="url(#io-oro)" stroke-width="12" stroke-linejoin="round"/><path d="M70 122 C70 142 82 154 98 156" ${L(10)}/>`,
+  'c-fiamme': `<path d="M104 14 C110 54 160 78 158 126 C156 166 130 186 100 186 C70 186 42 164 42 126 C42 96 62 86 66 58 C80 66 86 76 88 88 C102 70 106 44 104 14Z" ${F}/><path d="M102 100 C108 122 128 128 126 150 C124 168 112 176 100 176 C86 176 74 166 74 150 C74 132 94 124 102 100Z" fill="var(--io-fondo)"/>`,
+  'c-negativo': `<circle cx="100" cy="100" r="78" ${C(12)}/><path d="M100 42 V146 M60 108 L100 150 L140 108" ${L(18)}/>`,
+  'c-generica': `<polygon points="100,16 122,74 184,78 136,116 152,176 100,142 48,176 64,116 16,78 78,74" ${F}/>`};
   const tinta = (id, tipo, attr, punti) => `<${tipo} id="${id}" ${attr}>${punti.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')}</${tipo}>`;
   const [c1, c2, c3, c4] = [1, 2, 3, 4].map((k) => `var(--io-${k})`);
   const TINTE = tinta('io-oro', 'linearGradient', 'x1="0" y1="0" x2=".35" y2="1"', [[0, c1], [0.22, c2], [0.5, c3], [0.68, c2], [1, c4]])
@@ -64,7 +92,7 @@
   // Medaglione accanto al titolo della pagina: dipende dall'indirizzo
   const PAGINE = { campagne: 'campagne', '': 'campagne', fonti: 'fonti', regolamenti: 'fonti', regolamento: 'fonti', help: 'help', dadi: 'dadi', cerca: 'cerca', archivio: 'archivio',
     impostazioni: 'impostazioni', giocatore: 'personaggi' };
-  const SCHEDE = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'astronavi', 'dettagli'];
+  const SCHEDE = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'missioni', 'calendario', 'relazioni', 'astronavi', 'dettagli'];
   function perPagina(indirizzo) {
     const p = String(indirizzo || '').replace(/^#?\/?/, '').split('/');
     if (p[0] === 'campagna') return p[2] ? (SCHEDE.includes(p[2]) ? p[2] : '') : 'diario';

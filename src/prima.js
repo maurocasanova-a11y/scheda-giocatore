@@ -106,6 +106,7 @@ window.creaPrima = function creaPrima(ctx) {
         ${s.png.includes(p.id) ? `<button class="btn-x" data-azione="prima-png-x" ${attr} data-id="${p.id}" title="Togli dai PNG scelti per stasera">×</button>` : ''}</div>`;
     }).join('');
 
+    const oggi = ctx.calendario?.(c) || '', missioni = ctx.missioni?.(c) || '';
     return `<div class="prima">
       ${inAttesa ? `<section class="pannello prima-largo"><h3>Da sistemare prima di giocare</h3>${inAttesa}</section>` : ''}
       <section class="pannello prima-largo"><h3>Dove eravamo rimasti</h3>${racconto}</section>
@@ -114,6 +115,8 @@ window.creaPrima = function creaPrima(ctx) {
         <form class="riga-form" data-form="prima-cosa" autocomplete="off"><input type="hidden" name="campagna" value="${c.id}"><input id="prima-nuova" name="testo" placeholder="Da non dimenticare…" required><button>+ Aggiungi</button></form>
         ${s.cose.some((x) => x.fatta) ? `<button class="btn-piccolo" data-azione="prima-pulisci" ${attr}>Togli quelle fatte (${s.cose.filter((x) => x.fatta).length})</button>` : ''}
         <label class="prima-appunti">Appunti liberi <textarea rows="6" data-prima="${c.id}" placeholder="Come comincia la serata, dove possono andare, cosa succede se…">${esc(s.appunti || '')}</textarea></label></section>
+      ${missioni ? `<section class="pannello"><h3><a href="#/campagna/${c.id}/missioni">Missioni aperte</a></h3>${missioni}</section>` : ''}
+      ${oggi ? `<section class="pannello"><h3><a href="#/campagna/${c.id}/calendario">Nel mondo di gioco</a></h3>${oggi}</section>` : ''}
       <section class="pannello"><h3>Il gruppo <small class="muto">${gruppo.length || ''}</small></h3>${schede || `<p class="muto">Nessun PG: aggiungili nella scheda <a href="#/campagna/${c.id}/personaggi">Personaggi</a>.</p>`}</section>
       <section class="pannello"><h3>Scontri pronti <small class="muto">${daGiocare.length || ''}</small></h3>${righe || '<p class="muto">Nessuno scontro ancora da giocare.</p>'}
         <div class="pf-piede"><button class="btn-piccolo" data-azione="sc-nuovo" data-camp="${c.id}" data-vai="1">+ Prepara uno scontro</button></div>

@@ -771,10 +771,19 @@ body.modo-giocatore #barra-riduci { display: none; }
 /* ---- Schede della campagna su una riga sola: se manca posto restano le icone ---- */
 nav.schede { container-type: inline-size; container-name: schede; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 nav.schede > a { flex: none; white-space: nowrap; }
-@container schede (max-width: 1240px) { nav.schede > a, body[class] nav.schede > a { padding-left: 11px; padding-right: 11px; letter-spacing: .03em; font-size: 12.5px; } }
-@container schede (max-width: 1140px) {
+/* Dieci schede: icona sopra e nome sotto, così ci stanno tutti; dove manca il posto restano solo le icone */
+nav.schede > a, body[class] nav.schede > a { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1 0 auto; padding: 7px 8px; font-size: 11.5px; letter-spacing: .03em; }
+nav.schede > a :is(.gr-ic, .gr-io) { width: 30px; height: 30px; margin: 0; }
+@container schede (max-width: 980px) {
+  nav.schede > a, body[class] nav.schede > a { flex: none; }
+  nav.schede > a.attiva, body[class] nav.schede > a.attiva { flex-direction: row; gap: 7px; font-size: 12.5px; padding: 6px 11px; }
   nav.schede > a:not(.attiva), body[class] nav.schede > a:not(.attiva) { font-size: 0; padding: 6px 14px; }
   nav.schede > a:not(.attiva) :is(.gr-ic, .gr-io) { width: 28px; height: 28px; margin: 0; }
+}
+@container schede (max-width: 680px) {
+  nav.schede > a:not(.attiva), body[class] nav.schede > a:not(.attiva) { padding: 6px 5px; }
+  nav.schede > a:not(.attiva) :is(.gr-ic, .gr-io) { width: 26px; height: 26px; }
+  nav.schede > a.attiva, body[class] nav.schede > a.attiva { padding: 6px 7px; gap: 5px; font-size: 11.5px; letter-spacing: 0; }
 }
 
 /* ---- Avvisi: nel tracker in alto a destra, piccoli; i clic passano sotto ---- */
@@ -813,7 +822,6 @@ body.tema-pf1 { --io-1: color-mix(in srgb, var(--oro) 35%, #fffbe8); --io-2: var
 #nav a:not(:has(.gr-ic)) { display: flex; align-items: center; padding-top: 5px; padding-bottom: 5px; }
 @media screen { #nav a:is(:hover, .attiva) .gr-io, nav.schede a:is(:hover, .attiva) .gr-io { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--io-2) 70%, transparent)); } }
 html.barra-ridotta #barra #nav a:not(:has(.gr-ic)) { justify-content: center; }
-nav.schede a .gr-io { margin-right: 7px; }
 .inc-tracker button .gr-io { width: 22px; height: 22px; margin: -4px 6px -4px -3px; }
 .inc-testata .inc-area > b .gr-io { margin-right: 6px; }
 button.primario .gr-io { filter: brightness(.38) saturate(1.5); } /* sul tasto d'oro l'icona è di bronzo scuro */
@@ -835,3 +843,91 @@ button:disabled .gr-io { filter: grayscale(.8); }
 html.barra-ridotta body:not(.modo-giocatore) #barra #torna { justify-content: center; padding: 6px 0; }
 html.barra-ridotta body:not(.modo-giocatore) #barra .torna-testo { display: none; }
 @media (max-width: 820px) { body.modo-giocatore #barra #torna { width: auto; padding: 6px 10px; } body.modo-giocatore #barra .torna-testo { display: none; } }
+
+/* ================= Icone d'oro delle condizioni ================= */
+.gr-io.io-cond { width: 1.55em; height: 1.55em; margin: -.3em .35em -.3em -.15em; }
+label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
+
+/* ================= Cestino (src/cestino.js) ================= */
+.cestino { margin-top: 16px; }
+.cest-riga { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--bordo); }
+.cest-ic { font-size: 20px; width: 26px; text-align: center; flex: none; }
+.cest-testo { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cest-tasti { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 620px) { .cest-riga { flex-wrap: wrap; } .cest-tasti { width: 100%; } }
+
+/* ================= Missioni (src/missioni.js) ================= */
+.mis-gruppo { margin: 18px 0 10px; }
+.mis-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; align-items: start; }
+.mis-scheda { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mis-scheda form.riga-form { margin: 0; }
+.mis-testa { display: flex; align-items: center; gap: 10px; }
+.mis-testa h3 { margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mis-dati { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.mis-note { overflow-wrap: anywhere; }
+.mis-note > :first-child { margin-top: 0; } .mis-note > :last-child { margin-bottom: 0; }
+.mis-campi { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px; }
+.mis-campi label:not(.riv) { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muto); }
+.mis-campi .mis-largo { grid-column: 1 / -1; }
+.mis-sessioni, .mis-tasti { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mis-tappe { display: flex; flex-direction: column; gap: 4px; }
+.mis-conclusa, .mis-fallita { opacity: .82; }
+.mis-conclusa h3::before { content: '✔ '; } .mis-fallita h3::before { content: '✘ '; }
+.mis-fallita h3 { text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* ================= Calendario (src/calendario.js) ================= */
+.cal-oggi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.cal-data { font-family: var(--titoli); font-size: 26px; line-height: 1.2; color: var(--oro-chiaro); }
+.cal-data-piccola { font-size: 18px; }
+.cal-passi, .cal-altri { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cal-altri input { width: 84px; }
+.cal-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 330px); gap: 14px; margin: 14px 0; align-items: start; }
+.cal-lato { display: grid; gap: 14px; }
+.cal-lato .pannello, .cal-nuovo { display: flex; flex-direction: column; gap: 8px; }
+.cal-lato h3 { margin: 0; }
+.cal-testa { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.cal-testa h3 { margin: 0; flex: 1; text-align: center; font-size: 17px; }
+.cal-griglia { display: grid; grid-template-columns: repeat(var(--giorni), minmax(0, 1fr)); gap: 4px; }
+.cal-nome { text-align: center; font-size: 12px; color: var(--muto); }
+#contenuto button.cal-giorno { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; min-height: 62px; min-width: 0; padding: 4px 6px; text-align: left; text-transform: none; letter-spacing: 0; overflow: hidden; background: color-mix(in srgb, var(--oro) 4%, transparent); border: 1px solid var(--bordo); box-shadow: none; }
+#contenuto button.cal-giorno small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 400; color: var(--oro-chiaro); }
+#contenuto button.cal-giorno.con-eventi { background: color-mix(in srgb, var(--oro) 14%, transparent); }
+#contenuto button.cal-giorno.scelto { border-color: var(--oro-chiaro); }
+#contenuto button.cal-giorno.oggi { background: color-mix(in srgb, var(--oro) 34%, transparent); border-color: var(--oro); }
+.cal-imposta form { margin: 12px 0; }
+.cal-imposta .riga-form { align-items: flex-end; } .cal-imposta .riga-form input:not([type=hidden]) { flex: 0 1 100px; width: 100px; }
+.cal-imposta label, .cal-anno { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muto); }
+.cal-forma { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; align-items: start; }
+.cal-tipi { display: grid; gap: 4px; margin: 8px 0 12px; }
+.cal-anno { max-width: 200px; margin-bottom: 12px; }
+@media (max-width: 1000px) { .cal-corpo { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 620px) { #contenuto button.cal-giorno { min-height: 46px; padding: 3px; } #contenuto button.cal-giorno small { font-size: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--oro); } }
+
+/* ================= Mappa delle relazioni (src/relazioni.js) ================= */
+.rel-barra { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+.rel-barra select { width: auto; max-width: 260px; }
+.rel-nuovo-gruppo { display: flex; gap: 6px; } .rel-nuovo-gruppo input { width: 180px; }
+.rel-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 310px); gap: 14px; align-items: start; }
+.rel-pannello { min-width: 0; }
+.rel-scorri { overflow-x: auto; }
+.rel-mappa { position: relative; min-width: 540px; height: clamp(440px, 66vh, 820px); }
+.rel-mappa > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rel-mappa line { stroke-width: 2.5px; } .rel-mappa line.tratteggio { stroke-dasharray: 7 6; }
+.rel-mappa .vuoto { position: absolute; inset: 40% 0 auto; text-align: center; }
+.rel-eti { position: absolute; transform: translate(-50%, -50%); max-width: 150px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--col); background: var(--sfondo, #14100c); color: var(--testo); font-size: 11.5px; line-height: 1.3; text-align: center; pointer-events: none; }
+#contenuto button.rel-nodo { position: absolute; transform: translate(-50%, -29px); width: 112px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; margin: 0; min-height: 0; background: none; border: 0; box-shadow: none; clip-path: none; text-transform: none; letter-spacing: 0; cursor: grab; touch-action: none; user-select: none; z-index: 1; }
+#contenuto button.rel-nodo::before, #contenuto button.rel-nodo::after { display: none; }
+.rel-nodo.preso { cursor: grabbing; z-index: 3; }
+.rel-tondo { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; border: 3px solid var(--muto); background: var(--sfondo, #14100c); pointer-events: none; }
+.rel-tondo img { width: 100%; height: 100%; object-fit: cover; }
+.rel-pg .rel-tondo { border-color: var(--oro); } .rel-mostro .rel-tondo { border-color: #b8453a; }
+.rel-gruppo .rel-tondo { border-radius: 12px; }
+.rel-nodo.scelto .rel-tondo { box-shadow: 0 0 0 3px var(--oro-chiaro), 0 0 18px var(--oro); }
+.rel-nome { max-width: 112px; padding: 0 5px; border-radius: 6px; background: color-mix(in srgb, var(--sfondo, #14100c) 82%, transparent); color: var(--testo); font-size: 12.5px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.rel-mappa .spento { opacity: .28; }
+.rel-legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 12.5px; }
+.rel-legenda i, .rel-legame i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; flex: none; }
+.rel-lato, .rel-nuovo { display: flex; flex-direction: column; gap: 9px; } .rel-lato h3 { margin: 0; }
+.rel-nuovo label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muto); }
+.rel-legame { display: flex; align-items: center; gap: 4px; } .rel-legame > span { flex: 1; min-width: 0; }
+@media (max-width: 1000px) { .rel-corpo { grid-template-columns: minmax(0, 1fr); } .rel-mappa { min-width: 440px; height: clamp(380px, 52vh, 620px); } }

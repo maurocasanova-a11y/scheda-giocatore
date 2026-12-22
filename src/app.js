@@ -75,7 +75,7 @@
   let ultimoHash = null;
   // Tasto «Indietro» (src/cronologia.js): torna alla pagina di prima, nel punto in cui si era
   const TITOLI_PAGINA = { campagne: 'Campagne', fonti: 'Biblioteca', regolamenti: 'Regolamenti', help: 'Help', dadi: 'Tiradadi', cerca: 'Ricerca', archivio: 'Archivio', impostazioni: 'Impostazioni', giocatore: 'I miei personaggi', mappa: 'Mappa' };
-  const TITOLI_SCHEDA = { diario: 'Diario', prima: 'Prima della sessione', personaggi: 'Personaggi', lore: 'Lore', combattimento: 'Combattimento', astronavi: 'Astronavi', dettagli: 'Dettagli' };
+  const TITOLI_SCHEDA = { diario: 'Diario', prima: 'Prima della sessione', personaggi: 'Personaggi', lore: 'Lore', combattimento: 'Combattimento', missioni: 'Missioni', calendario: 'Calendario', relazioni: 'Relazioni', astronavi: 'Astronavi', dettagli: 'Dettagli' };
   const partiHash = (hash) => String(hash).split('?')[0].split('/').filter(Boolean);
   const TROVA_PAGINA = { campagna: (id) => campagna(id), sessione: (id) => sessione(id), personaggio: (id) => personaggio(id), regolamento: (id) => regolamento(id), astronave: (id) => (S.astronavi || []).find((v) => v.id === id) };
   const cron = window.Cronologia.crea({ magazzino: (() => { try { return sessionStorage; } catch { return null; } })(),
@@ -107,6 +107,7 @@
   const normalizza = (d) => {
     for (const k of ['regolamenti', 'campagne', 'personaggi', 'sessioni', 'tiri', 'astronavi']) if (!Array.isArray(d[k])) d[k] = [];
     d.versione = d.versione || 1;
+    window.Cestino.pulisci(d); // via quello eliminato da più di 30 giorni
     // Il Pathfinder 1 precaricato usa la scheda con calcoli automatici
     for (const r of d.regolamenti) if (r.id === 'pf1' && !r.scheda) r.scheda = 'pf1';
     for (const r of d.regolamenti) if (r.scheda === 'pf1') pf1.migraRegolamento(r);
@@ -520,12 +521,15 @@
     if (!c) return nonTrovato();
     const r = regolamento(c.regolamentoId);
     const navi = S.astronavi.filter((x) => x.campagnaId === c.id);
-    const schede = [['diario', 'Diario delle sessioni'], ['prima', 'Prima della sessione'], ['personaggi', 'Personaggi'], ['lore', `Lore${c.lore?.length ? ` (${c.lore.length})` : ''}`], ['combattimento', 'Combattimento'], ...(r?.scheda === 'sf' ? [['astronavi', `Astronavi${navi.length ? ` (${navi.length})` : ''}`]] : []), ['dettagli', 'Dettagli']];
+    const schede = [['diario', 'Diario', 'Diario delle sessioni'], ['prima', 'Prima', 'Prima della sessione'], ['personaggi', 'Personaggi'], ['lore', `Lore${c.lore?.length ? ` (${c.lore.length})` : ''}`], ['combattimento', 'Combattimento'], ['missioni', `Missioni${mis.aperte(c).length ? ` (${mis.aperte(c).length})` : ''}`], ['calendario', 'Calendario'], ['relazioni', 'Relazioni'], ...(r?.scheda === 'sf' ? [['astronavi', `Astronavi${navi.length ? ` (${navi.length})` : ''}`]] : []), ['dettagli', 'Dettagli']];
     let corpo = '';
     if (scheda === 'personaggi') corpo = schedaPersonaggi(c, sotto);
     else if (scheda === 'lore') corpo = schedaLore(c, sotto);
     else if (scheda === 'combattimento') corpo = pf1.vistaIncontro(c);
     else if (scheda === 'prima') corpo = prima.vista(c);
+    else if (scheda === 'missioni') corpo = mis.vista(c);
+    else if (scheda === 'calendario') corpo = cale.vista(c);
+    else if (scheda === 'relazioni') corpo = rel.vista(c);
     else if (scheda === 'dettagli') corpo = schedaDettagli(c);
     else if (scheda === 'astronavi') corpo = schedaAstronavi(c);
     else corpo = schedaDiario(c);
@@ -533,7 +537,7 @@
       <header class="intest"><h1><span data-titolo="campagna:${c.id}">${esc(c.nome)}</span> <button class="btn-rinomina" data-azione="rinomina-campagna" data-id="${c.id}" title="Cambia il nome della campagna">✏️</button> <button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna con sessioni e personaggi">🗑</button></h1>
         <div class="intest-sotto">${r ? `<a href="#/regolamento/${r.id}">${esc(r.nome)}</a>` : 'Regolamento mancante'} · <span class="badge stato-${norm(c.stato).replace(/\s+/g, '-')}">${esc(c.stato)}</span>${c.master ? ` · Master: ${esc(c.master)}` : ''}</div>
       </header>
-      <nav class="schede">${schede.map(([k, t]) => `<a href="#/campagna/${c.id}/${k}" class="${(scheda || 'diario') === k ? 'attiva' : ''}" title="${t}">${t}</a>`).join('')}</nav>
+      <nav class="schede">${schede.map(([k, t, tutto = t]) => `<a href="#/campagna/${c.id}/${k}" class="${(scheda || 'diario') === k ? 'attiva' : ''}" title="${tutto}">${t}</a>`).join('')}</nav>
       ${corpo}`;
   }
 
@@ -2124,7 +2128,8 @@
           <p class="muto">${!CO ? 'Non disponibile in questa versione.' : co ? 'Attiva: ogni modifica viene copiata, cifrata, sul tuo database Firebase.' : 'Spenta. Con la copia online, se il PC si rompe ritrovi tutto con il codice di ripristino.'}</p>
           ${CO ? `<div class="barra-azioni"><a class="bottone${co ? '' : ' primario'}" href="#/impostazioni" data-azione="imp-sezione" data-k="dati">${co ? 'Gestisci la copia online…' : 'Attiva la copia online…'}</a></div>` : ''}
         </section>
-      </div>`;
+      </div>
+      ${window.Cestino.vista(S, esc)}`;
   }
   let impSezione = (() => { try { return localStorage.getItem('impostazioni-sezione') || ''; } catch { return ''; } })();
   function vistaImpostazioni() {
@@ -2341,6 +2346,7 @@
       <section class="pannello giocatore-sez"><h3>Hai già un file della scheda?</h3>
         <p class="muto">Se il master ti ha rimandato la scheda, o vuoi continuarla da un altro computer, caricala qui.</p>
         <button data-azione="giocatore-carica">📥 Importa scheda</button></section>
+      ${S.cestino?.length ? window.Cestino.vista(S, esc) : ''}
       ${dichiarazioneFonti()}
       <section class="pannello giocatore-sez"><h3>Come funziona</h3><ol class="giocatore-passi">
         <li>Crea il personaggio e compila la scheda: i valori si calcolano da soli e tutto resta salvato in questo browser.</li>
@@ -2701,7 +2707,11 @@
   // Immagini e documenti delle sessioni del diario (src/allegati.js)
   const allegati = window.creaAllegati({ esc, uid, sessione, riduciImmagine, salva: () => salva(), toast: (h, t) => toast(h, t) });
   // Pagina «Prima della sessione» (src/prima.js)
+  // Missioni, calendario di gioco e mappa delle relazioni (src/missioni.js, src/calendario.js, src/relazioni.js)
+  const ctxSchede = { esc, uid, norm, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t), campagna, personaggiDi, sessioniDi, titoloSessione, renderTesto, ritratto, scheda: (c) => regolamento(c.regolamentoId)?.scheda || '' };
+  const mis = window.creaMissioni(ctxSchede), cale = window.creaCalendario(ctxSchede), rel = window.creaRelazioni(ctxSchede);
   const prima = window.creaPrima({
+    missioni: (c) => mis.riassunto(c), calendario: (c) => cale.riassunto(c),
     esc, uid, salva: () => salva(), render: () => render(), campagna, personaggiDi, sessioniDi, titoloSessione, fmtData, renderTesto, contaCitazioni, citazioniIgnote, ritratto,
     identita: (p) => identita(p, regDi(p)),
     info: (p) => pf1.infoPersonaggio(p),
@@ -2772,7 +2782,7 @@
       if (eseguiTiro(espr, `Riserva · diff. ${riservaTiradadi.diff}`)) render();
     },
   };
-  Object.assign(moduli, mp.moduli, prima.moduli);
+  Object.assign(moduli, mp.moduli, prima.moduli, mis.moduli, cale.moduli, rel.moduli);
 
   const azioni = {
     'nuova-sessione'(el) {
@@ -2785,8 +2795,8 @@
     },
     'elimina-sessione'(el) {
       const s = sessione(el.dataset.id);
-      if (!s || !confirm(`Eliminare definitivamente "${titoloSessione(s)}"?`)) return;
-      memorizzaEliminazione({ sessioni: [s] }, `<b>#${esc(s.numero)} ${esc(titoloSessione(s))}</b> eliminata`);
+      if (!s || !confirm(`Eliminare "${titoloSessione(s)}"? Resta nel cestino per 30 giorni.`)) return;
+      memorizzaEliminazione('sessione', `#${s.numero} ${titoloSessione(s)}`, s.campagnaId, { sessioni: [s] }, `<b>#${esc(s.numero)} ${esc(titoloSessione(s))}</b> eliminata`);
       S.sessioni = S.sessioni.filter((x) => x !== s);
       salva();
       if (location.hash.startsWith('#/sessione/')) location.hash = `#/campagna/${s.campagnaId}/diario`; else render();
@@ -3075,8 +3085,9 @@
       const rc = raccolta(el.dataset.racc);
       const i = (rc?.lista || []).findIndex((x) => x.id === el.dataset.id);
       if (i < 0) return;
-      if (!confirm(`Eliminare la pagina «${rc.lista[i].titolo}»? Il documento originale sul computer non viene toccato.`)) return;
-      rc.lista.splice(i, 1);
+      if (!confirm(`Eliminare la pagina «${rc.lista[i].titolo}»? Resta nel cestino per 30 giorni; il documento originale sul computer non viene toccato.`)) return;
+      const di = el.dataset.racc, [pagina] = rc.lista.splice(i, 1);
+      memorizzaEliminazione('pagina', pagina.titolo, di.startsWith('campagna:') ? di.slice(9) : personaggio(di.split(':')[1])?.campagnaId || '', { pagine: [{ di, posto: i, pagina }] }, `Pagina <b>${esc(pagina.titolo)}</b> eliminata`);
       salva();
       rc.vai('');
     },
@@ -3088,11 +3099,12 @@
     },
     'elimina-campagna'(el) {
       const c = campagna(el.dataset.id);
-      if (!c || !confirm(`Eliminare definitivamente la campagna "${c.nome}" con tutte le sue sessioni e i suoi personaggi?`)) return;
-      memorizzaEliminazione({ campagne: [c], sessioni: S.sessioni.filter((x) => x.campagnaId === c.id), personaggi: S.personaggi.filter((x) => x.campagnaId === c.id) }, `Campagna <b>${esc(c.nome)}</b> eliminata`);
+      if (!c || !confirm(`Eliminare la campagna "${c.nome}" con tutte le sue sessioni e i suoi personaggi? Resta nel cestino per 30 giorni.`)) return;
+      memorizzaEliminazione('campagna', c.nome, c.id, { campagne: [c], sessioni: S.sessioni.filter((x) => x.campagnaId === c.id), personaggi: S.personaggi.filter((x) => x.campagnaId === c.id), astronavi: S.astronavi.filter((x) => x.campagnaId === c.id) }, `Campagna <b>${esc(c.nome)}</b> eliminata`);
       S.campagne = S.campagne.filter((x) => x !== c);
       S.sessioni = S.sessioni.filter((x) => x.campagnaId !== c.id);
       S.personaggi = S.personaggi.filter((x) => x.campagnaId !== c.id);
+      S.astronavi = S.astronavi.filter((x) => x.campagnaId !== c.id);
       salva();
       if (location.hash === '#/campagne' || location.hash === '') render(); else location.hash = '#/campagne';
     },
@@ -3106,7 +3118,8 @@
     },
     'nv-elimina'(el) {
       const v = nave(el.dataset.id);
-      if (!v || !confirm(`Eliminare l'astronave "${v.nome}"?`)) return;
+      if (!v || !confirm(`Eliminare l'astronave "${v.nome}"? Resta nel cestino per 30 giorni.`)) return;
+      memorizzaEliminazione('astronave', v.nome, v.campagnaId, { astronavi: [v] }, `<b>${esc(v.nome)}</b> eliminata`);
       S.astronavi = S.astronavi.filter((x) => x !== v);
       salva();
       location.hash = v.campagnaId && campagna(v.campagnaId) ? `#/campagna/${v.campagnaId}/astronavi` : '#/';
@@ -3119,11 +3132,11 @@
     },
     'elimina-personaggio'(el) {
       const p = personaggio(el.dataset.id);
-      if (!p || !confirm(`Eliminare definitivamente "${p.nome}"? Il testo dei diari non viene toccato.`)) return;
+      if (!p || !confirm(`Eliminare "${p.nome}"? Resta nel cestino per 30 giorni; il testo dei diari non viene toccato.`)) return;
       // Toglie il personaggio anche da un eventuale combattimento in corso
       const inc = campagna(p.campagnaId)?.incontro;
       const nelloScontro = (inc?.combattenti || []).filter((x) => x.pgId === p.id);
-      memorizzaEliminazione({ personaggi: [p], combattenti: nelloScontro.map((cb) => ({ campagnaId: p.campagnaId, cb })) }, `<b>${esc(p.nome)}</b> eliminato`);
+      memorizzaEliminazione('personaggio', p.nome, p.campagnaId, { personaggi: [p], combattenti: nelloScontro.map((cb) => ({ campagnaId: p.campagnaId, cb })) }, `<b>${esc(p.nome)}</b> eliminato`);
       S.personaggi = S.personaggi.filter((x) => x !== p);
       if (inc && nelloScontro.length) { inc.combattenti = inc.combattenti.filter((x) => x.pgId !== p.id); if (nelloScontro.some((x) => x.id === inc.attivo)) inc.attivo = inc.combattenti[0]?.id || null; }
       salva();
@@ -3131,15 +3144,31 @@
     },
     'annulla-eliminazione'() {
       const u = ultimaEliminazione;
-      if (!u) return;
       ultimaEliminazione = null;
-      S.campagne.push(...(u.campagne || []));
-      S.sessioni.push(...(u.sessioni || []));
-      S.personaggi.push(...(u.personaggi || []));
-      for (const { campagnaId, cb } of u.combattenti || []) { const inc = campagna(campagnaId)?.incontro; if (inc && !inc.combattenti.includes(cb)) inc.combattenti.push(cb); }
+      if (!u || !window.Cestino.ripristina(S, u)) return;
       salva();
       render();
       toast('↩ Eliminazione annullata');
+    },
+    'cest-ripristina'(el) {
+      const v = window.Cestino.ripristina(S, el.dataset.id);
+      if (!v) return;
+      salva();
+      render();
+      toast(`↩ <b>${esc(v.titolo)}</b> è tornato al suo posto`);
+    },
+    'cest-via'(el) {
+      const v = (S.cestino || []).find((x) => x.id === el.dataset.id);
+      if (!v || !confirm(`Eliminare per sempre «${v.titolo}»? Non si potrà più recuperare.`)) return;
+      S.cestino = S.cestino.filter((x) => x !== v);
+      salva();
+      render();
+    },
+    'cest-svuota'() {
+      if (!confirm(`Eliminare per sempre i ${S.cestino.length} elementi del cestino? Non si potranno più recuperare.`)) return;
+      S.cestino = [];
+      salva();
+      render();
     },
     'crea-png-da-citazione'(el) {
       const p = nuovoPersonaggio(el.dataset.campagna, el.dataset.nome, 'PNG');
@@ -3168,7 +3197,8 @@
       const r = regolamento(el.dataset.id);
       const usato = S.campagne.filter((c) => c.regolamentoId === r.id);
       if (usato.length) { toast(`Non puoi eliminarlo: è usato da ${usato.map((c) => esc(c.nome)).join(', ')}.`, 'errore'); return; }
-      if (!confirm(`Eliminare definitivamente il regolamento "${r.nome}"?`)) return;
+      if (!confirm(`Eliminare il regolamento "${r.nome}"? Resta nel cestino per 30 giorni.`)) return;
+      memorizzaEliminazione('regolamento', r.nome, '', { regolamenti: [r] }, `Regolamento <b>${esc(r.nome)}</b> eliminato`);
       S.regolamenti = S.regolamenti.filter((x) => x !== r);
       if (r.id === 'vsb') S.tolti = [...new Set([...(S.tolti || []), 'vsb'])]; // non torna al prossimo avvio
       salva();
@@ -3670,9 +3700,10 @@
   }
 
   // Ultima cosa eliminata: si può recuperare dal tasto Annulla del messaggio (fino alla prossima eliminazione)
+  // Quello che si elimina va nel cestino (src/cestino.js, pagina Archivio); l'avviso offre di annullare subito
   let ultimaEliminazione = null;
-  function memorizzaEliminazione(cosa, messaggio) {
-    ultimaEliminazione = cosa;
+  function memorizzaEliminazione(tipo, titolo, campagnaId, cosa, messaggio) {
+    ultimaEliminazione = window.Cestino.metti(S, { tipo, titolo, campagnaId, cosa }, uid()).id;
     setTimeout(() => toast(`🗑 ${messaggio} <button class="btn-piccolo" data-azione="annulla-eliminazione">↩ Annulla</button>`), 50);
   }
 
@@ -4235,7 +4266,16 @@
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);
   Object.assign(azioni, nv.azioni);
-  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni);
+  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni);
+  // Uno scontro preparato eliminato (src/scontri.js) passa dal cestino, se non era vuoto
+  const scElimina = azioni['sc-elimina'];
+  if (scElimina) azioni['sc-elimina'] = (el, ...x) => {
+    const c = campagna(el.dataset.camp), eranoLi = [...(c?.scontri || [])];
+    const r = scElimina(el, ...x);
+    const via = eranoLi.find((s) => !(c.scontri || []).includes(s));
+    if (via && (via.nome || via.note || via.bottino || via.mostri?.length || via.png?.length || via.sfondo || via.scene?.length)) { memorizzaEliminazione('scontro', via.nome, c.id, { scontri: [{ campagnaId: c.id, s: via }] }, `Scontro <b>${esc(via.nome || 'senza nome')}</b> eliminato`); salva(); }
+    return r;
+  };
   Object.assign(azioni, dnd.azioni);
   Object.assign(azioni, vsb.azioni);
   Object.assign(azioni, window.Lancio.azioni(azioni, (h, t) => toast(h, t)));
@@ -4327,6 +4367,7 @@
     if (sg.input(el)) return;
     if (nv.input(el)) return;
     if (prima.input(el)) return;
+    if (mis.input(el)) return;
     if (allegati.input(el)) return;
     if (pf1.input(el)) return;
     if (sf.input(el)) return;
@@ -4355,6 +4396,8 @@
     const el = e.target;
     if (nv.change(el)) return;
     if (prima.change(el)) return;
+    if (mis.change(el)) return;
+    if (rel.change(el)) return;
     if (pf1.change(el)) return;
     if (sf.change(el)) return;
     if (dnd.change(el)) return;

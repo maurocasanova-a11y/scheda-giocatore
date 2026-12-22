@@ -54,16 +54,17 @@
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   // Condizione → icona (nomi italiani di D&D, Pathfinder e Starfinder)
   const CONDIZIONI = [
-    [/^(prono|a terra|sbilanciato)/, 'prono'], [/^(accecat|cieco|abbagliat)/, 'accecato'], [/^assordat/, 'assordato'],
+    [/^(prono|a terra|atterrat|sbilanciato)/, 'prono'], [/^(accecat|cieco|abbagliat)/, 'accecato'], [/^assordat/, 'assordato'],
     [/^(afferrat|in lotta|lottare|immobilizzat|trattenut)/, 'afferrato'], [/^(avvelenat|infermo)/, 'avvelenato'], [/^paralizzat/, 'paralizzato'],
-    [/^pietrificat/, 'pietrificato'], [/^(spaventat|scosso|terrorizzat|in preda al panico|in fuga)/, 'spaventato'], [/^(stordit|frastornat|barcollant|inabile)/, 'stordito'],
-    [/^(privo di sensi|svenut|addormentat|incosciente)/, 'svenuto'], [/^affascinat/, 'affascinato'], [/^invisibil/, 'invisibile'],
-    [/^(intralciat|impigliat|rallentat)/, 'intralciato'], [/^(esaust|affaticat|indebolit)/, 'esausto'], [/^confus/, 'confuso'], [/^nausea/, 'nauseato'],
-    [/^(indifes|impreparat|colto alla sprovvista|vulnerabile)/, 'indifeso'], [/^concentra/, 'concentrazione'], [/^(morente|morto|stabile)/, 'morente'],
+    [/^pietrificat/, 'pietrificato'], [/^(sanguinant)/, 'sanguinante'], [/^in fiamme/, 'fiamme'], [/^livelli? negativ/, 'negativo'], [/^(spaventat|atterrit|accovacciat|scosso|terrorizzat|in preda al panico|in fuga)/, 'spaventato'], [/^(stordit|frastornat|barcollant|inabile|incapacitat|deconcentrat)/, 'stordito'],
+    [/^(privo di sensi|svenut|addormentat|incosciente)/, 'svenuto'], [/^affascinat/, 'affascinato'], [/^(invisibil|incorpore)/, 'invisibile'],
+    [/^(intralciat|impigliat|rallentat|ingombrat|sovraccaric|instabil)/, 'intralciato'], [/^(esaust|affaticat|indebolit)/, 'esausto'], [/^confus/, 'confuso'], [/^nausea/, 'nauseato'],
+    [/^(indifes|impreparat|colto alla sprovvista|vulnerabile)/, 'indifeso'], [/^concentra/, 'concentrazione'], [/^(morente|morto|stabil)/, 'morente'],
   ];
   const iconaCondizione = (nome) => CONDIZIONI.find(([re]) => re.test(norm(nome)))?.[1] || 'generica';
-  const SCHEDE = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'dettagli', 'astronavi'];
+  const SCHEDE = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'missioni', 'calendario', 'relazioni', 'dettagli', 'astronavi'];
   const oro = (k) => globalThis.IconeOro?.icona(k) || svg(k); // icone d'oro (src/icone-oro.js)
+  const oroCondizione = (nome) => globalThis.IconeOro?.icona('c-' + iconaCondizione(nome), 'io-cond') || svg(iconaCondizione(nome), 'gr-ic gr-ic-cond');
   function icone(radice) {
     for (const a of doc.querySelectorAll('#nav a[data-nav]')) if (!a.querySelector('.gr-ic, .gr-io')) a.insertAdjacentHTML('afterbegin', oro(a.dataset.nav));
     for (const a of radice.querySelectorAll('nav.schede > a')) {
@@ -73,10 +74,12 @@
     globalThis.IconeOro?.tracker(radice);
     globalThis.IconeOro?.titolo(radice, globalThis.location?.hash);
     for (const c of radice.querySelectorAll('.chip-cond, .sch-cond')) {
-      if (c.querySelector('.gr-ic')) continue;
+      if (c.querySelector('.gr-ic, .gr-io')) continue;
       const testo = c.firstChild?.nodeType === 3 ? c.firstChild.nodeValue : c.textContent;
-      c.insertAdjacentHTML('afterbegin', svg(iconaCondizione(testo), 'gr-ic gr-ic-cond'));
+      c.insertAdjacentHTML('afterbegin', oroCondizione(testo));
     }
+    // Le caselle delle condizioni nella scheda del personaggio
+    for (const x of radice.querySelectorAll('label > input[data-azione$="-condizione"][data-nome]')) if (!x.parentElement.querySelector('.gr-io')) x.insertAdjacentHTML('afterend', oroCondizione(x.dataset.nome));
   }
 
   // ---------- Numeri di danno e cura, scossa ----------
