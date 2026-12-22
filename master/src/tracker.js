@@ -968,13 +968,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const areaQui = area?.camp === c.id;
       const inArea = areaQui && area.tiri.has(cb.id);
       const tsArea = inArea ? area.tiri.get(cb.id) : '';
-      const strisciaArea = areaQui ? `<div class="comb-area">
-          <button class="btn-mini${inArea ? ' acceso' : ''}" data-azione="inc-area-sel" ${attr} data-cb="${cb.id}" aria-pressed="${inArea}" title="${inArea ? 'Toglilo dall’area' : 'Mettilo nell’area dell’incantesimo o dell’effetto'}">${inArea ? '☑' : '☐'} nell’area</button>
-          ${inArea ? TS_AREA.map(([k, t, d]) => `<button class="btn-mini${tsArea === k ? ' acceso' : ''}" data-azione="inc-area-ts" ${attr} data-cb="${cb.id}" data-ts="${k}" aria-pressed="${tsArea === k}" title="${d}">${t}</button>`).join('') : ''}
+      const strisciaArea = areaQui ? `<div class="comb-area${area.cura ? ' cura' : ''}">
+          <button class="btn-mini${inArea ? ' acceso' : ''}" data-azione="inc-area-sel" ${attr} data-cb="${cb.id}" aria-pressed="${inArea}" title="${area.cura ? (inArea ? 'Non curarlo' : 'Curalo') : inArea ? 'Toglilo dall’area' : 'Mettilo nell’area dell’incantesimo o dell’effetto'}">${inArea ? '☑' : '☐'} ${area.cura ? 'da curare' : 'nell’area'}</button>
+          ${inArea ? vociArea().map(([k, t, d]) => `<button class="btn-mini${tsArea === k ? ' acceso' : ''}" data-azione="inc-area-ts" ${attr} data-cb="${cb.id}" data-ts="${k}" aria-pressed="${tsArea === k}" title="${d}">${t}</button>`).join('') : ''}
           ${inArea ? `<span class="comb-area-quanto" data-ts="${tsArea}">${quantoArea(area.danno, tsArea)}</span>` : ''}
         </div>` : '';
       const coloreVita = i.pfMax > 0 ? (perc > 50 ? 'verde' : perc > 25 ? 'gialla' : 'rossa') : 'verde';
-      return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" data-gr-tipo="${tipiRecenti.get(cb.id) || ''}" class="comb plancia${sconf ? ' sconfitto' : ''}${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
+      return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" data-gr-tipo="${tipiRecenti.get(cb.id) || ''}" class="comb plancia${sconf ? ' sconfitto' : ''}${attivoOra ? ' attivo' : ''}${cb.ritardo ? ' in-attesa' : ''}${stato ? ' a-terra' : ''}${sorpreso ? ' sorpreso' : ''}${aperto ? ' aperta' : ''}${inArea ? ` in-area${area.cura ? ' in-cura' : ''}` : ''}" data-cb="${cb.id}">
         <input class="comb-iniz" type="number" value="${esc(cb.iniz ?? '')}" data-inc="combattenti#${cb.id}|iniz" ${attr} data-tipo="numero" title="Iniziativa" placeholder="—">
         <div class="comb-nome">
           ${i.pg ? `<div class="comb-nome-riga">${i.p?.immagine && ctx.ritratto ? `<span class="ritratto ritratto-mini">${ctx.ritratto(i.p)}</span>` : ''}<a href="#/personaggio/${cb.pgId}${i.scheda === 'pf1' ? '/tavolo' : ''}">${esc(i.nome)}</a> <span class="badge ${i.tipo === 'PG' ? 'badge-pg' : ''}">${i.tipo}</span>${(inc.collegati || []).includes(cb.pgId) ? '<span class="badge-remoto" title="Collegato dal vivo dalla sua scheda (tablet o telefono)">📡</span>' : ''}</div>`
@@ -1040,7 +1040,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const areaQui = area?.camp === c.id, inArea = areaQui && area.tiri.has(cb.id), tsArea = inArea ? area.tiri.get(cb.id) : '';
       const cond = [...(cb.condizioni || []).map((x) => `<span class="chip chip-cond chip-piccolo" title="${esc(cosaComporta(inc.sistema, x.nome))}">${esc(x.nome)}${x.durata ? ` <b>${x.durata}</b>` : ''}</span>`),
         ...(inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => `<span class="chip chip-effetto chip-piccolo" title="${esc(ef.nota || 'Effetto a durata')}">✨ ${esc(ef.nome)}</span>`)].join('');
-      return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" data-gr-tipo="${tipiRecenti.get(cb.id) || ''}" class="comb comb-lista${cb.id === inc.attivo ? ' attivo' : ''}${cb.id === sel ? ' selez' : ''}${sconf ? ' sconfitto' : ''}${cb.ritardo ? ' in-attesa' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
+      return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" data-gr-tipo="${tipiRecenti.get(cb.id) || ''}" class="comb comb-lista${cb.id === inc.attivo ? ' attivo' : ''}${cb.id === sel ? ' selez' : ''}${sconf ? ' sconfitto' : ''}${cb.ritardo ? ' in-attesa' : ''}${inArea ? ` in-area${area.cura ? ' in-cura' : ''}` : ''}" data-cb="${cb.id}">
         <span class="comb-iniz-mini" title="Iniziativa">${esc(cb.iniz ?? '—')}</span>
         <button class="comb-lista-nome" data-azione="inc-seleziona" ${attr} data-cb="${cb.id}" title="Mostra la sua scheda a destra">${k < 9 ? `<kbd>${k + 1}</kbd> ` : ''}${ritrattoMini(cb, i)}${cb.id === inc.attivo ? '▶ ' : ''}${esc(i.nome)}${cb.nascosto ? ' 🙈' : ''}${cb.ritardo ? ' ⏸' : ''}</button>
         <span class="comb-lista-ca" title="Classe Armatura (con condizioni ed effetti)">${ca === '' ? '' : `CA <b>${ca}</b>`}</span>
@@ -1048,9 +1048,9 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <span class="comb-lista-cond">${cond}</span>
         <span class="comb-azioni"><input type="text" inputmode="text" class="inc-quanti mini" placeholder="−12/+8" aria-label="Danno o cura" title="−12 Invio = danno, +8 Invio = cura">
           <button data-azione="inc-pf" data-segno="-1" ${attr} data-cb="${cb.id}" title="Danno" aria-label="Danno">−</button><button data-azione="inc-pf" data-segno="1" ${attr} data-cb="${cb.id}" title="Cura" aria-label="Cura">+</button></span>
-        ${areaQui ? `<div class="comb-area"><button class="btn-mini${inArea ? ' acceso' : ''}" data-azione="inc-area-sel" ${attr} data-cb="${cb.id}" aria-pressed="${inArea}">${inArea ? '☑' : '☐'} colpito</button>
-          ${inArea ? TS_AREA.map(([kk, t, d]) => `<button class="btn-mini${tsArea === kk ? ' acceso' : ''}" data-azione="inc-area-ts" ${attr} data-cb="${cb.id}" data-ts="${kk}" title="${d}">${t}</button>`).join('') : ''}
-          ${inArea ? `<span class="comb-area-quanto">${quantoArea(area.danno, tsArea)}</span>` : ''}</div>` : ''}
+        ${areaQui ? `<div class="comb-area${area.cura ? ' cura' : ''}"><button class="btn-mini${inArea ? ' acceso' : ''}" data-azione="inc-area-sel" ${attr} data-cb="${cb.id}" aria-pressed="${inArea}">${inArea ? '☑' : '☐'} ${area.cura ? 'da curare' : 'colpito'}</button>
+          ${inArea ? vociArea().map(([kk, t, d]) => `<button class="btn-mini${tsArea === kk ? ' acceso' : ''}" data-azione="inc-area-ts" ${attr} data-cb="${cb.id}" data-ts="${kk}" title="${d}">${t}</button>`).join('') : ''}
+          ${inArea ? `<span class="comb-area-quanto" data-ts="${tsArea}">${quantoArea(area.danno, tsArea)}</span>` : ''}</div>` : ''}
       </div>`;
     };
     const rigaGruppo = (membri, k) => {
@@ -1075,7 +1075,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       for (let k = 0; k < inVista.length; k++) {
         const cb = inVista[k];
         const membri = [cb];
-        while (cb.gruppo && !giu.has(cb.id) && k + membri.length < inVista.length) {
+        while (cb.gruppo && area?.camp !== c.id && !giu.has(cb.id) && k + membri.length < inVista.length) {
           const y = inVista[k + membri.length];
           if (y.gruppo !== cb.gruppo || giu.has(y.id) || giaAgito.has(y.id) !== giaAgito.has(cb.id)) break;
           membri.push(y);
@@ -1108,7 +1108,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         ${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr} title="Passa a chi viene dopo (Spazio o N)">Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}
         <button data-azione="inc-iniziativa" ${attr} title="Tira l’iniziativa di chi non ce l’ha ancora (I)"${mancaIniz ? '' : ' disabled'}>🎲 Tira iniziativa mancanti</button>
         ${(() => { const da = ctx.daAnnullare?.(c.id) || ''; return `<button data-azione="inc-annulla" ${attr} title="${da ? `Annulla: ${esc(da)} (Ctrl+Z)` : 'Niente da annullare'}" ${da ? '' : 'disabled'}>↩ Annulla</button>`; })()}
-        <button class="${area?.camp === c.id ? 'acceso' : ''}" data-azione="inc-area" ${attr} aria-pressed="${area?.camp === c.id}" title="Danno ad area: scegli chi è colpito, scrivi il danno una volta e applicalo a tutti (tasto A)">💥 Area</button>
+        <button class="${area?.camp === c.id && !area.cura ? 'acceso' : ''}" data-azione="inc-area" ${attr} aria-pressed="${area?.camp === c.id && !area.cura}" title="Danno ad area: scegli chi è colpito, scrivi il danno una volta e applicalo a tutti (tasto A)">💥 Area</button>
+        <button class="${area?.camp === c.id && area.cura ? 'acceso' : ''}" data-azione="inc-area-cura" ${attr} aria-pressed="${!!(area?.camp === c.id && area.cura)}" title="Cura ad area: scegli chi curare, scrivi i PF una volta e applicali a tutti (tasto G)">💚 Cura</button>
         <span class="inc-barra-spazio"></span>
         <button class="${inc.inCima !== false ? 'acceso' : ''}" data-azione="inc-in-cima" ${attr} title="${inc.inCima !== false ? 'Chi è di turno sta in cima all’elenco (chi ha già agito va in fondo): clic per tenere l’ordine fisso di iniziativa' : 'Ordine fisso di iniziativa: clic per mettere in cima chi è di turno'}">${inc.inCima !== false ? '⤒ Di turno in cima' : '☰ Ordine fisso'}</button>
         <button class="${inc.dueColonne ? 'acceso' : ''}" data-azione="inc-colonne" ${attr} title="${inc.dueColonne ? 'Torna a una colonna sola' : 'Mette i combattenti su due colonne, in forma compatta, quando sono tanti, anche sullo schermo dei giocatori (l’ordine di iniziativa scende nella prima colonna e continua nella seconda)'}">${inc.dueColonne ? '▤ Una colonna' : '▥ Due colonne'}</button>
@@ -1132,6 +1133,18 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       </div>` : ''}
       ${area?.camp === c.id ? (() => {
         const dentro = inc.combattenti.filter((cb) => area.tiri.has(cb.id));
+        if (area.cura) return `<div class="inc-barra inc-area inc-area-cura">
+        <b>💚 Cura ad area</b>
+        <label>PF <input type="number" class="mini" min="0" id="inc-area-danno-${c.id}" data-area-danno="${c.id}" value="${esc(area.danno ?? '')}" placeholder="0" aria-label="PF da curare a ognuno"></label>
+        <span class="muto">a ognuno. Spunta chi curare (☐ da curare).</span>
+        <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="alleati">Tutti gli alleati</button>
+        <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="tutti">Tutti</button>
+        <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="nessuno">Nessuno</button>
+        <span class="inc-barra-spazio"></span>
+        <span class="muto">${dentro.length ? `${dentro.length} da curare` : 'nessuno scelto'}</span>
+        <button class="primario" data-azione="inc-area-applica" ${attr} ${dentro.length ? '' : 'disabled'} title="Cura tutti quelli scelti (un solo Annulla la toglie)">💚 Cura</button>
+        <button class="btn-piccolo" data-azione="inc-area-cura" ${attr} title="Chiudi senza curare (Esc)">Chiudi</button>
+      </div>`;
         return `<div class="inc-barra inc-area">
         <b>💥 Danno ad area</b>
         <label>Danno <input type="number" class="mini" min="0" id="inc-area-danno-${c.id}" data-area-danno="${c.id}" value="${esc(area.danno ?? '')}" placeholder="0" aria-label="Danno ad area"></label>
@@ -1321,7 +1334,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // sullo spazio un pulsante con il fuoco si preme da solo, come sempre
     if (k === ' ' || k === 'Spacebar') return /^(BUTTON|A|SUMMARY)$/.test(String(t.tagName || '').toUpperCase()) ? '' : 'turno';
     if (/^[1-9]$/.test(k)) return 'sel' + k;
-    return { n: 'turno', i: 'iniziativa', d: 'danno', c: 'cura', a: 'area' }[k.toLowerCase()] || '';
+    return { n: 'turno', i: 'iniziativa', d: 'danno', c: 'cura', a: 'area', g: 'areaCura' }[k.toLowerCase()] || '';
   }
   // Chiude il pannello aperto più in alto: aiuto, area, menu dello schermo, preparazione, dettagli delle righe
   function chiudiPannello(campId) {
@@ -1360,6 +1373,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     else if (k === 'annulla') esegui('inc-annulla', { camp: campId });
     else if (k === 'iniziativa') esegui('inc-iniziativa', { camp: campId });
     else if (k === 'area') esegui('inc-area', { camp: campId });
+    else if (k === 'areaCura') esegui('inc-area-cura', { camp: campId });
     else if (k === 'aiuto') { aiutoTasti = !aiutoTasti; ctx.render(); }
     else if (k === 'esc') { if (!chiudiPannello(campId)) return false; ctx.render(); }
     else if (k.startsWith('sel')) {
@@ -1394,10 +1408,19 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Sconfitti con la riga riaperta (non si salva)
   const sconfittiAperti = new Set();
   // Danno ad area (non si salva): campagna, danno scritto e, per chi è nell'area, com'è andato il tiro salvezza
-  let area = null; // { camp, danno, tiri: Map(id combattente → 'fallito' | 'superato' | 'nessuno') }
+  // Con cura = true è la «Cura ad area»: stessa scelta, ma i PF si recuperano ('fallito' = cura intera, 'superato' = metà)
+  let area = null; // { camp, cura, danno, tiri: Map(id combattente → 'fallito' | 'superato' | 'nessuno') }
   const TS_AREA = [['fallito', 'TS fallito', 'danno intero'], ['superato', 'TS superato', 'metà danno, per difetto'], ['nessuno', 'nessun danno', 'evita del tutto il danno']];
+  const QUOTE_CURA = [['fallito', 'intera', 'cura intera'], ['superato', 'metà', 'metà della cura, per difetto']];
+  const vociArea = () => (area?.cura ? QUOTE_CURA : TS_AREA);
   const dannoArea = (danno, ts) => (ts === 'fallito' ? danno : ts === 'superato' ? Math.floor(danno / 2) : 0);
-  const quantoArea = (danno, ts) => (n(danno) > 0 ? `→ <b>${dannoArea(n(danno), ts)}</b> danni` : '');
+  const quantoArea = (danno, ts) => (n(danno) > 0 ? `→ <b>${dannoArea(n(danno), ts)}</b> ${area?.cura ? 'PF' : 'danni'}` : '');
+  // Apre il pannello del danno o della cura ad area; ripremuto si chiude, l'altro tasto passa dall'uno all'altra
+  function apriArea(id, cura) {
+    area = area?.camp === id && !!area.cura === cura ? null : { camp: id, cura, danno: '', tiri: new Map() };
+    ctx.render();
+    if (area) setTimeout(() => document.getElementById(`inc-area-danno-${id}`)?.focus?.(), 0);
+  }
   const nemicoArea = (cb) => (ePng(cb) ? cb.parte === 'mostro' : !cb.pgId);
   // Aiuto delle scorciatoie da tastiera aperto
   let aiutoTasti = false;
@@ -2597,19 +2620,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ctx.render();
     },
     'inc-tasti'() { aiutoTasti = !aiutoTasti; ctx.render(); },
-    'inc-area'(el) {
-      const id = el.dataset.camp;
-      area = area?.camp === id ? null : { camp: id, danno: '', tiri: new Map() };
-      ctx.render();
-      if (area) setTimeout(() => document.getElementById(`inc-area-danno-${id}`)?.focus?.(), 0);
-    },
+    'inc-area'(el) { apriArea(el.dataset.camp, false); },
+    'inc-area-cura'(el) { apriArea(el.dataset.camp, true); },
     'inc-area-sel'(el) {
       if (area?.camp !== el.dataset.camp) return;
       if (area.tiri.has(el.dataset.cb)) area.tiri.delete(el.dataset.cb); else area.tiri.set(el.dataset.cb, 'fallito');
       ctx.render();
     },
     'inc-area-ts'(el) {
-      if (area?.camp !== el.dataset.camp || !TS_AREA.some(([k]) => k === el.dataset.ts)) return;
+      if (area?.camp !== el.dataset.camp || !vociArea().some(([k]) => k === el.dataset.ts)) return;
       area.tiri.set(el.dataset.cb, el.dataset.ts);
       ctx.render();
     },
@@ -2617,7 +2636,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       if (area?.camp !== el.dataset.camp) return;
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
       const prima = area.tiri;
-      area.tiri = new Map(inc.combattenti.filter((cb) => el.dataset.chi === 'tutti' || (el.dataset.chi === 'nemici' && nemicoArea(cb))).map((cb) => [cb.id, prima.get(cb.id) || 'fallito']));
+      area.tiri = new Map(inc.combattenti.filter((cb) => el.dataset.chi === 'tutti' || (el.dataset.chi === 'nemici' && nemicoArea(cb)) || (el.dataset.chi === 'alleati' && !nemicoArea(cb))).map((cb) => [cb.id, prima.get(cb.id) || 'fallito']));
       ctx.render();
     },
     // Un solo clic, un solo passo di Annulla: ognuno passa dal danno singolo (temporanei, ferite, concentrazione, registro)
@@ -2627,7 +2646,19 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const inc = incontroDi(c);
       const danno = n(el.dataset.quanti ?? (document.getElementById(`inc-area-danno-${c.id}`)?.value || area.danno));
       const chi = inc.combattenti.filter((cb) => area.tiri.has(cb.id));
-      if (!(danno > 0) || !chi.length) { ctx.toast(danno > 0 ? 'Nessuno nell’area' : 'Scrivi il danno ad area'); return; }
+      const cura = !!area.cura;
+      if (!(danno > 0) || !chi.length) { ctx.toast(danno > 0 ? (cura ? 'Scegli chi curare' : 'Nessuno nell’area') : cura ? 'Scrivi quanti PF curare' : 'Scrivi il danno ad area'); return; }
+      if (cura) {
+        if (inc.fase) annota(inc, `💚 Cura ad area ${danno}: ${chi.map((cb) => `${nomeCb(cb)}${area.tiri.get(cb.id) === 'superato' ? ' (metà)' : ''}`).join(', ')}`);
+        const avvisi = [];
+        for (const cb of chi) { const q = dannoArea(danno, area.tiri.get(cb.id)); if (q > 0) avvisi.push(...dannoCura(inc, cb, 1, q)); }
+        area = null;
+        ctx.toast(`💚 Cura ad area ${danno} PF a <b>${chi.length}</b> ${chi.length === 1 ? 'combattente' : 'combattenti'}`);
+        for (const [h, tipo] of avvisi) ctx.toast(h, tipo);
+        ctx.salva();
+        ctx.render();
+        return;
+      }
       if (inc.fase) annota(inc, `💥 Danno ad area ${danno}: ${chi.map((cb) => `${nomeCb(cb)} (${TS_AREA.find(([k]) => k === area.tiri.get(cb.id))[1]})`).join(', ')}`);
       const avvisi = [];
       for (const cb of chi) {

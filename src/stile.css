@@ -1878,6 +1878,9 @@ body .comb .barra-pf.pf-rossa span { background-color: #c2412f; }
 .comb-area { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; padding-top: 4px; }
 .comb-area-quanto { color: var(--rosso); font-size: 13px; }
 .comb.in-area { outline: 2px dashed var(--rosso); outline-offset: -2px; }
+.inc-area-cura { border-color: #4fae72; background: rgba(79, 174, 114, .09); }
+.comb-area.cura .comb-area-quanto { color: #5fc486; }
+.comb.in-area.in-cura { outline-color: #4fae72; }
 /* Scorciatoie: campo aperto con D o C, riquadro dell'aiuto */
 .comb.tasto-danno .inc-quanti { outline: 2px solid var(--rosso); }
 .comb.tasto-cura .inc-quanti { outline: 2px solid var(--verde); }

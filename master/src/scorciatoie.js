@@ -10,6 +10,7 @@ window.SCORCIATOIE = [
     ['D', 'Danno a chi è di turno (nella vista a pannello: a chi è mostrato a destra): scrivi i PF e premi Invio'],
     ['C', 'Cura a chi è di turno (nella vista a pannello: a chi è mostrato a destra): scrivi i PF e premi Invio'],
     ['A', 'Apre o chiude il danno ad area'],
+    ['G', 'Apre o chiude la cura ad area (guarigione)'],
     ['Esc', 'Chiude il pannello aperto'],
     ['?', 'Elenco delle scorciatoie'],
   ] },
