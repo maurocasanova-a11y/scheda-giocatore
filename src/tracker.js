@@ -1105,17 +1105,25 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // Barra del danno o della cura ad area: sta nella testata fissa, così «Applica» resta a portata scorrendo
     const areaBarra = area?.camp === c.id ? (() => {
         const dentro = inc.combattenti.filter((cb) => area.tiri.has(cb.id));
+        const chiCurare = (cb) => {
+          const i = info(cb), ts = area.tiri.get(cb.id);
+          return `<button class="inc-bersaglio${ts ? ' acceso' : ''}" data-azione="inc-area-sel" ${attr} data-cb="${cb.id}" aria-pressed="${!!ts}" title="${ts ? 'Non curarlo' : 'Curalo'}">${ts ? '☑' : '☐'} <b>${esc(nomeCb(cb))}</b>${i.pfMax > 0 ? ` <span class="${i.pf < i.pfMax ? 'ferito' : 'muto'}">${i.pf}/${i.pfMax}</span>` : ''}${ts === 'superato' ? ' · metà' : ''}</button>`;
+        };
+        const gruppo = (titolo, l) => (l.length ? `<div class="inc-bersagli" role="group" aria-label="${titolo}"><span class="muto">${titolo}</span>${l.map(chiCurare).join('')}</div>` : '');
+        const amici = inc.combattenti.filter((cb) => !nemicoArea(cb));
         if (area.cura) return `<div class="inc-barra inc-area inc-area-cura">
         <b>💚 Cura ad area</b>
         <label>PF <input type="number" class="mini" min="0" id="inc-area-danno-${c.id}" data-area-danno="${c.id}" value="${esc(area.danno ?? '')}" placeholder="0" aria-label="PF da curare a ognuno"></label>
-        <span class="muto">a ognuno. Spunta chi curare (☐ da curare).</span>
-        <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="alleati">Tutti gli alleati</button>
+        <span class="muto">a ognuno. Chi curare:</span>
+        <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="pg" title="Solo i personaggi dei giocatori">PG</button>
+        ${amici.some((cb) => !pgArea(cb)) ? `<button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="alleati" title="PG, compagni e PNG alleati">PG e alleati</button>` : ''}
         <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="tutti">Tutti</button>
         <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="nessuno">Nessuno</button>
         <span class="inc-barra-spazio"></span>
         <span class="muto">${dentro.length ? `${dentro.length} da curare` : 'nessuno scelto'}</span>
         <button class="primario btn-cura" data-azione="inc-area-applica" ${attr} ${dentro.length ? '' : 'disabled'} title="Cura tutti quelli scelti (un solo Annulla la toglie)">💚 Cura</button>
         <button class="btn-piccolo" data-azione="inc-area-cura" ${attr} title="Chiudi senza curare (Esc)">Chiudi</button>
+        ${gruppo(amici.every(pgArea) ? 'PG' : 'PG e alleati', amici)}${gruppo('Altri', inc.combattenti.filter(nemicoArea))}
       </div>`;
         return `<div class="inc-barra inc-area">
         <b>💥 Danno ad area</b>
@@ -1428,7 +1436,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     ctx.render();
     if (area) setTimeout(() => document.getElementById(`inc-area-danno-${id}`)?.focus?.(), 0);
   }
-  const nemicoArea = (cb) => (ePng(cb) ? cb.parte === 'mostro' : !cb.pgId);
+  const nemicoArea = (cb) => parteDi(cb) === 'mostro';
+  const pgArea = (cb) => !!cb.pgId && !cb.compagnoId && ctx.personaggio(cb.pgId)?.tipo === 'PG';
   // Aiuto delle scorciatoie da tastiera aperto
   let aiutoTasti = false;
   // Vista a pannello: chi è mostrato a destra (per campagna; vuoto = chi è di turno) e strumenti aperti durante lo scontro
@@ -2643,7 +2652,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       if (area?.camp !== el.dataset.camp) return;
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
       const prima = area.tiri;
-      area.tiri = new Map(inc.combattenti.filter((cb) => el.dataset.chi === 'tutti' || (el.dataset.chi === 'nemici' && nemicoArea(cb)) || (el.dataset.chi === 'alleati' && !nemicoArea(cb))).map((cb) => [cb.id, prima.get(cb.id) || 'fallito']));
+      area.tiri = new Map(inc.combattenti.filter((cb) => el.dataset.chi === 'tutti' || (el.dataset.chi === 'nemici' && nemicoArea(cb)) || (el.dataset.chi === 'alleati' && !nemicoArea(cb)) || (el.dataset.chi === 'pg' && pgArea(cb))).map((cb) => [cb.id, prima.get(cb.id) || 'fallito']));
       ctx.render();
     },
     // Un solo clic, un solo passo di Annulla: ognuno passa dal danno singolo (temporanei, ferite, concentrazione, registro)

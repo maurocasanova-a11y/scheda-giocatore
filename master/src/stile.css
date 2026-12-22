@@ -1880,6 +1880,12 @@ body .comb .barra-pf.pf-rossa span { background-color: #c2412f; }
 .comb.in-area { outline: 2px dashed var(--rosso); outline-offset: -2px; }
 .inc-area-cura { border-color: #4fae72; background: rgba(79, 174, 114, .09); }
 .comb-area.cura .comb-area-quanto { color: #5fc486; }
+/* Bersagli della cura: un tasto per combattente, da accendere e spegnere */
+.inc-bersagli { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-height: 132px; overflow-y: auto; }
+.inc-bersagli > .muto { min-width: 84px; font-size: 13px; }
+#contenuto .inc-bersaglio { padding: 5px 10px; font-size: 13px; text-transform: none; letter-spacing: 0; }
+#contenuto .inc-bersaglio.acceso { border-color: #5fc486; background: rgba(79, 174, 114, .28); }
+.inc-bersaglio .ferito { color: #f0b45a; }
 .comb.in-area.in-cura { outline-color: #4fae72; }
 /* Scorciatoie: campo aperto con D o C, riquadro dell'aiuto */
 .comb.tasto-danno .inc-quanti { outline: 2px solid var(--rosso); }
