@@ -73,6 +73,29 @@
   let S = null;
   let timerSalva = null;
   let ultimoHash = null;
+  // Tasto «Indietro» (src/cronologia.js): torna alla pagina di prima, nel punto in cui si era
+  const TITOLI_PAGINA = { campagne: 'Campagne', fonti: 'Biblioteca', regolamenti: 'Regolamenti', help: 'Help', dadi: 'Tiradadi', cerca: 'Ricerca', archivio: 'Archivio', impostazioni: 'Impostazioni', giocatore: 'I miei personaggi', mappa: 'Mappa' };
+  const TITOLI_SCHEDA = { diario: 'Diario', prima: 'Prima della sessione', personaggi: 'Personaggi', lore: 'Lore', combattimento: 'Combattimento', astronavi: 'Astronavi', dettagli: 'Dettagli' };
+  const partiHash = (hash) => String(hash).split('?')[0].split('/').filter(Boolean);
+  const TROVA_PAGINA = { campagna: (id) => campagna(id), sessione: (id) => sessione(id), personaggio: (id) => personaggio(id), regolamento: (id) => regolamento(id), astronave: (id) => (S.astronavi || []).find((v) => v.id === id) };
+  const cron = window.Cronologia.crea({ magazzino: (() => { try { return sessionStorage; } catch { return null; } })(),
+    esiste: (hash) => { const [tipo, id] = partiHash(hash); return !TROVA_PAGINA[tipo] || !!TROVA_PAGINA[tipo](id); } });
+  function titoloPagina(hash) {
+    const [tipo, id, parte] = partiHash(hash);
+    if (tipo === 'campagna') return [campagna(id)?.nome, TITOLI_SCHEDA[parte || 'diario']].filter(Boolean).join(' · ');
+    if (tipo === 'sessione') { const s = sessione(id); return s ? `#${s.numero} ${titoloSessione(s)}` : ''; }
+    if (GIOCATORE && (!tipo || tipo === 'campagne')) return TITOLI_PAGINA.giocatore;
+    return TROVA_PAGINA[tipo]?.(id)?.nome || TITOLI_PAGINA[tipo || 'campagne'] || '';
+  }
+  function tastoIndietro() {
+    const b = $('#torna');
+    if (!b) return;
+    const x = cron.prima();
+    b.disabled = !x;
+    b.title = x ? `Torna a: ${x.titolo || 'pagina di prima'} (Alt+←)` : 'Nessuna pagina a cui tornare';
+    const nome = $('small', b);
+    if (nome) nome.textContent = x?.titolo || '';
+  }
   let attributoRiserva = null; // attributo scelto per i tiri di abilità in modalità riserva
   const riservaTiradadi = { dadi: 5, diff: 6, spec: false }; // riquadro «Riserva» del Tiradadi
 
@@ -1910,6 +1933,7 @@
     // Scheda come documento di carta (preferenza di questo dispositivo)
     document.body.classList.toggle('vista-carta', p[0] === 'personaggio' && p[2] !== 'tavolo' && !SCHERMO && cartaAttiva());
     const contenuto = $('#contenuto');
+    const eraA = contenuto.scrollTop;
     contenuto.innerHTML = html + PIEDE_LICENZE();
     // Arrivando dalla ricerca: parola evidenziata nella pagina della lore
     if (p[0] === 'campagna' && p[2] === 'lore' && q.get('cerca')) evidenziaLore($('.lore-pagina:not(.lore-in-modifica) .lore-testo', contenuto), q.get('cerca'));
@@ -1924,12 +1948,20 @@
     window.Dadi3D?.aggancia(document); // il vassoio dei dadi 3D ritrova il suo canvas
     const nuovaPagina = hash !== ultimoHash;
     ultimoHash = hash;
+    const ritorno = nuovaPagina && !SCHERMO ? cron.arriva(hash, titoloPagina(hash), eraA) : null;
+    if (!SCHERMO) tastoIndietro();
     if (nuovaPagina) {
       contenuto.scrollTop = 0;
       // Passaggio morbido tra le pagine (src/grafica.css)
       contenuto.classList.remove('gr-entra'); void contenuto.offsetWidth; contenuto.classList.add('gr-entra');
       const ev = $('.evidenziato', contenuto);
       if (ev) ev.scrollIntoView({ block: 'center' });
+      // Tornando indietro si ritrova il punto di prima; di nuovo dopo poco, se le immagini hanno allungato la pagina
+      if (ritorno) {
+        contenuto.scrollTop = ritorno;
+        const messo = contenuto.scrollTop;
+        if (messo < ritorno - 2) setTimeout(() => { if (ultimoHash === hash && Math.abs(contenuto.scrollTop - messo) < 3) contenuto.scrollTop = ritorno; }, 250);
+      }
       if (p[0] === 'sessione' && p[2] === 'modifica') {
         const ta = $('#testo-sessione');
         if (ta && !ta.value) ta.focus();
@@ -3314,6 +3346,7 @@
       await CW.dimentica(el.dataset.k);
       render();
     },
+    'torna-indietro'() { cron.indietro(); },
     async 'stampa-gen'(el) {
       const p = personaggio(el.dataset.id);
       if (!p) return;
@@ -4315,7 +4348,7 @@
     if (el.id === 'cerca-pagina') {
       $('#risultati-cerca').innerHTML = risultatiCerca(el.value);
       ultimoHash = `/cerca?q=${encodeURIComponent(el.value)}`;
-      history.replaceState(null, '', '#' + ultimoHash);
+      cron.sostituisci(ultimoHash);
     }
   });
   document.addEventListener('change', (e) => {
@@ -4333,6 +4366,17 @@
       // Ridisegna solo se non si sta scrivendo in un campo di testo della stessa pagina
       if (el.tagName === 'SELECT' || ['mostro', 'pe'].includes(el.dataset.campo)) render(); else renderBarra(p);
     }
+  });
+  // Alt+← e Alt+→, e i tasti laterali del mouse: pagina di prima e pagina dopo
+  document.addEventListener('keydown', (e) => {
+    if (SCHERMO || !e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    if (e.key === 'ArrowLeft') cron.indietro(); else cron.avanti();
+  });
+  document.addEventListener('mouseup', (e) => {
+    if (SCHERMO || (e.button !== 3 && e.button !== 4)) return;
+    e.preventDefault();
+    if (e.button === 3) cron.indietro(); else cron.avanti();
   });
   // Scorciatoie da tastiera nel combattimento (src/tracker.js): Spazio/N, Ctrl+Z, I, D, C, A, Esc, ?
   // Mentre si scrive in un campo non valgono (Ctrl+Z annulla la scrittura come sempre)

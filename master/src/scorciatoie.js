@@ -2,6 +2,10 @@
 // Scorciatoie da tastiera dell'app, in un posto solo: le legge il riquadro «?» del tracker (src/tracker.js) e la pagina Help (src/app.js).
 // Ogni gruppo: id, dove valgono e l'elenco [tasto, cosa fa]. Cambiando un tasto nel codice, va cambiato anche qui.
 window.SCORCIATOIE = [
+  { id: 'pagine', dove: 'Tutte le pagine', nota: 'Come il tasto «← Indietro» nella barra laterale. Valgono anche i tasti laterali del mouse.', tasti: [
+    ['Alt+←', 'Torna alla pagina di prima, nel punto in cui eri'],
+    ['Alt+→', 'Va alla pagina da cui sei tornato indietro'],
+  ] },
   { id: 'tracker', dove: 'Tracker di combattimento', nota: 'Solo nella scheda Combattimento di una campagna, e mai mentre scrivi in un campo.', tasti: [
     ['Spazio · N', 'Turno successivo'],
     ['Ctrl+Z', 'Annulla l’ultima azione'],
