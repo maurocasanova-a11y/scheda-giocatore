@@ -63,12 +63,15 @@
   ];
   const iconaCondizione = (nome) => CONDIZIONI.find(([re]) => re.test(norm(nome)))?.[1] || 'generica';
   const SCHEDE = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'dettagli', 'astronavi'];
+  const oro = (k) => globalThis.IconeOro?.icona(k) || svg(k); // icone d'oro (src/icone-oro.js)
   function icone(radice) {
-    for (const a of doc.querySelectorAll('#nav a[data-nav]')) if (!a.querySelector('.gr-ic')) a.insertAdjacentHTML('afterbegin', svg(a.dataset.nav));
+    for (const a of doc.querySelectorAll('#nav a[data-nav]')) if (!a.querySelector('.gr-ic, .gr-io')) a.insertAdjacentHTML('afterbegin', oro(a.dataset.nav));
     for (const a of radice.querySelectorAll('nav.schede > a')) {
       const k = SCHEDE.find((x) => a.getAttribute('href')?.endsWith('/' + x));
-      if (k && !a.querySelector('.gr-ic')) a.insertAdjacentHTML('afterbegin', svg(k));
+      if (k && !a.querySelector('.gr-ic, .gr-io')) a.insertAdjacentHTML('afterbegin', oro(k));
     }
+    globalThis.IconeOro?.tracker(radice);
+    globalThis.IconeOro?.titolo(radice, globalThis.location?.hash);
     for (const c of radice.querySelectorAll('.chip-cond, .sch-cond')) {
       if (c.querySelector('.gr-ic')) continue;
       const testo = c.firstChild?.nodeType === 3 ? c.firstChild.nodeValue : c.textContent;

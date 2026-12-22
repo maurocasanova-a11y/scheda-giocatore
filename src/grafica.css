@@ -698,6 +698,9 @@ body.tema-sf .dadi3d-posto { background: radial-gradient(ellipse at 50% 40%, #16
   .inc-barra-turno > [data-azione="inc-menu-vista"] { margin-left: auto; }
   .inc-barra-turno > .inc-termina { margin-left: 6px !important; }
   .inc-tracker .inc-barra-turno > .gr-ritratto-turno { width: 46px; height: 46px; }
+  .inc-testata .inc-barra-turno > button .gr-io { width: 20px; height: 20px; margin-left: -4px; margin-right: 4px; }
+  body.tema-sf .inc-testata .inc-barra-turno > button { padding: 6px 7px; font-size: 12px; letter-spacing: 0; }
+  body.tema-sf .inc-barra-turno > .inc-round { max-width: 165px; }
 }
 #contenuto .inc-testata > .inc-barra-turno { position: relative; top: auto; padding: 8px 14px; gap: 8px; }
 .inc-testata .inc-round { flex: 1 1 135px; min-width: 135px; margin-right: 4px; }
@@ -756,7 +759,7 @@ body.modo-giocatore #barra-riduci { display: none; }
   html.barra-ridotta #barra .logo { justify-content: center; padding: 2px 0 10px; }
   html.barra-ridotta #barra #nav a { font-size: 0; padding: 10px 0; text-align: center; }
   html.barra-ridotta #barra #nav a::before { content: none; }
-  html.barra-ridotta #barra #nav .gr-ic { width: 22px; height: 22px; margin: 0; }
+  html.barra-ridotta #barra #nav :is(.gr-ic, .gr-io) { width: 30px; height: 30px; margin: 0; }
   html.barra-ridotta #barra .camp-sigla { display: inline; }
   html.barra-ridotta #barra #barra-campagne { border-top: 1px solid var(--bordo); padding-top: 8px; }
   html.barra-ridotta #barra #barra-campagne a { padding: 7px 0; text-align: center; font-weight: 700; letter-spacing: .04em; }
@@ -770,8 +773,8 @@ nav.schede { container-type: inline-size; container-name: schede; flex-wrap: now
 nav.schede > a { flex: none; white-space: nowrap; }
 @container schede (max-width: 1240px) { nav.schede > a, body[class] nav.schede > a { padding-left: 11px; padding-right: 11px; letter-spacing: .03em; font-size: 12.5px; } }
 @container schede (max-width: 1140px) {
-  nav.schede > a:not(.attiva), body[class] nav.schede > a:not(.attiva) { font-size: 0; padding: 9px 16px; }
-  nav.schede > a:not(.attiva) .gr-ic { width: 22px; height: 22px; margin: 0; }
+  nav.schede > a:not(.attiva), body[class] nav.schede > a:not(.attiva) { font-size: 0; padding: 6px 14px; }
+  nav.schede > a:not(.attiva) :is(.gr-ic, .gr-io) { width: 28px; height: 28px; margin: 0; }
 }
 
 /* ---- Avvisi: nel tracker in alto a destra, piccoli; i clic passano sotto ---- */
@@ -797,3 +800,28 @@ nav.schede > a { flex: none; white-space: nowrap; }
   html.gr-chiaro body #contenuto button.pericolo, html.gr-chiaro body #contenuto button:is([data-azione="inc-pf"], [data-azione="pf1-pf"], [data-azione="pf1-pf-cr"], [data-azione="dnd-danno"], [data-azione="sf-danno"])[data-segno="-1"] { color: #9c2a1e !important; border-color: #b8574a !important; }
   html.gr-chiaro body #contenuto button:is([data-azione="inc-pf"], [data-azione="pf1-pf"], [data-azione="pf1-pf-cr"], [data-azione="dnd-danno"], [data-azione="sf-danno"])[data-segno="1"] { color: #2f6b2a !important; border-color: #6d9a64 !important; }
 }
+
+/* ================= Icone d'oro (src/icone-oro.js) ================= */
+/* Quattro toni di metallo, dal più chiaro al più scuro; ogni tema dà il suo colore */
+body { --io-1: #ffedb4; --io-2: #f3c05c; --io-3: #b8741f; --io-4: #6f3d0c; --io-bordo: #2a1505; --io-inciso: #4a2608; --io-fondo: #170d06; --io-notte: #3a2a1a; }
+body.tema-sf { --io-1: #dcf7ff; --io-2: #5fd6ff; --io-3: #2585b8; --io-4: #0f4468; --io-bordo: #03121f; --io-inciso: #07304a; --io-fondo: #061420; --io-notte: #123048; }
+body.tema-vsb { --io-1: #ffd2c4; --io-2: #e4604f; --io-3: #9c1f22; --io-4: #570d12; --io-bordo: #1c0406; --io-inciso: #3c070b; --io-fondo: #14060a; --io-notte: #38131a; }
+body.tema-pf1 { --io-1: color-mix(in srgb, var(--oro) 35%, #fffbe8); --io-2: var(--oro); --io-3: color-mix(in srgb, var(--oro) 58%, #14100a); --io-4: color-mix(in srgb, var(--oro) 32%, #0a0805);
+  --io-bordo: color-mix(in srgb, var(--oro) 12%, #050403); --io-inciso: color-mix(in srgb, var(--oro) 24%, #070504); --io-fondo: color-mix(in srgb, var(--oro) 7%, #0a0a08); --io-notte: color-mix(in srgb, var(--oro) 22%, #14130f); }
+#io-disegni { position: absolute; width: 0; height: 0; overflow: hidden; }
+.gr-io { width: 26px; height: 26px; margin-right: 9px; vertical-align: middle; flex: none; }
+#nav a:not(:has(.gr-ic)) { display: flex; align-items: center; padding-top: 5px; padding-bottom: 5px; }
+@media screen { #nav a:is(:hover, .attiva) .gr-io, nav.schede a:is(:hover, .attiva) .gr-io { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--io-2) 70%, transparent)); } }
+html.barra-ridotta #barra #nav a:not(:has(.gr-ic)) { justify-content: center; }
+nav.schede a .gr-io { margin-right: 7px; }
+.inc-tracker button .gr-io { width: 22px; height: 22px; margin: -4px 6px -4px -3px; }
+.inc-testata .inc-area > b .gr-io { margin-right: 6px; }
+button.primario .gr-io { filter: brightness(.38) saturate(1.5); } /* sul tasto d'oro l'icona è di bronzo scuro */
+button.primario:is(.btn-cura, .btn-danno) .gr-io { filter: none; }
+button:disabled .gr-io { filter: grayscale(.8); }
+.con-medaglione.con-medaglione { position: relative; padding-left: 88px; min-height: 84px; }
+.io-medaglione { position: absolute; left: 0; top: -4px; width: 72px; height: 72px; }
+@media screen { .io-medaglione { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--io-2) 35%, transparent)); } }
+@media (max-width: 620px) { .con-medaglione.con-medaglione { padding-left: 64px; min-height: 64px; } .io-medaglione { width: 52px; height: 52px; } }
+@media (max-width: 480px) { .con-medaglione.con-medaglione { padding-left: 0; min-height: 0; } .io-medaglione { display: none; } } /* sul telefono lo spazio serve al titolo */
+@media print { .gr-io, .io-medaglione, #io-disegni { display: none !important; } .con-medaglione.con-medaglione { padding-left: 0; min-height: 0; } }
