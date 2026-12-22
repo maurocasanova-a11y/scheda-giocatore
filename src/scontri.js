@@ -208,6 +208,7 @@ window.creaScontri = function creaScontri(ctx, t) {
           // I compagni di riga già in campo non spostano i numeri: il Goblin 3 resta il 3 anche se arriva dopo
           const gia = suoi.some((u) => u.messo) ? inc.combattenti : inc.combattenti.filter((cb) => !String(cb.prep || '').startsWith(`${m.id}:`));
           const l = t.creaMostri(c, { ...m, nome: nomeBestiario(m), comeNome: m.scheda ? ctx.personaggio(m.scheda)?.nome || m.nome : '', tira: s.tira, gia: [...gia, ...arrivi] });
+          if (m.scheda) t.spartisciSchede(c, ctx.personaggio(m.scheda)?.nome || m.nome, l);
           // Nome scelto nello scontro per quel mostro (o sul segnalino della mappa), altrimenti quello numerato
           perRiga[m.id] = l.map((cb, i) => { const u = suoi.find((x) => x.i === i); return u ? Object.assign(cb, { prep: `${m.id}:${i}` }, String(m.nomi?.[i] || '').trim() ? { nome: u.nome } : {}) : null; });
           arrivi.push(...perRiga[m.id].filter(Boolean));

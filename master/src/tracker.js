@@ -114,6 +114,42 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (sch && /^data:image\//.test(sch)) return sch;
     return cb.immagine && /^data:image\//.test(cb.immagine) ? cb.immagine : '';
   }
+  // Mostri della campagna (schede) con quel nome; se qualcuna ha l'immagine, solo quelle
+  function schedeMostro(c, nome) {
+    const q = norm(String(nome || '').trim());
+    const l = q ? ctx.personaggiDi(c.id).filter((p) => p.tipo === 'Mostro' && norm(String(p.nome || '').trim()) === q) : [];
+    const conImg = l.filter((p) => /^data:image\//.test(p.immagine || ''));
+    return conImg.length ? conImg : l;
+  }
+  // Più schede con lo stesso nome (tre Goblin, ognuno con la sua immagine): una per ciascuno, in ordine
+  function spartisciSchede(c, nome, l, da = 0) {
+    const schede = schedeMostro(c, nome);
+    if (schede.length > 1) l.forEach((cb, i) => { cb.schedaMostro = schede[(da + i) % schede.length].id; });
+    return l;
+  }
+  // Un combattente entrato senza la sua scheda (dal riquadro del tracker, o da uno scontro preparato prima di crearla) la ritrova
+  // dal nome, e con lei l'immagine
+  function collegaSchede(c, inc) {
+    const visti = new Map();
+    for (const cb of inc.combattenti) {
+      if (cb.pgId || cb.compagnoId) continue;
+      const sua = cb.schedaMostro && ctx.personaggio?.(cb.schedaMostro);
+      if (sua?.immagine) { visti.set(norm(sua.nome), (visti.get(norm(sua.nome)) || 0) + 1); continue; }
+      const nome = String(cb.nome || '').replace(/\s+\d+$/, '');
+      const suo = schedeMostro(c, cb.nome).length ? cb.nome : schedeMostro(c, nome).length ? nome : cb.mostro;
+      const l = schedeMostro(c, suo);
+      if (!l.length) continue;
+      const k = norm(suo), quale = visti.get(k) || 0;
+      visti.set(k, quale + 1);
+      if (!cb.schedaMostro || l[quale % l.length].immagine) cb.schedaMostro = l[quale % l.length].id;
+    }
+  }
+  // Ritratto piccolo per le righe compatte (vista a pannello)
+  function ritrattoMini(cb, i) {
+    if (i.pg) return i.p?.immagine && ctx.ritratto ? `<span class="ritratto ritratto-mini">${ctx.ritratto(i.p)}</span>` : '';
+    const img = immagineMostroCb(cb);
+    return img || cb.mostro ? `<span class="ritratto ritratto-mini"${img ? '' : ` data-img-mostro="${esc(cb.mostro)}"`}>${img ? `<img src="${img}" alt="">` : '<span class="ritratto-iniziali">👹</span>'}</span>` : '';
+  }
   function immagineCb(cb, i) {
     if (i.p?.immagine && ctx.ritratto) return ctx.ritratto(i.p);
     if (immagineMostroCb(cb)) return `<img src="${immagineMostroCb(cb)}" alt="">`;
@@ -856,6 +892,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // Per i telefoni collegati dal vivo: una sola immagine, quella principale
   const scenaPrincipale = (c) => sceneSchermo(incontroDi(c))[0]?.img || '';
   function vistaIncontro(c) {
+    collegaSchede(c, incontroDi(c));
     const sfondo = sfondoDi(incontroDi(c));
     const html = `<div class="inc-tracker${incontroDi(c).grande ? ' inc-grande' : ''}">${corpoIncontro(c)}</div>`;
     return sfondo ? `<div class="con-sfondo inc-con-sfondo" style="--sfondo:url('${sfondo}')">${html}</div>` : html;
@@ -1005,7 +1042,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         ...(inc.effetti || []).filter((ef) => ef.bersagli.includes(cb.id)).map((ef) => `<span class="chip chip-effetto chip-piccolo" title="${esc(ef.nota || 'Effetto a durata')}">✨ ${esc(ef.nome)}</span>`)].join('');
       return `${sep}<div data-gr-id="${cb.id}" data-gr-pf="${i.pf}" data-gr-tipo="${tipiRecenti.get(cb.id) || ''}" class="comb comb-lista${cb.id === inc.attivo ? ' attivo' : ''}${cb.id === sel ? ' selez' : ''}${sconf ? ' sconfitto' : ''}${cb.ritardo ? ' in-attesa' : ''}${inArea ? ' in-area' : ''}" data-cb="${cb.id}">
         <span class="comb-iniz-mini" title="Iniziativa">${esc(cb.iniz ?? '—')}</span>
-        <button class="comb-lista-nome" data-azione="inc-seleziona" ${attr} data-cb="${cb.id}" title="Mostra la sua scheda a destra">${k < 9 ? `<kbd>${k + 1}</kbd> ` : ''}${cb.id === inc.attivo ? '▶ ' : ''}${esc(i.nome)}${cb.nascosto ? ' 🙈' : ''}${cb.ritardo ? ' ⏸' : ''}</button>
+        <button class="comb-lista-nome" data-azione="inc-seleziona" ${attr} data-cb="${cb.id}" title="Mostra la sua scheda a destra">${k < 9 ? `<kbd>${k + 1}</kbd> ` : ''}${ritrattoMini(cb, i)}${cb.id === inc.attivo ? '▶ ' : ''}${esc(i.nome)}${cb.nascosto ? ' 🙈' : ''}${cb.ritardo ? ' ⏸' : ''}</button>
         <span class="comb-lista-ca" title="Classe Armatura (con condizioni ed effetti)">${ca === '' ? '' : `CA <b>${ca}</b>`}</span>
         <span class="comb-lista-pf"><span class="barra-pf pf-${colore}"><span style="width:${perc}%"></span></span><small>${i.pf}${i.pfMax ? `/${i.pfMax}` : ''}${stato ? ` <b class="stato-pf">${esc(stato)}</b>` : ''}</small></span>
         <span class="comb-lista-cond">${cond}</span>
@@ -1019,16 +1056,17 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const rigaGruppo = (membri, k) => {
       const primo = membri[0];
       const ca = caAttuale(inc, primo);
+      const diversi = new Set(membri.map(immagineMostroCb)).size > 1; // immagini diverse: ognuno la sua
       return `<div class="comb comb-lista comb-gruppo-riga${membri.some((x) => x.id === inc.attivo) ? ' attivo' : ''}${membri.some((x) => x.id === sel) ? ' selez' : ''}" data-cb="${primo.id}">
         <span class="comb-iniz-mini" title="Iniziativa">${esc(primo.iniz ?? '—')}</span>
-        <span class="comb-lista-nome"><b>${esc(nomeCb(primo).replace(/\s+\d+$/, ''))} ×${membri.length}</b>${membri.some((x) => x.id === inc.attivo) ? ' ▶' : ''}</span>
+        <span class="comb-lista-nome">${diversi ? '' : ritrattoMini(primo, info(primo))}<b>${esc(nomeCb(primo).replace(/\s+\d+$/, ''))} ×${membri.length}</b>${membri.some((x) => x.id === inc.attivo) ? ' ▶' : ''}</span>
         <span class="comb-lista-ca">${ca === '' ? '' : `CA <b>${ca}</b>`}</span>
         <span class="comb-membri">${membri.map((x, j) => {
           const i = info(x);
           const perc = i.pfMax > 0 ? Math.max(0, Math.min(100, (i.pf / i.pfMax) * 100)) : 0;
           const colore = perc > 50 ? 'verde' : perc > 25 ? 'gialla' : 'rossa';
           return `<button class="comb-membro${x.id === inc.attivo ? ' attivo' : ''}${x.id === sel ? ' selez' : ''}" data-azione="inc-seleziona" ${attr} data-cb="${x.id}" data-gr-id="${x.id}" data-gr-pf="${i.pf}" data-gr-tipo="${tipiRecenti.get(x.id) || ''}" title="${esc(i.nome)}: PF ${i.pf}/${i.pfMax}${(x.condizioni || []).length ? ` · ${esc(x.condizioni.map((y) => y.nome).join(', '))}` : ''}">
-            ${k + j < 9 ? `<kbd>${k + j + 1}</kbd>` : ''}<span class="barra-pf pf-${colore}"><span style="width:${perc}%"></span></span><small>n° ${esc(String(i.nome).match(/\d+$/)?.[0] || String(j + 1))} · ${i.pf}/${i.pfMax} PF</small></button>`;
+            ${k + j < 9 ? `<kbd>${k + j + 1}</kbd>` : ''}${diversi ? ritrattoMini(x, i) : ''}<span class="barra-pf pf-${colore}"><span style="width:${perc}%"></span></span><small>n° ${esc(String(i.nome).match(/\d+$/)?.[0] || String(j + 1))} · ${i.pf}/${i.pfMax} PF</small></button>`;
         }).join('')}</span>
       </div>`;
     };
@@ -2793,7 +2831,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const c = ctx.campagna(f.get('camp'));
     const inc = incontroDi(c);
     try {
-      const nuovi = creaMostri(c, { nome: f.get('nome').trim(), qta: f.get('qta'), modIniz: f.get('modIniz'), ca: f.get('ca'), pf: f.get('pf'), tira: !!f.get('tira'), gia: inc.combattenti, inizGruppo: !!f.get('inizGruppo') });
+      // Il nome di un mostro della campagna porta con sé la scheda: statistiche, PF fissati e immagine
+      const scritto = f.get('nome').trim(), sua = schedeMostro(c, scritto)[0];
+      const nuovi = creaMostri(c, { nome: sua ? sua.mostro || sua.nome : scritto, scheda: sua?.id || '', comeNome: sua?.nome || '', qta: f.get('qta'), modIniz: f.get('modIniz'), ca: f.get('ca'), pf: f.get('pf'), tira: !!f.get('tira'), gia: inc.combattenti, inizGruppo: !!f.get('inizGruppo') });
+      if (sua) spartisciSchede(c, sua.nome, nuovi, inc.combattenti.filter((x) => norm(ctx.personaggio?.(x.schedaMostro)?.nome || '') === norm(sua.nome)).length);
       // Nomi scelti per ognuno (in ordine); quelli che mancano restano numerati
       String(f.get('nomi') || '').split(',').map((x) => x.trim()).forEach((x, i) => { if (x && nuovi[i]) nuovi[i].nome = x; });
       inc.combattenti.push(...nuovi);
@@ -2811,7 +2852,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     ctx.render();
     [...document.querySelectorAll('.comb[data-cb]')].find((x) => x.dataset.cb === id)?.scrollIntoView({ block: 'start' });
   }
-  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, sceneDi, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, combattentePersonaggio, ordina, annota, suona, info, vaiA, mostraScena });
+  const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, sceneDi, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, combattentePersonaggio, ordina, annota, suona, info, vaiA, mostraScena, spartisciSchede });
   Object.assign(azioni, scontri.azioni);
   Object.assign(moduli, scontri.moduli);
   // ---- Fine dello scontro: PE, bottino e diario (src/fine-scontro.js) ----

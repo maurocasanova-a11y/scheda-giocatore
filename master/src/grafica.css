@@ -677,3 +677,7 @@ body.tema-sf .dadi3d-posto { background: radial-gradient(ellipse at 50% 40%, #16
 .dadi3d-tela.sovrapposta.via { opacity: 0; }
 @media (max-width: 700px) { .dadi3d-posto { height: 220px; } }
 @media print { .dadi3d-posto, .dadi3d-comandi, .dadi3d-tela { display: none !important; } }
+
+/* Ritratti dei mostri nell'elenco della vista a pannello */
+.comb-lista-nome .ritratto-mini { display: inline-flex; vertical-align: middle; margin-right: 6px; }
+.comb-membro .ritratto-mini { margin: 0 auto; }
