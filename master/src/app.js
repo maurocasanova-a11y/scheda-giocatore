@@ -33,7 +33,20 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const normTesto = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // Gli stessi nomi (classi, talenti, capacità) si confrontano migliaia di volte a ogni disegno di una scheda: si ricordano
+  const normVisti = new Map();
+  const norm = (s) => {
+    const t = String(s ?? '');
+    if (t.length > 120) return normTesto(t);
+    let v = normVisti.get(t);
+    if (v === undefined) {
+      if (normVisti.size > 30000) normVisti.clear();
+      v = normTesto(t);
+      normVisti.set(t, v);
+    }
+    return v;
+  };
   const segno = (n) => (n >= 0 ? '+' : '') + n;
   const fmtMod = (n) => (!n ? '' : n > 0 ? '+' + n : String(n));
   const oggiISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };

@@ -183,7 +183,8 @@
   }
 
   // ---------- Stato, canvas e lancio ----------
-  let tela = null, c2 = null, dadi = [], anim = 0, ultimoT = 0, inizio = 0, sovrapposto = false;
+  let tela = null, c2 = null, dadi = [], anim = 0, ultimoT = 0, inizio = 0, sovrapposto = false, timerVia = 0;
+  const sparisci = (ms) => { clearTimeout(timerVia); timerVia = setTimeout(() => tela?.classList.add('via'), ms); };
   function prepara() {
     if (tela || !doc) return;
     tela = doc.createElement('canvas');
@@ -218,6 +219,8 @@
     const elenco = (globalThis.DadiGrafica?.dadiDi(tiro) || []).slice(0, 12);
     if (!elenco.length) return false;
     prepara();
+    // Un lancio nuovo ferma quello di prima (e la sua scomparsa, se era sopra la pagina)
+    cancelAnimationFrame(anim); clearTimeout(riserva); clearTimeout(timerVia);
     const posto = doc.querySelector('.dadi3d-posto');
     if (posto) aggancia(doc);
     else if (opz('dadi3d-ovunque', '0') === '1') {
@@ -246,7 +249,7 @@
     if (menoMoto()) {
       dadi.forEach((d, i) => { d.pos = [w * (i + 1) / (dadi.length + 1), h / 2, 0]; d.q = orientamentoPer(d.s, d.v, d.ruolo, qcaso()); d.fermo = true; });
       disegna();
-      if (sovrapposto) setTimeout(() => tela?.classList.add('via'), 1800);
+      if (sovrapposto) sparisci(1800);
       return true;
     }
     inizio = performance.now();
@@ -264,20 +267,21 @@
     riserva = setTimeout(via, 120);
   }
   function passo(t) {
-    const dt = Math.min(0.033, (t - ultimoT) / 1000);
+    // Passi piccoli e regolari anche se i fotogrammi arrivano radi (PC lento, finestra coperta): stessa durata, niente scatti
+    const dt = Math.min(0.15, Math.max(0, (t - ultimoT) / 1000));
     ultimoT = t;
     const { w, h } = misura();
     let tutti = true;
-    const sub = 3;
+    const sub = Math.max(1, Math.ceil(dt / 0.008));
     for (let k = 0; k < sub; k++) for (const d of dadi) muovi(d, dt / sub, w, h);
     urti();
     for (const d of dadi) if (!d.fermo) tutti = false;
     disegna();
     if (!tutti && t - inizio < 6000) prossimo();
     else {
-      for (const d of dadi) { d.q = orientamentoPer(d.s, d.v, d.ruolo, d.q); d.fermo = true; }
+      for (const d of dadi) { d.q = orientamentoPer(d.s, d.v, d.ruolo, d.q); d.pos[2] = 0; d.ritardo = 0; d.fermo = true; }
       disegna();
-      if (sovrapposto) setTimeout(() => tela?.classList.add('via'), 1400);
+      if (sovrapposto) sparisci(1400);
     }
   }
   const G = 2600;

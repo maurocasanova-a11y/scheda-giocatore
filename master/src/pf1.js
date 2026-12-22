@@ -1827,10 +1827,15 @@ window.creaPF1 = function creaPF1(ctx) {
     if (prestigio) return buono ? Math.floor((l + 1) / 2) : Math.floor((l + 1) / 3);
     return buono ? 2 + Math.floor(l / 2) : Math.floor(l / 3);
   };
+  let indiceClassi = null; // nome o alias normalizzato -> classe (a parità vince la prima dell'elenco)
   const nomeClasse = (nome) => {
     const q = norm(String(nome || '').trim());
     if (!q) return undefined;
-    return Object.keys(CLASSI).find((k) => norm(k) === q || (CLASSI[k].alias || []).some((a) => norm(a) === q));
+    if (!indiceClassi) {
+      indiceClassi = new Map();
+      for (const k of Object.keys(CLASSI)) for (const a of [k, ...(CLASSI[k].alias || [])]) if (!indiceClassi.has(norm(a))) indiceClassi.set(norm(a), k);
+    }
+    return indiceClassi.get(q);
   };
   const progressione = (k) => {
     const t = CLASSI[k];
