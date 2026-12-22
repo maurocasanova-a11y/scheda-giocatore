@@ -1311,7 +1311,7 @@
               ${campi}
             </div>
           </section>
-          ${p.tipo !== 'Mostro' && !schedaPf1 ? `<div class="barra-azioni no-stampa"><a class="bottone" href="#/personaggio/${p.id}/tavolo" title="Scheda compatta, da stampare o esportare in PDF">📋 Vista da tavolo e stampa</a></div>` : ''}
+          ${p.tipo !== 'Mostro' && !schedaPf1 ? `<div class="barra-azioni no-stampa"><a class="bottone" href="#/personaggio/${p.id}/tavolo" title="Scheda compatta, da stampare o esportare in PDF o Markdown (.md)">📋 Vista da tavolo e stampa</a></div>` : ''}
           ${p.tipo === 'Mostro' ? pannelloMostro(p, c) : schedaPf1 ? pf1.vistaScheda(p, r) : schedaSf ? sf.vistaScheda(p, r) : schedaDnd ? dnd.vistaScheda(p, r) : schedaVsb ? vsb.vistaScheda(p, r) : `
           ${r.caratteristiche.length ? `<section class="pannello" data-blocco="caratteristiche"><h3>Caratteristiche</h3><div class="griglia-car">${car}</div></section>` : ''}
           ${r.risorse.length ? `<section class="pannello" data-blocco="risorse"><h3>Risorse</h3><div class="griglia-risorse">${ris}</div></section>` : ''}
@@ -1484,7 +1484,7 @@
       <div class="tavolo">
         ${opzStampaGen?.frontespizio && window.Grafica?.frontespizio ? window.Grafica.frontespizio({ nome: p.nome, sotto: esc(o.sotto || r.nome || ''), campagna: campagna(p.campagnaId)?.nome || '', ritratto: p.immagine ? ritratto(p) : '', tema: r.scheda || 'base' }) : ''}
         <header class="tav-testa"><div class="tav-titolo">${p.immagine ? `<span class="ritratto ritratto-tavolo">${ritratto(p)}</span>` : ''}<div><h1>${esc(p.nome)}</h1><div class="muto">${esc(o.sotto || r.nome || '')}</div></div></div>
-          <div class="barra-azioni no-stampa"><button data-azione="stampa-gen" data-id="${p.id}">🖨 Stampa</button><button data-azione="stampa-gen" data-id="${p.id}" data-pdf="1" title="Salva questa scheda come file PDF">📄 Esporta PDF</button></div></header>
+          <div class="barra-azioni no-stampa"><button data-azione="stampa-gen" data-id="${p.id}">🖨 Stampa</button><button data-azione="stampa-gen" data-id="${p.id}" data-pdf="1" title="Salva questa scheda come file PDF">📄 Esporta PDF</button><button data-azione="stampa-gen" data-id="${p.id}" data-md="1" title="Salva questa scheda come testo Markdown (.md), da aprire con Obsidian, Notion o un editor di testo">📝 Esporta .md</button></div></header>
         <div class="tav-griglia">${box}${car}</div>
         ${o.armi.length && siSez('attacchi') ? `<h2>Attacchi</h2><table class="tav-tabella"><thead><tr><th>Arma</th><th>Colpire</th><th>Danni</th></tr></thead><tbody>${o.armi.map(([a, b, c]) => `<tr><td>${esc(a || 'Arma')}</td><td><b>${esc(String(b ?? ''))}</b></td><td>${esc(String(c ?? ''))}</td></tr>`).join('')}</tbody></table>` : ''}
         ${sez.filter((x) => ['attributi', 'incantesimi'].includes(x.k)).map((x) => `<h2>${esc(x.titolo)}</h2>${x.html}`).join('')}
@@ -1495,7 +1495,7 @@
       </div>`;
   }
   // Finestra con le caselle (le sezioni che la scheda ha davvero), poi stampa o PDF
-  function chiediSezioni(p, titolo) {
+  function chiediSezioni(p, titolo, md = false) {
     const o = datiStampa(p, regDi(p));
     const chiavi = [...(o.armi.length ? ['attacchi'] : []), ...o.sezioni.filter((x) => ['attributi', 'incantesimi'].includes(x.k)).map((x) => x.k), ...(o.abil?.length ? ['abilita'] : []),
       ...o.sezioni.filter((x) => !['attributi', 'incantesimi'].includes(x.k)).map((x) => x.k)];
@@ -1504,9 +1504,9 @@
       const ov = document.createElement('div');
       ov.id = 'stampa-overlay';
       ov.innerHTML = `<form class="info-box stampa-box"><div class="info-testa"><h3>${esc(titolo)}: cosa includere</h3><button type="button" class="btn-x" data-annulla title="Annulla">×</button></div>
-          <div class="stampa-gruppo"><b>In più</b><label class="pf-chk stampa-voce"><input type="checkbox" name="frontespizio" checked> Frontespizio miniato <small class="muto">una pagina decorata all'inizio, con il ritratto nel medaglione</small></label></div>
+          ${md ? '' : `<div class="stampa-gruppo"><b>In più</b><label class="pf-chk stampa-voce"><input type="checkbox" name="frontespizio" checked> Frontespizio miniato <small class="muto">una pagina decorata all'inizio, con il ritratto nel medaglione</small></label></div>`}
           <div class="stampa-gruppo"><b>Sezioni della scheda</b>${[...new Set(chiavi)].map((k) => `<label class="pf-chk stampa-voce"><input type="checkbox" name="${k}" checked> ${esc(o.sezioni.find((x) => x.k === k)?.titolo || TITOLI_SEZ[k] || k)}</label>`).join('')}</div>
-          <div class="pf-piede"><button class="primario" type="submit">🖨 Continua</button><button type="button" data-annulla>Annulla</button></div></form>`;
+          <div class="pf-piede"><button class="primario" type="submit">${md ? '📝' : '🖨'} Continua</button><button type="button" data-annulla>Annulla</button></div></form>`;
       const chiudi = (v) => { ov.remove(); ok(v); };
       ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-annulla]')) chiudi(null); });
       ov.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); chiudi(Object.fromEntries([...ov.querySelectorAll('input[type=checkbox]')].map((x) => [x.name, x.checked]))); });
@@ -2443,9 +2443,28 @@
     }
     scaricaScheda(contenuto, nomeFile);
   }
-  function scaricaScheda(contenuto, nomeFile) {
+  // Scheda in Markdown: nell'app si sceglie dove salvarla, su telefoni e tablet si condivide, altrimenti si scarica
+  async function salvaMd(p, html) {
+    const nome = SchedaMd.nomeFile(p.nome), testo = SchedaMd.documento(html, { gradi: ['pf1', 'sf'].includes(regDi(p)?.scheda) });
+    try {
+      if (window.gdr?.salvaTesto) {
+        const dove = await window.gdr.salvaTesto(nome, testo);
+        if (dove) toast(`📝 Scheda salvata in Markdown: <b>${esc(dove)}</b>`);
+        return;
+      }
+      if (window.KIT_WEB && navigator.share && navigator.canShare) {
+        const file = new File([testo], nome, { type: 'text/markdown' });
+        if (navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: nome }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+        }
+      }
+      scaricaScheda(testo, nome, 'text/markdown');
+      toast(`📝 Scheda scaricata: <b>${esc(nome)}</b>`);
+    } catch (e) { toast(`File .md non creato: ${esc(e.message)}`, 'errore'); }
+  }
+  function scaricaScheda(contenuto, nomeFile, tipo = 'application/json') {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([contenuto], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([contenuto], { type: tipo }));
     a.download = nomeFile;
     document.body.appendChild(a);
     a.click();
@@ -2537,6 +2556,7 @@
       const pagina = decodeURIComponent(location.pathname.split('/').pop() || 'index.html');
       return Promise.resolve(window.open(`${encodeURIComponent(pagina)}?schermo=1#/${tipo}/${pg}/${inc}`, `${tipo}-gdr`, 'width=1280,height=860'));
     },
+    salvaMd,
     pdf: (nome) => (window.gdr?.pdf ? window.gdr.pdf(nome) : Promise.reject(new Error('disponibile solo nell\'app'))),
     campagna: (id) => campagna(id),
     personaggiDi: (id) => personaggiDi(id),
@@ -3297,9 +3317,15 @@
     async 'stampa-gen'(el) {
       const p = personaggio(el.dataset.id);
       if (!p) return;
-      const scelte = await chiediSezioni(p, el.dataset.pdf ? 'Esporta PDF' : 'Stampa');
+      const scelte = await chiediSezioni(p, el.dataset.md ? 'Esporta .md' : el.dataset.pdf ? 'Esporta PDF' : 'Stampa', !!el.dataset.md);
       if (!scelte) return;
       opzStampaGen = scelte;
+      if (el.dataset.md) {
+        let html;
+        try { html = vistaTavoloGenerica(p); } finally { opzStampaGen = null; }
+        await salvaMd(p, html);
+        return;
+      }
       render();
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
       try {

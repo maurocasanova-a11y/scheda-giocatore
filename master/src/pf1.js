@@ -1432,7 +1432,9 @@ window.creaPF1 = function creaPF1(ctx) {
     ['poteri', 'Scuola, poteri, divinità e domini'], ['talenti', 'Talenti, tratti, capacità e lingue'], ['resistenze', 'Resistenze'],
     ['indossati', 'Oggetti magici indossati'], ['equipaggiamento', 'Equipaggiamento, monete e peso']];
   // Finestra con le caselle: restituisce le scelte, o null se si annulla
+  const TITOLO_MD = 'Esporta .md';
   function chiediStampa(p, titolo) {
+    const md = titolo === TITOLO_MD;
     const libri = libriDi(dati(p));
     return new Promise((ok) => {
       document.getElementById('stampa-overlay')?.remove();
@@ -1443,10 +1445,10 @@ window.creaPF1 = function creaPF1(ctx) {
           <div class="info-testa"><h3>${esc(titolo)}: cosa includere</h3><button type="button" class="btn-x" data-annulla title="Annulla">×</button></div>
           <div class="stampa-gruppo"><b>Sezioni della scheda</b>${SEZIONI_STAMPA.map(([k, t]) => casella(k, t, true)).join('')}</div>
           <div class="stampa-gruppo"><b>In più</b>
-            ${libri.length ? casella('libro', `${libri.map(({ libro, inc }) => `${libro[0]} (${inc.libro.length} ${libro[1]})`).join(', ')}, con i dati di ogni incantesimo`, false, 'in fondo, da una pagina nuova') : ''}
-            ${casella('frontespizio', 'Frontespizio miniato', true, 'una pagina decorata all\'inizio, con il ritratto nel medaglione')}
+            ${libri.length ? casella('libro', `${libri.map(({ libro, inc }) => `${libro[0]} (${inc.libro.length} ${libro[1]})`).join(', ')}, con i dati di ogni incantesimo`, false, md ? 'in fondo' : 'in fondo, da una pagina nuova') : ''}
+            ${md ? '' : casella('frontespizio', 'Frontespizio miniato', true, 'una pagina decorata all\'inizio, con il ritratto nel medaglione')}
             ${casella('descrizioni', 'Descrizioni di poteri, talenti e tratti' + (libri.length ? ' (e degli incantesimi del libro, se scelto)' : ''), false, 'lette dal wiki dove ci sono; nella versione da browser solo quelle scritte nella scheda')}</div>
-          <div class="pf-piede"><button class="primario" type="submit">🖨 Continua</button><button type="button" data-annulla>Annulla</button>
+          <div class="pf-piede"><button class="primario" type="submit">${md ? '📝' : '🖨'} Continua</button><button type="button" data-annulla>Annulla</button>
             <button type="button" data-tutto>Tutto</button><button type="button" data-essenziale>Solo statistiche</button></div>
         </form>`;
       const chiudi = (v) => { ov.remove(); ok(v); };
@@ -7737,6 +7739,7 @@ window.creaPF1 = function creaPF1(ctx) {
             <button data-azione="pf1-riposo" data-id="${id}">🌙 Riposo</button>
             <button data-azione="pf1-stampa" data-id="${id}">🖨 Stampa</button>
             <button data-azione="pf1-pdf" data-id="${id}" title="Salva questa scheda come file PDF (con il ritratto)">📄 Esporta PDF</button>
+            <button data-azione="pf1-md" data-id="${id}" title="Salva questa scheda come testo Markdown (.md), da aprire con Obsidian, Notion o un editor di testo">📝 Esporta .md</button>
           </div>
         </header>
         ${d.bonus.length ? `<div class="tav-bonus"><span class="muto">Bonus:</span> ${bonus}</div>` : ''}
@@ -8494,6 +8497,12 @@ window.creaPF1 = function creaPF1(ctx) {
       } catch (e) {
         ctx.toast(`PDF non creato: ${esc(e.message)}. In alternativa usa Stampa → "Salva come PDF".`, 'errore');
       }
+    },
+    async 'pf1-md'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      if (!p) return;
+      const html = await stampaConDescrizioni(p, async () => vistaTavolo(p, ctx.regDi(p)), TITOLO_MD);
+      if (html) await ctx.salvaMd(p, html);
     },
     'pf1-chiudi-info'() { document.getElementById('info-overlay')?.remove(); },
     'pf1-info-razza'(el) {
