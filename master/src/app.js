@@ -510,7 +510,7 @@
       <header class="intest"><h1><span data-titolo="campagna:${c.id}">${esc(c.nome)}</span> <button class="btn-rinomina" data-azione="rinomina-campagna" data-id="${c.id}" title="Cambia il nome della campagna">✏️</button> <button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna con sessioni e personaggi">🗑</button></h1>
         <div class="intest-sotto">${r ? `<a href="#/regolamento/${r.id}">${esc(r.nome)}</a>` : 'Regolamento mancante'} · <span class="badge stato-${norm(c.stato).replace(/\s+/g, '-')}">${esc(c.stato)}</span>${c.master ? ` · Master: ${esc(c.master)}` : ''}</div>
       </header>
-      <nav class="schede">${schede.map(([k, t]) => `<a href="#/campagna/${c.id}/${k}" class="${(scheda || 'diario') === k ? 'attiva' : ''}">${t}</a>`).join('')}</nav>
+      <nav class="schede">${schede.map(([k, t]) => `<a href="#/campagna/${c.id}/${k}" class="${(scheda || 'diario') === k ? 'attiva' : ''}" title="${t}">${t}</a>`).join('')}</nav>
       ${corpo}`;
   }
 
@@ -2173,7 +2173,27 @@
       ${scelta[2]}`;
   }
 
+  // Barra laterale ridotta alle icone: preferenza di questo dispositivo. Le campagne diventano due lettere
+  function barraRidotta(cambia) {
+    const h = document.documentElement;
+    let si = false;
+    try { if (cambia) localStorage.setItem('barra-ridotta', localStorage.getItem('barra-ridotta') === '1' ? '0' : '1'); si = localStorage.getItem('barra-ridotta') === '1'; } catch { si = !!cambia && !h.classList.contains('barra-ridotta'); }
+    h.classList?.toggle?.('barra-ridotta', si);
+    const b = $('#barra-riduci');
+    if (b) { b.textContent = si ? '»' : '«'; b.title = si ? 'Allarga la barra laterale' : 'Riduci la barra laterale alle icone'; }
+    for (const a of document.querySelectorAll('#nav a')) a.title = si ? a.textContent.trim() : '';
+  }
+  // L'emblema in fondo alla barra si vede solo se sotto le campagne resta posto
+  function spazioEmblema() {
+    const b = $('#barra'), c = $('#barra-campagne');
+    if (!b?.getBoundingClientRect || !c?.getBoundingClientRect) return;
+    b.classList.toggle('senza-emblema', c.getBoundingClientRect().bottom > b.getBoundingClientRect().bottom - 280);
+  }
+  if (typeof ResizeObserver === 'function') { const o = new ResizeObserver(spazioEmblema); for (const q of ['#barra', '#barra-campagne']) if ($(q)) o.observe($(q)); }
+
   function renderBarra(p) {
+    if (!GIOCATORE) barraRidotta();
+    setTimeout(postoAvviso, 0);
     if (GIOCATORE) {
       const miei = S.personaggi.slice().sort((a, b) => a.nome.localeCompare(b.nome));
       $('#barra-campagne').innerHTML = `<a href="#/giocatore" class="${p[0] !== 'personaggio' ? 'attiva' : ''}">◆ I miei personaggi</a>${miei.map((x) => `<a href="#/personaggio/${x.id}" class="${p[0] === 'personaggio' && p[1] === x.id ? 'attiva' : ''}">${esc(x.nome)}</a>`).join('')}<a href="#/dadi" class="${p[0] === 'dadi' ? 'attiva' : ''}">🎲 Tiradadi</a><a href="#/fonti" class="${p[0] === 'fonti' ? 'attiva' : ''}">📜 Wiki, crediti e licenze</a>`;
@@ -2186,7 +2206,7 @@
     if (p[0] === 'sessione') cid = sessione(p[1])?.campagnaId;
     if (p[0] === 'personaggio') cid = personaggio(p[1])?.campagnaId;
     const attive = ordinaCampagne(S.campagne.filter((c) => c.stato !== 'Conclusa'));
-    $('#barra-campagne').innerHTML = attive.map((c) => `<a href="#/campagna/${c.id}/diario" class="${c.id === cid ? 'attiva' : ''}">${esc(c.nome)}</a>`).join('')
+    $('#barra-campagne').innerHTML = attive.map((c) => `<a href="#/campagna/${c.id}/diario" class="${c.id === cid ? 'attiva' : ''}" title="${esc(c.nome)}"><span class="camp-sigla" aria-hidden="true">${esc(sigla(c))}</span><span class="camp-nome">${esc(c.nome)}</span></a>`).join('')
       || '<span class="muto">Nessuna campagna attiva</span>';
   }
 
@@ -2961,6 +2981,7 @@
       rc.vai(p.id);
       setTimeout(() => { const t = $('#lore-titolo'); if (t) { t.focus(); t.select(); } }, 60);
     },
+    'barra-riduci'() { barraRidotta(true); },
     'scrittura-apri'() { window.Scrittura.apri(); },
     'lore-modifica'(el) { loreModifica = el.dataset.id; render(); setTimeout(() => $('#lore-testo')?.focus(), 50); },
     'lore-annulla'() { loreModifica = null; render(); },
@@ -4121,6 +4142,12 @@
 
   // ================= Notifiche =================
   let timerToast = null;
+  // Nel tracker l'avviso sta subito sotto la barra fissa, così i suoi tasti restano liberi (anche scorrendo o aprendo un menu)
+  function postoAvviso() {
+    const sotto = $('.inc-testata')?.getBoundingClientRect?.().bottom;
+    $('#toast')?.style?.setProperty?.('--avviso-alto', `${sotto > 0 && sotto < innerHeight * .6 ? Math.round(sotto) + 6 : 10}px`);
+  }
+  $('#contenuto')?.addEventListener?.('scroll', () => { if ($('#toast')?.classList.contains('visibile')) postoAvviso(); }, { passive: true });
   function toast(html, tipo = '', extra = {}) {
     // Scheda collegata dal vivo: gli incantesimi lanciati e i riposi arrivano anche al master (nel registro dello scontro)
     if (GIOCATORE && dvG.codice && tipo !== 'errore' && dvAttivo()
@@ -4136,6 +4163,7 @@
       DV.mioUid().then((io) => DV.aggiungi(`sessioni/${dvG.codice}/eventi`, { uid: io, testo, t: DV.ORA, ...(lancio ? { lancio } : effetto ? { effetto } : {}) })).catch(() => {});
     }
     const t = $('#toast');
+    postoAvviso();
     t.innerHTML = `<div class="toast ${tipo}">${html}</div>`;
     t.classList.add('visibile');
     clearTimeout(timerToast);

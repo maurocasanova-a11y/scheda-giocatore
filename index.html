@@ -22,6 +22,7 @@
 <body>
   <aside id="barra">
     <a class="logo" href="#/campagne"><span class="logo-icona">⚔</span><span class="logo-testo"><small>Cronache del</small><b>Master <span class="logo-versione">2.0</span></b></span></a>
+    <button id="barra-riduci" data-azione="barra-riduci" aria-label="Riduci o allarga la barra laterale">«</button>
     <form id="form-cerca" autocomplete="off">
       <input id="cerca-globale" type="search" placeholder="Cerca PNG, sessioni, lore…">
     </form>
@@ -37,7 +38,7 @@
     <div class="barra-titolo">Le tue campagne</div>
     <div id="barra-campagne"></div>
     <div class="barra-piede">
-      <div class="scr-tasto"><button class="btn-piccolo" data-azione="scrittura-apri" title="Zoom della pagina, carattere e grandezza dei testi che scrivi, sfondo di Pathfinder 1">Aa Zoom e caratteri</button></div>
+      <div class="scr-tasto"><button class="btn-piccolo" data-azione="scrittura-apri" title="Zoom della pagina, carattere e grandezza dei testi che scrivi, sfondo di Pathfinder 1">Aa<span class="solo-larga"> Zoom e caratteri</span></button></div>
       <div id="stato-salvataggio"></div>
       <div class="proprietario" title="Proprietario dell'applicazione">© Mauro Casanova</div>
     </div>

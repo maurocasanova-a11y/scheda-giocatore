@@ -1097,41 +1097,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // Dopo lo scontro: la bozza appena scritta si apre da qui
     const bz = !inc.fase && c.ultimaBozza?.vista && ctx.sessione ? ctx.sessione(c.ultimaBozza.sessione) : null;
     const notaBozza = bz ? `<div class="inc-avviso inc-bozza"><span>📝 «${esc(c.ultimaBozza.titolo)}» è nel diario, sessione ${esc(bz.nome)}</span><a class="bottone primario" href="#/sessione/${esc(bz.id)}/modifica">Apri e completa</a><button class="chip-x" data-azione="inc-bozza-x" ${attr} title="Nascondi">×</button></div>` : '';
-    const menuAperto = menuSchermo.has(c.id);
+    const menuAperto = menuSchermo.has(c.id), vistaAperta = menuVista.has(c.id);
     const nascosti = inc.combattenti.filter((cb) => cb.nascosto).length;
     const mancaIniz = inc.combattenti.some((cb) => cb.iniz === '' || cb.iniz == null);
     const dalVivo = ctx.pannelloDalVivo ? ctx.pannelloDalVivo(c) : '';
     const dalVivoAperto = /dv-master aperta/.test(dalVivo);
-    return `${notaBozza}<div class="inc-barra inc-barra-turno">
-        ${inc.fase && attivo ? `<div class="gr-ritratto-turno gr-parte-${parteDi(attivo) === 'mostro' ? 'nemico' : 'alleato'}" title="Di turno: ${esc(nomeCb(attivo))}">${immagineCb(attivo, info(attivo))}</div>` : ''}
-        <div class="inc-round">${inc.fase === 'sorpresa' ? '<b>Round di sorpresa</b>' : `Round <b>${inc.round || '—'}</b>`}${attivo ? `<div class="muto inc-turno-di">turno di <b>${esc(nomeCb(attivo))}</b></div>` : ''}${inc.fase && attivo ? (() => { const p = prossimi(inc); return p.length ? `<div class="muto inc-poi" title="Chi viene dopo, in ordine di iniziativa (saltando chi ritarda o è fuori combattimento)">poi ${p.map((x) => `<span class="inc-poi-nome">${esc(nomeCb(x))}</span>`).join(' · ')}</div>` : ''; })() : ''}</div>
-        ${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr} title="Passa a chi viene dopo (Spazio o N)">Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}
-        <button data-azione="inc-iniziativa" ${attr} title="Tira l’iniziativa di chi non ce l’ha ancora (I)"${mancaIniz ? '' : ' disabled'}>🎲 Tira iniziativa mancanti</button>
-        ${(() => { const da = ctx.daAnnullare?.(c.id) || ''; return `<button data-azione="inc-annulla" ${attr} title="${da ? `Annulla: ${esc(da)} (Ctrl+Z)` : 'Niente da annullare'}" ${da ? '' : 'disabled'}>↩ Annulla</button>`; })()}
-        <button class="${area?.camp === c.id && !area.cura ? 'acceso' : ''}" data-azione="inc-area" ${attr} aria-pressed="${area?.camp === c.id && !area.cura}" title="Danno ad area: scegli chi è colpito, scrivi il danno una volta e applicalo a tutti (tasto A)">💥 Area</button>
-        <button class="${area?.camp === c.id && area.cura ? 'acceso' : ''}" data-azione="inc-area-cura" ${attr} aria-pressed="${!!(area?.camp === c.id && area.cura)}" title="Cura ad area: scegli chi curare, scrivi i PF una volta e applicali a tutti (tasto G)">💚 Cura</button>
-        <span class="inc-barra-spazio"></span>
-        <button class="${inc.inCima !== false ? 'acceso' : ''}" data-azione="inc-in-cima" ${attr} title="${inc.inCima !== false ? 'Chi è di turno sta in cima all’elenco (chi ha già agito va in fondo): clic per tenere l’ordine fisso di iniziativa' : 'Ordine fisso di iniziativa: clic per mettere in cima chi è di turno'}">${inc.inCima !== false ? '⤒ Di turno in cima' : '☰ Ordine fisso'}</button>
-        <button class="${inc.dueColonne ? 'acceso' : ''}" data-azione="inc-colonne" ${attr} title="${inc.dueColonne ? 'Torna a una colonna sola' : 'Mette i combattenti su due colonne, in forma compatta, quando sono tanti, anche sullo schermo dei giocatori (l’ordine di iniziativa scende nella prima colonna e continua nella seconda)'}">${inc.dueColonne ? '▤ Una colonna' : '▥ Due colonne'}</button>
-        ${inc.fase ? `<button class="${pannello ? 'acceso' : ''}" data-azione="inc-vista" ${attr} title="${pannello ? 'Vista a pannello: elenco compatto a sinistra e scheda a destra. Clic per l\'elenco classico' : 'Elenco classico. Clic per la vista a pannello (elenco compatto + scheda)'}">▥ Pannello</button>` : ''}
-        <button class="${inc.grande ? 'acceso' : ''}" data-azione="inc-grande" ${attr} title="Pulsanti e testi più grandi, per il tablet o lo schermo a sfioramento">🖐 Tablet</button>
-        <button class="${menuAperto ? 'acceso' : ''}" data-azione="inc-menu-schermo" ${attr} aria-expanded="${menuAperto}" title="Finestra per i giocatori, scena, sfondo, messaggio, salute e tiri sullo schermo">🖥 Schermo giocatori ${menuAperto ? '▴' : '▾'}</button>
-        <button class="btn-piccolo" data-azione="inc-tasti" ${attr} title="Scorciatoie da tastiera (?)" aria-label="Scorciatoie da tastiera">⌨</button>
-        <button class="pericolo" data-azione="inc-termina" ${attr}>Termina incontro</button>
-        ${inc.messaggio ? `<span class="chip inc-msg-ora" title="Messaggio sullo schermo dei giocatori">📢 ${esc(inc.messaggio)}<button class="chip-x" data-azione="inc-messaggio-x" ${attr} title="Togli il messaggio">×</button></span>` : ''}
-        ${nascosti ? `<button class="btn-piccolo acceso" data-azione="inc-rivela" ${attr} title="Compaiono tutti sullo schermo dei giocatori">👁 Rivela i nascosti (${nascosti})</button>` : ''}
-      </div>
-      ${menuAperto ? `<div class="inc-barra inc-schermo-extra">
-        <button class="btn-piccolo" data-azione="inc-schermo" ${attr} title="Apre il tracker in una seconda finestra da spostare su un altro monitor per i giocatori">🖥 Apri la finestra</button>
-        <button class="btn-piccolo" data-azione="inc-sfondo" ${attr} title="Immagine di sfondo dietro il tracker e lo schermo dei giocatori (scurita per leggere bene)">🌄 ${inc.sfondo ? 'Cambia sfondo' : 'Immagine di sfondo'}</button>
-        ${inc.sfondo ? `<button class="btn-piccolo" data-azione="inc-sfondo-x" ${attr} title="Togli l’immagine di sfondo">× sfondo</button>` : ''}
-        <button class="btn-piccolo${inc.vitaNascosta ? '' : ' acceso'}" data-azione="inc-vita-schermo" ${attr} title="Barre della vita sullo schermo dei giocatori: spegnile per tutti. Di base quelle dei nemici sono nascoste: le mostri (o nascondi) una per una dai dettagli (▾) di ogni riga">❤ Salute sullo schermo: <b>${inc.vitaNascosta ? 'no' : 'sì'}</b></button>
-        <button class="btn-piccolo${inc.tiriPubblici ? ' acceso' : ''}" data-azione="inc-tiri-pubblici" ${attr} title="Durante lo scontro i tiri che fai (anche dei mostri) compaiono sullo schermo dei giocatori">🎲 Tiri sullo schermo: <b>${inc.tiriPubblici ? 'sì' : 'no'}</b></button>
-        ${pannelloScene(c, inc, attr)}
-        <span class="inc-msg-campo"><input id="inc-msg-${c.id}" class="pf-largo" value="${esc(inc.messaggio || '')}" placeholder="Messaggio da mostrare (es. «Il ponte crolla tra 2 round!»)">
-        <button class="btn-piccolo" data-azione="inc-messaggio" ${attr}>📢 Mostra</button></span>
-      </div>` : ''}
-      ${area?.camp === c.id ? (() => {
+    // Barra del danno o della cura ad area: sta nella testata fissa, così «Applica» resta a portata scorrendo
+    const areaBarra = area?.camp === c.id ? (() => {
         const dentro = inc.combattenti.filter((cb) => area.tiri.has(cb.id));
         if (area.cura) return `<div class="inc-barra inc-area inc-area-cura">
         <b>💚 Cura ad area</b>
@@ -1142,7 +1114,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="nessuno">Nessuno</button>
         <span class="inc-barra-spazio"></span>
         <span class="muto">${dentro.length ? `${dentro.length} da curare` : 'nessuno scelto'}</span>
-        <button class="primario" data-azione="inc-area-applica" ${attr} ${dentro.length ? '' : 'disabled'} title="Cura tutti quelli scelti (un solo Annulla la toglie)">💚 Cura</button>
+        <button class="primario btn-cura" data-azione="inc-area-applica" ${attr} ${dentro.length ? '' : 'disabled'} title="Cura tutti quelli scelti (un solo Annulla la toglie)">💚 Cura</button>
         <button class="btn-piccolo" data-azione="inc-area-cura" ${attr} title="Chiudi senza curare (Esc)">Chiudi</button>
       </div>`;
         return `<div class="inc-barra inc-area">
@@ -1154,9 +1126,42 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <button class="btn-piccolo" data-azione="inc-area-chi" ${attr} data-chi="nessuno">Nessuno</button>
         <span class="inc-barra-spazio"></span>
         <span class="muto">${dentro.length ? `${dentro.length} nell’area` : 'nessuno nell’area'}</span>
-        <button class="primario" data-azione="inc-area-applica" ${attr} ${dentro.length ? '' : 'disabled'} title="Applica il danno a tutti quelli nell’area (un solo Annulla lo toglie)">💥 Applica</button>
+        <button class="primario btn-danno" data-azione="inc-area-applica" ${attr} ${dentro.length ? '' : 'disabled'} title="Applica il danno a tutti quelli nell’area (un solo Annulla lo toglie)">💥 Applica</button>
         <button class="btn-piccolo" data-azione="inc-area" ${attr} title="Chiudi senza applicare (Esc)">Chiudi</button>
-      </div>`; })() : ''}
+      </div>`; })() : '';
+    return `${notaBozza}<div class="inc-testata"><div class="inc-barra inc-barra-turno">
+        ${inc.fase && attivo ? `<div class="gr-ritratto-turno gr-parte-${parteDi(attivo) === 'mostro' ? 'nemico' : 'alleato'}" title="Di turno: ${esc(nomeCb(attivo))}">${immagineCb(attivo, info(attivo))}</div>` : ''}
+        <div class="inc-round">${inc.fase === 'sorpresa' ? '<b>Round di sorpresa</b>' : `Round <b>${inc.round || '—'}</b>`}${attivo ? `<div class="muto inc-turno-di">turno di <b>${esc(nomeCb(attivo))}</b></div>` : ''}${inc.fase && attivo ? (() => { const p = prossimi(inc); return p.length ? `<div class="muto inc-poi" title="Chi viene dopo, in ordine di iniziativa (saltando chi ritarda o è fuori combattimento)">poi ${p.map((x) => `<span class="inc-poi-nome">${esc(nomeCb(x))}</span>`).join(' · ')}</div>` : ''; })() : ''}</div>
+        ${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr} title="Passa a chi viene dopo (Spazio o N)">Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}
+        ${mancaIniz ? `<button data-azione="inc-iniziativa" ${attr} title="Tira l’iniziativa di chi non ce l’ha ancora (I)">🎲 Tira iniziativa</button>` : ''}
+        ${(() => { const da = ctx.daAnnullare?.(c.id) || ''; return `<button data-azione="inc-annulla" ${attr} title="${da ? `Annulla: ${esc(da)} (Ctrl+Z)` : 'Niente da annullare'}" ${da ? '' : 'disabled'}>↩ Annulla</button>`; })()}
+        <button class="${area?.camp === c.id && !area.cura ? 'acceso' : ''}" data-azione="inc-area" ${attr} aria-pressed="${area?.camp === c.id && !area.cura}" title="Danno ad area: scegli chi è colpito, scrivi il danno una volta e applicalo a tutti (tasto A)">💥 Area</button>
+        <button class="${area?.camp === c.id && area.cura ? 'acceso' : ''}" data-azione="inc-area-cura" ${attr} aria-pressed="${!!(area?.camp === c.id && area.cura)}" title="Cura ad area: scegli chi curare, scrivi i PF una volta e applicali a tutti (tasto G)">💚 Cura</button>
+        <span class="inc-barra-spazio"></span>
+        <button class="${vistaAperta ? 'acceso' : ''}" data-azione="inc-menu-vista" ${attr} aria-expanded="${vistaAperta}" title="Come si vede il tracker: ordine, colonne, pannello, tasti grandi, scorciatoie">⚙ Vista ${vistaAperta ? '▴' : '▾'}</button>
+        <button class="${menuAperto ? 'acceso' : ''}" data-azione="inc-menu-schermo" ${attr} aria-expanded="${menuAperto}" title="Finestra per i giocatori, scena, sfondo, messaggio, salute e tiri sullo schermo" aria-label="Schermo giocatori">🖥 <span class="testo-largo">Schermo giocatori</span> ${menuAperto ? '▴' : '▾'}</button>
+        ${inc.messaggio ? `<span class="chip inc-msg-ora" title="Messaggio sullo schermo dei giocatori">📢 ${esc(inc.messaggio)}<button class="chip-x" data-azione="inc-messaggio-x" ${attr} title="Togli il messaggio">×</button></span>` : ''}
+        ${nascosti ? `<button class="btn-piccolo acceso" data-azione="inc-rivela" ${attr} title="Compaiono tutti sullo schermo dei giocatori">👁 Rivela i nascosti (${nascosti})</button>` : ''}
+        <button class="pericolo inc-termina" data-azione="inc-termina" ${attr} title="Chiude lo scontro e prepara il riassunto" aria-label="Termina incontro">Termina</button>
+      </div>
+      ${vistaAperta ? `<div class="inc-barra inc-vista-extra">
+        <button class="${inc.inCima !== false ? 'acceso' : ''}" data-azione="inc-in-cima" ${attr} title="${inc.inCima !== false ? 'Chi è di turno sta in cima all’elenco (chi ha già agito va in fondo): clic per tenere l’ordine fisso di iniziativa' : 'Ordine fisso di iniziativa: clic per mettere in cima chi è di turno'}">${inc.inCima !== false ? '⤒ Di turno in cima' : '☰ Ordine fisso'}</button>
+        <button class="${inc.dueColonne ? 'acceso' : ''}" data-azione="inc-colonne" ${attr} title="${inc.dueColonne ? 'Torna a una colonna sola' : 'Mette i combattenti su due colonne, in forma compatta, quando sono tanti, anche sullo schermo dei giocatori (l’ordine di iniziativa scende nella prima colonna e continua nella seconda)'}">${inc.dueColonne ? '▤ Una colonna' : '▥ Due colonne'}</button>
+        ${inc.fase ? `<button class="${pannello ? 'acceso' : ''}" data-azione="inc-vista" ${attr} title="${pannello ? 'Vista a pannello: elenco compatto a sinistra e scheda a destra. Clic per l\'elenco classico' : 'Elenco classico. Clic per la vista a pannello (elenco compatto + scheda)'}">▥ Pannello</button>` : ''}
+        <button class="${inc.grande ? 'acceso' : ''}" data-azione="inc-grande" ${attr} title="Pulsanti e testi più grandi, per il tablet o lo schermo a sfioramento">🖐 Tablet</button>
+        <button class="btn-piccolo" data-azione="inc-tasti" ${attr} title="Scorciatoie da tastiera (?)" aria-label="Scorciatoie da tastiera">⌨</button>
+      </div>` : ''}
+      ${areaBarra}</div>
+      ${menuAperto ? `<div class="inc-barra inc-schermo-extra">
+        <button class="btn-piccolo" data-azione="inc-schermo" ${attr} title="Apre il tracker in una seconda finestra da spostare su un altro monitor per i giocatori">🖥 Apri la finestra</button>
+        <button class="btn-piccolo" data-azione="inc-sfondo" ${attr} title="Immagine di sfondo dietro il tracker e lo schermo dei giocatori (scurita per leggere bene)">🌄 ${inc.sfondo ? 'Cambia sfondo' : 'Immagine di sfondo'}</button>
+        ${inc.sfondo ? `<button class="btn-piccolo" data-azione="inc-sfondo-x" ${attr} title="Togli l’immagine di sfondo">× sfondo</button>` : ''}
+        <button class="btn-piccolo${inc.vitaNascosta ? '' : ' acceso'}" data-azione="inc-vita-schermo" ${attr} title="Barre della vita sullo schermo dei giocatori: spegnile per tutti. Di base quelle dei nemici sono nascoste: le mostri (o nascondi) una per una dai dettagli (▾) di ogni riga">❤ Salute sullo schermo: <b>${inc.vitaNascosta ? 'no' : 'sì'}</b></button>
+        <button class="btn-piccolo${inc.tiriPubblici ? ' acceso' : ''}" data-azione="inc-tiri-pubblici" ${attr} title="Durante lo scontro i tiri che fai (anche dei mostri) compaiono sullo schermo dei giocatori">🎲 Tiri sullo schermo: <b>${inc.tiriPubblici ? 'sì' : 'no'}</b></button>
+        ${pannelloScene(c, inc, attr)}
+        <span class="inc-msg-campo"><input id="inc-msg-${c.id}" class="pf-largo" value="${esc(inc.messaggio || '')}" placeholder="Messaggio da mostrare (es. «Il ponte crolla tra 2 round!»)">
+        <button class="btn-piccolo" data-azione="inc-messaggio" ${attr}>📢 Mostra</button></span>
+      </div>` : ''}
       ${inc.fase && attivo && inc.promemoria?.cb === inc.attivo && inc.promemoria.voci?.length ? `<div class="inc-avviso inc-promemoria"><span>📌 <b>Turno di ${esc(nomeCb(attivo))}</b>: ${inc.promemoria.voci.map(esc).join(' · ')}</span></div>` : ''}
       ${fine.sezione(c, inc, attr)}
       ${dalVivoAperto ? dalVivo : ''}
@@ -1340,6 +1345,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   function chiudiPannello(campId) {
     if (aiutoTasti) { aiutoTasti = false; return true; }
     if (area?.camp === campId) { area = null; return true; }
+    if (menuVista.has(campId)) { menuVista.delete(campId); return true; }
     if (menuSchermo.has(campId)) { menuSchermo.delete(campId); return true; }
     if (preparaScontro === campId) { preparaScontro = null; return true; }
     const inc = incontroDi(ctx.campagna(campId));
@@ -1405,6 +1411,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const dettagliChiusi = new Set();
   // Campagne con il menu «Schermo giocatori» del tracker aperto (non si salva)
   const menuSchermo = new Set();
+  const menuVista = new Set(); // campagne col menu «⚙ Vista» aperto
   // Sconfitti con la riga riaperta (non si salva)
   const sconfittiAperti = new Set();
   // Danno ad area (non si salva): campagna, danno scritto e, per chi è nell'area, com'è andato il tiro salvezza
@@ -2675,6 +2682,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     'inc-menu-schermo'(el) {
       const id = el.dataset.camp;
       if (menuSchermo.has(id)) menuSchermo.delete(id); else menuSchermo.add(id);
+      ctx.render();
+      // La barra resta in cima mentre si scorre: il menu, che le sta sotto, si porta in vista
+      if (menuSchermo.has(id)) globalThis.document?.querySelector?.('.inc-schermo-extra')?.scrollIntoView?.({ block: 'nearest' });
+    },
+    'inc-menu-vista'(el) {
+      const id = el.dataset.camp;
+      if (menuVista.has(id)) menuVista.delete(id); else menuVista.add(id);
       ctx.render();
     },
     'inc-dettagli'(el) {

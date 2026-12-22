@@ -681,3 +681,119 @@ body.tema-sf .dadi3d-posto { background: radial-gradient(ellipse at 50% 40%, #16
 /* Ritratti dei mostri nell'elenco della vista a pannello */
 .comb-lista-nome .ritratto-mini { display: inline-flex; vertical-align: middle; margin-right: 6px; }
 .comb-membro .ritratto-mini { margin: 0 auto; }
+
+/* ================= Tasti, menu e righe riordinati ================= */
+/* ---- Tracker: testata sempre in vista (round, turno, danno e cura ad area) ---- */
+.inc-testata { container-type: inline-size; container-name: testata; position: sticky; top: -28px; z-index: 20; margin-bottom: 14px; }
+.inc-testata > .inc-barra { margin-bottom: 0; box-shadow: 0 6px 14px rgba(0, 0, 0, .45); }
+.inc-testata > .inc-barra + .inc-barra { margin-top: 4px; padding-top: 8px; padding-bottom: 8px; }
+#contenuto .inc-testata > .inc-barra { background-color: var(--barra); }
+@container testata (max-width: 1199px) {
+  .testo-largo { display: none; }
+  #contenuto .inc-testata > .inc-barra-turno.inc-barra-turno { gap: 6px; padding: 8px 10px; }
+  .inc-barra-turno > .inc-round { font-size: 11px; letter-spacing: .06em; }
+  .inc-barra-turno > .inc-round b:not(.inc-turno-di b) { font-size: 24px; }
+  .inc-barra-turno .inc-turno-di { font-size: 13px; }
+  .inc-barra-turno > .inc-barra-spazio { display: none; }
+  .inc-barra-turno > [data-azione="inc-menu-vista"] { margin-left: auto; }
+  .inc-barra-turno > .inc-termina { margin-left: 6px !important; }
+  .inc-tracker .inc-barra-turno > .gr-ritratto-turno { width: 46px; height: 46px; }
+}
+#contenuto .inc-testata > .inc-barra-turno { position: relative; top: auto; padding: 8px 14px; gap: 8px; }
+.inc-testata .inc-round { flex: 1 1 135px; min-width: 135px; margin-right: 4px; }
+.inc-testata .inc-round > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inc-testata .inc-poi { max-width: 34em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inc-testata .inc-barra-turno > button { padding: 6px 11px; font-size: 13px; letter-spacing: .02em; white-space: nowrap; }
+.inc-testata .inc-barra-turno > .inc-termina { margin-left: auto; }
+#contenuto .inc-mostro .pf-chk input { width: 16px; min-width: 0; flex: none; }
+.inc-schermo-extra { scroll-margin-top: 180px; }
+@media (max-height: 560px) { .inc-testata { position: static; } }
+
+/* ---- Righe dei combattenti: contano lo spazio della riga, non della finestra ---- */
+.lista-comb, .inc-dettaglio { container-type: inline-size; container-name: riga; }
+.lista-comb:has(.comb-ca input + input) { --colonne-plancia: 52px minmax(150px, 1.5fr) 120px minmax(120px, 1fr) minmax(150px, 1.5fr) auto 30px 30px; }
+.comb-nome-riga { flex-wrap: wrap; }
+.comb-nome-riga > a { overflow-wrap: anywhere; min-width: 0; }
+.inc-dettaglio .comb.plancia { grid-template-columns: 48px minmax(0, 1fr) auto 30px 30px; grid-template-areas: "iniz nome ca apri x" "pf pf pf pf pf" "eff eff eff eff eff" "azioni azioni azioni azioni azioni" "fer fer fer fer fer" "det det det det det"; gap: 6px 10px; }
+@container riga (max-width: 1000px) {
+  .comb-testa { display: none; }
+  .comb.plancia { grid-template-columns: 48px minmax(0, 1fr) auto 30px 30px; grid-template-areas: "iniz nome ca apri x" "pf pf pf pf pf" "eff eff eff eff eff" "azioni azioni azioni azioni azioni" "fer fer fer fer fer" "det det det det det"; gap: 6px 10px; }
+  .comb-effetti:has(> .comb-vuoto:only-child) { display: none; }
+}
+.lista-comb.due-colonne .comb.plancia { grid-template-columns: 48px minmax(0, 1fr) auto 30px 30px; }
+.inc-dettaglio .comb-ca::before { content: 'CA'; display: block; font-size: 10px; letter-spacing: .1em; color: var(--muto); }
+@container riga (max-width: 1000px) { .comb-ca::before { content: 'CA'; display: block; font-size: 10px; letter-spacing: .1em; color: var(--muto); } }
+/* Con un po' di larghezza vita e danno/cura stanno affiancati: la riga è più bassa */
+@container riga (min-width: 560px) and (max-width: 1000px) {
+  .lista-comb:not(.due-colonne) .comb.plancia, .inc-dettaglio .comb.plancia { grid-template-columns: 48px minmax(0, 1fr) auto auto 30px 30px; grid-template-areas: "iniz nome nome ca apri x" "pf pf azioni azioni azioni azioni" "eff eff eff eff eff eff" "fer fer fer fer fer fer" "det det det det det det"; }
+  .lista-comb:not(.due-colonne) .comb.plancia > .comb-azioni { justify-self: end; }
+}
+/* Elenco compatto: nome intero (anche su due righe), sotto vita e danno/cura affiancati */
+.comb-lista:not(.comb-gruppo-riga) { grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "iniz nome ca" "iniz pf az" "iniz cond cond" "area area area"; gap: 4px 8px; }
+.comb-lista:not(.comb-gruppo-riga) > .comb-iniz-mini { grid-area: iniz; text-align: center; font-weight: 700; color: var(--oro); }
+.comb-lista:not(.comb-gruppo-riga) > .comb-lista-nome { grid-area: nome; }
+.comb-lista:not(.comb-gruppo-riga) > .comb-lista-ca { grid-area: ca; }
+.comb-lista:not(.comb-gruppo-riga) > .comb-lista-pf { grid-area: pf; }
+.comb-lista:not(.comb-gruppo-riga) > .comb-lista-cond { grid-area: cond; }
+.comb-lista:not(.comb-gruppo-riga) > .comb-azioni { grid-area: az; }
+.comb-lista:not(.comb-gruppo-riga) > .comb-area { grid-area: area; }
+#contenuto .comb-lista-nome { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; text-transform: none; letter-spacing: normal; clip-path: none; box-shadow: none; }
+
+/* ---- Barra laterale: riducibile alle icone, emblema solo se c'è posto ---- */
+#barra { position: relative; }
+@media screen { #barra { background-position: center bottom 122px, 0 0, 0 0 !important; } }
+#barra.senza-emblema { background-size: 0 0, auto, auto !important; }
+#barra #barra-riduci { position: absolute; top: 4px; right: 4px; width: 26px; height: 22px; min-height: 0; padding: 0; font-size: 15px; line-height: 1; background: transparent; border: none; box-shadow: none; clip-path: none; color: var(--muto); z-index: 1; }
+#barra #barra-riduci:hover, #barra #barra-riduci:focus-visible { color: var(--oro); }
+body.modo-giocatore #barra-riduci { display: none; }
+.camp-sigla { display: none; }
+@media not print {
+  html.barra-ridotta body:not(.modo-giocatore) { grid-template-columns: 64px minmax(0, 1fr); }
+  html.barra-ridotta body:not(.modo-giocatore)::after { left: 74px !important; }
+  html.barra-ridotta #barra { padding: 30px 8px 12px; overflow-x: hidden; }
+  html.barra-ridotta #barra :is(.logo-testo, #form-cerca, .barra-titolo, .proprietario, .solo-larga, .camp-nome) { display: none; }
+  html.barra-ridotta #barra #barra-riduci { right: 19px; }
+  html.barra-ridotta #barra .logo { justify-content: center; padding: 2px 0 10px; }
+  html.barra-ridotta #barra #nav a { font-size: 0; padding: 10px 0; text-align: center; }
+  html.barra-ridotta #barra #nav a::before { content: none; }
+  html.barra-ridotta #barra #nav .gr-ic { width: 22px; height: 22px; margin: 0; }
+  html.barra-ridotta #barra .camp-sigla { display: inline; }
+  html.barra-ridotta #barra #barra-campagne { border-top: 1px solid var(--bordo); padding-top: 8px; }
+  html.barra-ridotta #barra #barra-campagne a { padding: 7px 0; text-align: center; font-weight: 700; letter-spacing: .04em; }
+  html.barra-ridotta #barra #barra-campagne > .muto { display: none; }
+  html.barra-ridotta #barra .barra-piede .btn-piccolo { width: 100%; padding: 5px 0; }
+  html.barra-ridotta #barra #stato-salvataggio { font-size: 9.5px; line-height: 1.2; padding: 0; text-align: center; overflow-wrap: anywhere; }
+}
+
+/* ---- Schede della campagna su una riga sola: se manca posto restano le icone ---- */
+nav.schede { container-type: inline-size; container-name: schede; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+nav.schede > a { flex: none; white-space: nowrap; }
+@container schede (max-width: 1240px) { nav.schede > a, body[class] nav.schede > a { padding-left: 11px; padding-right: 11px; letter-spacing: .03em; font-size: 12.5px; } }
+@container schede (max-width: 1140px) {
+  nav.schede > a:not(.attiva), body[class] nav.schede > a:not(.attiva) { font-size: 0; padding: 9px 16px; }
+  nav.schede > a:not(.attiva) .gr-ic { width: 22px; height: 22px; margin: 0; }
+}
+
+/* ---- Avvisi: nel tracker in alto a destra, piccoli; i clic passano sotto ---- */
+@media screen {
+  body:has(.inc-tracker) #toast { top: var(--avviso-alto, 10px); bottom: auto; right: 14px; max-width: 320px; transform: translateY(-10px); }
+  body:has(.inc-tracker) #toast.visibile { transform: none; pointer-events: none; }
+  body:has(.inc-tracker) #toast.visibile :is(a, button) { pointer-events: auto; }
+  body:has(.inc-tracker) .toast { padding: 7px 11px; font-size: 13px; }
+  body:has(.inc-tracker) .toast .dado { --dado-dim: 30px; }
+}
+
+/* ---- Un colore per significato in tutti i temi: rosso danno ed eliminazione, verde cura, oro azione principale ---- */
+@media screen {
+  html:not(.gr-chiaro) body.tema-sf :is(button, .bottone).primario { background: linear-gradient(180deg, #ffe3ae 0%, #ffb84a 45%, #b87416 100%); border-color: #ffdf9e; color: #231503; }
+  html body[class] button.primario.btn-cura, html body button.primario.btn-cura { background: linear-gradient(180deg, #5cb87a, #2c7a48) !important; border-color: #8fe0ab !important; color: #04140a !important; }
+  html body[class] button.primario.btn-danno, html body button.primario.btn-danno { background: linear-gradient(180deg, #d4553f, #8c2617) !important; border-color: #f0998a !important; color: #fff3ef !important; }
+  html:not(.gr-chiaro) body #contenuto button.pericolo { color: #f58d7d; border-color: rgba(216, 97, 79, .6); }
+  html:not(.gr-chiaro) body #contenuto button.pericolo:hover { border-color: #f0705a; box-shadow: 0 0 10px rgba(216, 97, 79, .35); }
+  html:not(.gr-chiaro) body #contenuto button:is([data-azione="inc-pf"], [data-azione="pf1-pf"], [data-azione="pf1-pf-cr"], [data-azione="dnd-danno"], [data-azione="sf-danno"])[data-segno="-1"] { border-color: #8a3a2e; color: #ffb4a6; background: linear-gradient(180deg, #3a1a14, #22100c); }
+  html:not(.gr-chiaro) body #contenuto button:is([data-azione="inc-pf"], [data-azione="pf1-pf"], [data-azione="pf1-pf-cr"], [data-azione="dnd-danno"], [data-azione="sf-danno"])[data-segno="1"] { border-color: #3f7a4b; color: #bfeec8; background: linear-gradient(180deg, #17301c, #0d1b10); }
+  html:not(.gr-chiaro) body #contenuto button[data-azione="inc-area"].acceso { border-color: #e2574a; color: #ffb4a6; }
+  html:not(.gr-chiaro) body #contenuto button[data-azione="inc-area-cura"].acceso { border-color: #5fc486; color: #bfeec8; }
+  html.gr-chiaro body #contenuto button.pericolo, html.gr-chiaro body #contenuto button:is([data-azione="inc-pf"], [data-azione="pf1-pf"], [data-azione="pf1-pf-cr"], [data-azione="dnd-danno"], [data-azione="sf-danno"])[data-segno="-1"] { color: #9c2a1e !important; border-color: #b8574a !important; }
+  html.gr-chiaro body #contenuto button:is([data-azione="inc-pf"], [data-azione="pf1-pf"], [data-azione="pf1-pf-cr"], [data-azione="dnd-danno"], [data-azione="sf-danno"])[data-segno="1"] { color: #2f6b2a !important; border-color: #6d9a64 !important; }
+}
