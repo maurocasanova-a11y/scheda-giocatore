@@ -538,7 +538,7 @@
         <div class="intest-sotto">${r ? `<a href="#/regolamento/${r.id}">${esc(r.nome)}</a>` : 'Regolamento mancante'} · <span class="badge stato-${norm(c.stato).replace(/\s+/g, '-')}">${esc(c.stato)}</span>${c.master ? ` · Master: ${esc(c.master)}` : ''}</div>
       </header>
       <nav class="schede">${schede.map(([k, t, tutto = t]) => `<a href="#/campagna/${c.id}/${k}" class="${(scheda || 'diario') === k ? 'attiva' : ''}" title="${tutto}">${t}</a>`).join('')}</nav>
-      ${sfondoAperto === c.id && scheda !== 'dettagli' ? `<section class="pannello camp-sfondo-regola"><div class="camp-sfondo-testa"><h3>Immagine di sfondo</h3><button class="btn-x" data-azione="campagna-sfondo-apri" data-id="${c.id}" title="Chiudi">×</button></div>${regolaSfondo(c)}</section>` : ''}
+      ${scheda !== 'dettagli' ? pannelloSfondo(c, 'campagna') : ''}
       ${corpo}`;
   }
 
@@ -964,13 +964,16 @@
     el.style.backgroundPosition = `center ${POSTI_SFONDO.some(([k]) => k === c.sfondoPosto) ? c.sfondoPosto : 'center'}`;
     el.firstChild.style.opacity = veloSfondo(c) / 100;
   }
-  let sfondoAperto = ''; // campagna con le regolazioni aperte sotto il titolo
-  function regolaSfondo(c) {
-    const a = `data-id="${c.id}"`;
-    if (!immagineSfondo(c)) return `<div class="camp-sfondo"><button data-azione="campagna-sfondo" ${a}>🌄 Scegli l'immagine di sfondo</button><span class="muto">Compare dietro tutte le pagine di questa campagna.</span></div>`;
+  let sfondoAperto = ''; // campagna o personaggio con le regolazioni aperte sotto il titolo
+  // Lo stesso vale per la scheda di un personaggio (data-di="personaggio"): senza uno sfondo suo si vede quello della campagna
+  const conSfondo = (el, id = el.dataset.id) => (el.dataset.di === 'personaggio' ? personaggio(id) : campagna(id));
+  const pannelloSfondo = (x, di) => (sfondoAperto === x.id ? `<section class="pannello camp-sfondo-regola"><div class="camp-sfondo-testa"><h3>Immagine di sfondo</h3><button class="btn-x" data-azione="campagna-sfondo-apri" data-id="${x.id}" data-di="${di}" title="Chiudi">×</button></div>${regolaSfondo(x, di)}</section>` : '');
+  function regolaSfondo(c, di = 'campagna') {
+    const a = `data-id="${c.id}" data-di="${di}"`;
+    if (!immagineSfondo(c)) return `<div class="camp-sfondo"><button data-azione="campagna-sfondo" ${a}>🌄 Scegli l'immagine di sfondo</button><span class="muto">Compare dietro ${di === 'personaggio' ? 'questa scheda' : 'tutte le pagine di questa campagna'}.</span></div>`;
     return `<div class="camp-sfondo"><button data-azione="campagna-sfondo" ${a}>🌄 Cambia immagine</button>
-      <label>Velo <input type="range" min="0" max="90" step="5" value="${veloSfondo(c)}" data-sfondo-velo="${c.id}" title="Più velo: si legge meglio. Meno velo: si vede di più l'immagine"></label>
-      <label>Inquadratura <select data-sfondo-posto="${c.id}">${opzioni(POSTI_SFONDO, c.sfondoPosto || 'center')}</select></label>
+      <label>Velo <input type="range" min="0" max="90" step="5" value="${veloSfondo(c)}" data-sfondo-velo="${c.id}" data-di="${di}" title="Più velo: si legge meglio. Meno velo: si vede di più l'immagine"></label>
+      <label>Inquadratura <select data-sfondo-posto="${c.id}" data-di="${di}">${opzioni(POSTI_SFONDO, c.sfondoPosto || 'center')}</select></label>
       <button class="pericolo" data-azione="campagna-sfondo-x" ${a}>Togli lo sfondo</button></div>`;
   }
   function schedaDettagli(c) {
@@ -1337,7 +1340,7 @@
           <button class="ritratto ritratto-grande" data-azione="ritratto-carica" data-id="${p.id}" title="${p.immagine ? 'Cambia immagine' : 'Aggiungi un\'immagine del personaggio'}">${ritratto(p)}</button>
           ${p.immagine ? `<button class="btn-mini ritratto-togli" data-azione="ritratto-togli" data-id="${p.id}" title="Togli l'immagine">×</button>` : ''}
         </div>
-        <div class="intest-nome"><h1><span data-titolo="personaggio:${p.id}">${esc(p.nome)}</span> <span class="badge ${p.tipo === 'PG' ? 'badge-pg' : ''}">${esc(p.tipo)}</span> <button class="btn-cestino" data-azione="pg-esporta" data-id="${p.id}" title="Salva il file della scheda (da mandare al giocatore o da importare altrove)">📤</button> <button class="btn-cestino" data-azione="elimina-personaggio" data-id="${p.id}" title="Elimina il personaggio">🗑</button></h1>
+        <div class="intest-nome"><h1><span data-titolo="personaggio:${p.id}">${esc(p.nome)}</span> <span class="badge ${p.tipo === 'PG' ? 'badge-pg' : ''}">${esc(p.tipo)}</span> <button class="btn-cestino" data-azione="campagna-sfondo-apri" data-di="personaggio" data-id="${p.id}" title="Immagine di sfondo della scheda" aria-label="Immagine di sfondo della scheda">🌄</button> <button class="btn-cestino" data-azione="pg-esporta" data-id="${p.id}" title="Salva il file della scheda (da mandare al giocatore o da importare altrove)">📤</button> <button class="btn-cestino" data-azione="elimina-personaggio" data-id="${p.id}" title="Elimina il personaggio">🗑</button></h1>
         ${identita(p, r) ? `<div class="intest-identita">${esc(identita(p, r))}</div>` : ''}
         ${(() => {
           // Punti esperienza (src/esperienza.js): li scrive la fine dello scontro, qui si correggono a mano
@@ -1351,6 +1354,7 @@
         <div class="intest-sotto">${esc(r.nome)}${app.length ? ` · citato in ${app.length} session${app.length === 1 ? 'e' : 'i'}` : ''}
           ${SCHERMO ? '' : `<button class="btn-piccolo" data-azione="vista-carta" title="La scheda come un foglio di carta, come la scheda cartacea (solo su questo dispositivo)">${cartaAttiva() ? '🌙 Vista normale' : '📜 Vista carta'}</button>`}</div></div>
         ${bloccoIniziativa(p, r)}</header>
+      ${pannelloSfondo(p, 'personaggio')}
       <div class="layout-scheda">
         <div class="colonna-scheda">
           <section class="pannello" data-blocco="dati">
@@ -1369,6 +1373,7 @@
           ${r.caratteristiche.length ? `<section class="pannello" data-blocco="caratteristiche"><h3>Caratteristiche</h3><div class="griglia-car">${car}</div></section>` : ''}
           ${r.risorse.length ? `<section class="pannello" data-blocco="risorse"><h3>Risorse</h3><div class="griglia-risorse">${ris}</div></section>` : ''}
           ${r.abilita.length ? `<section class="pannello" data-blocco="abilita"><div class="pannello-testa"><h3>Abilità</h3>${sceltaAttr}</div><div class="griglia-abil">${abil}</div></section>` : ''}`}
+          ${gal.vista(p)}
           <section class="pannello" data-blocco="note"><h3>Note</h3><textarea rows="8" ${b('note')} placeholder="Aspetto, motivazioni, segreti, equipaggiamento…">${esc(p.note || '')}</textarea></section>
           <section class="pannello doc-pg" data-blocco="documenti"><h3>📜 Documenti di ${esc(p.nome)}${p.documenti?.length ? ` <small class="muto">${p.documenti.length}</small>` : ''}</h3>
             ${libroPagine(`personaggio:${p.id}`, docAperto[p.id], `<div class="lore-vuota doc-vuota"><div class="lore-vuota-icona">📜</div>
@@ -1944,7 +1949,7 @@
     const cid = p[0] === 'campagna' || p[0] === 'schermo' ? p[1] : p[0] === 'sessione' ? sessione(p[1])?.campagnaId : p[0] === 'personaggio' ? personaggio(p[1])?.campagnaId : p[0] === 'astronave' ? nave(p[1])?.campagnaId : null;
     const cTema = cid ? campagna(cid) : null;
     const schedaTema = cTema ? regolamento(cTema.regolamentoId)?.scheda : p[0] === 'regolamento' ? regolamento(p[1])?.scheda : '';
-    disegnaSfondo(SCHERMO || ['schermo', 'schermo-vivo', 'grimorio', 'breviario', 'olografico'].includes(p[0]) ? null : cTema);
+    disegnaSfondo(SCHERMO || ['schermo', 'schermo-vivo', 'grimorio', 'breviario', 'olografico'].includes(p[0]) ? null : p[0] === 'personaggio' && immagineSfondo(personaggio(p[1])) ? personaggio(p[1]) : cTema);
     document.body.classList.toggle('tema-sf', schedaTema === 'sf' || p[0] === 'astronave' || p[0] === 'mappa');
     document.body.classList.toggle('tema-pf1', schedaTema === 'pf1'); // Rovine di Thassilon
     document.body.classList.toggle('tema-dnd', schedaTema === 'dnd'); // Grimorio arcano
@@ -2332,7 +2337,7 @@
     delete copia.dalVivo;
     // Con l'astronave viaggiano le schede dell'equipaggio, così il kit mostra le loro prove
     const ids = new Set(Object.values(v.equipaggio || {}).flat().filter(Boolean));
-    const pers = personaggiDi(v.campagnaId).filter((p) => ids.has(p.id)).map((p) => { const x = JSON.parse(JSON.stringify(p)); delete x.campagnaId; return x; });
+    const pers = personaggiDi(v.campagnaId).filter((p) => ids.has(p.id)).map((p) => { const x = senzaLocali(p); delete x.campagnaId; return x; });
     const contenuto = JSON.stringify({ formato: FORMATO_NAVE, versione: 1, esportato: new Date().toISOString(), nave: copia, personaggi: pers }, null, 1);
     const nomeFile = `${(v.nome || 'astronave').replace(/[\\/:*?"<>|]+/g, ' ').trim()} - astronave.json`;
     if (window.KIT_WEB && navigator.share && navigator.canShare) {
@@ -2734,6 +2739,9 @@
   // Immagini e documenti delle sessioni del diario (src/allegati.js)
   const allegati = window.creaAllegati({ esc, uid, sessione, riduciImmagine, salva: () => salva(), toast: (h, t) => toast(h, t) });
   // Pagina «Prima della sessione» (src/prima.js)
+  // Più immagini per ogni personaggio (src/galleria.js)
+  const gal = window.creaGalleria({ esc, uid, personaggio, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t), riduci: riduciImmagine,
+    ritaglia: (url) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(regolaRitratto(i)); i.onerror = () => ko(new Error('Immagine non leggibile')); i.src = url; }) });
   // Missioni, calendario di gioco e mappa delle relazioni (src/missioni.js, src/calendario.js, src/relazioni.js)
   const ctxSchede = { esc, uid, norm, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t), campagna, personaggiDi, sessioniDi, titoloSessione, renderTesto, ritratto, scheda: (c) => regolamento(c.regolamentoId)?.scheda || '' };
   const mis = window.creaMissioni(ctxSchede), cale = window.creaCalendario(ctxSchede), rel = window.creaRelazioni(ctxSchede);
@@ -2948,7 +2956,7 @@
     },
     // Dal titolo: se lo sfondo non c'è si sceglie subito, se c'è si aprono le regolazioni
     'campagna-sfondo-apri'(el) {
-      const c = campagna(el.dataset.id);
+      const c = conSfondo(el);
       if (!c) return;
       if (sfondoAperto !== c.id && !immagineSfondo(c)) { azioni['campagna-sfondo'](el); return; }
       if (location.hash.endsWith('/dettagli')) { $('.camp-sfondo')?.scrollIntoView({ block: 'center' }); return; }
@@ -2956,7 +2964,7 @@
       render();
     },
     async 'campagna-sfondo'(el) {
-      const c = campagna(el.dataset.id);
+      const c = conSfondo(el);
       try {
         const url = c && await scegliImmagine(1920);
         if (!url) return;
@@ -2968,8 +2976,8 @@
       } catch (e) { toast(esc(e.message), 'errore'); }
     },
     'campagna-sfondo-x'(el) {
-      const c = campagna(el.dataset.id);
-      if (!c || !confirm('Togliere l\'immagine di sfondo della campagna?')) return;
+      const c = conSfondo(el);
+      if (!c || !confirm(`Togliere l'immagine di sfondo di «${c.nome}»?`)) return;
       delete c.sfondo; delete c.sfondoVelo; delete c.sfondoPosto;
       sfondoAperto = '';
       salva();
@@ -3500,9 +3508,9 @@
         const nuovo = { ...d.personaggio, campagnaId: c.id, tipo: el.dataset.tipo || d.personaggio.tipo || 'PG', importato: Date.now(), idGiocatore: d.personaggio.idGiocatore || d.personaggio.id };
         const stesso = S.personaggi.find((x) => x.campagnaId === c.id && (x.id === nuovo.id || norm(x.nome) === norm(nuovo.nome)));
         if (stesso && confirm(`In questa campagna c'è già «${stesso.nome}». Sostituire la sua scheda con quella del file?\n\nOK = sostituisci · Annulla = aggiungi come personaggio nuovo`)) {
-          const id = stesso.id;
+          const id = stesso.id, suoi = soloLocali(stesso);
           for (const k of Object.keys(stesso)) delete stesso[k];
-          Object.assign(stesso, nuovo, { id, campagnaId: c.id });
+          Object.assign(stesso, suoi, nuovo, { id, campagnaId: c.id });
           salva();
           location.hash = `#/personaggio/${id}`;
           toast(`📥 Scheda di <b>${esc(stesso.nome)}</b> aggiornata dal file`);
@@ -3781,6 +3789,11 @@
     render();
   }
 
+  // Galleria e sfondo sono pesanti e la scheda viaggia intera a ogni modifica: dal vivo restano fuori, ognuno tiene i suoi
+  const CAMPI_LOCALI = ['immagini', 'sfondo', 'sfondoVelo', 'sfondoPosto'];
+  const senzaLocali = (p) => { const x = { ...p }; for (const k of CAMPI_LOCALI) delete x[k]; return JSON.parse(JSON.stringify(x)); };
+  const soloLocali = (p) => Object.fromEntries(CAMPI_LOCALI.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
+
   // Differenze tra due versioni della scheda: elenco di [percorso, valore] (gli elenchi si sostituiscono interi)
   function differenze(a, b, percorso = [], out = []) {
     if (JSON.stringify(a) === JSON.stringify(b)) return out;
@@ -3949,7 +3962,7 @@
   async function dvGInvia(forza = false) {
     const p = dvG.codice && personaggio(dvG.pgId);
     if (!p) return;
-    const pers = JSON.parse(JSON.stringify(p));
+    const pers = senzaLocali(p);
     delete pers.campagnaId;
     const testo = JSON.stringify(pers);
     if (!forza && testo === dvG.ultimo) return;
@@ -4012,7 +4025,7 @@
   const dvM = { tiri: [], codice: '', campagnaId: '', stop: null, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, timer: null };
   // Campi della scheda che restano del master (non viaggiano verso il giocatore)
   const CAMPI_DEL_MASTER = ['id', 'campagnaId', 'tipo', 'importato', 'documenti', 'idGiocatore'];
-  const schedaPerGiocatore = (p) => { const x = JSON.parse(JSON.stringify(p)); for (const k of CAMPI_DEL_MASTER) delete x[k]; return x; };
+  const schedaPerGiocatore = (p) => { const x = senzaLocali(p); for (const k of CAMPI_DEL_MASTER) delete x[k]; return x; };
   // Messaggi e immagini segrete per un solo giocatore (src/segreti.js)
   const sg = window.Segreti.crea({ esc, DV, toast: (h, t) => toast(h, t), render: () => render(), scegliImmagine,
     giocatore: () => (GIOCATORE ? dvG : null), master: () => dvM,
@@ -4038,7 +4051,7 @@
       const copia = JSON.parse(JSON.stringify(v));
       delete copia._personaggi;
       const ids = new Set(Object.values(v.equipaggio || {}).flat().filter(Boolean));
-      const pers = personaggiDi(c.id).filter((p) => ids.has(p.id)).map((p) => { const x = JSON.parse(JSON.stringify(p)); delete x.campagnaId; return x; });
+      const pers = personaggiDi(c.id).filter((p) => ids.has(p.id)).map((p) => { const x = senzaLocali(p); delete x.campagnaId; return x; });
       const testo = JSON.stringify({ nave: copia, personaggi: pers });
       if (dvM.naviInviate[v.id] === testo) continue;
       dvM.naviInviate[v.id] = testo;
@@ -4180,7 +4193,7 @@
       }
       if (loc) {
         const prima = pf1.pfDalVivo(loc.id);
-        const tieni = { id: loc.id, campagnaId: c.id, tipo: loc.tipo, importato: loc.importato, documenti: loc.documenti };
+        const tieni = { id: loc.id, campagnaId: c.id, tipo: loc.tipo, importato: loc.importato, documenti: loc.documenti, ...soloLocali(loc) };
         const immagine = loc.immagine;
         for (const k of Object.keys(loc)) delete loc[k];
         Object.assign(loc, pers, tieni, { idGiocatore: pers.id });
@@ -4322,7 +4335,7 @@
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);
   Object.assign(azioni, nv.azioni);
-  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni);
+  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni, gal.azioni);
   // Uno scontro preparato eliminato (src/scontri.js) passa dal cestino, se non era vuoto
   const scElimina = azioni['sc-elimina'];
   if (scElimina) azioni['sc-elimina'] = (el, ...x) => {
@@ -4422,9 +4435,10 @@
     }
     if (sg.input(el)) return;
     if (nv.input(el)) return;
-    if (el.dataset.sfondoVelo) { const c = campagna(el.dataset.sfondoVelo); if (c) { c.sfondoVelo = Number(el.value); disegnaSfondo(c); salva(); } return; }
+    if (el.dataset.sfondoVelo) { const c = conSfondo(el, el.dataset.sfondoVelo); if (c) { c.sfondoVelo = Number(el.value); disegnaSfondo(c); salva(); } return; }
     if (prima.input(el)) return;
     if (mis.input(el)) return;
+    if (gal.input(el)) return;
     if (allegati.input(el)) return;
     if (pf1.input(el)) return;
     if (sf.input(el)) return;
@@ -4453,7 +4467,7 @@
     const el = e.target;
     if (nv.change(el)) return;
     if (el.dataset.sfondoVelo) return;
-    if (el.dataset.sfondoPosto) { const c = campagna(el.dataset.sfondoPosto); if (c) { c.sfondoPosto = el.value; disegnaSfondo(c); salva(); } return; }
+    if (el.dataset.sfondoPosto) { const c = conSfondo(el, el.dataset.sfondoPosto); if (c) { c.sfondoPosto = el.value; disegnaSfondo(c); salva(); } return; }
     if (prima.change(el)) return;
     if (mis.change(el)) return;
     if (rel.change(el)) return;

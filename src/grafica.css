@@ -948,3 +948,18 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
 .camp-sfondo select { width: auto; }
 .camp-sfondo-regola { margin-bottom: 14px; }
 .camp-sfondo-testa { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; } .camp-sfondo-testa h3 { margin: 0; flex: 1; }
+
+/* ================= Galleria del personaggio (src/galleria.js) ================= */
+.gal-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 12px; margin-bottom: 12px; }
+.gal-blocco h3 small { margin-left: 6px; }
+.gal-voce { margin: 0; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+#contenuto button.gal-foto { display: block; width: 100%; height: 190px; padding: 0; overflow: hidden; border: 1px solid var(--bordo); background: rgba(0, 0, 0, .25); box-shadow: none; clip-path: none; cursor: zoom-in; }
+.gal-foto img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+.gal-voce input { width: 100%; font-size: 13px; padding: 4px 7px; }
+.gal-tasti { display: flex; flex-wrap: wrap; gap: 4px; }
+.gal-visore { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(0, 0, 0, .9); }
+.gal-visore > img { max-width: 94vw; max-height: 88vh; object-fit: contain; }
+.gal-visore button { position: absolute; width: 46px; height: 46px; padding: 0; font-size: 26px; line-height: 1; z-index: 1; }
+.gal-chiudi { top: 14px; right: 14px; } .gal-prima { left: 14px; top: calc(50% - 23px); } .gal-dopo { right: 14px; top: calc(50% - 23px); }
+.gal-didascalia { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; color: #f3e6cb; pointer-events: none; text-shadow: 0 0 4px #000; }
+@media print { .gal-blocco, .gal-visore, .camp-sfondo-regola { display: none !important; } }
