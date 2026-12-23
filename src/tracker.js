@@ -1176,7 +1176,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ${sezioneScontro(c, inc, attr)}
       ${pannello ? vistaPannello() : `<div class="lista-comb${inc.dueColonne && inc.combattenti.length > 1 ? ' due-colonne' : ''}">${righe ? `<div class="comb-testa" aria-hidden="true"><span>Iniz</span><span>Nome</span><span>CA</span><span>Punti ferita</span><span>Condizioni ed effetti</span><span>Danno / cura</span><span></span><span></span></div>` : ''}${righe ||'<p class="vuoto">Nessuno in combattimento. Aggiungi i PG e i mostri qui sotto, poi tira l\'iniziativa.</p>'}</div>`}
       ${inc.fase ? `<details class="inc-strumenti"${strumentiAperti.has(c.id) ? ' open' : ''}><summary data-azione="inc-strumenti" ${attr}>🧰 Aggiungi combattenti · scontri preparati · sessione dal vivo · musica</summary>` : ''}
-      <div class="inc-aggiungi">
+      ${window.Fasce.disponi({ aggiungi: `<div class="inc-aggiungi">
       <h3 class="inc-sotto-titolo">➕ Aggiungi al combattimento</h3>
       ${daAggiungere.length ? `<div class="inc-pg"><span class="muto">PG:</span> ${daAggiungere.map((p) => `<button class="btn-piccolo" data-azione="inc-pg" ${attr} data-pg="${p.id}">+ ${esc(p.nome)}</button>`).join('')}
         ${daAggiungere.length > 1 ? `<button class="btn-piccolo" data-azione="inc-pg" ${attr} data-pg="*">+ Tutti i PG</button>` : ''}</div>` : ''}
@@ -1198,11 +1198,11 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <button>Aggiungi</button>
       </form>
       ${testoPe(inc.sistema, inc.combattenti.filter((cb) => cb.mostro).map((cb) => cb.mostro), inc.combattenti.filter((cb) => cb.pgId).map((cb) => ctx.personaggio(cb.pgId)))}
-      </div>
-      ${scontri.sezione(c, inc, attr)}
-      ${dalVivoAperto ? '' : dalVivo}
-      ${sezioneMusica(c, attr)}
-      ${window.Forge?.sezione(c) || ''}
+      </div>`,
+    scontri: scontri.sezione(c, inc, attr),
+    vivo: dalVivoAperto ? '' : dalVivo,
+    musica: sezioneMusica(c, attr),
+    forge: window.Forge?.sezione(c) || '' })}
       ${inc.fase ? '</details>' : ''}
       ${scontri.mappaInCampo(c, inc)}
       ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}GS ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}

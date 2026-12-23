@@ -974,3 +974,10 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
 .forge-scelta label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .forge-porta { width: 90px; }
 @media (max-width: 760px) { .forge-riga { grid-template-columns: 1fr; } }
+
+/* Barre del tracker nell'ordine scelto (src/fasce.js) */
+.inc-fascia { position: relative; }
+.inc-fascia > .fascia-comandi { position: absolute; top: 9px; right: 10px; z-index: 1; opacity: .75; }
+.inc-fascia:hover > .fascia-comandi { opacity: 1; }
+.inc-fascia:not([data-fascia="aggiungi"]) > :first-child { padding-right: 128px; }
+.inc-fascia[data-fascia="aggiungi"] > .fascia-comandi { top: 0; }

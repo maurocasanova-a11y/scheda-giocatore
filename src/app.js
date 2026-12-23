@@ -2742,6 +2742,7 @@
   // Immagini e documenti delle sessioni del diario (src/allegati.js)
   const allegati = window.creaAllegati({ esc, uid, sessione, riduciImmagine, salva: () => salva(), toast: (h, t) => toast(h, t) });
   // Pagina «Prima della sessione» (src/prima.js)
+  window.Fasce.inizia(() => render()); // ordine delle barre del tracker (src/fasce.js)
   window.Forge.inizia({ esc, campagna, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t) }); // pulsanti di Audio Forge (src/forge.js)
   // Più immagini per ogni personaggio (src/galleria.js)
   const gal = window.creaGalleria({ esc, uid, personaggio, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t), riduci: riduciImmagine,
@@ -4339,7 +4340,7 @@
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);
   Object.assign(azioni, nv.azioni);
-  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni, gal.azioni, window.Forge.azioni);
+  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni, gal.azioni, window.Forge.azioni, window.Fasce.azioni);
   // Uno scontro preparato eliminato (src/scontri.js) passa dal cestino, se non era vuoto
   const scElimina = azioni['sc-elimina'];
   if (scElimina) azioni['sc-elimina'] = (el, ...x) => {
