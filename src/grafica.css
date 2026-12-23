@@ -931,3 +931,20 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
 .rel-nuovo label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muto); }
 .rel-legame { display: flex; align-items: center; gap: 4px; } .rel-legame > span { flex: 1; min-width: 0; }
 @media (max-width: 1000px) { .rel-corpo { grid-template-columns: minmax(0, 1fr); } .rel-mappa { min-width: 440px; height: clamp(380px, 52vh, 620px); } }
+
+/* ================= Immagine di sfondo della campagna (src/app.js, disegnaSfondo) ================= */
+#sfondo-campagna { position: fixed; inset: 0; z-index: -2; pointer-events: none; background-size: cover; background-repeat: no-repeat; }
+#sfondo-campagna > i { position: absolute; inset: 0; background: var(--sfondo); }
+@media screen {
+  body.con-sfondo-campagna .pannello, body.con-sfondo-campagna .scheda { backdrop-filter: blur(4px); }
+  /* Titolo e testi fuori dai riquadri: un'ombra del colore del fondo li stacca dall'immagine */
+  body.con-sfondo-campagna #contenuto { text-shadow: 0 0 4px var(--sfondo), 0 1px 2px var(--sfondo); }
+  body.con-sfondo-campagna #contenuto :is(button, .bottone, .badge) { text-shadow: none; }
+}
+@media print { #sfondo-campagna { display: none !important; } }
+.camp-sfondo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.camp-sfondo label { display: flex; align-items: center; gap: 8px; color: var(--muto); }
+.camp-sfondo input[type=range] { width: 170px; accent-color: var(--oro); padding: 0; }
+.camp-sfondo select { width: auto; }
+.camp-sfondo-regola { margin-bottom: 14px; }
+.camp-sfondo-testa { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; } .camp-sfondo-testa h3 { margin: 0; flex: 1; }

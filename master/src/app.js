@@ -534,10 +534,11 @@
     else if (scheda === 'astronavi') corpo = schedaAstronavi(c);
     else corpo = schedaDiario(c);
     return `<div class="briciole"><a href="#/campagne">Campagne</a></div>
-      <header class="intest"><h1><span data-titolo="campagna:${c.id}">${esc(c.nome)}</span> <button class="btn-rinomina" data-azione="rinomina-campagna" data-id="${c.id}" title="Cambia il nome della campagna">✏️</button> <button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna con sessioni e personaggi">🗑</button></h1>
+      <header class="intest"><h1><span data-titolo="campagna:${c.id}">${esc(c.nome)}</span> <button class="btn-rinomina" data-azione="rinomina-campagna" data-id="${c.id}" title="Cambia il nome della campagna">✏️</button> <button class="btn-rinomina" data-azione="campagna-sfondo-apri" data-id="${c.id}" title="Immagine di sfondo della campagna" aria-label="Immagine di sfondo della campagna">🌄</button> <button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna con sessioni e personaggi">🗑</button></h1>
         <div class="intest-sotto">${r ? `<a href="#/regolamento/${r.id}">${esc(r.nome)}</a>` : 'Regolamento mancante'} · <span class="badge stato-${norm(c.stato).replace(/\s+/g, '-')}">${esc(c.stato)}</span>${c.master ? ` · Master: ${esc(c.master)}` : ''}</div>
       </header>
       <nav class="schede">${schede.map(([k, t, tutto = t]) => `<a href="#/campagna/${c.id}/${k}" class="${(scheda || 'diario') === k ? 'attiva' : ''}" title="${tutto}">${t}</a>`).join('')}</nav>
+      ${sfondoAperto === c.id && scheda !== 'dettagli' ? `<section class="pannello camp-sfondo-regola"><div class="camp-sfondo-testa"><h3>Immagine di sfondo</h3><button class="btn-x" data-azione="campagna-sfondo-apri" data-id="${c.id}" title="Chiudi">×</button></div>${regolaSfondo(c)}</section>` : ''}
       ${corpo}`;
   }
 
@@ -948,6 +949,30 @@
       </div>`;
   }
 
+  // Immagine di sfondo della campagna: dietro tutte le sue pagine (diario, schede, sessioni, personaggi…), con un velo del
+  // colore del tema per leggere bene. c.sfondo (data URL), c.sfondoVelo (0–90 %), c.sfondoPosto ('top' | 'center' | 'bottom')
+  const immagineSfondo = (c) => (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(c?.sfondo || '') ? c.sfondo : '');
+  const veloSfondo = (c) => { const v = Number(c?.sfondoVelo ?? 65); return Number.isFinite(v) ? Math.min(90, Math.max(0, v)) : 65; };
+  const POSTI_SFONDO = [['top', 'In alto'], ['center', 'Al centro'], ['bottom', 'In basso']];
+  function disegnaSfondo(c) {
+    let el = document.getElementById('sfondo-campagna');
+    const img = immagineSfondo(c);
+    document.body.classList.toggle('con-sfondo-campagna', !!img);
+    if (!img) { el?.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'sfondo-campagna'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<i></i>'; document.body.prepend(el); }
+    if (el.immagine !== img) { el.immagine = img; el.style.backgroundImage = `url("${img}")`; }
+    el.style.backgroundPosition = `center ${POSTI_SFONDO.some(([k]) => k === c.sfondoPosto) ? c.sfondoPosto : 'center'}`;
+    el.firstChild.style.opacity = veloSfondo(c) / 100;
+  }
+  let sfondoAperto = ''; // campagna con le regolazioni aperte sotto il titolo
+  function regolaSfondo(c) {
+    const a = `data-id="${c.id}"`;
+    if (!immagineSfondo(c)) return `<div class="camp-sfondo"><button data-azione="campagna-sfondo" ${a}>🌄 Scegli l'immagine di sfondo</button><span class="muto">Compare dietro tutte le pagine di questa campagna.</span></div>`;
+    return `<div class="camp-sfondo"><button data-azione="campagna-sfondo" ${a}>🌄 Cambia immagine</button>
+      <label>Velo <input type="range" min="0" max="90" step="5" value="${veloSfondo(c)}" data-sfondo-velo="${c.id}" title="Più velo: si legge meglio. Meno velo: si vede di più l'immagine"></label>
+      <label>Inquadratura <select data-sfondo-posto="${c.id}">${opzioni(POSTI_SFONDO, c.sfondoPosto || 'center')}</select></label>
+      <button class="pericolo" data-azione="campagna-sfondo-x" ${a}>Togli lo sfondo</button></div>`;
+  }
   function schedaDettagli(c) {
     const b = (campo, extra) => bind('campagna', c.id, campo, extra);
     const ss = sessioniDi(c.id);
@@ -959,6 +984,7 @@
         <label class="largo">Frase di copertina <small class="muto">— una riga che compare sulla copertina della campagna (vuota: l'inizio della descrizione)</small><input maxlength="160" value="${esc(c.motto || '')}" ${b('motto')}></label>
         <label class="largo">Descrizione, ambientazione, appunti<textarea rows="10" ${b('descrizione')}>${esc(c.descrizione || '')}</textarea></label>
       </div>
+      <section class="pannello"><h3>Immagine di sfondo</h3>${regolaSfondo(c)}</section>
       <p class="muto">Cambiando regolamento i valori già inseriti nelle schede restano, ma compaiono solo i campi con lo stesso nome.</p>
       <div class="zona-pericolo"><button class="pericolo" data-azione="elimina-campagna" data-id="${c.id}">Elimina campagna</button>
         <span class="muto">Elimina anche ${ss.length} sessioni e ${personaggiDi(c.id).length} personaggi.</span></div>`;
@@ -1918,6 +1944,7 @@
     const cid = p[0] === 'campagna' || p[0] === 'schermo' ? p[1] : p[0] === 'sessione' ? sessione(p[1])?.campagnaId : p[0] === 'personaggio' ? personaggio(p[1])?.campagnaId : p[0] === 'astronave' ? nave(p[1])?.campagnaId : null;
     const cTema = cid ? campagna(cid) : null;
     const schedaTema = cTema ? regolamento(cTema.regolamentoId)?.scheda : p[0] === 'regolamento' ? regolamento(p[1])?.scheda : '';
+    disegnaSfondo(SCHERMO || ['schermo', 'schermo-vivo', 'grimorio', 'breviario', 'olografico'].includes(p[0]) ? null : cTema);
     document.body.classList.toggle('tema-sf', schedaTema === 'sf' || p[0] === 'astronave' || p[0] === 'mappa');
     document.body.classList.toggle('tema-pf1', schedaTema === 'pf1'); // Rovine di Thassilon
     document.body.classList.toggle('tema-dnd', schedaTema === 'dnd'); // Grimorio arcano
@@ -2918,6 +2945,35 @@
     },
     'campagna-sposta'(el) {
       if (spostaCampagna(el.dataset.id, { delta: Number(el.dataset.d) })) { salva(); render(); }
+    },
+    // Dal titolo: se lo sfondo non c'è si sceglie subito, se c'è si aprono le regolazioni
+    'campagna-sfondo-apri'(el) {
+      const c = campagna(el.dataset.id);
+      if (!c) return;
+      if (sfondoAperto !== c.id && !immagineSfondo(c)) { azioni['campagna-sfondo'](el); return; }
+      if (location.hash.endsWith('/dettagli')) { $('.camp-sfondo')?.scrollIntoView({ block: 'center' }); return; }
+      sfondoAperto = sfondoAperto === c.id ? '' : c.id;
+      render();
+    },
+    async 'campagna-sfondo'(el) {
+      const c = campagna(el.dataset.id);
+      try {
+        const url = c && await scegliImmagine(1920);
+        if (!url) return;
+        c.sfondo = url;
+        sfondoAperto = c.id;
+        salva();
+        render();
+        toast('🌄 Sfondo impostato: regola il velo se il testo si legge male');
+      } catch (e) { toast(esc(e.message), 'errore'); }
+    },
+    'campagna-sfondo-x'(el) {
+      const c = campagna(el.dataset.id);
+      if (!c || !confirm('Togliere l\'immagine di sfondo della campagna?')) return;
+      delete c.sfondo; delete c.sfondoVelo; delete c.sfondoPosto;
+      sfondoAperto = '';
+      salva();
+      render();
     },
     'campagna-copertina'(el, e) {
       const c = campagna(el.dataset.id);
@@ -4366,6 +4422,7 @@
     }
     if (sg.input(el)) return;
     if (nv.input(el)) return;
+    if (el.dataset.sfondoVelo) { const c = campagna(el.dataset.sfondoVelo); if (c) { c.sfondoVelo = Number(el.value); disegnaSfondo(c); salva(); } return; }
     if (prima.input(el)) return;
     if (mis.input(el)) return;
     if (allegati.input(el)) return;
@@ -4395,6 +4452,8 @@
   document.addEventListener('change', (e) => {
     const el = e.target;
     if (nv.change(el)) return;
+    if (el.dataset.sfondoVelo) return;
+    if (el.dataset.sfondoPosto) { const c = campagna(el.dataset.sfondoPosto); if (c) { c.sfondoPosto = el.value; disegnaSfondo(c); salva(); } return; }
     if (prima.change(el)) return;
     if (mis.change(el)) return;
     if (rel.change(el)) return;
