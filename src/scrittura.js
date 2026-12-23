@@ -26,9 +26,9 @@
   const SFONDI_PF1 = [['', 'Rovine di Thassilon (giada e oro antico)'], ['varisia', 'Mappa di Varisia (cuoio e pergamena)'], ['rune', 'Pietre delle Rune (viola arcano)'],
     ['cheliax', 'Cheliax infernale (rosso brace e nero)'], ['kyonin', 'Foresta di Kyonin (verde bosco e argento)'], ['shackles', 'Mare delle Shackles (blu profondo e bronzo)'],
     ['osirion', 'Sabbie di Osirion (sabbia, lapislazzuli e oro)'], ['irrisen', 'Inverno di Irrisen (ghiaccio e argento)'], ['absalom', 'Absalom e la Pietra Stellare (grafite e oro)'],
-    ['ferita', 'Ferita del Mondo (viola demoniaco e magenta)'], ['tavolo', 'Tavolo del master (lanterna, mappa e drago)'], ['reale', 'Cavalieri e draghi (blu notte, cornici d\'oro e pergamena)']];
+    ['ferita', 'Ferita del Mondo (viola demoniaco e magenta)'], ['tavolo', 'Tavolo del master (lanterna, mappa e drago)'], ['reale', 'Cavalieri e draghi (blu notte, cornici d\'oro e pergamena)'], ['gotico', 'Gotico oscuro (nero, ferro con le spine e rosso sangue)']];
   // Temi a scelta per le campagne di D&D 5e
-  const TEMI_DND = [['', 'Grimorio arcano (cuoio scuro, oro e viola)'], ['reale', 'Cavalieri e draghi (blu notte, cornici d\'oro e pergamena)']];
+  const TEMI_DND = [['', 'Grimorio arcano (cuoio scuro, oro e viola)'], ['reale', 'Cavalieri e draghi (blu notte, cornici d\'oro e pergamena)'], ['gotico', 'Gotico oscuro (nero, ferro con le spine e rosso sangue)']];
   // Sfondo generale dell'app (Campagne, Biblioteca, Archivio… e campagne di D&D): l'immagine del tavolo del master o il fondo semplice
   const sfondoApp = () => { try { return localStorage.getItem('sfondo-app') === 'semplice' ? 'semplice' : ''; } catch { return ''; } };
   // Ingrandimento di tutta la pagina (per schermi grandi o lontani), in percentuale
@@ -64,12 +64,12 @@
     r.classList.remove('con-zoom');
     if (zoomVero()) globalThis.gdr.zoom(p.zoom ? Number(p.zoom) / 100 : 1);
   }
-  // Tema «Cavalieri e draghi» (src/tema-reale.css): dipende dalla pagina, quindi app.js lo richiama a ogni cambio; con i colori chiari non si usa
+  // Temi «Cavalieri e draghi» (src/tema-reale.css) e «Gotico oscuro» (src/tema-gotico.css): dipendono dalla pagina, quindi app.js lo richiama a ogni cambio; con i colori chiari non si usano
   function temaReale(p = leggi()) {
     const b = globalThis.document?.body?.classList;
     if (!b?.contains) return;
     const chiaro = document.documentElement.classList.contains('gr-chiaro');
-    b.toggle('tema-reale', !chiaro && ((p.pf1 === 'reale' && b.contains('tema-pf1')) || (p.dnd === 'reale' && b.contains('tema-dnd'))));
+    for (const k of ['reale', 'gotico']) b.toggle(`tema-${k}`, !chiaro && ((p.pf1 === k && b.contains('tema-pf1')) || (p.dnd === k && b.contains('tema-dnd'))));
   }
   const zoomVero = () => typeof globalThis.gdr?.zoom === 'function';
   function salva(p) {

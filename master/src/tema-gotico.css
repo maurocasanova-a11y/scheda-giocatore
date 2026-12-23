@@ -1,0 +1,182 @@
+/* =====================================================================
+   Cronache del Master 2.0 — tema «Gotico oscuro»: nero, ferro con le spine, rosso sangue, foresta nella nebbia.
+   Si sceglie in Aa · Zoom, carattere, grandezza e sfondo, solo per le campagne di Pathfinder 1 e di D&D
+   (classe tema-gotico sul body, messa da src/scrittura.js). Il selettore è doppio per vincere sui temi di base.
+   Disegni originali: src/img/gotico-testata.svg e src/img/gotico-stemma.svg
+   ===================================================================== */
+@media screen {
+  body.tema-gotico.tema-gotico {
+    --sfondo: #08080a; --barra: #0d0c0f; --pannello: #121115; --pannello-2: #1b181c; --bordo: #362b2e; --bordo-chiaro: #6b3432;
+    --testo: #ddd6cf; --muto: #9d938e; --oro: #e4584c; --oro-chiaro: #f6b3a6; --oro-scuro: #b9483f; --oro-antico: #e4584c;
+    --rosso: #f0604f; --verde: #86b87c; --viola: #b49ac9; --raggio: 2px;
+    --arcano: #e4584c; --arcano-scuro: #7a2a28; --gr-gemma: #d8362c; --io-1: #ffe9df; --io-2: #e4685a; --io-3: #96302a; --io-4: #3a1213;
+    --pf1-rgb: 216, 54, 44; --pf1-pietra-1: #1c191d; --pf1-pietra-2: #0e0d10; --pf1-campo: #070708; --pf1-tinta: saturate(1);
+    --ombra: 0 6px 24px rgba(0, 0, 0, .75); --filo-oro: inset 0 0 0 1px rgba(216, 54, 44, .08);
+    --metallo: linear-gradient(180deg, #f4ede4 0%, #c3b8ae 50%, #7f736d 100%);
+    --cuoio: linear-gradient(180deg, #17151a 0%, #0c0b0e 100%);
+    --go-cornice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='100' height='100' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238d807c'/%3E%3Cstop offset='1' stop-color='%233c3436'/%3E%3C/linearGradient%3E%3Cg id='a'%3E%3Cpath d='M4 32C2 20 3 9 8 6C12 3 22 2 33 4' fill='none' stroke='url(%23g)' stroke-width='3.4' stroke-linecap='round'/%3E%3Cpath d='M5 22L-0 18L5 16ZM8 9L1 1L11 6ZM18 5L22 -0L24 5ZM9 14L15 13L11 18ZM15 9L20 12L20 7Z' fill='%236d6262' stroke='%230a0809' stroke-width='.5'/%3E%3Cpath d='M10 24C15 20 13 14 10 10C15 13 21 14 25 9' fill='none' stroke='%235b5152' stroke-width='1.1'/%3E%3Ccircle cx='8' cy='8' r='2.6' fill='%23d8362c' stroke='%231a0506' stroke-width='1'/%3E%3Ccircle cx='7.300' cy='7.300' r='.8' fill='%23ffb0a4'/%3E%3C/g%3E%3C/defs%3E%3Crect x='4.500' y='4.500' width='91' height='91' rx='2' fill='none' stroke='%23070607' stroke-width='4.500'/%3E%3Crect x='4.500' y='4.500' width='91' height='91' rx='2' fill='none' stroke='%234d4446' stroke-width='2'/%3E%3Crect x='8' y='8' width='84' height='84' fill='none' stroke='%238e1f1b' stroke-width='.9'/%3E%3Cuse xlink:href='%23a'/%3E%3Cuse xlink:href='%23a' transform='matrix(-1 0 0 1 100 0)'/%3E%3Cuse xlink:href='%23a' transform='matrix(1 0 0 -1 0 100)'/%3E%3Cuse xlink:href='%23a' transform='matrix(-1 0 0 -1 100 100)'/%3E%3C/svg%3E");
+    --go-sangue: linear-gradient(180deg, #a3211c, #520d0e);
+    background: radial-gradient(ellipse at 50% -10%, rgba(150, 160, 165, .13), transparent 55%), radial-gradient(ellipse at 85% 105%, rgba(160, 28, 24, .22), transparent 50%), radial-gradient(ellipse at 10% 90%, rgba(120, 20, 20, .12), transparent 45%), var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Al posto dell'immagine del tavolo del master */
+  body.tema-gotico.tema-gotico::before, body.tema-gotico.tema-gotico::after { content: none !important; }
+
+  /* ---- Titoli e testata: foresta nella nebbia con la cattedrale ---- */
+  body.tema-gotico.tema-gotico h1 { font-variant: small-caps; text-transform: none; letter-spacing: .05em; font-size: 35px; text-shadow: none; }
+  body.tema-gotico.tema-gotico h1::first-letter,
+  body.tema-gotico.tema-gotico h1 > span[data-titolo]::first-letter { background: linear-gradient(180deg, #ff8a78, #a3211c); -webkit-background-clip: text; background-clip: text; text-shadow: none; }
+  body.tema-gotico.tema-gotico h2,
+  body.tema-gotico.tema-gotico h3 { color: var(--oro); }
+  body.tema-gotico.tema-gotico a { color: var(--oro-chiaro); }
+  /* Righe rosse fuori dai riquadri: più chiare quando c'è un'immagine di sfondo */
+  body.tema-gotico.tema-gotico.con-sfondo-campagna .pf-attivi, body.tema-gotico.tema-gotico.con-sfondo-campagna .pf-attivi b { color: var(--oro-chiaro); }
+  body.tema-gotico.tema-gotico ::selection { background: rgba(216, 54, 44, .45); }
+  body.tema-gotico.tema-gotico ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #5b4a4a, #2a2022); }
+  body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto) {
+    position: relative; isolation: isolate; min-height: 136px; padding: 18px 22px 16px; margin-bottom: 0; display: flex; flex-direction: column; justify-content: center;
+    background: #0a090b; border: 1px solid transparent; border-image: var(--go-cornice) 34 / 34px / 2px stretch; text-shadow: 0 1px 3px #000, 0 0 10px #000;
+  }
+  body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto) h1 { filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 6px #0a090b) drop-shadow(0 0 10px #0a090b); }
+  body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto)::after {
+    content: ''; position: absolute; inset: 0 0 0 24%; width: auto; height: auto; z-index: -1; pointer-events: none;
+    background: linear-gradient(0deg, rgba(10, 9, 11, .55), transparent 40%), url("img/gotico-testata.svg") center 12% / cover no-repeat;
+    border: 0 solid transparent; border-image: var(--go-cornice) 34 / 34px 34px 34px 0 / 3px 3px 3px 0 stretch;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 24%); mask-image: linear-gradient(90deg, transparent, #000 24%);
+  }
+  body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto) + :not(nav) { margin-top: 16px; }
+  /* Medaglione col teschio sulle pagine della campagna, al posto di quello della sezione */
+  body.tema-gotico.tema-gotico .intest:has(+ nav.schede) > .io-medaglione { display: none; }
+  body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede) { padding-left: 148px; }
+  body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede)::before { content: ''; position: absolute; left: 16px; top: 50%; width: 118px; height: 118px; transform: translateY(-50%); background: url("img/gotico-stemma.svg") center / contain no-repeat; filter: drop-shadow(0 0 12px rgba(200, 40, 32, .45)); }
+
+  /* ---- Linguette a sesto acuto ---- */
+  body.tema-gotico.tema-gotico nav.schede { border-bottom: 1px solid #a3211c; box-shadow: 0 2px 0 #1c181a, 0 5px 14px rgba(0, 0, 0, .7); padding-top: 6px; margin-top: 4px; gap: 0; }
+  body.tema-gotico.tema-gotico nav.schede > a { position: relative; border: none; margin: 0 1px; padding-top: 16px; color: #b9aea6; letter-spacing: .05em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 64' preserveAspectRatio='none'%3E%3Cpath vector-effect='non-scaling-stroke' d='M4 64V28C40 26 82 18 100 4C118 18 160 26 196 28V64' fill='%230e0d10' stroke='%234d4446' stroke-width='1.5'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  body.tema-gotico.tema-gotico nav.schede > a::before { content: ''; position: absolute; top: -2px; left: 50%; width: 20px; height: 12px; margin-left: -10px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14'%3E%3Cpath d='M0 9L8 5V9ZM24 9L16 5V9ZM10 3L12 -1L14 3Z' fill='%236d6262'/%3E%3Ccircle cx='12' cy='7.500' r='4.600' fill='%23c42c25' stroke='%236d6262' stroke-width='1.600'/%3E%3Ccircle cx='10.800' cy='6.200' r='1.100' fill='%23ffc0b4'/%3E%3C/svg%3E") center / contain no-repeat; }
+  body.tema-gotico.tema-gotico nav.schede > a:hover { color: #f4ede4; }
+  body.tema-gotico.tema-gotico nav.schede > a.attiva {
+    z-index: 1; border: none; color: #fff2ec; text-shadow: 0 0 12px rgba(255, 80, 60, .8);
+    background: radial-gradient(ellipse 50% 55% at 50% 100%, rgba(220, 50, 40, .55), transparent), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 64' preserveAspectRatio='none'%3E%3Cpath vector-effect='non-scaling-stroke' d='M4 64V28C40 26 82 18 100 4C118 18 160 26 196 28V64' fill='%231c1013' stroke='%23d8362c' stroke-width='2.2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  @container schede (max-width: 980px) {
+    body.tema-gotico.tema-gotico nav.schede > a.attiva { padding: 14px 24px 6px 16px; }
+    body.tema-gotico.tema-gotico nav.schede > a:not(.attiva) { padding-top: 14px; }
+  }
+
+  /* ---- Barra laterale ---- */
+  body.tema-gotico.tema-gotico #barra { background: linear-gradient(180deg, #141216, #070708) 0 0 / 100% 100% no-repeat #08080a !important; border-right: 2px solid #2c2527; box-shadow: inset -1px 0 0 rgba(216, 54, 44, .5), 4px 0 22px rgba(0, 0, 0, .7); }
+  body.tema-gotico.tema-gotico #nav a.attiva,
+  body.tema-gotico.tema-gotico #barra-campagne a.attiva { background: linear-gradient(90deg, rgba(190, 36, 30, .34), transparent); border-left-color: #d8362c; color: #fbe3dc; }
+  body.tema-gotico.tema-gotico #nav a.attiva::before { color: #d8362c; }
+
+  /* ---- Riquadri: nero e cornice di ferro con le spine ---- */
+  body.tema-gotico.tema-gotico .pannello,
+  body.tema-gotico.tema-gotico .scheda,
+  body.tema-gotico.tema-gotico .voce-sessione,
+  body.tema-gotico.tema-gotico .info-box,
+  body.tema-gotico.tema-gotico .comb,
+  body.tema-gotico.tema-gotico .sch-carta,
+  body.tema-gotico.tema-gotico .intest-ritratto,
+  body.tema-gotico.tema-gotico .inc-barra,
+  body.tema-gotico.tema-gotico .inc-musica,
+  body.tema-gotico.tema-gotico .dv-master,
+  body.tema-gotico.tema-gotico .inc-aggiungi {
+    clip-path: none; border-radius: 2px; background: radial-gradient(ellipse at 100% 100%, rgba(150, 26, 22, .12), transparent 55%), var(--cuoio);
+    border: 1px solid transparent; border-image: var(--go-cornice) 34 / 28px / 2px stretch;
+  }
+  body.tema-gotico.tema-gotico .inc-aggiungi { margin-top: 10px; padding: 12px 16px; }
+  body.tema-gotico.tema-gotico .inc-fascia[data-fascia="aggiungi"] > .fascia-comandi { top: 10px; }
+  body.tema-gotico.tema-gotico .pannello::before,
+  body.tema-gotico.tema-gotico .scheda::before,
+  body.tema-gotico.tema-gotico .voce-sessione::before,
+  body.tema-gotico.tema-gotico .comb::before,
+  body.tema-gotico.tema-gotico .info-box::before,
+  body.tema-gotico.tema-gotico .sch-carta::before,
+  body.tema-gotico.tema-gotico .pannello::after,
+  body.tema-gotico.tema-gotico .scheda::after,
+  body.tema-gotico.tema-gotico .voce-sessione::after,
+  body.tema-gotico.tema-gotico .info-box::after,
+  body.tema-gotico.tema-gotico .intest-ritratto::before,
+  body.tema-gotico.tema-gotico .intest-ritratto::after { display: none; }
+  body.tema-gotico.tema-gotico .comb.attivo,
+  body.tema-gotico.tema-gotico .sch-carta.attivo { animation: none; box-shadow: 0 0 0 1px #d8362c, 0 0 26px rgba(216, 54, 44, .45); background: linear-gradient(90deg, rgba(190, 36, 30, .3), transparent 50%), var(--cuoio); }
+  body.tema-gotico.tema-gotico .pf-box,
+  body.tema-gotico.tema-gotico .car,
+  body.tema-gotico.tema-gotico .pf-inc,
+  body.tema-gotico.tema-gotico .pf-libro { background: linear-gradient(180deg, #1a171b, #0d0c0f); border-color: var(--bordo); }
+  body.tema-gotico.tema-gotico .car-sigla,
+  body.tema-gotico.tema-gotico .pf-etich,
+  body.tema-gotico.tema-gotico .intest-iniz-et { color: var(--oro); text-shadow: none; }
+  body.tema-gotico.tema-gotico .pf-valore,
+  body.tema-gotico.tema-gotico .pf-tot,
+  body.tema-gotico.tema-gotico .pf-max,
+  body.tema-gotico.tema-gotico .intest-iniz-val { color: #f4ede4; text-shadow: none; }
+  body.tema-gotico.tema-gotico .intest-iniz { border-color: #5b3a3a; background: radial-gradient(circle at 50% 40%, #4a1011, #0d0c0f 75%); }
+  body.tema-gotico.tema-gotico .pf-sez > summary { background: linear-gradient(90deg, rgba(190, 36, 30, .24), rgba(190, 36, 30, .03) 60%, transparent); }
+  body.tema-gotico.tema-gotico .prog-tabella th { background: linear-gradient(180deg, #2a1517, #161215); color: var(--oro-chiaro); }
+  body.tema-gotico.tema-gotico .ritratto,
+  body.tema-gotico.tema-gotico .ritratto-grande { border-color: #6d6262; box-shadow: 0 0 0 2px #08080a, 0 0 0 3px #8e1f1b, 0 0 14px rgba(190, 36, 30, .35); }
+  body.tema-gotico.tema-gotico .comb-iniz,
+  body.tema-gotico.tema-gotico .sch-iniz,
+  body.tema-gotico.tema-gotico .comb.attivo .comb-iniz,
+  body.tema-gotico.tema-gotico .sch-carta.attivo .sch-iniz { background: radial-gradient(circle, #8e1a17, #2a090a); color: #fbe9e2; border-color: #6d6262; text-shadow: 0 1px 2px #000; }
+  body.tema-gotico.tema-gotico #contenuto .inc-round b { text-shadow: none; }
+
+  /* ---- Campi e pulsanti ---- */
+  body.tema-gotico.tema-gotico input,
+  body.tema-gotico.tema-gotico select,
+  body.tema-gotico.tema-gotico textarea { background: #070708; background-color: #070708; border-color: var(--bordo); border-bottom-color: #5b3a3a; border-radius: 2px; }
+  body.tema-gotico.tema-gotico select option,
+  body.tema-gotico.tema-gotico select optgroup { background-color: #121115; }
+  body.tema-gotico.tema-gotico select option:checked { background-color: #521414; }
+  body.tema-gotico.tema-gotico input:focus,
+  body.tema-gotico.tema-gotico select:focus,
+  body.tema-gotico.tema-gotico textarea:focus { border-color: #d8362c; box-shadow: 0 0 0 2px rgba(216, 54, 44, .3); }
+  /* Selettore semplice apposta: i pulsanti con un aspetto loro (azioni del turno, nomi, linguette…) lo tengono */
+  body.tema-gotico button,
+  body.tema-gotico .bottone { border-radius: 2px; background: linear-gradient(180deg, #221e22, #100e11); border-color: #54393a; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 2px 5px rgba(0, 0, 0, .6); }
+  body.tema-gotico.tema-gotico button:not(:disabled):hover,
+  body.tema-gotico.tema-gotico .bottone:hover { border-color: #d8362c; color: #fff2ec; box-shadow: 0 0 12px rgba(216, 54, 44, .4); }
+  body.tema-gotico.tema-gotico button.acceso { border-color: #e4584c; background: linear-gradient(180deg, #6b1816, #2e0a0b); color: #fff2ec; }
+  body.tema-gotico.tema-gotico .primario,
+  body.tema-gotico.tema-gotico button.primario { background: var(--go-sangue); color: #fff2ec; border-color: #e4584c; text-shadow: 0 1px 2px #000; box-shadow: 0 0 0 1px #1a0506, inset 0 1px 0 rgba(255, 170, 150, .35), 0 3px 10px rgba(0, 0, 0, .6); }
+  body.tema-gotico.tema-gotico .primario:not(:disabled):hover,
+  body.tema-gotico.tema-gotico button.primario:not(:disabled):hover { background: linear-gradient(180deg, #c42c25, #6a1213); color: #fff; }
+  body.tema-gotico.tema-gotico .primario .gr-io { filter: brightness(1.9) saturate(.5); }
+  body.tema-gotico.tema-gotico .inc-termina { border-color: #8c302c; color: #f6b3a6; }
+  body.tema-gotico.tema-gotico .primario.btn-cura { background: linear-gradient(180deg, #2f6b36, #12351a); border-color: #86b87c; }
+  body.tema-gotico.tema-gotico .comb-azioni button[data-segno="-1"] { border-color: #a8362c; color: #ffc9bd; background: linear-gradient(180deg, #480f0e, #1e0606); }
+  body.tema-gotico.tema-gotico .comb-azioni button[data-segno="1"] { border-color: #4a7a4c; color: #cdeec8; background: linear-gradient(180deg, #14301a, #08160b); }
+  body.tema-gotico.tema-gotico .btn-dado,
+  body.tema-gotico.tema-gotico .logo-icona { filter: none; }
+  body.tema-gotico.tema-gotico input[type="range"] { -webkit-appearance: none; appearance: none; height: 18px; padding: 0; border: none; background: linear-gradient(90deg, #520d0e, #d8362c) center / 100% 3px no-repeat; box-shadow: none; }
+  body.tema-gotico.tema-gotico input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #6d6262; background: radial-gradient(circle at 35% 30%, #ff9a88, #c42c25 50%, #520d0e); box-shadow: 0 0 6px rgba(216, 54, 44, .6); }
+
+  /* ---- Avviso del diario, elenco dell'iniziativa, nomi delle barre, suoni ---- */
+  body.tema-gotico.tema-gotico .inc-bozza,
+  body.tema-gotico.tema-gotico .comb-lista { background: linear-gradient(90deg, rgba(150, 26, 22, .3), transparent 45%), #121115; border: 1px solid #3c3032; border-left: 3px solid #a3211c; border-radius: 2px; }
+  body.tema-gotico.tema-gotico .comb-lista.attivo { background: linear-gradient(90deg, rgba(200, 40, 32, .55), rgba(120, 20, 18, .25)), #121115; border-color: #e4584c; box-shadow: 0 0 18px rgba(216, 54, 44, .45); }
+  body.tema-gotico.tema-gotico .comb-lista-nome,
+  body.tema-gotico.tema-gotico .comb-lista-nome:hover { background: none; border: none; box-shadow: none; color: inherit; }
+  body.tema-gotico.tema-gotico .inc-musica > .pf-riga:first-child > b,
+  body.tema-gotico.tema-gotico .dv-master > [data-azione="dv-apri"] {
+    align-self: stretch; display: inline-flex; align-items: center; min-width: 190px; padding: 5px 14px; font: 700 15px var(--corpo); color: #f6d9d0; border: 1px solid #4d4446; border-left: 3px solid #d8362c; border-radius: 0;
+    background: linear-gradient(90deg, rgba(150, 26, 22, .5), rgba(40, 12, 13, .25)); box-shadow: none;
+  }
+  body.tema-gotico.tema-gotico .forge-tasto:not(:disabled) { border-color: #6b3432; border-radius: 999px; padding-left: 14px; padding-right: 14px; }
+  body.tema-gotico.tema-gotico .forge-tasto.acceso:not(:disabled) { background: var(--go-sangue); color: #fff2ec; border-color: #ff8a78; box-shadow: 0 0 16px rgba(216, 54, 44, .65); }
+
+  @media (max-width: 760px) {
+    body.tema-gotico.tema-gotico h1 { font-size: 25px; }
+    body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto) { min-height: 92px; padding: 14px 16px; }
+    body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede) { padding-left: 92px; }
+    body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede)::before { left: 10px; width: 72px; height: 72px; }
+    body.tema-gotico.tema-gotico .inc-musica > .pf-riga:first-child > b,
+  body.tema-gotico.tema-gotico .dv-master > [data-azione="dv-apri"] { min-width: 0; }
+  }
+  @media (max-width: 480px) {
+    body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede) { padding-left: 14px; }
+    body.tema-gotico.tema-gotico #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede)::before { display: none; }
+  }
+}
