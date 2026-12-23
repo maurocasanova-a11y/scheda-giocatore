@@ -2235,7 +2235,7 @@
       ${sezioneAdmin()}`],
       ['aspetto', '🎨 Aspetto', `<section class="pannello imp-dati">
         <h3>Aspetto e leggibilità</h3>
-        <p class="muto">Zoom della pagina, carattere e grandezza dei testi, colori chiari o scuri, effetti grafici (particelle, numeri di danno, lampi dei dadi), tema di Pathfinder 1 e di D&amp;D 5e. Valgono solo su questo dispositivo.</p>
+        <p class="muto">Zoom della pagina, carattere e grandezza dei testi, colori chiari o scuri, effetti grafici (particelle, numeri di danno, lampi dei dadi), tema di Pathfinder 1, D&amp;D 5e e Vampiri. Valgono solo su questo dispositivo.</p>
         <div class="barra-azioni"><button class="primario" data-azione="scrittura-apri">Aa Apri zoom, caratteri e colori</button></div>
       </section>`],
       ['strumenti', '🎛 Strumenti', `${sezioneStreamDeck(s.streamDeck)}`],

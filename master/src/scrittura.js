@@ -28,6 +28,7 @@
     ['osirion', 'Sabbie di Osirion (sabbia, lapislazzuli e oro)'], ['irrisen', 'Inverno di Irrisen (ghiaccio e argento)'], ['absalom', 'Absalom e la Pietra Stellare (grafite e oro)'],
     ['ferita', 'Ferita del Mondo (viola demoniaco e magenta)'], ['tavolo', 'Tavolo del master (lanterna, mappa e drago)'], ['reale', 'Cavalieri e draghi (blu notte, cornici d\'oro e pergamena)'], ['gotico', 'Gotico oscuro (nero, ferro con le spine e rosso sangue)']];
   // Temi a scelta per le campagne di D&D 5e
+  const TEMI_VSB = [['', 'Sangue e pergamena'], ['gotico', 'Gotico oscuro (nero, ferro con le spine e rosso sangue)']]; // Vampiri: Secoli Bui
   const TEMI_DND = [['', 'Grimorio arcano (cuoio scuro, oro e viola)'], ['reale', 'Cavalieri e draghi (blu notte, cornici d\'oro e pergamena)'], ['gotico', 'Gotico oscuro (nero, ferro con le spine e rosso sangue)']];
   // Sfondo generale dell'app (Campagne, Biblioteca, Archivio… e campagne di D&D): l'immagine del tavolo del master o il fondo semplice
   const sfondoApp = () => { try { return localStorage.getItem('sfondo-app') === 'semplice' ? 'semplice' : ''; } catch { return ''; } };
@@ -44,9 +45,9 @@
   function leggi() {
     try {
       const v = JSON.parse(localStorage.getItem(CHIAVE) || '{}');
-      return { font: nomeDi(v.font), dim: DIM_GENERALI.some((d) => d[0] && d[0] === String(v.dim)) ? String(v.dim) : '', pf1: SFONDI_PF1.some((x) => x[0] && x[0] === v.pf1) ? v.pf1 : '', dnd: TEMI_DND.some((x) => x[0] && x[0] === v.dnd) ? v.dnd : '',
+      return { font: nomeDi(v.font), dim: DIM_GENERALI.some((d) => d[0] && d[0] === String(v.dim)) ? String(v.dim) : '', pf1: SFONDI_PF1.some((x) => x[0] && x[0] === v.pf1) ? v.pf1 : '', dnd: TEMI_DND.some((x) => x[0] && x[0] === v.dnd) ? v.dnd : '', vsb: TEMI_VSB.some((x) => x[0] && x[0] === v.vsb) ? v.vsb : '',
         zoom: ZOOM.some((z) => z[0] && z[0] === String(v.zoom)) ? String(v.zoom) : '' };
-    } catch { return { font: '', dim: '', pf1: '', dnd: '', zoom: '' }; }
+    } catch { return { font: '', dim: '', pf1: '', dnd: '', vsb: '', zoom: '' }; }
   }
   function applica(p = leggi()) {
     const r = globalThis.document?.documentElement;
@@ -69,7 +70,7 @@
     const b = globalThis.document?.body?.classList;
     if (!b?.contains) return;
     const chiaro = document.documentElement.classList.contains('gr-chiaro');
-    for (const k of ['reale', 'gotico']) b.toggle(`tema-${k}`, !chiaro && ((p.pf1 === k && b.contains('tema-pf1')) || (p.dnd === k && b.contains('tema-dnd'))));
+    for (const k of ['reale', 'gotico']) b.toggle(`tema-${k}`, !chiaro && ((p.pf1 === k && b.contains('tema-pf1')) || (p.dnd === k && b.contains('tema-dnd')) || (p.vsb === k && b.contains('tema-vsb'))));
   }
   const zoomVero = () => typeof globalThis.gdr?.zoom === 'function';
   function salva(p) {
@@ -96,6 +97,7 @@
       <div class="scr-anteprima">Il drago si posò sulla torre: «Chi osa svegliarmi?» — 1234567890</div>
       <label>Tema di Pathfinder 1 <select data-scr="pf1">${SFONDI_PF1.map(([v, t]) => `<option value="${v}" ${v === p.pf1 ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Tema di D&amp;D 5e <select data-scr="dnd">${TEMI_DND.map(([v, t]) => `<option value="${v}" ${v === p.dnd ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Tema di Vampiri: Secoli Bui <select data-scr="vsb">${TEMI_VSB.map(([v, t]) => `<option value="${v}" ${v === p.vsb ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <p class="muto">Il tema cambia le pagine delle campagne di quel gioco, solo su questo dispositivo.</p>
       <label>Sfondo dell'app <select data-scr-sfondo><option value="">Tavolo del master (lanterna, mappa e drago)</option><option value="semplice" ${sfondoApp() === 'semplice' ? 'selected' : ''}>Semplice (solo colore)</option></select></label>
       <p class="muto">Per le pagine generali e le campagne di D&D; Starfinder e Vampiri hanno il loro.</p>
@@ -109,14 +111,14 @@
       const a = o.querySelector('.scr-anteprima');
       a.style.fontFamily = stackDi(f) || '';
       a.style.fontSize = d ? `${d}px` : '';
-      salva({ font: f, dim: d, pf1: sf, dnd: o.querySelector('[data-scr="dnd"]').value, zoom: z });
+      salva({ font: f, dim: d, pf1: sf, dnd: o.querySelector('[data-scr="dnd"]').value, vsb: o.querySelector('[data-scr="vsb"]').value, zoom: z });
     };
     const chiudi = () => { document.removeEventListener('keydown', esce); o.remove(); };
     const esce = (e) => { if (e.key === 'Escape') chiudi(); };
     o.addEventListener('change', (e) => { if (e.target.matches?.('[data-scr-sfondo]')) { try { if (e.target.value) localStorage.setItem('sfondo-app', e.target.value); else localStorage.removeItem('sfondo-app'); } catch { /* solo per ora */ } applica(); return; } if (e.target.matches?.('[data-scr-grafica]')) { globalThis.Grafica?.imposta(e.target.value); return; } if (e.target.matches?.('[data-scr-chiaro]')) { globalThis.Grafica?.impostaChiaro(!!e.target.value); temaReale(); return; } anteprima(); });
     o.addEventListener('click', (e) => {
       const b = e.target.closest('[data-scr-k]');
-      if (b?.dataset.scrK === 'reset') { for (const k of ['font', 'dim', 'pf1', 'dnd', 'zoom']) o.querySelector(`[data-scr="${k}"]`).value = ''; anteprima(); return; }
+      if (b?.dataset.scrK === 'reset') { for (const k of ['font', 'dim', 'pf1', 'dnd', 'vsb', 'zoom']) o.querySelector(`[data-scr="${k}"]`).value = ''; anteprima(); return; }
       if (b || e.target === o) chiudi();
     });
     document.addEventListener('keydown', esce);
@@ -209,5 +211,5 @@
   }
 
   applica();
-  globalThis.Scrittura = { CARATTERI, DIM_GENERALI, DIM_PEZZI, SFONDI_PF1, TEMI_DND, leggi, applica, temaReale, apri, formato, senzaSegni, barra, avvolgi, stileSelezione, stileAmmesso };
+  globalThis.Scrittura = { CARATTERI, DIM_GENERALI, DIM_PEZZI, SFONDI_PF1, TEMI_DND, TEMI_VSB, leggi, applica, temaReale, apri, formato, senzaSegni, barra, avvolgi, stileSelezione, stileAmmesso };
 })();
