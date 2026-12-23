@@ -6997,6 +6997,9 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     return out;
   }
+  // Il cruscotto resta fisso in alto o scorre con la scheda: scelta di questo dispositivo (sul telefono scorre sempre)
+  const crLibero = () => leggi('pf1-cruscotto', 'fisso') === 'libero';
+  const crTasto = (libero) => ({ testo: libero ? '📌 Fissa in alto' : '↕ Fai scorrere', titolo: libero ? 'Ora la barra scorre con la scheda: clic per tenerla sempre in alto' : 'Ora la barra resta sempre in alto: clic per farla scorrere con la scheda' });
   // Cruscotto in cima alla scheda: i numeri che servono in gioco, sempre visibili; clic sul numero = tiro, sopra = da dove viene
   function cruscotto(p, d, c, k) {
     const id = p.id;
@@ -7004,7 +7007,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${tiro ? `<button class="pf-cr-num" data-azione="pf1-tira" data-id="${id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(etich)}">${k(chiave)}</button>` : `<b class="pf-cr-num">${k(chiave)}</b>`}
         <span class="pf-cr-etich">${etich}${extra}</span>${dett ? `<span class="pf-cr-dett" role="tooltip">${k(dett)}</span>` : ''}</div>`;
     const vel = velocitaRazza(d);
-    return `<div class="pf-cruscotto" aria-label="Valori principali">
+    return `<div class="pf-cruscotto${crLibero() ? ' pf-cr-libero' : ''}" aria-label="Valori principali">
       <div class="pf-cr-pf" title="${esc(c.pfDett || '')}">
         <span class="pf-cr-etich">PF</span>
         <span class="pf-cr-pfval"><b>${k('pfatt')}</b><small>/ ${k('pfmax')}</small></span>
@@ -7019,6 +7022,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${voce('BAB', 'bab', '', '')}
       ${voce('BMC', 'bmc', 'bmc', 'dett:bmc', ` <small>DMC ${k('dmc')}</small>`)}
       ${vel ? `<div class="pf-cr-voce"><b class="pf-cr-num">${esc(metri(vel))}</b><span class="pf-cr-etich">Velocità</span></div>` : ''}
+      <button class="btn-mini pf-cr-fissa" data-azione="pf1-cr-fissa" title="${crTasto(crLibero()).titolo}">${crTasto(crLibero()).testo}</button>
     </div>`;
   }
 
@@ -7969,6 +7973,13 @@ window.creaPF1 = function creaPF1(ctx) {
       }, 30);
     },
     // Cruscotto: danno o cura dei PF (il numero nel campo accanto, 1 se vuoto), come nella vista da tavolo
+    'pf1-cr-fissa'(el) {
+      const libero = !crLibero();
+      scrivi('pf1-cruscotto', libero ? 'libero' : 'fisso');
+      el.closest('.pf-cruscotto')?.classList.toggle('pf-cr-libero', libero);
+      el.textContent = crTasto(libero).testo;
+      el.title = crTasto(libero).titolo;
+    },
     'pf1-pf-cr'(el) {
       const p = ctx.personaggio(el.dataset.id);
       if (!p) return;

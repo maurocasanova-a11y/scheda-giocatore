@@ -2210,6 +2210,8 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 /* ---- Scheda di Pathfinder 1: cruscotto, linguette, modalità, ricerca, promemoria ---- */
 .pf-cruscotto { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 0 0 10px; padding: 8px;
   background: var(--pannello, #1d1712); border: 1px solid var(--oro-scuro, #6b5326); border-radius: 10px; box-shadow: 0 8px 18px rgba(0, 0, 0, .45); }
+.pf-cruscotto.pf-cr-libero { position: static; }
+.pf-cr-fissa { align-self: flex-end; margin-left: auto; font-size: 11px; white-space: nowrap; }
 .pf-cr-voce { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 64px; padding: 4px 8px; border-radius: 8px; background: rgba(255, 255, 255, .04); }
 .pf-cr-num { font: 700 22px/1.1 var(--titoli, serif); color: var(--oro-chiaro, var(--oro, #d4a64a)); background: none; border: 0; padding: 0 4px; min-height: 0; cursor: default; }
 button.pf-cr-num { cursor: pointer; border-radius: 6px; }
@@ -2252,6 +2254,7 @@ button.pf-cr-num:hover { background: rgba(212, 166, 74, .16); }
 /* Tablet e telefono: una colonna, pulsanti grandi, cruscotto compatto */
 @media (max-width: 760px) {
   .pf-cruscotto { position: static; gap: 4px; padding: 6px; } /* sul telefono occuperebbe troppo schermo restando fisso */
+  .pf-cr-fissa { display: none; }
   .pf-cr-voce { min-width: 0; flex: 1 1 30%; padding: 4px 2px; }
   .pf-cr-etich { font-size: 9.5px; letter-spacing: .03em; overflow-wrap: anywhere; }
   .pf-cr-num { font-size: 18px; }
