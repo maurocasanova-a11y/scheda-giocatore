@@ -1,7 +1,7 @@
 'use strict';
 // Pulsanti di Audio Forge nel tracker: musica, ambiente ed effetti dalle categorie del programma, che deve essere aperto sullo stesso PC.
 // Le richieste passano dal processo principale (audio-forge.js); su tablet e browser il riquadro non compare.
-// Per campagna si salva solo c.forge = { aperto, uso: { uuid: 'effetto' | 'no' } }; negli scontri preparati forgeMusica e forgeAmbiente = 'uuid|nome'.
+// Per campagna si salva solo c.forge = { aperto, uso: { uuid: 'effetto' | 'no' | 'normale' } } (senza scelta: i suoni brevi sono effetti); negli scontri preparati forgeMusica e forgeAmbiente = 'uuid|nome'.
 window.Forge = (() => {
   const SITO = 'https://slashpaf.com/audioforge/';
   const SEZ = { music: 'Music', ambiance: 'Ambiance' };
@@ -11,7 +11,10 @@ window.Forge = (() => {
   const porta = () => { try { return Number(localStorage.getItem('forge-porta')) || 8329; } catch { return 8329; } };
   const inizia = (c) => { ctx = c; };
   const forgeDi = (c) => (c.forge = c.forge || {});
-  const usoDi = (c, uuid) => c.forge?.uso?.[uuid] || '';
+  // Categorie di suoni brevi che Audio Forge mette tra gli ambienti (nomi di base, in italiano e in inglese): di base sono effetti
+  const BREVI = /^(bestia|campana|lama|porta|esplosione|coltello|respiro del mostro|schizzo|fantasma|incantesimo\b.*|beast|bell|blade|door|explosion|knife|monster breath|splash|ghost|.*\bspell)$/i;
+  // Uso di una categoria in questa campagna: '' = musica o ambiente, 'effetto', 'no' = non mostrare
+  const usoDi = (c, x) => { const u = c.forge?.uso?.[x.uuid]; return u === 'normale' ? '' : u || (x.sez === 'ambiance' && BREVI.test(x.nome.trim()) ? 'effetto' : ''); };
 
   const attive = () => {
     const ll = vivo.catalogo?.libraries || [], ids = vivo.stato?.activeLibraryUuids || [vivo.catalogo?.activeLibraryUuid || vivo.stato?.libraryUuid];
@@ -78,17 +81,17 @@ window.Forge = (() => {
     const volume = (sez, v) => `<label title="Volume">🔉 <input type="range" min="0" max="1" step="0.05" value="${esc(Number(v ?? 0.5).toFixed(2))}" data-forge-volume="${sez}" aria-label="Volume"></label>`;
     const tasto = (x, effetto) => `<button class="btn-piccolo forge-tasto${!effetto && suona(x) ? ' acceso' : ''}" data-azione="forge-${effetto ? 'effetto' : 'suona'}" ${a} data-cat="${esc(x.uuid)}" ${x.vuota ? 'disabled' : ''} title="${x.vuota ? 'Categoria senza file' : effetto ? 'Fai partire questo suono una volta' : suona(x) ? 'Ferma' : 'Fai partire'}">${effetto ? '💥 ' : suona(x) ? '🔊 ' : ''}${esc(x.nome)}</button>`;
     const riga = (icona, titolo, sez, voci, effetto, comandi, v) => `<div class="forge-riga"><div class="forge-nome">${icona} ${titolo}</div><div class="forge-voci">${voci.map((x) => tasto(x, effetto)).join('') || `<span class="muto pf-mini">${effetto ? 'Con ⚙ scegli quali categorie usare come effetti.' : 'Nessuna categoria.'}</span>`}</div><div class="forge-comandi">${comandi}${volume(sez, v)}</div></div>`;
-    const norm = (sez) => tutte.filter((x) => x.sez === sez && !usoDi(c, x.uuid));
+    const norm = (sez) => tutte.filter((x) => x.sez === sez && !usoDi(c, x));
     const cmd = (azione, sez, segno, titolo) => `<button class="btn-mini" data-azione="${azione}" ${a} data-sezione="${sez}" title="${titolo}">${segno}</button>`;
     const pausa = (sez, va) => cmd('forge-pausa', sez, va ? '⏸' : '▶', va ? 'Pausa' : 'Riprendi') + cmd('forge-stop', sez, '⏹', 'Ferma');
     return box(`<div class="pf-riga">${testa}
         ${ll.length > 1 ? `<label class="pf-mini">Libreria <select data-forge-libreria="1">${ll.map((l) => `<option value="${esc(l.uuid)}" ${attive()[0]?.uuid === l.uuid ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
         <button class="btn-piccolo" data-azione="forge-tutto-stop" ${a} title="Ferma musica, ambiente ed effetti">⏹ Ferma tutto</button>
         <button class="btn-piccolo${sceglie ? ' acceso' : ''}" data-azione="forge-scegli" ${a} title="Quali categorie mostrare e quali usare come effetti">⚙ ${sceglie ? 'Fatto' : 'Pulsanti'}</button></div>
-      ${sceglie ? `<div class="forge-scelta">${tutte.map((x) => `<label><span>${x.sez === 'music' ? '🎵' : '🌧'} ${esc(x.nome)}</span><select data-forge-uso="${esc(x.uuid)}">${[['', x.sez === 'music' ? 'Musica' : 'Ambiente'], ['effetto', 'Effetto (una volta)'], ['no', 'Non mostrare']].map(([k, t]) => `<option value="${k}" ${usoDi(c, x.uuid) === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('') || '<p class="muto">Audio Forge non ha ancora categorie.</p>'}</div>`
+      ${sceglie ? `<div class="forge-scelta">${tutte.map((x) => `<label><span>${x.sez === 'music' ? '🎵' : '🌧'} ${esc(x.nome)}</span><select data-forge-uso="${esc(x.uuid)}">${[['normale', x.sez === 'music' ? 'Musica' : 'Ambiente'], ['effetto', 'Effetto (una volta)'], ['no', 'Non mostrare']].map(([k, t]) => `<option value="${k}" ${(usoDi(c, x) || 'normale') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('') || '<p class="muto">Audio Forge non ha ancora categorie.</p>'}</div>`
       : `${riga('🎵', 'Musica', 'Music', norm('music'), false, cmd('forge-succ', 'Music', '⏭', 'Brano successivo') + pausa('Music', s.musicPlaying), s.musicVolume)}
       ${riga('🌧', 'Ambiente', 'Ambiance', norm('ambiance'), false, pausa('Ambiance', s.ambiancePlaying), s.ambianceVolume)}
-      ${riga('💥', 'Effetti', 'Echoes', tutte.filter((x) => usoDi(c, x.uuid) === 'effetto'), true, cmd('forge-stop', 'Echoes', '⏹', 'Ferma gli effetti'), s.echoesVolume ?? 1)}`}`);
+      ${riga('💥', 'Effetti', 'Echoes', tutte.filter((x) => usoDi(c, x) === 'effetto'), true, cmd('forge-stop', 'Echoes', '⏹', 'Ferma gli effetti'), s.echoesVolume ?? 1)}`}`);
   }
 
   async function manda(comando) {
@@ -121,7 +124,7 @@ window.Forge = (() => {
     if (d.forgeLibreria) { if (cambiato) { el.blur(); poi({ command: 'setActiveLibrary', libraryUuid: el.value }).then(() => aggiorna()); } return true; }
     if (d.forgeUso) {
       const c = cambiato && ctx.campagna(el.closest('#box-forge')?.dataset.camp);
-      if (c) { const f = forgeDi(c); f.uso = { ...f.uso }; if (el.value) f.uso[d.forgeUso] = el.value; else delete f.uso[d.forgeUso]; ctx.salva(); }
+      if (c) { const f = forgeDi(c); f.uso = { ...f.uso, [d.forgeUso]: el.value }; ctx.salva(); }
       return true;
     }
     return false;
@@ -131,7 +134,7 @@ window.Forge = (() => {
   const spezza = (v) => { const i = String(v || '').indexOf('|'); return i < 0 ? null : { uuid: v.slice(0, i), nome: v.slice(i + 1) }; };
   // Voci del menu; quella già scelta resta anche se Audio Forge è chiuso
   function scelte(c, sez, attuale) {
-    const v = categorie().filter((x) => x.sez === sez && !usoDi(c, x.uuid)).map((x) => [`${x.uuid}|${x.nome}`, x.nome]), s = spezza(attuale);
+    const v = categorie().filter((x) => x.sez === sez && !usoDi(c, x)).map((x) => [`${x.uuid}|${x.nome}`, x.nome]), s = spezza(attuale);
     if (s && !v.some(([k]) => k === attuale)) v.push([attuale, s.nome]);
     return v;
   }
