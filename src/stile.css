@@ -57,7 +57,16 @@ kbd, code { background: var(--pannello-2); border: 1px solid var(--bordo); borde
 
 /* ---------- Contenuto ---------- */
 #contenuto { overflow-y: auto; padding: 28px 40px 80px; }
-#contenuto > * { max-width: 1200px; }
+#contenuto > * { max-width: 2400px; }
+/* Schermi enormi: il contenuto resta al centro */
+@media (min-width: 2760px) { #contenuto { padding-left: calc((100vw - 2640px) / 2); padding-right: calc((100vw - 2640px) / 2); } }
+/* Scheda su più colonne (src/colonne-scheda.js) */
+.sch-colonne { position: relative; }
+.layout-scheda.sch-sotto { grid-template-columns: minmax(0, 1fr); }
+.layout-scheda.sch-sotto > .colonna-app { position: static; max-height: none; }
+.sch-colonne > [data-blocco] { position: absolute; margin: 0; box-sizing: border-box; }
+.sch-colonne > [data-blocco] select { max-width: 100%; }
+@media print { .sch-colonne { padding-bottom: 0 !important; } .sch-colonne > [data-blocco] { position: static; width: auto !important; } }
 .intest { margin-bottom: 18px; }
 .intest-sotto { color: var(--muto); margin-top: 4px; }
 .briciole { font-size: 13px; color: var(--muto); margin-bottom: 6px; }
@@ -2038,7 +2047,7 @@ html.scrittura-dim textarea:not(.mono), html.scrittura-dim .lore-testo, html.scr
 /* Pagina Help e riquadro «?» del tracker */
 .tasti-box h4 { margin: 10px 0 6px; font-size: 13px; color: var(--muto); }
 .tasti-box { max-height: 85vh; overflow: auto; }
-.help-gruppo { margin-bottom: 14px; }
+.help-gruppo { margin-bottom: 14px; } @media (min-width: 1500px) { #contenuto:has(> .help-gruppo) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; align-content: start; } #contenuto:has(> .help-gruppo) > :not(.help-gruppo) { grid-column: 1 / -1; } }
 .help-gruppo h2 { margin: 0 0 4px; font-size: 17px; }
 .help-tasti { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 8px 0 0; }
 .help-tasti dt, .help-tasti dd { margin: 0; }

@@ -772,7 +772,7 @@
       const sez = [...sistema.children].filter((x) => x.dataset.sez);
       const dati = $(':scope > [data-blocco="dati"]', col);
       if (dati) sistema.insertBefore(dati, sez[0] || null);
-      for (const k of ['note', 'documenti']) { const b = $(`:scope > [data-blocco="${k}"]`, col); if (b) sistema.appendChild(b); }
+      for (const k of ['immagini', 'note', 'documenti']) { const b = $(`:scope > [data-blocco="${k}"]`, col); if (b) sistema.appendChild(b); }
     }
     const blocchi = [...cont.children].filter((x) => x.dataset.blocco || x.dataset.sez);
     for (const b of blocchi) if (!b.dataset.blocco) b.dataset.blocco = `sez:${b.dataset.sez}`;
@@ -1974,6 +1974,8 @@
     // Arrivando dalla ricerca: parola evidenziata nella pagina della lore
     if (p[0] === 'campagna' && p[2] === 'lore' && q.get('cerca')) evidenziaLore($('.lore-pagina:not(.lore-in-modifica) .lore-testo', contenuto), q.get('cerca'));
     if (p[0] === 'personaggio' && p[2] !== 'tavolo' && personaggio(p[1])) ordinaBlocchi(personaggio(p[1]), contenuto);
+    // Sugli schermi larghi i blocchi si dispongono su più colonne (src/colonne-scheda.js), a grafica finita
+    const sistemaScheda = p[0] === 'personaggio' && p[2] !== 'tavolo' ? $(`.colonna-scheda :is(${SCHEDA_SISTEMA})`, contenuto) : null;
     // Indice laterale della scheda (non nelle finestre per i giocatori, nei libri e nella vista da tavolo)
     if (p[0] === 'personaggio' && p[2] !== 'tavolo' && !SCHERMO && personaggio(p[1])) barraSalti(contenuto);
     else { document.getElementById('salti-scheda')?.remove(); document.body.classList.remove('con-salti', 'salti-aperti'); osservaSalti?.disconnect(); }
@@ -1981,6 +1983,7 @@
     renderBarra(p);
     seguiScheda(p);
     window.Grafica?.dopoRender(document); // icone, numeri di danno e cura (src/grafica.js)
+    window.ColonneScheda?.aggancia(sistemaScheda, p[1]);
     window.Dadi3D?.aggancia(document); // il vassoio dei dadi 3D ritrova il suo canvas
     const nuovaPagina = hash !== ultimoHash;
     ultimoHash = hash;
