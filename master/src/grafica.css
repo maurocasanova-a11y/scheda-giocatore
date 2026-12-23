@@ -981,3 +981,6 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
 .inc-fascia:hover > .fascia-comandi { opacity: 1; }
 .inc-fascia:not([data-fascia="aggiungi"]) > :first-child { padding-right: 128px; }
 .inc-fascia[data-fascia="aggiungi"] > .fascia-comandi { top: 0; }
+
+/* Finestra «Zoom, carattere…»: su schermi bassi scorre, senza tagliare titolo e pulsanti */
+.scr-finestra { max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; }

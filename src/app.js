@@ -1954,6 +1954,7 @@
     document.body.classList.toggle('tema-pf1', schedaTema === 'pf1'); // Rovine di Thassilon
     document.body.classList.toggle('tema-dnd', schedaTema === 'dnd'); // Grimorio arcano
     document.body.classList.toggle('tema-vsb', schedaTema === 'vsb'); // Vampiri: Secoli Bui, pergamena e sangue
+    window.Scrittura?.temaReale?.(); // «Cavalieri e draghi», se scelto per questo gioco
     if (GIOCATORE && p[0] === 'personaggio' && personaggio(p[1])) html = barraGiocatore(personaggio(p[1])) + html;
     // Master: PG collegato dal vivo (le modifiche fatte qui arrivano al telefono del giocatore)
     else if (!GIOCATORE && !SCHERMO && p[0] === 'personaggio' && dvM.codice && Object.values(dvM.giocatori).some((g) => g.pgId === p[1])) {
@@ -2234,7 +2235,7 @@
       ${sezioneAdmin()}`],
       ['aspetto', '🎨 Aspetto', `<section class="pannello imp-dati">
         <h3>Aspetto e leggibilità</h3>
-        <p class="muto">Zoom della pagina, carattere e grandezza dei testi, colori chiari o scuri, effetti grafici (particelle, numeri di danno, lampi dei dadi), sfondo di Pathfinder 1. Valgono solo su questo dispositivo.</p>
+        <p class="muto">Zoom della pagina, carattere e grandezza dei testi, colori chiari o scuri, effetti grafici (particelle, numeri di danno, lampi dei dadi), tema di Pathfinder 1 e di D&amp;D 5e. Valgono solo su questo dispositivo.</p>
         <div class="barra-azioni"><button class="primario" data-azione="scrittura-apri">Aa Apri zoom, caratteri e colori</button></div>
       </section>`],
       ['strumenti', '🎛 Strumenti', `${sezioneStreamDeck(s.streamDeck)}`],

@@ -1,0 +1,195 @@
+/* =====================================================================
+   Cronache del Master 2.0 — tema «Cavalieri e draghi»: blu notte, cornici d'oro lavorato e pergamena.
+   Si sceglie in Aa · Zoom, carattere, grandezza e sfondo, solo per le campagne di Pathfinder 1 e di D&D
+   (classe tema-reale sul body, messa da src/scrittura.js). Il selettore è doppio per vincere sui temi di base.
+   Immagine della testata: src/img/reale-testata.jpg
+   ===================================================================== */
+@media screen {
+  body.tema-reale.tema-reale {
+    --sfondo: #0a0e18; --barra: #0c1220; --pannello: #101829; --pannello-2: #18223a; --bordo: #5a4522; --bordo-chiaro: #97743a;
+    --testo: #f2e6cb; --muto: #b9ab8c; --oro: #e2b75f; --oro-chiaro: #f9e3ac; --oro-scuro: #a87f3a; --oro-antico: #e2b75f;
+    --rosso: #e2705c; --verde: #8ccf7e; --viola: #b9a4e8; --raggio: 4px;
+    --arcano: #e2b75f; --arcano-scuro: #8d6a30; --gr-gemma: #f1c766;
+    --pf1-rgb: 226, 183, 95; --pf1-pietra-1: #18233c; --pf1-pietra-2: #0d1424; --pf1-campo: #080c16; --pf1-tinta: saturate(1);
+    --ombra: 0 6px 22px rgba(0, 0, 0, .6); --filo-oro: inset 0 0 0 1px rgba(226, 183, 95, .1);
+    --metallo: linear-gradient(180deg, #fff0c4 0%, #e2b75f 45%, #96692a 100%);
+    --cuoio: linear-gradient(180deg, #131d33 0%, #0b1120 100%);
+    --re-cornice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='90' height='90' viewBox='0 0 90 90'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fbe6ad'/%3E%3Cstop offset='.5' stop-color='%23d0a04a'/%3E%3Cstop offset='1' stop-color='%238d6526'/%3E%3C/linearGradient%3E%3Cg id='a' fill='none' stroke='%23e2b75f' stroke-linecap='round'%3E%3Cpath stroke-width='1.6' d='M3 27C1 16 4 7 9 5C14 3 21 2 28 3M5 5l6 6M9 24c-4-3-5-8-2-12M24 9c-3-4-8-5-12-2'/%3E%3Cpath stroke-width='1' d='M12 12c5-1 8 2 7 5M12 12c-1 5 2 8 5 7M2 20l-1.5-4M20 2l-4-1.5'/%3E%3Cpath fill='%23f7dfa4' stroke='%236b4a1a' stroke-width='.7' d='M7 3l4 4-4 4-4-4z'/%3E%3C/g%3E%3C/defs%3E%3Crect x='4' y='4' width='82' height='82' rx='5' fill='none' stroke='%232a1b08' stroke-width='4'/%3E%3Crect x='4' y='4' width='82' height='82' rx='5' fill='none' stroke='url(%23g)' stroke-width='1.8'/%3E%3Crect x='8' y='8' width='74' height='74' rx='3' fill='none' stroke='%238d6526' stroke-width='.8'/%3E%3Cuse xlink:href='%23a'/%3E%3Cuse xlink:href='%23a' transform='matrix(-1 0 0 1 90 0)'/%3E%3Cuse xlink:href='%23a' transform='matrix(1 0 0 -1 0 90)'/%3E%3Cuse xlink:href='%23a' transform='matrix(-1 0 0 -1 90 90)'/%3E%3C/svg%3E");
+    --re-grana: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .06' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32  0 0 0 0 .2  0 0 0 0 .07  0 0 0 .95 -.32'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+    --re-carta: linear-gradient(180deg, #dcc294, #c5a672);
+    background: radial-gradient(ellipse at 50% -10%, rgba(90, 120, 190, .2), transparent 55%), radial-gradient(ellipse at 100% 110%, rgba(150, 60, 30, .16), transparent 50%), repeating-linear-gradient(45deg, rgba(255, 255, 255, .012) 0 2px, transparent 2px 6px), var(--sfondo);
+    background-attachment: fixed;
+  }
+  /* Al posto dell'immagine del tavolo del master */
+  body.tema-reale.tema-reale::before, body.tema-reale.tema-reale::after { content: none !important; }
+
+  /* ---- Titoli e testata con il castello e il drago ---- */
+  body.tema-reale.tema-reale h1 { font-variant: small-caps; text-transform: none; letter-spacing: .04em; font-size: 36px; }
+  body.tema-reale.tema-reale h1::first-letter,
+  body.tema-reale.tema-reale h1 > span[data-titolo]::first-letter { background: var(--metallo); -webkit-background-clip: text; background-clip: text; }
+  body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto) h1 { filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px #0b101c) drop-shadow(0 0 9px #0b101c); text-shadow: none; }
+  body.tema-reale.tema-reale h2,
+  body.tema-reale.tema-reale h3 { color: var(--oro); }
+  body.tema-reale.tema-reale a { color: var(--oro-chiaro); }
+  body.tema-reale.tema-reale ::selection { background: rgba(226, 183, 95, .35); }
+  body.tema-reale.tema-reale ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #a87f3a, #5a4522); }
+  body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto) {
+    min-height: 132px; padding: 18px 22px 16px; display: flex; flex-direction: column; justify-content: center; margin-bottom: 0;
+    background: #0b101c; isolation: isolate;
+    border: 1px solid transparent; border-image: var(--re-cornice) 30 / 30px / 2px stretch;
+    text-shadow: 0 1px 3px #000, 0 0 12px #0b101c;
+  }
+  body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto)::after {
+    content: ''; position: absolute; inset: 0 0 0 27%; width: auto; height: auto; z-index: -1; pointer-events: none;
+    background: linear-gradient(0deg, rgba(11, 16, 28, .7), transparent 35%), url("img/reale-testata.jpg") left 30% / cover no-repeat;
+    border: 0 solid transparent; border-image: var(--re-cornice) 30 / 30px 30px 30px 0 / 3px 3px 3px 0 stretch; /* la cornice passa sopra l'immagine */
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%); mask-image: linear-gradient(90deg, transparent, #000 16%);
+  }
+  /* Stemma sulle pagine della campagna, al posto del medaglione */
+  body.tema-reale.tema-reale .intest:has(+ nav.schede) > .io-medaglione { display: none; }
+  body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede) { padding-left: 142px; }
+  body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede)::before {
+    content: ''; position: absolute; left: 20px; top: 50%; width: 104px; height: 114px; transform: translateY(-50%); background: url("img/reale-scudo.jpg") center / 100% 100%;
+    clip-path: polygon(0 5%, 12% 9%, 30% 7%, 50% 0, 70% 7%, 88% 9%, 100% 5%, 94% 24%, 95% 58%, 84% 80%, 50% 100%, 16% 80%, 5% 58%, 6% 24%);
+  }
+  body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto) + :not(nav) { margin-top: 16px; }
+
+  /* ---- Linguette ad arco ---- */
+  body.tema-reale.tema-reale nav.schede { border-bottom: 2px solid var(--oro-scuro); box-shadow: 0 1px 0 #2a1b08, 0 5px 12px rgba(0, 0, 0, .5); padding-top: 6px; margin-top: 4px; gap: 0; }
+  body.tema-reale.tema-reale nav.schede > a {
+    position: relative; border: none; margin: 0 -3px; color: #e9dcbd; letter-spacing: .05em; padding-top: 13px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 64' preserveAspectRatio='none'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0 63C13 61 9 15 32 13C70 9 90 8 100 3C110 8 130 9 168 13C191 15 187 61 200 63' fill='%230d1424' stroke='%23a87f3a' stroke-width='1.4'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  body.tema-reale.tema-reale nav.schede > a::before { content: ''; position: absolute; top: -1px; left: 50%; width: 28px; height: 10px; margin-left: -14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 14'%3E%3Cpath d='M20 1l5 6-5 6-5-6z' fill='%23f7dfa4' stroke='%236b4a1a'/%3E%3Cpath d='M2 9c5 1 8-3 12-2M38 9c-5 1-8-3-12-2' fill='none' stroke='%23d0a04a' stroke-width='1.3'/%3E%3C/svg%3E") center / contain no-repeat; }
+  body.tema-reale.tema-reale nav.schede > a:hover { color: #fff3d0; }
+  body.tema-reale.tema-reale nav.schede > a.attiva {
+    z-index: 1; border: none; color: #fff0c4; text-shadow: 0 0 12px rgba(255, 214, 120, .6);
+    background: radial-gradient(ellipse 50% 40% at 50% 100%, rgba(255, 205, 100, .5), transparent), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 64' preserveAspectRatio='none'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0 63C13 61 9 15 32 13C70 9 90 8 100 3C110 8 130 9 168 13C191 15 187 61 200 63' fill='%2316223c' stroke='%23ffdc8c' stroke-width='2.4'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+
+  @container schede (max-width: 980px) {
+    body.tema-reale.tema-reale nav.schede > a.attiva { padding-left: 16px; padding-right: 24px; }
+  }
+
+  /* ---- Tracker: la riga delle aggiunte e l'avviso «Nessuno» si leggono anche sopra lo sfondo della campagna ---- */
+  body.tema-reale.tema-reale .inc-aggiungi { margin-top: 10px; padding: 12px 16px; border: 1px solid transparent; background: rgba(11, 16, 28, .8); border-image: var(--re-cornice) 30 / 26px / 2px stretch; }
+  body.tema-reale.tema-reale .inc-fascia[data-fascia="aggiungi"] > .fascia-comandi { top: 10px; }
+
+  /* ---- Barra laterale ---- */
+  body.tema-reale.tema-reale #barra { background: linear-gradient(180deg, #111a2e, #080c16) 0 0 / 100% 100% no-repeat #0a0e18 !important; border-right: 1px solid var(--oro-scuro); box-shadow: inset -4px 0 0 #0a0e18, inset -5px 0 0 rgba(226, 183, 95, .35), 4px 0 20px rgba(0, 0, 0, .55); }
+  body.tema-reale.tema-reale #nav a.attiva,
+  body.tema-reale.tema-reale #barra-campagne a.attiva { background: linear-gradient(90deg, rgba(226, 183, 95, .22), transparent); border-left-color: var(--oro); }
+  body.tema-reale.tema-reale #nav a.attiva::before { color: var(--oro); }
+
+  /* ---- Riquadri: blu notte e cornice d'oro con i rami agli angoli ---- */
+  body.tema-reale.tema-reale .pannello,
+  body.tema-reale.tema-reale .scheda,
+  body.tema-reale.tema-reale .voce-sessione,
+  body.tema-reale.tema-reale .info-box,
+  body.tema-reale.tema-reale .comb,
+  body.tema-reale.tema-reale .sch-carta,
+  body.tema-reale.tema-reale .intest-ritratto,
+  body.tema-reale.tema-reale .inc-barra,
+  body.tema-reale.tema-reale .inc-musica,
+  body.tema-reale.tema-reale .dv-master {
+    clip-path: none; border-radius: 6px; background: radial-gradient(ellipse at 20% 0%, rgba(120, 150, 220, .07), transparent 60%), var(--cuoio);
+    border: 1px solid transparent; border-image: var(--re-cornice) 30 / 26px / 2px stretch;
+  }
+  body.tema-reale.tema-reale .pannello::before,
+  body.tema-reale.tema-reale .scheda::before,
+  body.tema-reale.tema-reale .voce-sessione::before,
+  body.tema-reale.tema-reale .comb::before,
+  body.tema-reale.tema-reale .info-box::before,
+  body.tema-reale.tema-reale .sch-carta::before,
+  body.tema-reale.tema-reale .pannello::after,
+  body.tema-reale.tema-reale .scheda::after,
+  body.tema-reale.tema-reale .voce-sessione::after,
+  body.tema-reale.tema-reale .info-box::after { display: none; }
+  body.tema-reale.tema-reale .comb.attivo,
+  body.tema-reale.tema-reale .sch-carta.attivo { box-shadow: 0 0 0 1px var(--oro-chiaro), 0 0 24px rgba(255, 205, 100, .4); background: linear-gradient(90deg, rgba(226, 183, 95, .16), transparent 45%), var(--cuoio); }
+  body.tema-reale.tema-reale .intest-ritratto::before,
+  body.tema-reale.tema-reale .intest-ritratto::after { display: none; }
+  body.tema-reale.tema-reale .pf-box,
+  body.tema-reale.tema-reale .car,
+  body.tema-reale.tema-reale .pf-inc,
+  body.tema-reale.tema-reale .pf-libro { background: linear-gradient(180deg, #16213a, #0c1322); border-color: var(--bordo); }
+  body.tema-reale.tema-reale .car-sigla,
+  body.tema-reale.tema-reale .pf-etich,
+  body.tema-reale.tema-reale .intest-iniz-et { color: var(--oro); text-shadow: none; }
+  body.tema-reale.tema-reale .intest-iniz { border-color: var(--oro-scuro); background: linear-gradient(180deg, #1a2745, #0b1120); }
+  body.tema-reale.tema-reale .pf-sez > summary { background: linear-gradient(90deg, rgba(226, 183, 95, .18), rgba(226, 183, 95, .03) 60%, transparent); }
+  body.tema-reale.tema-reale .prog-tabella th { background: linear-gradient(180deg, #1d2a48, #111a2e); color: var(--oro); }
+  body.tema-reale.tema-reale .ritratto,
+  body.tema-reale.tema-reale .ritratto-grande { border-color: var(--oro); box-shadow: 0 0 0 2px #0a0e18, 0 0 0 3px var(--oro-scuro), 0 2px 8px rgba(0, 0, 0, .6); }
+  body.tema-reale.tema-reale .comb-iniz,
+  body.tema-reale.tema-reale .sch-iniz { background: var(--re-grana), var(--re-carta); color: #2b1b0c; border-color: var(--oro-scuro); text-shadow: none; }
+
+  /* ---- Campi e pulsanti ---- */
+  body.tema-reale.tema-reale input,
+  body.tema-reale.tema-reale select,
+  body.tema-reale.tema-reale textarea { background: #080c16; background-color: #080c16; border-color: var(--bordo); border-bottom-color: var(--bordo-chiaro); border-radius: 3px; }
+  body.tema-reale.tema-reale select option,
+  body.tema-reale.tema-reale select optgroup { background-color: #101829; }
+  body.tema-reale.tema-reale select option:checked { background-color: #5a4522; }
+  body.tema-reale.tema-reale input:focus,
+  body.tema-reale.tema-reale select:focus,
+  body.tema-reale.tema-reale textarea:focus { border-color: var(--oro); box-shadow: 0 0 0 2px rgba(226, 183, 95, .28); }
+  /* Selettore semplice apposta: i pulsanti con un aspetto loro (azioni del turno, nomi, linguette…) lo tengono */
+  body.tema-reale button,
+  body.tema-reale .bottone { border-radius: 4px; background: linear-gradient(180deg, #1b2743, #0c1322); border-color: var(--bordo-chiaro); box-shadow: inset 0 0 0 1px rgba(10, 14, 24, .8), inset 0 0 0 2px rgba(226, 183, 95, .16), 0 2px 5px rgba(0, 0, 0, .5); }
+  body.tema-reale.tema-reale button:not(:disabled):hover,
+  body.tema-reale.tema-reale .bottone:hover { border-color: var(--oro-chiaro); color: #fff0c4; box-shadow: inset 0 0 0 1px rgba(10, 14, 24, .8), 0 0 12px rgba(226, 183, 95, .35); }
+  body.tema-reale.tema-reale button.acceso { border-color: var(--oro-chiaro); background: linear-gradient(180deg, #6b4f1f, #33240c); color: #fff0c4; }
+  body.tema-reale.tema-reale .primario,
+  body.tema-reale.tema-reale button.primario { background: var(--metallo); color: #23180a; border-color: #fff0c4; }
+  body.tema-reale.tema-reale .primario:not(:disabled):hover,
+  body.tema-reale.tema-reale button.primario:not(:disabled):hover { color: #23180a; }
+  body.tema-reale.tema-reale [data-azione="inc-prepara"].primario,
+  body.tema-reale.tema-reale .inc-termina { background: linear-gradient(180deg, #8f2320, #4a0d0e); color: #ffe9bd; border-color: var(--oro); text-shadow: 0 1px 2px #000; }
+  body.tema-reale.tema-reale [data-azione="inc-prepara"].primario:not(:disabled):hover,
+  body.tema-reale.tema-reale .inc-termina:not(:disabled):hover { color: #fff6dc; background: linear-gradient(180deg, #a92c28, #5c1213); }
+  body.tema-reale.tema-reale .primario.btn-cura { background: linear-gradient(180deg, #2f7a36, #123d1a); color: #efffe2; border-color: var(--oro); }
+  body.tema-reale.tema-reale .comb-azioni button[data-segno="-1"] { border-color: #a8463a; color: #ffc9bd; background: linear-gradient(180deg, #45120f, #200706); }
+  body.tema-reale.tema-reale .comb-azioni button[data-segno="1"] { border-color: #4f9a55; color: #d3f7cf; background: linear-gradient(180deg, #14381b, #081a0c); }
+  body.tema-reale.tema-reale .btn-dado,
+  body.tema-reale.tema-reale .logo-icona { filter: none; }
+  body.tema-reale.tema-reale input[type="range"] { -webkit-appearance: none; appearance: none; height: 18px; padding: 0; border: none; background: linear-gradient(90deg, #8d6526, #f1c766) center / 100% 4px no-repeat; box-shadow: none; }
+  body.tema-reale.tema-reale input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #6b4a1a; background: radial-gradient(circle at 35% 30%, #fff0c4, #d0a04a 60%, #8d6526); box-shadow: 0 1px 4px #000; }
+
+  body.tema-reale.tema-reale [data-azione="inc-prepara"].primario .gr-io { filter: brightness(2.6) saturate(.7); }
+
+  body.tema-reale.tema-reale #contenuto .inc-round b { text-shadow: none; }
+
+  /* ---- Pergamena: avviso del diario, nomi delle barre, elenco dell'iniziativa, pulsanti dei suoni ---- */
+  body.tema-reale.tema-reale .inc-bozza,
+  body.tema-reale.tema-reale .comb-lista {
+    --testo: #2b1b0c; --muto: #5d4526; --oro: #6f420d; --oro-chiaro: #55300a; --oro-scuro: #6f420d; --bordo: #9a7840; --rosso: #9c2216; --verde: #235c22;
+    color: var(--testo); background: var(--re-grana), var(--re-carta); border: 1px solid #8d6526; border-radius: 4px; box-shadow: inset 0 0 14px rgba(90, 55, 15, .45), 0 2px 6px rgba(0, 0, 0, .5); text-shadow: none;
+  }
+  body.tema-reale.tema-reale .comb-lista .comb-azioni input { color: #f2e6cb; }
+  body.tema-reale.tema-reale .comb-lista.attivo { background: var(--re-grana), linear-gradient(180deg, #f6e3b4, #e2c078); border-color: #fff0c4; box-shadow: 0 0 0 2px #e2b75f, 0 0 16px rgba(255, 205, 100, .5); }
+  body.tema-reale.tema-reale .comb-lista-nome,
+  body.tema-reale.tema-reale .comb-lista-nome:hover { background: none; border: none; box-shadow: none; color: #2b1b0c; }
+  body.tema-reale.tema-reale .inc-musica > .pf-riga:first-child > b,
+  body.tema-reale.tema-reale .dv-master > [data-azione="dv-apri"] {
+    align-self: stretch; display: inline-flex; align-items: center; min-width: 190px; padding: 5px 22px 5px 12px; font: 700 15px var(--corpo); color: #2b1b0c; text-shadow: none; border: none; border-radius: 0;
+    background: var(--re-grana), var(--re-carta); box-shadow: inset 0 0 12px rgba(90, 55, 15, .5); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 6px 50%);
+  }
+  body.tema-reale.tema-reale .dv-master > [data-azione="dv-apri"]:hover { color: #6f1a0d; box-shadow: inset 0 0 12px rgba(90, 55, 15, .3); }
+  body.tema-reale.tema-reale .forge-tasto:not(:disabled) { color: #2b1b0c; text-shadow: none; font-weight: 600; border-color: #8d6526; background: var(--re-grana), var(--re-carta); box-shadow: inset 0 0 0 1px #f3dfb4, inset 0 0 0 2px rgba(110, 74, 26, .55), 0 2px 5px rgba(0, 0, 0, .5); }
+  body.tema-reale.tema-reale .forge-tasto:not(:disabled):hover { color: #6f1a0d; border-color: #fff0c4; }
+  body.tema-reale.tema-reale .forge-tasto.acceso:not(:disabled) { background: var(--metallo); color: #23180a; border-color: #fff0c4; box-shadow: 0 0 14px rgba(255, 205, 100, .6); }
+
+  @media (max-width: 760px) {
+    body.tema-reale.tema-reale h1 { font-size: 25px; }
+    body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto) { min-height: 92px; padding: 14px 16px; }
+    body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede) { padding-left: 84px; }
+    body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede)::before { left: 12px; width: 60px; height: 66px; }
+    body.tema-reale.tema-reale .inc-musica > .pf-riga:first-child > b,
+  body.tema-reale.tema-reale .dv-master > [data-azione="dv-apri"] { min-width: 0; }
+  }
+  @media (max-width: 480px) {
+    body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede) { padding-left: 14px; }
+    body.tema-reale.tema-reale #contenuto > .intest:not(.intest-ritratto):has(+ nav.schede)::before { display: none; }
+  }
+}
