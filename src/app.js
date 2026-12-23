@@ -2742,6 +2742,7 @@
   // Immagini e documenti delle sessioni del diario (src/allegati.js)
   const allegati = window.creaAllegati({ esc, uid, sessione, riduciImmagine, salva: () => salva(), toast: (h, t) => toast(h, t) });
   // Pagina «Prima della sessione» (src/prima.js)
+  window.Forge.inizia({ esc, campagna, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t) }); // pulsanti di Audio Forge (src/forge.js)
   // Più immagini per ogni personaggio (src/galleria.js)
   const gal = window.creaGalleria({ esc, uid, personaggio, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t), riduci: riduciImmagine,
     ritaglia: (url) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(regolaRitratto(i)); i.onerror = () => ko(new Error('Immagine non leggibile')); i.src = url; }) });
@@ -4338,7 +4339,7 @@
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);
   Object.assign(azioni, nv.azioni);
-  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni, gal.azioni);
+  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni, gal.azioni, window.Forge.azioni);
   // Uno scontro preparato eliminato (src/scontri.js) passa dal cestino, se non era vuoto
   const scElimina = azioni['sc-elimina'];
   if (scElimina) azioni['sc-elimina'] = (el, ...x) => {
@@ -4442,6 +4443,7 @@
     if (prima.input(el)) return;
     if (mis.input(el)) return;
     if (gal.input(el)) return;
+    if (window.Forge.input(el)) return;
     if (allegati.input(el)) return;
     if (pf1.input(el)) return;
     if (sf.input(el)) return;
@@ -4471,6 +4473,7 @@
     if (nv.change(el)) return;
     if (el.dataset.sfondoVelo) return;
     if (el.dataset.sfondoPosto) { const c = conSfondo(el, el.dataset.sfondoPosto); if (c) { c.sfondoPosto = el.value; disegnaSfondo(c); salva(); } return; }
+    if (window.Forge.input(el, true)) return;
     if (prima.change(el)) return;
     if (mis.change(el)) return;
     if (rel.change(el)) return;

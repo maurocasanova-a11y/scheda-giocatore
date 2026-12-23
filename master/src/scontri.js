@@ -88,7 +88,7 @@ window.creaScontri = function creaScontri(ctx, t) {
         <button class="btn-piccolo" data-azione="sc-sfondo" ${a}>🌄 ${sfondo ? 'Cambia sfondo' : 'Immagine di sfondo'}</button>${sfondo ? `<button class="btn-piccolo" data-azione="sc-sfondo-x" ${a}>× sfondo</button>` : ''}
         <button class="btn-piccolo" data-azione="sc-scena" ${a} title="Immagine principale per lo schermo dei giocatori, sopra l'iniziativa (il mostro, il luogo, la mappa…). Se ne mettono anche più d'una">🖼 Immagine di scena</button>
         ${(s.scene || []).filter((x) => immagineOk(x.img)).map((x) => `<span class="sc-scena-voce"><span class="sc-miniatura" style="background-image:url('${x.img}')"></span><input class="mini sc-scena-nome" value="${esc(x.nome || '')}" placeholder="didascalia" data-sc="scene#${x.id}|nome" ${a}><button class="btn-x" data-azione="sc-scena-x" ${a} data-scena="${x.id}" title="Togli questa immagine">×</button></span>`).join('')}
-        ${brani.length ? `<label>🎵 Musica <select ${campo('brano')}>${opz([['', '— nessuna —'], ...brani.map((b) => [b.id, b.nome])], s.brano)}</select></label>` : '<span class="muto">🎵 Per far partire una musica, aggiungi prima un file audio nella casella Musica.</span>'}</div>
+        ${brani.length ? `<label>🎵 Musica <select ${campo('brano')}>${opz([['', '— nessuna —'], ...brani.map((b) => [b.id, b.nome])], s.brano)}</select></label>` : '<span class="muto">🎵 Per far partire una musica, aggiungi prima un file audio nella casella Musica.</span>'}${window.Forge?.campiScontro(c, s, campo) || ''}</div>
       <label class="sc-note">Appunti per te <textarea rows="3" placeholder="Tattica, terreno, cosa succede se scappano…" ${campo('note')}>${esc(s.note)}</textarea></label>
       <label class="sc-note"><span>Bottino <small class="muto">(una cosa per riga: lo ritrovi già scritto a fine scontro)</small></span> <textarea rows="3" placeholder="${sis === 'sf' ? '450 crediti' : '150 mo, 30 ma'}&#10;Pozione di cura x2" ${campo('bottino')}>${esc(s.bottino || '')}</textarea></label>
       <div class="pf-piede"><button class="primario" data-azione="sc-chiudi" ${a}>Fatto</button><button class="pericolo" data-azione="sc-elimina" ${a} title="Butta via questo scontro preparato">🗑 Elimina scontro</button></div></div>`;
@@ -251,6 +251,7 @@ window.creaScontri = function creaScontri(ctx, t) {
       concludi(el);
       const brano = prima && s.brano && (c.musica?.brani || []).find((b) => b.id === s.brano);
       if (brano) t.suona(c, brano);
+      if (prima) window.Forge?.avvia(s);
       const restano = unita(c, s).filter((u) => !u.messo).length;
       ctx.toast(`📋 <b>${esc(s.nome)}</b>: in campo ${arrivi.length}${restano ? `, ne restano ${restano} da schierare` : ''}${inc.fase ? '. Tira l\'iniziativa di chi è arrivato' : '. Premi «⚔ Inizia lo scontro»'}`);
     },
@@ -286,7 +287,7 @@ window.creaScontri = function creaScontri(ctx, t) {
       // Nome di un singolo mostro della riga (Goblin 1, 2… o un nome scelto)
       const r = s.mostri.find((x) => x.id === m[1]);
       if (r) { r.nomi = Array.isArray(r.nomi) ? r.nomi : []; r.nomi[Number(m[2])] = el.value.trim(); }
-    } else if (['nome', 'note', 'brano', 'bottino'].includes(el.dataset.sc)) s[el.dataset.sc] = el.value;
+    } else if (['nome', 'note', 'brano', 'bottino', 'forgeMusica', 'forgeAmbiente'].includes(el.dataset.sc)) s[el.dataset.sc] = el.value;
     else if (['conPg', 'nascosti', 'tira'].includes(el.dataset.sc)) s[el.dataset.sc] = el.checked;
     ctx.salva();
   }

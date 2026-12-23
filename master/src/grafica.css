@@ -963,3 +963,14 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
 .gal-chiudi { top: 14px; right: 14px; } .gal-prima { left: 14px; top: calc(50% - 23px); } .gal-dopo { right: 14px; top: calc(50% - 23px); }
 .gal-didascalia { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; color: #f3e6cb; pointer-events: none; text-shadow: 0 0 4px #000; }
 @media print { .gal-blocco, .gal-visore, .camp-sfondo-regola { display: none !important; } }
+
+/* ================= Audio Forge nel tracker (src/forge.js) ================= */
+.forge-riga { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding-top: 6px; border-top: 1px solid var(--bordo); }
+.forge-nome { font-weight: 700; white-space: nowrap; }
+.forge-voci, .forge-comandi { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#contenuto .forge-tasto { text-transform: none; letter-spacing: normal; }
+#contenuto .forge-tasto.acceso { border-color: var(--oro-chiaro); box-shadow: inset 0 0 0 1px var(--oro); }
+.forge-scelta { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 16px; }
+.forge-scelta label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.forge-porta { width: 90px; }
+@media (max-width: 760px) { .forge-riga { grid-template-columns: 1fr; } }

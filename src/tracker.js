@@ -1202,6 +1202,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ${scontri.sezione(c, inc, attr)}
       ${dalVivoAperto ? '' : dalVivo}
       ${sezioneMusica(c, attr)}
+      ${window.Forge?.sezione(c) || ''}
       ${inc.fase ? '</details>' : ''}
       ${scontri.mappaInCampo(c, inc)}
       ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}GS ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
