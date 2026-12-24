@@ -884,6 +884,12 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
 .cal-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 330px); gap: 14px; margin: 14px 0; align-items: start; }
 .cal-lato { display: grid; gap: 14px; }
 .cal-lato .pannello, .cal-nuovo { display: flex; flex-direction: column; gap: 8px; }
+.cal-nuovo textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.cal-modifica { padding: 10px; border: 1px solid var(--oro-scuro, var(--bordo)); border-radius: 6px; }
+.cal-quando { display: flex; flex-wrap: wrap; gap: 6px; }
+.cal-quando input { width: 84px; } .cal-quando select { flex: 1 1 110px; min-width: 0; }
+.cal-testo { white-space: pre-line; overflow-wrap: anywhere; }
+.cal-tasti { display: flex; flex: none; gap: 4px; align-items: flex-start; }
 .cal-lato h3 { margin: 0; }
 .cal-testa { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .cal-testa h3 { margin: 0; flex: 1; text-align: center; font-size: 17px; }

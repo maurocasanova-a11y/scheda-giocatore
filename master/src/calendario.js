@@ -87,7 +87,7 @@
 window.creaCalendario = function creaCalendario(ctx) {
   const { esc, uid } = ctx;
   const K = globalThis.Calendario;
-  const viste = {}; // per campagna: { anno, mese, scelto } mostrati, solo a schermo
+  const viste = {}; // per campagna: { anno, mese, scelto, modifica: id dell'evento aperto } mostrati, solo a schermo
   const oggi = (cal) => ({ anno: cal.anno, mese: cal.mese, giorno: cal.giorno });
   const stessa = (a, b) => a.anno === b.anno && a.mese === b.mese && a.giorno === b.giorno;
   const vistaDi = (c) => {
@@ -97,6 +97,17 @@ window.creaCalendario = function creaCalendario(ctx) {
   };
   const fra = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : n < 0 ? `${-n} giorni fa` : `tra ${n} giorni`);
   const opzMesi = (cal, m) => cal.mesi.map((x, i) => `<option value="${i}" ${i === m ? 'selected' : ''}>${esc(x.nome)}</option>`).join('');
+
+  const scegliSessione = (ss, id = '') => (ss.length ? `<select name="sessione" aria-label="Sessione collegata"><option value="">nessuna sessione collegata</option>${[...ss].reverse().map((s) => `<option value="${s.id}" ${s.id === id ? 'selected' : ''}>#${esc(s.numero)} ${esc(ctx.titoloSessione(s))}</option>`).join('')}</select>` : '');
+  // Un evento aperto per cambiarlo: titolo, testo, data, sessione
+  function modulo(c, e, ss) {
+    const cal = c.calendario;
+    return `<form class="cal-nuovo cal-modifica" data-form="cal-evento-salva" autocomplete="off"><input type="hidden" name="campagna" value="${c.id}"><input type="hidden" name="id" value="${e.id}">
+      <input name="titolo" id="cal-mod-titolo" value="${esc(e.titolo)}" aria-label="Titolo" required><textarea name="note" rows="10" placeholder="Cosa succede, chi c'è, cosa sanno i personaggi…" aria-label="Testo dell'evento">${esc(e.note || '')}</textarea>
+      <div class="cal-quando"><input name="giorno" type="number" min="1" value="${e.giorno}" aria-label="Giorno" required><select name="mese" aria-label="Mese">${opzMesi(cal, e.mese)}</select><input name="anno" type="number" value="${e.anno}" aria-label="Anno" required${e.ogniAnno ? ' title="Il primo anno in cui succede"' : ''}></div>
+      ${scegliSessione(ss, e.sessione)}<label class="riv"><input type="checkbox" name="ogniAnno" value="1" ${e.ogniAnno ? 'checked' : ''}> Si ripete ogni anno</label>
+      <div class="cal-quando"><button class="primario">Salva</button><button type="button" data-azione="cal-evento-lascia" data-campagna="${c.id}">Annulla</button></div></form>`;
+  }
 
   function vista(c) {
     const cal = c.calendario;
@@ -119,8 +130,9 @@ window.creaCalendario = function creaCalendario(ctx) {
     }
     const nSc = K.assoluto(cal, v.scelto), delGiorno = K.eventiTra(cal, nSc, nSc);
     const ss = ctx.sessioniDi(c.id);
-    const voce = ({ e, n }, quando) => { const s = e.sessione && ss.find((x) => x.id === e.sessione); return `<div class="prima-png"><div><b>${esc(e.titolo)}</b>${e.ogniAnno ? ' <small class="muto">ogni anno</small>' : ''}${quando ? ` <small class="muto">${esc(K.scrivi(cal, K.daAssoluto(cal, n)))} · ${fra(n - nOra)}</small>` : ''}${e.note ? `<div class="muto">${esc(e.note)}</div>` : ''}${s ? `<div><a href="#/sessione/${s.id}">#${esc(s.numero)} ${esc(ctx.titoloSessione(s))}</a></div>` : ''}</div>
-        ${quando ? '' : `<button class="btn-x" data-azione="cal-evento-x" ${attr} data-id="${e.id}" title="Togli l'evento">×</button>`}</div>`; };
+    const breve = (x) => (x.length > 220 ? `${x.slice(0, 220).trimEnd()}…` : x);
+    const voce = ({ e, n }, quando) => { if (!quando && v.modifica === e.id) return modulo(c, e, ss); const s = e.sessione && ss.find((x) => x.id === e.sessione); return `<div class="prima-png"><div><b>${esc(e.titolo)}</b>${e.ogniAnno ? ' <small class="muto">ogni anno</small>' : ''}${quando ? ` <small class="muto">${esc(K.scrivi(cal, K.daAssoluto(cal, n)))} · ${fra(n - nOra)}</small>` : ''}${e.note ? `<div class="muto cal-testo">${esc(quando ? breve(e.note) : e.note)}</div>` : ''}${s ? `<div><a href="#/sessione/${s.id}">#${esc(s.numero)} ${esc(ctx.titoloSessione(s))}</a></div>` : ''}</div>
+        <span class="cal-tasti"><button class="btn-mini" data-azione="cal-evento-apri" ${attr} data-id="${e.id}" data-n="${n}" title="Modifica l'evento e il suo testo" aria-label="Modifica «${esc(e.titolo)}»">✏️</button>${quando ? '' : `<button class="btn-x" data-azione="cal-evento-x" ${attr} data-id="${e.id}" title="Togli l'evento">×</button>`}</span></div>`; };
     const prossimi = K.eventiTra(cal, nOra + 1, nOra + 60);
     return `<section class="pannello cal-oggi"><div><small class="muto">Oggi nel mondo di gioco</small><div class="cal-data">${esc(K.scrivi(cal, ora))}</div></div>
         <div class="cal-passi"><button data-azione="cal-passa" ${attr} data-n="-1" title="Torna al giorno prima">−1</button><button class="primario" data-azione="cal-passa" ${attr} data-n="1">+1 giorno</button><button data-azione="cal-passa" ${attr} data-n="${cal.settimana.length}">+${cal.settimana.length} giorni</button>
@@ -130,8 +142,8 @@ window.creaCalendario = function creaCalendario(ctx) {
         <div class="cal-griglia" style="--giorni:${cal.settimana.length}">${cal.settimana.map((g) => `<span class="cal-nome" title="${esc(g)}">${esc(cal.decadi ? g : g.slice(0, 3))}</span>`).join('')}${caselle.join('')}</div></section>
       <div class="cal-lato"><section class="pannello"><h3>${esc(K.scrivi(cal, v.scelto))}</h3>
           ${delGiorno.map((x) => voce(x)).join('') || '<p class="muto">Nessun evento in questo giorno.</p>'}
-          <form class="cal-nuovo" data-form="cal-evento" autocomplete="off"><input type="hidden" name="campagna" value="${c.id}"><input name="titolo" id="cal-titolo" placeholder="Nuovo evento" required><textarea name="note" rows="2" placeholder="Note (facoltative)"></textarea>
-            ${ss.length ? `<select name="sessione" aria-label="Sessione collegata"><option value="">nessuna sessione collegata</option>${[...ss].reverse().map((s) => `<option value="${s.id}">#${esc(s.numero)} ${esc(ctx.titoloSessione(s))}</option>`).join('')}</select>` : ''}
+          <form class="cal-nuovo" data-form="cal-evento" autocomplete="off"><input type="hidden" name="campagna" value="${c.id}"><input name="titolo" id="cal-titolo" placeholder="Nuovo evento" required><textarea name="note" rows="3" placeholder="Testo (facoltativo)" aria-label="Testo dell'evento"></textarea>
+            ${scegliSessione(ss)}
             <label class="riv"><input type="checkbox" name="ogniAnno" value="1"> Si ripete ogni anno</label><button>+ Aggiungi evento</button></form>
           ${stessa(v.scelto, ora) ? '' : `<button class="btn-piccolo" data-azione="cal-oggi" ${attr}>Fai diventare oggi questo giorno</button>`}</section>
         <section class="pannello"><h3>Prossimi 60 giorni</h3>${prossimi.map((x) => voce(x, true)).join('') || '<p class="muto">Niente in programma.</p>'}</section></div></div>
@@ -147,7 +159,7 @@ window.creaCalendario = function creaCalendario(ctx) {
     const cal = c.calendario;
     if (!cal?.mesi?.length) return '';
     const n = K.assoluto(cal, oggi(cal));
-    return `<div class="cal-data cal-data-piccola">${esc(K.scrivi(cal, oggi(cal)))}</div>${K.eventiTra(cal, n, n + 30).slice(0, 6).map((x) => `<div class="prima-png"><div><b>${esc(x.e.titolo)}</b> <small class="muto">${fra(x.n - n)}</small>${x.e.note ? `<div class="muto">${esc(x.e.note)}</div>` : ''}</div></div>`).join('')}`;
+    return `<div class="cal-data cal-data-piccola">${esc(K.scrivi(cal, oggi(cal)))}</div>${K.eventiTra(cal, n, n + 30).slice(0, 6).map((x) => `<div class="prima-png"><div><b>${esc(x.e.titolo)}</b> <small class="muto">${fra(x.n - n)}</small>${x.e.note ? `<div class="muto cal-testo">${esc(x.e.note.length > 220 ? `${x.e.note.slice(0, 220).trimEnd()}…` : x.e.note)}</div>` : ''}</div></div>`).join('')}`;
   }
 
   const fine = () => { ctx.salva(); ctx.render(); };
@@ -166,8 +178,20 @@ window.creaCalendario = function creaCalendario(ctx) {
     'cal-passa'(el) { passa(di(el.dataset.campagna), Number(el.dataset.n)); },
     'cal-mese'(el) { const c = di(el.dataset.campagna); if (!c) return; const v = vistaDi(c), tot = c.calendario.mesi.length, m = v.mese + Number(el.dataset.n); v.anno += Math.floor(m / tot); v.mese = ((m % tot) + tot) % tot; ctx.render(); },
     'cal-torna'(el) { delete viste[el.dataset.campagna]; ctx.render(); },
-    'cal-giorno'(el) { const c = di(el.dataset.campagna); if (!c) return; const v = vistaDi(c); v.scelto = { anno: v.anno, mese: v.mese, giorno: Number(el.dataset.g) }; ctx.render(); },
+    'cal-giorno'(el) { const c = di(el.dataset.campagna); if (!c) return; const v = vistaDi(c); v.scelto = { anno: v.anno, mese: v.mese, giorno: Number(el.dataset.g) }; delete v.modifica; ctx.render(); },
     'cal-oggi'(el) { const c = di(el.dataset.campagna); if (c) { vaiA(c, vistaDi(c).scelto); fine(); } },
+    // Dai «prossimi giorni» porta al giorno dell'evento, dove si apre il modulo
+    'cal-evento-apri'(el) {
+      const c = di(el.dataset.campagna);
+      if (!c?.calendario.eventi.some((x) => x.id === el.dataset.id)) return;
+      const d = K.daAssoluto(c.calendario, Number(el.dataset.n));
+      viste[c.id] = { anno: d.anno, mese: d.mese, scelto: d, modifica: el.dataset.id };
+      ctx.render();
+      const campo = document.getElementById('cal-mod-titolo');
+      campo?.focus({ preventScroll: true });
+      campo?.scrollIntoView?.({ block: 'nearest' });
+    },
+    'cal-evento-lascia'(el) { const v = viste[el.dataset.campagna]; if (v) delete v.modifica; ctx.render(); },
     'cal-evento-x'(el) { const c = di(el.dataset.campagna), e = c?.calendario.eventi.find((x) => x.id === el.dataset.id); if (e && confirm(`Togliere l'evento «${e.titolo}»${e.ogniAnno ? ' da tutti gli anni' : ''}?`)) { c.calendario.eventi = c.calendario.eventi.filter((x) => x !== e); fine(); } },
     'cal-elimina'(el) { const c = di(el.dataset.campagna); if (c && confirm(`Eliminare il calendario con ${c.calendario.eventi.length} eventi? Non passa dal cestino.`)) { delete c.calendario; delete viste[c.id]; fine(); } },
   };
@@ -208,6 +232,18 @@ window.creaCalendario = function creaCalendario(ctx) {
       if (!c || !titolo) return;
       (c.calendario.eventi = c.calendario.eventi || []).push({ id: uid(), ...vistaDi(c).scelto, titolo, note: String(f.get('note') || '').trim(), ogniAnno: !!f.get('ogniAnno'), sessione: f.get('sessione') || '' });
       fine();
+    },
+    'cal-evento-salva'(f) {
+      const c = di(f.get('campagna')), e = c?.calendario.eventi.find((x) => x.id === f.get('id')), titolo = String(f.get('titolo') || '').trim();
+      if (!e || !titolo) return;
+      const cal = c.calendario, chiesto = Math.trunc(Number(f.get('giorno'))), d = K.valida(cal, { anno: f.get('anno'), mese: f.get('mese'), giorno: chiesto });
+      const stessaData = e.anno === d.anno && e.mese === d.mese && e.giorno === chiesto; // il 29 di un mese bisestile resta il 29
+      Object.assign(e, stessaData ? {} : d, { titolo, note: String(f.get('note') || '').trim(), ogniAnno: !!f.get('ogniAnno') });
+      if (f.get('sessione') != null) e.sessione = f.get('sessione');
+      // Data cambiata: si va al giorno nuovo, così si vede dov'è finito
+      if (stessaData) delete vistaDi(c).modifica; else { const s = K.valida(cal, { ...d, anno: e.ogniAnno ? Math.max(d.anno, vistaDi(c).scelto.anno) : d.anno }); viste[c.id] = { anno: s.anno, mese: s.mese, scelto: s }; }
+      fine();
+      ctx.toast(!stessaData && d.giorno !== chiesto ? `Il mese non ha il giorno ${esc(chiesto)}: evento messo al ${esc(K.scrivi(cal, d, false))}` : `📅 <b>${esc(titolo)}</b> aggiornato`);
     },
   };
   return { vista, riassunto, azioni, moduli };
