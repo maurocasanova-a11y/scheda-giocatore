@@ -2623,6 +2623,8 @@
     wikiImmagine: (percorso, sito) => (window.gdr?.wikiImmagine ? window.gdr.wikiImmagine(percorso, sito) : Promise.reject(new Error('disponibile solo nell\'app'))),
     // Apre lo schermo del tracker in una seconda finestra (nel browser di sviluppo: una nuova scheda)
     apriSchermo: (cid) => (window.gdr?.apriSchermo ? window.gdr.apriSchermo(cid) : Promise.resolve(window.open(`index.html?schermo=1#/schermo/${cid}`, 'schermo-gdr'))),
+    // Insieme alla Scena la finestra si apre da sola, se non c'è già (solo nell'app del PC: altrove c'è il tasto «Apri lo schermo»)
+    schermoSeManca: (cid) => (window.gdr?.apriSchermo ? window.gdr.apriSchermo(cid, true) : Promise.resolve(false)),
     // Libro degli incantesimi in una finestra a parte (nel browser di sviluppo: una nuova finestra)
     // Nel kit dei giocatori (file aperto dal disco) il libro si apre nella stessa pagina, con il ritorno alla scheda
     apriLibro: (pg, inc, tipo = 'grimorio') => {

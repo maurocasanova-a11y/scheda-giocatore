@@ -273,7 +273,7 @@ window.creaScena = function creaScena(ctx, t) {
           <label>Titolo per i giocatori <input maxlength="80" value="${esc(s.titolo || '')}" placeholder="Facoltativo" data-sn-campo="titolo" ${a}></label>
           ${tasto('sn-immagine', '🖼 Cambia mappa', a, 'Un’altra immagine, con le stesse pedine')}
           <button type="button" class="btn-cestino" data-azione="sn-elimina" ${a} title="Elimina la scena">🗑</button>
-          <a class="btn-piccolo" href="#/campagna/${c.id}/combattimento">⚔ Vai al tracker</a></div>
+          ${tasto('sn-tracker', '⚔ Vai al tracker', a, 'Apre il combattimento e, se non c’è già, la finestra per i giocatori')}</div>
         ${immagineOk(s.img) ? banco(c, s, 'sn-bestiario') : '<p class="vuoto">Manca l’immagine della mappa.</p>'}</section>
       <datalist id="sn-bestiario">${(t.sistemaDi(c) ? t.bestiario(t.sistemaDi(c)) : []).map((m) => `<option value="${esc(m[0])}">`).join('')}</datalist>`;
   }
@@ -347,6 +347,8 @@ window.creaScena = function creaScena(ctx, t) {
   }
 
   const errore = (e) => ctx.toast(esc(e.message), 'errore');
+  // La finestra dei giocatori, da portare sull'altro monitor: si apre da sola se non c'è già
+  const finestra = (c) => { Promise.resolve(ctx.schermoSeManca?.(c.id)).catch((e) => ctx.toast(`Schermo non aperto: ${esc(e.message)}`, 'errore')); };
   const azioni = {
     async 'sn-nuova'(el) {
       const c = ctx.campagna(el.dataset.camp);
@@ -387,6 +389,7 @@ window.creaScena = function creaScena(ctx, t) {
       c.tavolo.aperta = s.id;
       chiusi.delete(c.id);
       ctx.salva(); ctx.render();
+      if (!viva) finestra(c);
       if (!viva) ctx.toast(`📺 I giocatori vedono ${s.zona ? 'la porzione scelta' : 'tutta la mappa'}${incDi(c).fase && c.tavolo.durante === false ? ', ma solo a scontro finito: «anche durante il combattimento» è spento' : ''}`);
     },
     'sn-zona'(el) { const { c, s } = daEl(el); if (!s) return; const q = st(s.id); q.zona = !q.zona; q.mano = null; aggiorna(c, s); },
@@ -410,8 +413,10 @@ window.creaScena = function creaScena(ctx, t) {
       try { quanti = porta(c, s); } catch (e) { errore(e); return; }
       ctx.salva();
       if (typeof location !== 'undefined' && !String(location.hash).endsWith('/combattimento')) location.hash = `#/campagna/${c.id}/combattimento`; else ctx.render();
+      finestra(c);
       ctx.toast(quanti ? `⚔ ${quanti} ${quanti === 1 ? 'pedina è' : 'pedine sono'} nel tracker: tira l’iniziativa quando vuoi` : 'Nessuna pedina nuova da portare nel tracker');
     },
+    'sn-tracker'(el) { const { c } = daEl(el); if (!c) return; finestra(c); location.hash = `#/campagna/${c.id}/combattimento`; },
     'sn-prendi'(el) {
       const { c, s } = daEl(el);
       if (!s) return;
