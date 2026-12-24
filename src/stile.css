@@ -2362,3 +2362,27 @@ button.pf-cr-num:hover { background: rgba(212, 166, 74, .16); }
 .sch-scena .sn-schermo img.sn-fondo, .tabellone:not(.modo-scena) .sch-scena .sn-schermo img.sn-fondo { position: absolute; max-width: none; max-height: none; border: 0; border-radius: 0; box-shadow: none; object-fit: fill; }
 .tabellone:not(.modo-scena) .sch-scena .sn-faccia img { max-height: none; }
 .sn-attesa { position: absolute; inset: 0; display: grid; place-items: center; color: #ccc; }
+
+/* PNG pronti di Pathfinder 1 (src/png-pronti.js) */
+.pp-filtri { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 10px; }
+.pp-filtri input[type=search] { flex: 1 1 280px; }
+.pp-filtri label { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+.pp-filtri select { width: auto; max-width: 190px; }
+.pp-conta { margin: 0 0 8px; }
+.pp-riga { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 4px 10px 4px 0; margin-bottom: 5px; border: 1px solid var(--bordo); border-radius: 8px; background: var(--pannello); }
+.pp-riga.aperta { border-color: var(--oro); }
+.pp-apri, .pp-apri:hover { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 76px 62px 72px; gap: 10px; align-items: center; width: 100%; padding: 6px 12px; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; text-transform: none; letter-spacing: normal; }
+.pp-nome { font-weight: 600; color: var(--oro); }
+.pp-chi { color: var(--muto); font-size: 14px; }
+.pp-num { font-size: 14px; white-space: nowrap; }
+.pp-dettaglio { grid-column: 1 / -1; padding: 8px 2px 10px 12px; border-top: 1px solid var(--bordo); }
+.pp-dettaglio::after { content: ''; display: block; clear: both; }
+.pp-img { float: right; margin: 0 0 10px 16px; }
+.pp-img img { display: block; max-width: min(260px, 40vw); max-height: 380px; border-radius: 8px; }
+.pp-blocco { font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.pp-blocco h4, .pp-testo h4 { margin: 12px 0 4px; color: var(--oro); }
+.pp-testo p { margin: 0 0 8px; line-height: 1.55; }
+.pp-magie { margin: 4px 0; }
+.pp-car { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 4px; }
+.pp-tiro, .pp-tiro:hover { display: inline; width: auto; min-width: 0; min-height: 0; padding: 0 3px; margin: 0; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; background: none; box-shadow: none; color: var(--oro); font: inherit; font-weight: 700; text-transform: none; letter-spacing: normal; }
+@media (max-width: 760px) { .pp-apri, .pp-apri:hover { grid-template-columns: repeat(3, auto); justify-content: start; gap: 2px 14px; } .pp-nome, .pp-chi { grid-column: 1 / -1; } }

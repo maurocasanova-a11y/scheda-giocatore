@@ -10098,6 +10098,7 @@ window.creaPF1 = function creaPF1(ctx) {
     CAMPI_CALCOLATI,
     ...tracker.interfaccia,
     aggiungiMostro,
+    paginaWiki,
     editorMostro,
     creaMostroVuoto: NUOVO_MOSTRO,
     iniziativa: (p) => calcola(p, ctx.regDi(p)).init,

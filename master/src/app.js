@@ -641,8 +641,10 @@
     const pg = pers.filter((p) => p.tipo === 'PG').sort((a, b) => a.nome.localeCompare(b.nome));
     const png = pers.filter((p) => p.tipo !== 'PG' && p.tipo !== 'Mostro').sort((a, b) => a.nome.localeCompare(b.nome));
     const mostri = pers.filter((p) => p.tipo === 'Mostro').sort((a, b) => a.nome.localeCompare(b.nome));
-    const vista = ['pg', 'png', 'mostri'].includes(sotto) ? sotto : 'pg';
-    const tabs = `<nav class="sotto-schede">${[['pg', '🛡 PG', pg.length], ['png', '🎭 PNG', png.length], ['mostri', '👹 Mostri', mostri.length]].map(([k, t, nn]) => `<a href="#/campagna/${c.id}/personaggi/${k}" class="${vista === k ? 'attiva' : ''}">${t} <small>${nn}</small></a>`).join('')}</nav>`;
+    const pronti = pf1.sistemaDi(c) === 'pf1' && ppronti.quanti() > 0; // «PNG pronti» (src/png-pronti.js)
+    const vista = ['pg', 'png', 'mostri', ...(pronti ? ['pronti'] : [])].includes(sotto) ? sotto : 'pg';
+    const tabs = `<nav class="sotto-schede">${[['pg', '🛡 PG', pg.length], ['png', '🎭 PNG', png.length], ...(pronti ? [['pronti', '📚 PNG pronti', ppronti.quanti()]] : []), ['mostri', '👹 Mostri', mostri.length]].map(([k, t, nn]) => `<a href="#/campagna/${c.id}/personaggi/${k}" class="${vista === k ? 'attiva' : ''}">${t} <small>${nn}</small></a>`).join('')}</nav>`;
+    if (vista === 'pronti') return tabs + ppronti.vista(c);
     if (vista === 'mostri') {
       const bestiario = pf1.bestiario(c);
       return `${tabs}
@@ -687,7 +689,7 @@
       </form>`;
     if (vista === 'png') {
       return `${tabs}${modulo('PNG', 'Aggiungi PNG', 'Nome del PNG')}
-        <div class="barra-azioni"><button data-azione="pg-importa" data-campagna="${c.id}" data-tipo="PNG" title="Carica il file di una scheda (fatta con il kit o salvata da un'altra campagna) come PNG">📥 Importa scheda</button></div>
+        <div class="barra-azioni"><button data-azione="pg-importa" data-campagna="${c.id}" data-tipo="PNG" title="Carica il file di una scheda (fatta con il kit o salvata da un'altra campagna) come PNG">📥 Importa scheda</button>${pronti ? `<a class="bottone" href="#/campagna/${c.id}/personaggi/pronti" title="Cavalieri, ladri, sacerdoti, popolani… con la scheda già fatta">📚 PNG pronti</a>` : ''}</div>
         ${png.length ? `<div class="barra-azioni"><input id="filtro-png" type="search" class="filtro" placeholder="Filtra PNG per nome, alias o ruolo…">${tastiVista()}</div>
           ${vistaCarte() ? `<div class="gr-carte">${png.map((p) => cartaPersonaggio(c, p, idx)).join('')}</div>` : ''}<div class="tabella-png"${vistaCarte() ? ' hidden' : ''}><div class="riga-png testa"><span>Nome</span><span>Ruolo</span><span>Apparizioni</span><span>Ultima apparizione</span><span></span></div>${righePNG}</div>`
           : '<p class="muto">Nessun PNG. Puoi crearli qui o direttamente dal diario scrivendo <b>@</b>.</p>'}`;
@@ -1210,8 +1212,10 @@
     const sg = (v) => (Number(v) >= 0 ? '+' : '') + Number(v || 0);
     const dado = (azione, tiro) => `<button class="btn-dado" data-azione="${azione}" data-id="${p.id}" data-tiro="${tiro}" title="Tira l'iniziativa">🎲</button>`;
     let valore, tasto, nota = '';
+    const pronto = window.PngPronti?.rigaDi(p);
     try {
-      if (r.scheda === 'pf1') { valore = `<span data-calc="init">${esc(sg(pf1.iniziativa(p)))}</span>`; tasto = dado('pf1-tira', 'init'); }
+      if (pronto) { valore = esc(sg(pronto[6])); tasto = `<button class="btn-dado" data-azione="pp-tira" data-espr="1d20${sg(pronto[6])}" data-et="${esc(p.nome)} · iniziativa" title="Tira l'iniziativa">🎲</button>`; }
+      else if (r.scheda === 'pf1') { valore = `<span data-calc="init">${esc(sg(pf1.iniziativa(p)))}</span>`; tasto = dado('pf1-tira', 'init'); }
       else if (r.scheda === 'sf') { valore = `<span data-sfcalc="iniz">${esc(sg(sf.calcola(p).iniz))}</span>`; tasto = dado('sf-tira', 'iniz'); }
       else if (r.scheda === 'dnd') { valore = `<span data-dndcalc="iniz">${esc(sg(dnd.infoCombattimento(p).modIniz))}</span>`; tasto = dado('dnd-tira', 'iniz'); }
       else if (r.scheda === 'vsb') { valore = `<span data-vsbcalc="iniz">${esc(sg(vsb.infoCombattimento(p).modIniz))}</span>`; tasto = dado('vsb-tira', 'iniz'); nota = 'più 1d10'; }
@@ -1370,7 +1374,7 @@
             </div>
           </section>
           ${p.tipo !== 'Mostro' && !schedaPf1 ? `<div class="barra-azioni no-stampa"><a class="bottone" href="#/personaggio/${p.id}/tavolo" title="Scheda compatta, da stampare o esportare in PDF o Markdown (.md)">📋 Vista da tavolo e stampa</a></div>` : ''}
-          ${p.tipo === 'Mostro' ? pannelloMostro(p, c) : schedaPf1 ? pf1.vistaScheda(p, r) : schedaSf ? sf.vistaScheda(p, r) : schedaDnd ? dnd.vistaScheda(p, r) : schedaVsb ? vsb.vistaScheda(p, r) : `
+          ${p.tipo === 'Mostro' ? pannelloMostro(p, c) : schedaPf1 ? `${p.pronto?.r ? ppronti.pannello(p) : ''}${p.pronto?.r && !p.pronto.scheda && !p.pf1?.classi?.length ? '' : pf1.vistaScheda(p, r)}` : schedaSf ? sf.vistaScheda(p, r) : schedaDnd ? dnd.vistaScheda(p, r) : schedaVsb ? vsb.vistaScheda(p, r) : `
           ${r.caratteristiche.length ? `<section class="pannello" data-blocco="caratteristiche"><h3>Caratteristiche</h3><div class="griglia-car">${car}</div></section>` : ''}
           ${r.risorse.length ? `<section class="pannello" data-blocco="risorse"><h3>Risorse</h3><div class="griglia-risorse">${ris}</div></section>` : ''}
           ${r.abilita.length ? `<section class="pannello" data-blocco="abilita"><div class="pannello-testa"><h3>Abilità</h3>${sceltaAttr}</div><div class="griglia-abil">${abil}</div></section>` : ''}`}
@@ -2751,6 +2755,22 @@
   // Più immagini per ogni personaggio (src/galleria.js)
   const gal = window.creaGalleria({ esc, uid, personaggio, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t), riduci: riduciImmagine,
     ritaglia: (url) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(regolaRitratto(i)); i.onerror = () => ko(new Error('Immagine non leggibile')); i.src = url; }) });
+  // PNG pronti di Pathfinder 1 (src/png-pronti.js)
+  const ppronti = window.creaPngPronti({ esc, norm, campagna, personaggio, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t),
+    nuovo: (cid, nome, tipo) => nuovoPersonaggio(cid, nome, tipo), alloScontro: (c, p, qta) => pf1.aggiungiMostro(c, p, qta), tira: (e, et) => eseguiTiro(e, et),
+    paginaWiki: (p) => pf1.paginaWiki(p), wiki: (p, sito) => leggiWiki(p, sito),
+    wikiImmagine: (x, sito) => (window.gdr?.wikiImmagine ? window.gdr.wikiImmagine(x, sito) : Promise.reject(new Error('disponibile solo nell\'app'))),
+    riduci: (url) => new Promise((ok, ko) => {
+      const i = new Image();
+      i.onerror = () => ko(new Error('Immagine non leggibile'));
+      i.onload = () => {
+        const s = Math.min(1, 512 / Math.max(i.width, i.height)), tela = document.createElement('canvas');
+        tela.width = Math.max(1, Math.round(i.width * s)); tela.height = Math.max(1, Math.round(i.height * s));
+        tela.getContext('2d').drawImage(i, 0, 0, tela.width, tela.height);
+        ok(tela.toDataURL('image/jpeg', 0.85));
+      };
+      i.src = url;
+    }) });
   // Missioni, calendario di gioco e mappa delle relazioni (src/missioni.js, src/calendario.js, src/relazioni.js)
   const ctxSchede = { esc, uid, norm, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t), campagna, personaggiDi, sessioniDi, titoloSessione, renderTesto, ritratto, scheda: (c) => regolamento(c.regolamentoId)?.scheda || '' };
   const mis = window.creaMissioni(ctxSchede), cale = window.creaCalendario(ctxSchede), rel = window.creaRelazioni(ctxSchede);
@@ -4344,7 +4364,7 @@
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);
   Object.assign(azioni, nv.azioni);
-  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni, gal.azioni, window.Forge.azioni, window.Fasce.azioni);
+  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni, gal.azioni, ppronti.azioni, window.Forge.azioni, window.Fasce.azioni);
   // Uno scontro preparato eliminato (src/scontri.js) passa dal cestino, se non era vuoto
   const scElimina = azioni['sc-elimina'];
   if (scElimina) azioni['sc-elimina'] = (el, ...x) => {

@@ -18,7 +18,8 @@ window.creaFineScontro = function creaFineScontro(ctx, t) {
       borsa: b.borsa, aChi: '', righe: b.oggetti.map((o) => ({ id: uid(), valore: '', pg: '', ...o })), diario: true };
   }
   // Mostri sconfitti (anche quelli già tolti dal tracker da sconfitti) oppure tutti
-  const mostri = (inc, tutti) => [...inc.combattenti.filter((cb) => !cb.pgId && !cb.compagnoId && (tutti || t.sconfitto(cb, inc))), ...(inc.sconfittiTolti || [])];
+  const mostri = (inc, tutti) => [...inc.combattenti.filter((cb) => (!cb.pgId || t.pngNemico?.(cb)) && !cb.compagnoId && (tutti || t.sconfitto(cb, inc)))
+    .map((cb) => (cb.pgId ? { id: cb.id, nome: t.info(cb).nome, mostro: t.pngNemico(cb).chiave } : cb)), ...(inc.sconfittiTolti || [])];
   function conti(c, inc) {
     const sis = t.sistemaDi(c);
     const presenti = pgDi(c).filter((p) => st.presenti.has(p.id));
