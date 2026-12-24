@@ -2,7 +2,7 @@
 // Scena: la mappa (o una sua porzione) che i giocatori vedono sul loro schermo, con le pedine di personaggi, mostri, oggetti e trappole.
 // Serve a raccontare fuori dal combattimento e resta la stessa mappa durante lo scontro: le pedine sono legate ai combattenti del tracker.
 // Sta nella campagna: c.tavolo = { elenco: [{ id, nome (solo master), titolo (giocatori), img, rapporto, zona: null | { x, y, w, h }, grandezza, nomi, segni }],
-// aperta, mostrata, durante }. Segno: { id, tipo, x, y, visto, taglia, nome, testo (solo master), pg | mostro, scheda, cb | icona, img, terra }.
+// aperta, mostrata, durante, fogli, foglio (immagini e documenti da mostrare: src/fogli.js) }. Segno: { id, tipo, x, y, visto, taglia, nome, testo (solo master), pg | mostro, scheda, cb | icona, img, terra }.
 // Creato da src/tracker.js, che passa le sue funzioni in «t». Ai giocatori arriva solo ciò che perSchermo() lascia passare.
 window.creaScena = function creaScena(ctx, t) {
   const { esc, uid, norm } = ctx;
@@ -35,6 +35,10 @@ window.creaScena = function creaScena(ctx, t) {
   const scenaDi = (c, id) => elencoDi(c).find((x) => x.id === id);
   const apertaDi = (c) => scenaDi(c, leggi(c).aperta) || scenaDi(c, leggi(c).mostrata) || elencoDi(c)[0];
   const mostrataDi = (c) => { const s = scenaDi(c, leggi(c).mostrata); return s && immagineOk(s.img) ? s : null; };
+  // Quello che i giocatori vedono adesso: un foglio (src/fogli.js) sta davanti alla mappa, anche durante lo scontro
+  const mappaInVista = (c) => { const s = mostrataDi(c); return s && !(incDi(c).fase && leggi(c).durante === false) ? s : null; };
+  const inVista = (c) => fogli.mostrato(c) || mappaInVista(c);
+  const vivaDi = (c, s) => leggi(c).mostrata === s.id && !fogli.mostrato(c);
   const incDi = (c) => c.incontro || { combattenti: [] };
 
   // ---- Chi è una pedina: nome, immagine, e se si vede. Con un combattente legato comanda il tracker ----
@@ -80,11 +84,12 @@ window.creaScena = function creaScena(ctx, t) {
 
   // ---- Per i giocatori: solo le pedine visibili dentro la porzione, senza appunti né nomi del master ----
   function perSchermo(c, { immagini = true } = {}) {
-    const s = mostrataDi(c);
-    if (!s || (incDi(c).fase && leggi(c).durante === false)) return null;
+    const s = inVista(c);
+    if (!s) return null;
     const z = zonaDi(s), r = fra(s.rapporto, 0.1, 10, 1.5);
     const arr = (v) => Math.round(v * 10000) / 10000;
     return {
+      ...(s.foglio ? { foglio: true } : {}),
       titolo: String(s.titolo || ''), rapporto: arr((r * z.w) / z.h), grandezza: arr(fra(s.grandezza, 1, 30, 5) / z.w),
       ...(immagini ? { img: s.img, zona: z } : {}),
       pedine: (s.segni || []).map((g) => {
@@ -127,7 +132,7 @@ window.creaScena = function creaScena(ctx, t) {
     if (typeof document !== 'undefined') setTimeout(scivola, 0);
     const titolo = String(d.titolo || '');
     return `<div class="sch-scena sn-cornice${grande ? ' grande' : ''}"><figure><div class="sn-schermo" data-sn-quadro="${src.length}:${z.x},${z.y},${z.w},${z.h}:${r}" style="--sn-r:${r};--sn-g:${fra(d.grandezza, 0.5, 100, 5)}">
-      ${src ? `<img class="sn-fondo" src="${src}" alt="${esc(titolo || 'Scena')}" style="width:${100 / z.w}%;height:${100 / z.h}%;left:${(-z.x / z.w) * 100}%;top:${(-z.y / z.h) * 100}%">` : '<span class="sn-attesa">🗺 La mappa sta arrivando…</span>'}
+      ${src ? `<img class="sn-fondo" src="${src}" alt="${esc(titolo || 'Scena')}" style="width:${100 / z.w}%;height:${100 / z.h}%;left:${(-z.x / z.w) * 100}%;top:${(-z.y / z.h) * 100}%">` : `<span class="sn-attesa">${d.foglio ? '📜 Sta arrivando…' : '🗺 La mappa sta arrivando…'}</span>`}
       ${pedine.map((p) => `<span class="sn-pedina sn-${TIPO_OK(p.tipo)}${p.turno ? ' turno' : ''}${p.terra ? ' terra' : ''}" data-sn-id="${esc(p.id)}" style="${stilePedina(p)}">${faccia(String(p.volto || '?').slice(0, 6), fidato ? immagineOk(p.img) : '')}${p.nome ? `<span class="sn-nome">${esc(p.nome)}</span>` : ''}</span>`).join('')}
     </div>${titolo ? `<figcaption>${esc(titolo)}</figcaption>` : ''}</figure></div>`;
   }
@@ -151,15 +156,15 @@ window.creaScena = function creaScena(ctx, t) {
     return '';
   }
   function perTelefoni(c) {
-    const s = mostrataDi(c);
-    if (!s || (incDi(c).fase && leggi(c).durante === false)) return null; // niente scena: vale l'immagine del tracker
+    const s = inVista(c);
+    if (!s) return null; // niente scena: vale l'immagine del tracker
     const chiave = `${s.id}:${s.img.length}:${s.img.slice(-24)}:${JSON.stringify(zonaDi(s))}`;
     if (ritagli.has(chiave)) return ritagli.get(chiave);
     ritagli.clear();
     ritagli.set(chiave, '');
     if (typeof Image === 'undefined') return '';
     ritaglia(s).then((url) => { if (!url) throw new Error('immagine troppo grande'); if (ritagli.has(chiave)) { ritagli.set(chiave, url); ctx.salva(); } }) // il salvataggio fa ripartire l'invio
-      .catch((e) => ctx.toast(`La mappa non arriva ai telefoni collegati: ${esc(e.message)}`, 'errore'));
+      .catch((e) => ctx.toast(`${s.foglio ? 'Il foglio' : 'La mappa'} non arriva ai telefoni collegati: ${esc(e.message)}`, 'errore'));
     return '';
   }
 
@@ -182,7 +187,7 @@ window.creaScena = function creaScena(ctx, t) {
   }
   const tasto = (az, testo, a, titolo, acceso = null, extra = '') => `<button type="button" class="btn-piccolo${acceso ? ' acceso' : ''}" data-azione="${az}" ${a}${acceso === null ? '' : ` aria-pressed="${!!acceso}"`} title="${esc(titolo)}"${extra}>${testo}</button>`;
   function disegnaComandi(c, s) {
-    const a = attr(c, s), q = st(s.id), viva = leggi(c).mostrata === s.id;
+    const a = attr(c, s), q = st(s.id), viva = vivaDi(c, s);
     const nascoste = s.segni.filter((g) => g.tipo !== 'appunto' && nella(zonaDi(s), g) && !chi(c, g).visto).length;
     return `<div class="sn-riga">
         <button type="button" class="${viva ? 'btn-piccolo acceso' : 'btn-piccolo primario'}" data-azione="sn-mostra" ${a} aria-pressed="${viva}" title="${viva ? 'I giocatori la stanno vedendo: clic per toglierla' : 'La mette sullo schermo dei giocatori e sui telefoni collegati'}">${viva ? '📺 La vedono i giocatori · togli' : '📺 Mostra ai giocatori'}</button>
@@ -271,23 +276,23 @@ window.creaScena = function creaScena(ctx, t) {
     const nuova = `<button type="button" class="${l.length ? 'btn-piccolo' : 'primario'}" data-azione="sn-nuova" data-camp="${c.id}">+ Nuova scena da una mappa</button>
       ${pronte.length ? `<select data-sn-importa data-camp="${c.id}" aria-label="Scena da uno scontro preparato"><option value="">+ Dalla mappa di uno scontro…</option>${pronte.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('')}</select>` : ''}`;
     if (!s) return `<section class="pannello sn-vuota"><h3>🎭 Scena</h3><p>Metti sullo schermo dei giocatori una mappa, o solo la stanza in cui si trovano, con le pedine di personaggi, mostri, oggetti e trappole.
-        Decidi tu cosa vedono, prima, durante e dopo il combattimento.</p><div class="sn-riga">${nuova}</div></section>`;
-    return `<div class="sn-schede">${l.map((x) => `<button type="button" class="btn-piccolo${x.id === s.id ? ' acceso' : ''}" data-azione="sn-apri" ${attr(c, x)} aria-pressed="${x.id === s.id}">${leggi(c).mostrata === x.id ? '📺 ' : ''}${esc(x.nome || 'Senza nome')}</button>`).join('')}${nuova}</div>
+        Decidi tu cosa vedono, prima, durante e dopo il combattimento.</p><div class="sn-riga">${nuova}</div></section>${fogli.vista(c)}`;
+    return `<div class="sn-schede">${l.map((x) => `<button type="button" class="btn-piccolo${x.id === s.id ? ' acceso' : ''}" data-azione="sn-apri" ${attr(c, x)} aria-pressed="${x.id === s.id}">${vivaDi(c, x) ? '📺 ' : ''}${esc(x.nome || 'Senza nome')}</button>`).join('')}${nuova}</div>
       <section class="pannello sn-pagina"><div class="sn-riga"><label>Nome <input maxlength="80" value="${esc(s.nome || '')}" placeholder="Solo per te" data-sn-campo="scena-nome" ${a}></label>
           <label>Titolo per i giocatori <input maxlength="80" value="${esc(s.titolo || '')}" placeholder="Facoltativo" data-sn-campo="titolo" ${a}></label>
           ${tasto('sn-immagine', '🖼 Cambia mappa', a, 'Un’altra immagine, con le stesse pedine')}
           <button type="button" class="btn-cestino" data-azione="sn-elimina" ${a} title="Elimina la scena">🗑</button>
           ${tasto('sn-tracker', '⚔ Vai al tracker', a, 'Apre il combattimento e, se non c’è già, la finestra per i giocatori')}</div>
-        ${immagineOk(s.img) ? banco(c, s, 'sn-bestiario') : '<p class="vuoto">Manca l’immagine della mappa.</p>'}</section>
+        ${immagineOk(s.img) ? banco(c, s, 'sn-bestiario') : '<p class="vuoto">Manca l’immagine della mappa.</p>'}</section>${fogli.vista(c)}
       <datalist id="sn-bestiario">${(t.sistemaDi(c) ? t.bestiario(t.sistemaDi(c)) : []).map((m) => `<option value="${esc(m[0])}">`).join('')}</datalist>`;
   }
   // Nel tracker: la scena mostrata (o l'ultima aperta), per muovere le pedine durante lo scontro
   function nelTracker(c) {
     sincronizza(c);
     const s = mostrataDi(c) || apertaDi(c);
-    if (!s || !immagineOk(s.img)) return '';
-    const viva = leggi(c).mostrata === s.id, aperta = viva !== chiusi.has(c.id); // mostrata: aperta; no: chiusa. Il tasto inverte
-    return `<div class="inc-musica sn-nel-tracker"><div class="pf-riga"><button class="btn-mini" data-azione="sn-piega" ${attr(c, s)} aria-expanded="${aperta}" title="${aperta ? 'Chiudi' : 'Apri'}">${aperta ? '▴' : '▾'}</button><b>🎭 Scena: ${esc(s.nome || 'senza nome')}</b>
+    if (!s || !immagineOk(s.img)) return fogli.nelTracker(c);
+    const viva = vivaDi(c, s), aperta = (leggi(c).mostrata === s.id) !== chiusi.has(c.id); // mostrata: aperta; no: chiusa. Il tasto inverte
+    return `${fogli.nelTracker(c)}<div class="inc-musica sn-nel-tracker"><div class="pf-riga"><button class="btn-mini" data-azione="sn-piega" ${attr(c, s)} aria-expanded="${aperta}" title="${aperta ? 'Chiudi' : 'Apri'}">${aperta ? '▴' : '▾'}</button><b>🎭 Scena: ${esc(s.nome || 'senza nome')}</b>
         ${viva ? '<span class="muto">📺 la vedono i giocatori</span>' : tasto('sn-mostra', '📺 Mostra ai giocatori', attr(c, s), 'La mette sullo schermo dei giocatori')} <a class="btn-piccolo" href="#/campagna/${c.id}/scena">Tutte le scene</a></div>
       ${aperta ? banco(c, s, 'pf1-bestiario') : ''}</div>`;
   }
@@ -317,7 +322,7 @@ window.creaScena = function creaScena(ctx, t) {
   }
   async function misura(img) { try { const i = await carica(img); return i.naturalWidth / i.naturalHeight || 1.5; } catch { return 1.5; } }
   const nuovaScena = (dati) => ({ id: uid(), nome: '', titolo: '', img: '', rapporto: 1.5, zona: null, grandezza: 4, nomi: false, segni: [], ...dati });
-  function togli(c) { if (leggi(c).mostrata) c.tavolo.mostrata = ''; }
+  function togli(c) { if (leggi(c).mostrata) c.tavolo.mostrata = ''; if (leggi(c).foglio) c.tavolo.foglio = ''; }
 
   // ---- Dalla scena al tracker: chi è dentro la porzione diventa un combattente, legato alla sua pedina ----
   function porta(c, s) {
@@ -389,7 +394,8 @@ window.creaScena = function creaScena(ctx, t) {
     'sn-mostra'(el) {
       const { c, s } = daEl(el);
       if (!s) return;
-      const viva = c.tavolo.mostrata === s.id;
+      const viva = vivaDi(c, s);
+      c.tavolo.foglio = '';
       c.tavolo.mostrata = viva ? '' : s.id;
       c.tavolo.aperta = s.id;
       chiusi.delete(c.id);
@@ -530,6 +536,7 @@ window.creaScena = function creaScena(ctx, t) {
 
   // Campi: restituiscono true se l'evento riguardava la scena
   function input(el) {
+    if (fogli.input(el)) return true;
     const k = el.dataset.snCampo;
     if (!k) return el.dataset.snScegli !== undefined || el.dataset.snOggetto !== undefined || el.dataset.snImporta !== undefined;
     const { c, s, g } = segnoDi(el);
@@ -547,6 +554,7 @@ window.creaScena = function creaScena(ctx, t) {
     return true;
   }
   function change(el) {
+    if (fogli.change(el)) return true;
     if (el.dataset.snImporta !== undefined) { const c = ctx.campagna(el.dataset.camp); if (c && el.value) importa(c, el.value).catch(errore); return true; }
     if (el.dataset.snOggetto !== undefined || el.dataset.snScegli !== undefined) {
       const { c, s } = daEl(el), v = String(el.value || '');
@@ -635,5 +643,8 @@ window.creaScena = function creaScena(ctx, t) {
     document.addEventListener('scroll', (e) => { const k = e.target.dataset?.snVista; if (k) { const q = st(k); q.su = e.target.scrollTop; q.sx = e.target.scrollLeft; } }, true);
   }
 
-  return { azioni, moduli, vista, nelTracker, perSchermo, perTelefoni, disegnaSchermo, togli, input, change, sincronizza, metti, porta, prendi, importa, zonaTrascinata, sigla };
+  const fogli = window.creaFogli(ctx, { immagineOk, zonaDi, zonaTrascinata, tasto, tavolo, leggi, finestra });
+  Object.assign(azioni, fogli.azioni);
+  Object.assign(moduli, fogli.moduli);
+  return { fogli, azioni, moduli, vista, nelTracker, perSchermo, perTelefoni, disegnaSchermo, togli, input, change, sincronizza, metti, porta, prendi, importa, zonaTrascinata, sigla };
 };

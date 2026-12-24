@@ -378,7 +378,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // Fuori dallo scontro: modalità scena (immagine a tutto schermo) o attesa
     const inScontro = !!s.fase;
     const mappa = s.mappa && typeof s.mappa === 'object' ? s.mappa : null; // scena del master (src/scena.js)
-    const scenaGrande = !inScontro && (imgScena || mappa);
+    const scenaGrande = mappa?.foglio === true || (!inScontro && (imgScena || mappa)); // un foglio da leggere prende tutto lo schermo
     // Annuncio del turno: solo quando cambia (e non alla prima apertura)
     const chiave = inScontro && a ? `${s.round}:${a.id}` : null;
     if (chiave && turnoAnnunciato !== null && chiave !== turnoAnnunciato) {
@@ -884,7 +884,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <button class="chip-x" data-azione="inc-scena-x" ${attr} data-scena="${x.id}" title="Togli questa immagine">×</button></div>`).join('');
     return `<div class="inc-scene">
         <div class="inc-meteo"><span class="muto">🌦 Meteo sullo schermo:</span>${METEO.map(([k, t]) => `<button class="btn-mini${(inc.meteo || '') === k ? ' acceso' : ''}" data-azione="inc-meteo" ${attr} data-m="${k}" aria-pressed="${(inc.meteo || '') === k}">${t}</button>`).join('')}</div>
-        ${scena_.perSchermo(c, { immagini: false }) ? `<div class="inc-avviso"><span>🎭 I giocatori vedono la mappa della <a href="#/campagna/${c.id}/scena">Scena</a>, al posto di queste immagini. Mostrandone una qui, prende il suo posto.</span></div>` : ''}
+        ${scena_.perSchermo(c, { immagini: false }) ? `<div class="inc-avviso"><span>🎭 I giocatori vedono ${scena_.fogli.mostrato(c) ? 'un’immagine o un documento' : 'la mappa'} della <a href="#/campagna/${c.id}/scena">Scena</a>, al posto di queste immagini. Mostrandone una qui, prende il suo posto.</span></div>` : ''}
         <span class="muto">🖼 Scene${l.length ? ` (${l.length})` : ''}:</span>
         <button class="btn-piccolo" data-azione="inc-scena" ${attr} title="Aggiungi un’immagine o una mappa (per esempio una per ogni mostro)">+ Immagine di scena</button>
         ${l.length ? `${tastoModo('una', 'Una alla volta', 'I giocatori vedono una scena; scorri con ◀ ▶')}${modo === 'una' && l.length > 1 ? `<button class="btn-mini" data-azione="inc-scena-scorri" ${attr} data-d="-1" title="Scena precedente">◀</button><button class="btn-mini" data-azione="inc-scena-scorri" ${attr} data-d="1" title="Scena successiva">▶</button>` : ''}

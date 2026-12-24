@@ -2363,6 +2363,26 @@ button.pf-cr-num:hover { background: rgba(212, 166, 74, .16); }
 .tabellone:not(.modo-scena) .sch-scena .sn-faccia img { max-height: none; }
 .sn-attesa { position: absolute; inset: 0; display: grid; place-items: center; color: #ccc; }
 
+/* Immagini e documenti da mostrare ai giocatori (src/fogli.js) */
+.fg { margin-top: 14px; }
+.fg h3 { margin: 0; }
+.fg.al-sopra { outline: 2px dashed var(--oro); outline-offset: -6px; }
+.fg-elenco { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 10px 0; }
+.fg-carta { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px; border: 1px solid var(--bordo); border-radius: 6px; }
+.fg-carta.scelta { border-color: var(--oro-scuro, var(--oro)); }
+.fg-carta.viva { border-color: var(--oro); box-shadow: 0 0 0 1px var(--oro); }
+.fg-carta input { width: 100%; box-sizing: border-box; }
+.fg-carta .sn-riga:last-child { margin-top: auto; }
+.fg-carta .btn-x { margin-left: auto; }
+.fg-mini { display: grid; place-items: center; height: 150px; padding: 4px; overflow: hidden; background: rgba(0, 0, 0, .35); }
+.fg-mini img { max-width: 100%; max-height: 142px; object-fit: contain; display: block; }
+.fg-pagine { white-space: nowrap; }
+.fg-quali { width: 110px; }
+.fg-grande { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.fg-foglio { position: relative; margin: 0 auto; overflow: hidden; width: min(100%, max(320px, calc(74vh * var(--fg-r, 1)))); aspect-ratio: var(--fg-r, 1); }
+.fg-foglio img { display: block; width: 100%; height: 100%; user-select: none; }
+.fg-foglio.sn-disegna { cursor: crosshair; touch-action: none; }
+
 /* PNG pronti di Pathfinder 1 (src/png-pronti.js) */
 .pp-filtri { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 10px; }
 .pp-filtri input[type=search] { flex: 1 1 280px; }

@@ -2598,6 +2598,7 @@
     personaggio: (id) => personaggio(id),
     ritratto: (p) => ritratto(p),
     scegliImmagine: (lato) => scegliImmagine(lato),
+    riduciImmagine: (file, lato) => riduciImmagine(file, lato),
     // Musica dello scontro: nell'app i file vengono copiati nella cartella dati; nel browser di sviluppo valgono solo per questa sessione
     scegliMusica: () => (window.gdr?.scegliMusica ? window.gdr.scegliMusica() : new Promise((ok) => {
       const scelta = document.createElement('input');
@@ -4380,6 +4381,13 @@
     const c = campagna(el.dataset.camp), via = (c?.tavolo?.elenco || []).find((s) => s.id === el.dataset.sn);
     snElimina(el, ...x);
     if (via && !c.tavolo.elenco.includes(via)) { memorizzaEliminazione('scena', via.nome, c.id, { scene: [{ campagnaId: c.id, s: via }] }, `Scena <b>${esc(via.nome || 'senza nome')}</b> eliminata`); salva(); }
+  };
+  // … e un'immagine o un documento da mostrare (src/fogli.js)
+  const fgElimina = azioni['fg-elimina'];
+  if (fgElimina) azioni['fg-elimina'] = (el, ...x) => {
+    const c = campagna(el.dataset.camp), via = (c?.tavolo?.fogli || []).find((f) => f.id === el.dataset.fg);
+    fgElimina(el, ...x);
+    if (via && !c.tavolo.fogli.includes(via)) { memorizzaEliminazione('foglio', via.nome, c.id, { fogli: [{ campagnaId: c.id, s: via }] }, `<b>${esc(via.nome || 'Foglio')}</b> eliminato`); salva(); }
   };
   Object.assign(azioni, dnd.azioni);
   Object.assign(azioni, vsb.azioni);
