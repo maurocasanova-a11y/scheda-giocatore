@@ -291,6 +291,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     .map((k) => ` gr-c-${k}`).join('');
   function datiSchermo(c, { immagini = true } = {}) {
     const inc = incontroDi(c);
+    const mappa = scena_.perSchermo(c, { immagini }); // la scena del master prende il posto delle immagini di scena
+    const sceneViste = mappa ? [] : sceneSchermo(inc);
     const visibile = (cb) => cb && !cb.nascosto;
     const nomeVisto = (cb, i) => (cb.ignoto ? 'Creatura misteriosa' : i.nome);
     const ordine = ordineTurno(inc).filter(visibile);
@@ -328,10 +330,11 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       attivo: attivo ? { id: attivo.id, pgId: attivo.pgId || '', nome: nomeVisto(attivo, info(attivo)), img: immagini && !attivo.ignoto ? immagineCb(attivo, info(attivo)) : '',
         iniziali: carte.find((x) => x.id === attivo.id)?.iniziali || '?', azioni } : null,
       prossimo: prossimo && prossimo !== attivo ? nomeVisto(prossimo, info(prossimo)) : '',
-      scena: immagini ? sceneSchermo(inc)[0]?.img || '' : '',
-      scenaNome: String(sceneSchermo(inc)[0]?.nome || ''), // la didascalia viaggia anche verso i telefoni (l'immagine va a parte)
-      scene: immagini ? sceneSchermo(inc).map((x) => ({ img: x.img, nome: String(x.nome || ''), pedine: pedineScena(inc, x) })) : [],
-      pedine: sceneSchermo(inc)[0] ? pedineScena(inc, sceneSchermo(inc)[0]) : [], // anche verso i telefoni (solo posizioni e tag)
+      ...(mappa ? { mappa } : {}),
+      scena: immagini ? sceneViste[0]?.img || '' : '',
+      scenaNome: String(sceneViste[0]?.nome || ''), // la didascalia viaggia anche verso i telefoni (l'immagine va a parte)
+      scene: immagini ? sceneViste.map((x) => ({ img: x.img, nome: String(x.nome || ''), pedine: pedineScena(inc, x) })) : [],
+      pedine: sceneViste[0] ? pedineScena(inc, sceneViste[0]) : [], // anche verso i telefoni (solo posizioni e tag)
       sfondo: immagini ? sfondoDi(inc) : '',
       messaggio: String(inc.messaggio || ''),
       tiri: inc.tiriPubblici ? (inc.tiriSchermo || []).slice(0, 5) : [],
@@ -372,7 +375,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const tiri = (s.tiri || []).length ? `<aside class="sch-tiri"><h3>🎲 Tiri</h3>${s.tiri.map((t) => `<div class="sch-tiro${Number(t.nat) === 20 ? ' nat20' : Number(t.nat) === 1 ? ' nat1' : ''}"><span>${esc(t.etichetta || t.espr)}</span><b>${esc(t.totale)}</b></div>`).join('')}</aside>` : '';
     // Fuori dallo scontro: modalità scena (immagine a tutto schermo) o attesa
     const inScontro = !!s.fase;
-    const scenaGrande = !inScontro && imgScena;
+    const mappa = s.mappa && typeof s.mappa === 'object' ? s.mappa : null; // scena del master (src/scena.js)
+    const scenaGrande = !inScontro && (imgScena || mappa);
     // Annuncio del turno: solo quando cambia (e non alla prima apertura)
     const chiave = inScontro && a ? `${s.round}:${a.id}` : null;
     if (chiave && turnoAnnunciato !== null && chiave !== turnoAnnunciato) {
@@ -383,7 +387,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (s.vittoria && s.vittoria.quando !== vittoriaVista) { const v = s.vittoria; if (vittoriaVista !== null) setTimeout(() => globalThis.Grafica?.vittoria(v), 0); vittoriaVista = v.quando; }
     if (vittoriaVista === null) vittoriaVista = s.vittoria?.quando ?? '';
     // Cambio di scena: dissolvenza (non alla prima apertura)
-    const chiaveScena = sceneVere.map((x) => x.img.length + ':' + x.img.slice(-24)).join('|') || (imgScena ? imgScena.length + ':' + imgScena.slice(-24) : '');
+    const chiaveScena = mappa ? `${String((fidato ? mappa.img : scena) || '').length}:${JSON.stringify(mappa.zona || '')}` : sceneVere.map((x) => x.img.length + ':' + x.img.slice(-24)).join('|') || (imgScena ? imgScena.length + ':' + imgScena.slice(-24) : '');
     const dissolvi = scenaVista !== null && chiaveScena && chiaveScena !== scenaVista;
     scenaVista = chiaveScena;
     const pgATerra = inScontro && (s.carte || []).some((x) => x.pgId && (x.aTerra || x.sconfitto === true));
@@ -401,7 +405,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ${METEO.some(([k]) => k && k === s.meteo) ? `<div class="gr-meteo gr-meteo-${s.meteo}" aria-hidden="true"><i></i><i></i><i></i></div>` : ''}
       ${s.messaggio ? `<div class="sch-messaggio">📢 ${esc(s.messaggio)}</div>` : ''}
       ${inScontro && (s.azioni || []).length ? `<div class="sch-ultime-azioni">${s.azioni.map((t, k) => `<div class="sch-ultima${k ? '' : ' recente'}">${esc(t)}</div>`).join('')}</div>` : ''}
-      ${sceneVere.length > 1 ? `<div class="sch-scena sch-scene-griglia${scenaGrande ? ' grande' : ''}" style="--n-scene:${Math.min(sceneVere.length, 4)}">${sceneVere.map((x) => `<figure>${conPedine(x.img, esc(x.nome || 'Scena'), x.pedine)}${didascalia(x.nome)}</figure>`).join('')}</div>`
+      ${mappa ? scena_.disegnaSchermo(mappa, { fidato, img: scena, grande: scenaGrande }) : sceneVere.length > 1 ? `<div class="sch-scena sch-scene-griglia${scenaGrande ? ' grande' : ''}" style="--n-scene:${Math.min(sceneVere.length, 4)}">${sceneVere.map((x) => `<figure>${conPedine(x.img, esc(x.nome || 'Scena'), x.pedine)}${didascalia(x.nome)}</figure>`).join('')}</div>`
         : imgScena ? `<div class="sch-scena${scenaGrande ? ' grande' : ''}"><figure>${conPedine(imgScena, esc((fidato ? sceneVere[0]?.nome : s.scenaNome) || 'Scena'), fidato ? sceneVere[0]?.pedine || s.pedine : s.pedine)}${didascalia(fidato ? sceneVere[0]?.nome : s.scenaNome)}</figure></div>` : ''}
       ${scenaGrande ? '' : `<div class="sch-corpo-lista"><div class="sch-lista${s.dueColonne === true && (s.carte || []).length > 1 ? ' due-colonne' : ''}">${carte ? '<div class="sch-intest" aria-hidden="true"><span>Iniz</span><span></span><span>Nome</span><span>Salute</span><span>Stato</span></div>' : ''}${carte || '<p class="vuoto">Nessuno in combattimento.</p>'}</div>${tiri}</div>`}
     </div>`;
@@ -871,6 +875,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <button class="chip-x" data-azione="inc-scena-x" ${attr} data-scena="${x.id}" title="Togli questa immagine">×</button></div>`).join('');
     return `<div class="inc-scene">
         <div class="inc-meteo"><span class="muto">🌦 Meteo sullo schermo:</span>${METEO.map(([k, t]) => `<button class="btn-mini${(inc.meteo || '') === k ? ' acceso' : ''}" data-azione="inc-meteo" ${attr} data-m="${k}" aria-pressed="${(inc.meteo || '') === k}">${t}</button>`).join('')}</div>
+        ${scena_.perSchermo(c, { immagini: false }) ? `<div class="inc-avviso"><span>🎭 I giocatori vedono la mappa della <a href="#/campagna/${c.id}/scena">Scena</a>, al posto di queste immagini. Mostrandone una qui, prende il suo posto.</span></div>` : ''}
         <span class="muto">🖼 Scene${l.length ? ` (${l.length})` : ''}:</span>
         <button class="btn-piccolo" data-azione="inc-scena" ${attr} title="Aggiungi un’immagine o una mappa (per esempio una per ogni mostro)">+ Immagine di scena</button>
         ${l.length ? `${tastoModo('una', 'Una alla volta', 'I giocatori vedono una scena; scorri con ◀ ▶')}${modo === 'una' && l.length > 1 ? `<button class="btn-mini" data-azione="inc-scena-scorri" ${attr} data-d="-1" title="Scena precedente">◀</button><button class="btn-mini" data-azione="inc-scena-scorri" ${attr} data-d="1" title="Scena successiva">▶</button>` : ''}
@@ -890,7 +895,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     return x;
   }
   // Per i telefoni collegati dal vivo: una sola immagine, quella principale
-  const scenaPrincipale = (c) => sceneSchermo(incontroDi(c))[0]?.img || '';
+  const scenaPrincipale = (c) => scena_.perTelefoni(c) ?? (sceneSchermo(incontroDi(c))[0]?.img || '');
   function vistaIncontro(c) {
     collegaSchede(c, incontroDi(c));
     const sfondo = sfondoDi(incontroDi(c));
@@ -1204,6 +1209,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     musica: sezioneMusica(c, attr),
     forge: window.Forge?.sezione(c) || '' })}
       ${inc.fase ? '</details>' : ''}
+      ${scena_.nelTracker(c)}
       ${scontri.mappaInCampo(c, inc)}
       ${sistemaDi(c) ? `<datalist id="pf1-bestiario">${bestiario(sistemaDi(c)).map((m) => `<option value="${esc(m[0])}">${window.MostriDnd?.sotto(m) ? `${window.MostriDnd.sotto(m)} · ` : ''}GS ${esc(m[1])} · ${esc(m[3])}</option>`).join('')}</datalist>` : ''}
       ${aiutoTasti ? `<div class="tasti-fondo" data-azione="inc-tasti" ${attr}><div class="tasti-box" role="dialog" aria-label="Scorciatoie da tastiera">
@@ -2910,6 +2916,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const scontri = window.creaScontri(ctx, { n, opz, RE_IMMAGINE, sceneDi, incontroDi, sistemaDi, bestiario, mostroDi, testoPe, creaMostri, combattentePersonaggio, ordina, annota, suona, info, vaiA, mostraScena, spartisciSchede });
   Object.assign(azioni, scontri.azioni);
   Object.assign(moduli, scontri.moduli);
+  // ---- Scena: mappa con le pedine per raccontare fuori dal combattimento, legata al tracker (src/scena.js) ----
+  const scena_ = window.creaScena(ctx, { RE_IMMAGINE, incontroDi, info, sistemaDi, bestiario, mostroDi, creaMostri, combattentePersonaggio, schedeMostro, immagineMostroCb, ordina, annota });
+  Object.assign(azioni, scena_.azioni);
+  Object.assign(moduli, scena_.moduli);
+  // Chi mostra un'immagine del tracker (o toglie quella che c'è) vuole vedere quella: la scena lascia il posto
+  for (const k of ['inc-scena-mostra', 'inc-scena-scorri', 'inc-scena-modo', 'inc-scena-x', 'inc-scena', 'sm-mostra']) {
+    const era = azioni[k];
+    azioni[k] = (el, e) => { if (k !== 'inc-scena-x' || !el.dataset.scena) scena_.togli(ctx.campagna(el.dataset.camp)); return era(el, e); };
+  }
   // ---- Fine dello scontro: PE, bottino e diario (src/fine-scontro.js) ----
   const fine = window.creaFineScontro(ctx, { n, opz, incontroDi, sistemaDi, peDi, sconfitto, info, riepilogo: riepilogoScontro, chiudi: chiudiScontro });
   Object.assign(azioni, fine.azioni);
@@ -2970,6 +2985,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       vistaIncontro,
       sceneDi,
       scenaPrincipale,
+      vistaScena: (c) => scena_.vista(c),
       mostraScena,
       scorciatoia,
       tastiera,
@@ -3001,7 +3017,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     },
     // Campi della pagina del combattimento: restituiscono true se l'evento riguardava il tracker
     input(el) {
-      if (scontri.input(el) || fine.input(el)) return true;
+      if (scena_.input(el) || scontri.input(el) || fine.input(el)) return true;
       if (el.dataset.musicaVolume) {
         const c = ctx.campagna(el.dataset.musicaVolume);
         musicaDi(c).volume = Number(el.value);
@@ -3022,7 +3038,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       return false;
     },
     change(el) {
-      if (scontri.change(el) || fine.change(el)) return true;
+      if (scena_.change(el) || scontri.change(el) || fine.change(el)) return true;
       if (el.dataset.musicaVolume || el.dataset.musicaRipeti) return true;
       if (el.dataset.pfPng && el.dataset.camp) {
         const cb = incontroDi(ctx.campagna(el.dataset.camp)).combattenti.find((x) => x.id === el.dataset.cb);

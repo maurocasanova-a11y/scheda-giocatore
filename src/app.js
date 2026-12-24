@@ -75,7 +75,7 @@
   let ultimoHash = null;
   // Tasto «Indietro» (src/cronologia.js): torna alla pagina di prima, nel punto in cui si era
   const TITOLI_PAGINA = { campagne: 'Campagne', fonti: 'Biblioteca', regolamenti: 'Regolamenti', help: 'Help', dadi: 'Tiradadi', cerca: 'Ricerca', archivio: 'Archivio', impostazioni: 'Impostazioni', giocatore: 'I miei personaggi', mappa: 'Mappa' };
-  const TITOLI_SCHEDA = { diario: 'Diario', prima: 'Prima della sessione', personaggi: 'Personaggi', lore: 'Lore', combattimento: 'Combattimento', missioni: 'Missioni', calendario: 'Calendario', relazioni: 'Relazioni', astronavi: 'Astronavi', dettagli: 'Dettagli' };
+  const TITOLI_SCHEDA = { diario: 'Diario', prima: 'Prima della sessione', personaggi: 'Personaggi', lore: 'Lore', combattimento: 'Combattimento', scena: 'Scena', missioni: 'Missioni', calendario: 'Calendario', relazioni: 'Relazioni', astronavi: 'Astronavi', dettagli: 'Dettagli' };
   const partiHash = (hash) => String(hash).split('?')[0].split('/').filter(Boolean);
   const TROVA_PAGINA = { campagna: (id) => campagna(id), sessione: (id) => sessione(id), personaggio: (id) => personaggio(id), regolamento: (id) => regolamento(id), astronave: (id) => (S.astronavi || []).find((v) => v.id === id) };
   const cron = window.Cronologia.crea({ magazzino: (() => { try { return sessionStorage; } catch { return null; } })(),
@@ -521,11 +521,12 @@
     if (!c) return nonTrovato();
     const r = regolamento(c.regolamentoId);
     const navi = S.astronavi.filter((x) => x.campagnaId === c.id);
-    const schede = [['diario', 'Diario', 'Diario delle sessioni'], ['prima', 'Prima', 'Prima della sessione'], ['personaggi', 'Personaggi'], ['lore', `Lore${c.lore?.length ? ` (${c.lore.length})` : ''}`], ['combattimento', 'Combattimento'], ['missioni', `Missioni${mis.aperte(c).length ? ` (${mis.aperte(c).length})` : ''}`], ['calendario', 'Calendario'], ['relazioni', 'Relazioni'], ...(r?.scheda === 'sf' ? [['astronavi', `Astronavi${navi.length ? ` (${navi.length})` : ''}`]] : []), ['dettagli', 'Dettagli']];
+    const schede = [['diario', 'Diario', 'Diario delle sessioni'], ['prima', 'Prima', 'Prima della sessione'], ['personaggi', 'Personaggi'], ['lore', `Lore${c.lore?.length ? ` (${c.lore.length})` : ''}`], ['combattimento', 'Combattimento'], ['scena', 'Scena', 'Scena: mappa e pedine per i giocatori'], ['missioni', `Missioni${mis.aperte(c).length ? ` (${mis.aperte(c).length})` : ''}`], ['calendario', 'Calendario'], ['relazioni', 'Relazioni'], ...(r?.scheda === 'sf' ? [['astronavi', `Astronavi${navi.length ? ` (${navi.length})` : ''}`]] : []), ['dettagli', 'Dettagli']];
     let corpo = '';
     if (scheda === 'personaggi') corpo = schedaPersonaggi(c, sotto);
     else if (scheda === 'lore') corpo = schedaLore(c, sotto);
     else if (scheda === 'combattimento') corpo = pf1.vistaIncontro(c);
+    else if (scheda === 'scena') corpo = pf1.vistaScena(c);
     else if (scheda === 'prima') corpo = prima.vista(c);
     else if (scheda === 'missioni') corpo = mis.vista(c);
     else if (scheda === 'calendario') corpo = cale.vista(c);
@@ -2124,7 +2125,7 @@
     const base = `http://127.0.0.1:${sd.porta}`;
     const esempi = [['turno', 'Turno successivo'], ['ritarda', 'Ritarda chi è di turno'], ['iniziativa', 'Tira iniziativa mancanti'], ['annulla', 'Annulla l\'ultima azione nel tracker'], ['danno/5', '5 danni a chi è di turno'], ['cura/5', 'Cura 5 PF a chi è di turno'],
       ['schermo/alterna', 'Apre o chiude lo schermo dei giocatori'], ['salute', 'Salute sullo schermo sì/no'], ['tiri-schermo', 'Tiri sullo schermo sì/no'], ['via-messaggio', 'Toglie il messaggio'], ['via-scena', 'Toglie l\'immagine di scena'],
-      ['dado/1d20', 'Tira 1d20 (o 2d6+3, 1d100…)'], ['vai/combattimento', 'Apre il combattimento (anche diario, prima, personaggi, lore, dettagli, dadi…)']];
+      ['dado/1d20', 'Tira 1d20 (o 2d6+3, 1d100…)'], ['vai/combattimento', 'Apre il combattimento (anche scena, diario, prima, personaggi, lore, dettagli, dadi…)']];
     return `<section class="pannello imp-dati">
         <h3>🎛 Stream Deck</h3>
         <p>${sd.attivo ? `Collegamento attivo: <b>${esc(base)}</b>` : sd.porta > 0 ? `<span class="oltre">Non attivo: ${esc(sd.errore || 'errore sconosciuto')}</span>` : 'Spento (porta 0 in config.json).'}</p>

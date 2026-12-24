@@ -29,6 +29,7 @@
   schermo: `<polygon points="22,56 66,42 66,150 22,164" ${C()}/><polygon points="66,42 134,42 134,150 66,150" ${C()}/><polygon points="134,42 178,56 178,164 134,150" ${C()}/><path d="M76 96 C86 76 114 76 124 96 C114 116 86 116 76 96Z" ${F}/><circle cx="100" cy="96" r="9" ${B}/>`,
   termina: `<rect x="42" y="22" width="12" height="156" rx="5" ${F}/><path d="M54 32 C86 16 112 52 166 32 V108 C112 128 86 92 54 108Z" ${F}/><path d="M64 48 C90 38 114 66 156 52" fill="none" stroke="var(--io-1)" stroke-width="4"/><circle cx="48" cy="20" r="9" ${B}/>`,
   // Missioni, calendario, relazioni
+  scena: `<path d="M22 48 L74 30 L126 48 L178 30 V150 L126 168 L74 150 L22 168Z" ${C()}/><path d="M74 30 V150 M126 48 V168" fill="none" stroke="var(--io-2)" stroke-width="6"/><circle cx="100" cy="72" r="20" ${F}/><path d="M100 88 C120 92 126 116 130 134 H70 C74 116 80 92 100 88Z" ${F}/><circle cx="100" cy="72" r="7" ${B}/>`,
   missioni: `<path d="M44 26 H142 V146 H44Z" ${C()}/><path d="M36 20 H150 V40 H36Z" ${F}/><path d="M62 66 H124 M62 90 H124 M62 114 H98" fill="none" stroke="var(--io-2)" stroke-width="8" stroke-linecap="round"/><path d="M118 140 L112 182 L132 168 L152 182 L146 140Z" ${F}/><circle cx="132" cy="132" r="27" ${F}/><polygon points="132,114 137,127 150,132 137,137 132,150 127,137 114,132 127,127" ${B}/>`,
   calendario: `<rect x="30" y="38" width="140" height="132" rx="10" ${C()}/><path d="M30 72 V48 Q30 38 40 38 H160 Q170 38 170 48 V72Z" ${F}/><rect x="60" y="20" width="13" height="34" rx="6" ${F}/><rect x="127" y="20" width="13" height="34" rx="6" ${F}/><path d="M118 88 A36 36 0 1 0 134 146 A30 30 0 0 1 118 88Z" ${B}/><path d="M134 98 L139 109 L150 114 L139 119 L134 130 L129 119 L118 114 L129 109Z" ${F}/>`,
   relazioni: `<path d="M100 52 L48 140 H152Z M100 52 V110 M48 140 L100 110 L152 140" fill="none" stroke="url(#io-oro2)" stroke-width="8"/><circle cx="100" cy="46" r="26" ${F}/><circle cx="44" cy="144" r="26" ${F}/><circle cx="156" cy="144" r="26" ${F}/><circle cx="100" cy="110" r="15" ${C(7)}/><circle cx="100" cy="46" r="11" ${B}/><circle cx="44" cy="144" r="11" ${B}/><circle cx="156" cy="144" r="11" ${B}/>`,
@@ -92,7 +93,7 @@
   // Medaglione accanto al titolo della pagina: dipende dall'indirizzo
   const PAGINE = { campagne: 'campagne', '': 'campagne', fonti: 'fonti', regolamenti: 'fonti', regolamento: 'fonti', help: 'help', dadi: 'dadi', cerca: 'cerca', archivio: 'archivio',
     impostazioni: 'impostazioni', giocatore: 'personaggi' };
-  const SCHEDE = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'missioni', 'calendario', 'relazioni', 'astronavi', 'dettagli'];
+  const SCHEDE = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'scena', 'missioni', 'calendario', 'relazioni', 'astronavi', 'dettagli'];
   function perPagina(indirizzo) {
     const p = String(indirizzo || '').replace(/^#?\/?/, '').split('/');
     if (p[0] === 'campagna') return p[2] ? (SCHEDE.includes(p[2]) ? p[2] : '') : 'diario';

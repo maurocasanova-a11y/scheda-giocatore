@@ -62,7 +62,7 @@
     [/^(indifes|impreparat|colto alla sprovvista|vulnerabile)/, 'indifeso'], [/^concentra/, 'concentrazione'], [/^(morente|morto|stabil)/, 'morente'],
   ];
   const iconaCondizione = (nome) => CONDIZIONI.find(([re]) => re.test(norm(nome)))?.[1] || 'generica';
-  const SCHEDE = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'missioni', 'calendario', 'relazioni', 'dettagli', 'astronavi'];
+  const SCHEDE = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'scena', 'missioni', 'calendario', 'relazioni', 'dettagli', 'astronavi'];
   const oro = (k) => globalThis.IconeOro?.icona(k) || svg(k); // icone d'oro (src/icone-oro.js)
   const oroCondizione = (nome) => globalThis.IconeOro?.icona('c-' + iconaCondizione(nome), 'io-cond') || svg(iconaCondizione(nome), 'gr-ic gr-ic-cond');
   function icone(radice) {
