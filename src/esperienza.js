@@ -82,7 +82,7 @@
   }
 
   // ---- Cataloghi: [nome, descrizione breve, campi da mettere nello zaino] ----
-  const kg = (v) => { const m = String(v ?? '').match(/(\d+(?:[.,]\d+)?)/); return m ? Number(m[1].replace(',', '.')) : ''; };
+  const kg = (v) => { const m = String(v ?? '').replace(/\.(?=\d{3}\b)/g, '').match(/(\d+(?:[.,]\d+)?)/); return m ? Number(m[1].replace(',', '.')) : ''; };
   const note = (...l) => l.filter(Boolean).join(' · ');
   const numero = (p) => (/^\d{1,3}(\.\d{3})*$|^\d+$/.test(String(p).trim()) ? Number(String(p).replace(/\./g, '')) : '');
   const FONTI = {

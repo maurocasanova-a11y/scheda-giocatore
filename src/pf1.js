@@ -7543,7 +7543,7 @@ window.creaPF1 = function creaPF1(ctx) {
           <button class="btn-piccolo" data-azione="pf1-merce" data-id="${id}">Aggiungi</button>
           <button class="btn-mini" data-azione="pf1-info-merce" data-campo="scelta-merce-${id}" title="Costo, peso e descrizione dal wiki">i</button></span>
         ${datalistFisso('pf1-merci', () => MERCI.map((x) => `<option value="${esc(x[1])}">${esc([x[0], x[2], x[3] !== '' ? `${String(x[3]).replace('.', ',')} kg` : ''].filter(Boolean).join(' · '))}</option>`).join(''))}` : ''}
-        ${datalistFisso('pf1-oggetti-magici', () => OGGETTI.map((o) => `<option value="${esc(o[0])}">${esc(`${o[2]} · ${o[3]}`)}</option>`).join(''))}</div>
+        ${datalistFisso('pf1-oggetti-magici', () => OGGETTI.map((o) => `<option value="${esc(o[0])}">${esc(`${o[2]} · ${o[3] === '-' ? o[1] : o[3]}`)}</option>`).join(''))}</div>
       <h4>Monete</h4>
       <div class="pf-riga"><label>mp ${num('monete|mp', d.monete.mp, 'min="0"')}</label><label>mo ${num('monete|mo', d.monete.mo, 'min="0"')}</label><label>ma ${num('monete|ma', d.monete.ma, 'min="0"')}</label><label>mr ${num('monete|mr', d.monete.mr, 'min="0"')}</label><span class="muto">valore ${k('monete')}</span></div>
       <p class="pf-carico">Peso trasportato <b>${k('peso')}</b> · carico ${k('carico')}</p>`;
@@ -9515,8 +9515,8 @@ window.creaPF1 = function creaPF1(ctx) {
       const o = oggettoDi(campo?.value || '');
       if (!p || !o) { ctx.toast('Scrivi o scegli un oggetto magico dall\'elenco', 'errore'); return; }
       const d = dati(p);
-      const [nome, , slot, prezzo, peso] = o;
-      const voce = { ...NUOVI.oggetti(), nome, peso: numeroDa(peso), note: [slot && slot !== 'Nessuno' ? `slot ${slot}` : '', prezzo].filter(Boolean).join(' · ') };
+      const [nome, tipo, slot, prezzo, peso] = o;
+      const voce = { ...NUOVI.oggetti(), nome, peso: numeroDa(peso), note: [slot && slot !== 'Nessuno' ? `slot ${slot}` : '', prezzo === '-' ? tipo : prezzo].filter(Boolean).join(' · ') };
       const eff = effettiOggetto(nome);
       if (eff) {
         const b = { id: uid(), nome, attivo: true, effetti: eff.effetti.map((e) => ({ id: uid(), ...e })), ...(eff.permanente ? { permanente: true } : {}) };
