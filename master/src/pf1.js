@@ -412,10 +412,11 @@ window.creaPF1 = function creaPF1(ctx) {
     if (x.tipo === 'compagno') {
       const cacc = archetipoCacciatore(d, 'Cacciatore Ferino') ? 0 : L('Cacciatore');
       const somma = archetipoCacciatore(d, 'Cacciatore di Corte') ? cacc : L('Druido') + cacc + Math.max(0, L('Ranger') - 3);
-      return Math.min(20, Math.max(somma, L('Cavaliere'), L('Samurai'), cavalcatura, 0));
+      return Math.min(20, Math.max(somma, L('Cavaliere'), L('Samurai'), cavalcatura, haSpirito(d, 'Natura', 2) || haSpirito(d, 'Mammut', 2) ? L('Sciamano') : 0));
     }
     // Alchimista con la scoperta Famiglio Tumorale: il suo livello vale come livello da mago per il famiglio
-    if (x.tipo === 'famiglio') return Math.min(20, L('Mago') + L('Stregone') + L('Fattucchiere') + L('Arcanista') + (haScoperta(d, 'Famiglio Tumorale') ? L('Alchimista') : 0) + (haScelta(d, 'magus', 'Famiglio') ? L('Magus') : 0));
+    if (x.tipo === 'famiglio') return Math.min(20, L('Mago') + L('Stregone') + L('Fattucchiere') + L('Arcanista') + (haScoperta(d, 'Famiglio Tumorale') ? L('Alchimista') : 0) + (haScelta(d, 'magus', 'Famiglio') ? L('Magus') : 0)
+      + (L('Sciamano') && !senzaPrivilegio(d, 'Sciamano', 'Animale Spirituale') ? L('Sciamano') : 0) + (NATURA.DOMINI_FAMIGLIO.includes(dominioDruido(d)) ? L('Druido') : 0));
     return Math.min(20, L('Convocatore'));
   }
   const speciali = (righe, i) => [...new Set(righe.slice(0, i).flatMap((r) => String(r).split(/,\s*/)).filter((s) => s && !/^[—-]$/.test(s.trim())))];
@@ -726,7 +727,7 @@ window.creaPF1 = function creaPF1(ctx) {
     }).join('');
     return `${schede || '<p class="muto">Nessun compagno.</p>'}
       <div class="pf-piede">${TIPI_COMPAGNO.map(([k2, nome]) => `<button class="btn-piccolo" data-azione="pf1-aggiungi-compagno" data-id="${id}" data-tipo="${k2}">+ ${nome}</button>`).join(' ')}
-        <span class="muto">Il livello si calcola dalle classi: Druido, Cacciatore, Cavaliere, Samurai, Ranger −3 (compagno); Mago, Stregone, Fattucchiere, Arcanista (famiglio); Convocatore (eidolon).</span></div>
+        <span class="muto">Il livello si calcola dalle classi: Druido, Cacciatore, Cavaliere, Samurai, Ranger −3 (compagno); Mago, Stregone, Fattucchiere, Arcanista, Sciamano (famiglio); Convocatore (eidolon).</span></div>
       ${datalistFisso('pf1-specie-compagno', () => Object.keys(COMP.specie).map((s) => `<option value="${esc(s)}">`).join(''))}
       ${datalistFisso('pf1-specie-famiglio', () => COMP.famigli.map((f) => `<option value="${esc(f[0])}">${esc(f[1])}</option>`).join(''))}`;
   }
@@ -1253,6 +1254,9 @@ window.creaPF1 = function creaPF1(ctx) {
 
   // ---- Divinità e domini (dati in src/pf1-fede.js) ----
   const FEDE = window.PF1_FEDE || { divinita: {}, domini: {}, armi: {}, wiki: '' };
+  // Druido, Scaldo, Sciamano: forme, domini del druido, canti, fatture e spiriti (src/pf1-natura.js)
+  const NATURA = window.PF1_NATURA || { FORME: {}, SENSI: {}, DOMINI: {}, DOMINI_FAMIGLIO: [], DOMINI_INCANALA: {}, CANTI: [], IRA_VIETATI: [], FATTURE: [], SPIRITI: {} };
+  Object.assign(FEDE.domini, NATURA.DOMINI);
   // Domini dei druidi (legame con la natura)
   const DOMINI_NATURA = ['Acqua', 'Animale', 'Aria', 'Fuoco', 'Terra', 'Tempo Atmosferico', 'Vegetale'];
   // Classi che scelgono domini o benedizioni: quanti, con incantesimi di dominio o no
@@ -1332,13 +1336,16 @@ window.creaPF1 = function creaPF1(ctx) {
     const att = livelloClasse(d, 'Attaccabrighe') ? [{ nome: 'Colpo Senz\'Armi Migliorato', fonte: 'Colpo Senz’Armi (Attaccabrighe)' }] : [];
     const intr = livelloClasse(d, 'Intrepido') ? [{ nome: 'Arma Accurata', fonte: 'Accuratezza dell’Intrepido' }] : [];
     const mon = livelloClasse(d, 'Monaco') ? [{ nome: 'Colpo Senz\'Armi Migliorato', fonte: 'Colpo Senz’Armi (Monaco)' }, ...(monacoDi(d).stordente ? [{ nome: 'Pugno Stordente', fonte: 'Monaco' }] : [])] : [];
-    return [...inq, ...talentiDoti(d), ...att, ...mon, ...talentiVigilante(d), ...talentiScelte(d), ...intr, ...talentiOggetti(d)];
+    return [...inq, ...talentiDoti(d), ...att, ...mon, ...talentiVigilante(d), ...talentiScelte(d), ...talentiNatura(d), ...intr, ...talentiOggetti(d)];
   }
   // Abilità che usano un'altra caratteristica: Conversione ed Eresia usano la SAG al posto del CAR
   const CAR_INQ = { Conversione: ['Diplomazia', 'Intimidire', 'Raggirare'], Eresia: ['Intimidire', 'Raggirare'] };
-  function carAbilita(d) {
+  function carAbilita(d, m) {
     const iq = inquisizioneScelta(d);
-    return Object.fromEntries((CAR_INQ[iq?.nome] || []).map((a) => [a, { car: 'SAG', fonte: `Inquisizione ${iq.nome}` }]));
+    const out = Object.fromEntries((CAR_INQ[iq?.nome] || []).map((a) => [a, { car: 'SAG', fonte: `Inquisizione ${iq.nome}` }]));
+    // Sciamano, Beneficio della Saggezza: SAG nelle abilità di INT, quando è più alta
+    if (m && m.SAG > m.INT && haFatturaSc(d, 'Beneficio della Saggezza')) for (const a of [...CONOSCENZE, 'Linguistica', 'Sapienza Magica', 'Valutare', 'Artigianato', ...(d.sottoAbil?.Artigianato || []).map((x) => `Artigianato (${x})`)]) out[a] = { car: 'SAG', fonte: 'Beneficio della Saggezza' };
+    return out;
   }
   // Giudizi dell'inquisitore (wiki «Inquisitore»): valore al livello L e cosa fa
   const GIUDIZI = {
@@ -1405,7 +1412,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const iq = INQUISIZIONI[inquisizioneDi(sc.scelta.dominio)];
       if (iq) { out.set(k, iq.poteri.filter(([, , l]) => l <= sc.livello).map(([pn, , , testo]) => `${pn}: ${testo}`).join('\n\n')); continue; }
       if (sc.tipo === 'benedizione') lavori.push(testoDalWiki('Sacerdote_Guerriero/Benedizioni', estraiBenedizione(sc.scelta.dominio)).then((t) => t && out.set(k, t)));
-      else if (FEDE.domini[sc.scelta.dominio]) lavori.push(testoDalWiki(FEDE.domini[sc.scelta.dominio].pagina, estraiDominio(sc.scelta.sotto)).then((t) => t && out.set(k, t)));
+      else if (FEDE.domini[sc.scelta.dominio]) lavori.push(testoDalWiki(FEDE.domini[sc.scelta.dominio].pagina, testoDominio(FEDE.domini[sc.scelta.dominio], sc.scelta.sotto)).then((t) => t && out.set(k, t)));
     }
     for (const x of d.capacita) {
       if (String(x.descrizione || '').trim()) { out.set('cap:' + x.id, x.descrizione.trim()); continue; }
@@ -2092,6 +2099,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiVigilante(d),
       ...effettiTreClassi(d),
       ...effettiCombattimento(d),
+      ...effettiNatura(d),
       // Scudo Alleato del Convocatore: +2 (+4 dal 12°) di circostanza ai TS entro la portata dell'eidolon
       ...(livelloClasse(d, 'Convocatore') >= 4 && d.convocatore?.scudo ? [{ ...E('ts', (livelloClasse(d, 'Convocatore') >= 12 ? 4 : 2) + bonusEidolon(d).scudo, 'circostanza'), fonte: 'Scudo Alleato (Convocatore)' }] : []),
     ];
@@ -2131,7 +2139,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const focusScudo = (haTalento(d, 'Scudo Focalizzato') ? 1 : 0) + (haTalento(d, 'Scudo Focalizzato Superiore') ? 1 : 0);
     const sgd = livelloClasse(d, 'Sacerdote Guerriero') ? sacerdoteDi(d) : null;
     // Morfico in forma maggiore: armatura e scudo si fondono con il corpo (salvo la proprietà Selvatica)
-    const inForma = inFormaMaggiore(d);
+    const inForma = inFormaMaggiore(d) || formaDruido(d); // anche la Forma Selvatica del druido
     const indossate = d.armature.filter((a) => a.indossata && (!inForma || /selvatic/i.test(a.nome || ''))).map((a) => { const e = armaturaEffettiva(a); return { ...a, ...e, bonus: e.bonus + (a.tipo === 'scudo' ? focusScudo : 0) + (a.tipo !== 'scudo' && sgd ? sgd.extraArmatura(a) : 0) }; })
       .map((a) => armaturaMitica(d, a)).map((a) => armaturaGuerriero(gu, a));
     const limiti = indossate.map((a) => a.desMax).filter((v) => v !== '' && v != null).map(Number);
@@ -2193,7 +2201,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const fisso = b + m[car] + n(d.ts[k]?.varie) + grazia;
       const bonus = cumula(lista);
       // Bonus situazionali: si cumulano con quelli attivi secondo le stesse regole (es. un +2 morale non si somma a un altro morale)
-      const cond = [...condRazza(d), ...condInvestigatore(d), ...condTreClassi(d), ...condCombattimento(d), ...(d.tsCond || [])].filter((x) => x.ts === 'tutti' || x.ts === k).map((x) => {
+      const cond = [...condRazza(d), ...condInvestigatore(d), ...condTreClassi(d), ...condCombattimento(d), ...condNatura(d), ...(d.tsCond || [])].filter((x) => x.ts === 'tutti' || x.ts === k).map((x) => {
         const tot = fisso + cumula([...lista, { valore: x.valore, tipo: x.tipo, fonte: x.tratto || x.testo || 'situazionale' }]);
         return { id: x.id, testo: x.testo, valore: n(x.valore), tipo: x.tipo, tratto: x.tratto || '', tot, guadagno: tot - (fisso + bonus) };
       });
@@ -2220,7 +2228,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const abil = {};
     const diClasse = {};
     let gradiSpesi = 0;
-    const carSost = carAbilita(d);
+    const carSost = carAbilita(d, m);
     for (const a of abilitaScheda(r, d)) {
       const s = d.abil[a.nome] || {};
       gradiSpesi += n(s.gradi);
@@ -2499,7 +2507,7 @@ window.creaPF1 = function creaPF1(ctx) {
   const stessoNome = (a, b) => { const x = norm(a), y = norm(b); return x === y || (y.length >= 5 && x.slice(0, 5) === y.slice(0, 5)); };
   function dominiAmmessi(sc, dio, altri) {
     const fonte = sc.tipo === 'benedizione' ? FEDE.benedizioni : FEDE.domini;
-    const lista = sc.natura ? DOMINI_NATURA : dio ? dio.domini.filter((x) => fonte[x]) : Object.keys(fonte);
+    const lista = sc.natura ? [...DOMINI_NATURA, ...Object.keys(NATURA.DOMINI)] : dio ? dio.domini.filter((x) => fonte[x]) : Object.keys(fonte).filter((x) => !fonte[x].druido);
     return lista.filter((x) => !altri.includes(x));
   }
   function sottodominiAmmessi(dominio, dio) {
@@ -2579,16 +2587,17 @@ window.creaPF1 = function creaPF1(ctx) {
     return righe.slice(i + 1, fine > i ? fine : i + 5).join('\n\n');
   };
   // Testo di una voce di una pagina lunga (titolo con l'ancora indicata), fino al titolo successivo
-  const estraiSezione = (ancora) => (doc) => {
+  const estraiSezione = (ancora, fine = /^H[1-4]$/) => (doc) => {
     const h = doc.getElementById(ancora)?.closest('h2, h3, h4');
     if (!h) return '';
     const out = [];
-    for (let el = h.nextElementSibling; el && !/^H[1-4]$/.test(el.tagName); el = el.nextElementSibling) {
+    for (let el = h.nextElementSibling; el && !fine.test(el.tagName); el = el.nextElementSibling) {
       const t = el.textContent.replace(/\s+/g, ' ').trim();
       if (t) out.push(t);
     }
     return out.join('\n\n');
   };
+  const testoDominio = (dom, sotto) => (dom.ancora ? estraiSezione(dom.ancora) : estraiDominio(sotto)); // i domini del druido stanno tutti in una pagina
   const estraiDominio = (sotto) => (doc) => {
     const righe = blocchiTesto(doc);
     const i = righe.findIndex((r) => /^Poteri Concessi/i.test(r));
@@ -4838,7 +4847,7 @@ window.creaPF1 = function creaPF1(ctx) {
       talenti: Math.max(0, (L >= 2 ? 2 + Math.floor((L - 2) / 4) : L) - toltiAlLivello(d, 'Monaco', 'Talento Bonus', L)),
     };
   }
-  const velocitaClasse = (d) => (livelloClasse(d, 'Barbaro') ? barbaroDi(d).velocita : 0) + (livelloClasse(d, 'Monaco') ? monacoDi(d).velocita : 0) + (livelloClasse(d, 'Morfico') ? velocitaMorfico(d) : 0);
+  const velocitaClasse = (d) => (livelloClasse(d, 'Barbaro') ? barbaroDi(d).velocita : 0) + (livelloClasse(d, 'Monaco') ? monacoDi(d).velocita : 0) + (livelloClasse(d, 'Morfico') ? velocitaMorfico(d) : 0) + velocitaNatura(d);
 
   function effettiTreClassi(d) {
     const out = [];
@@ -4996,8 +5005,13 @@ window.creaPF1 = function creaPF1(ctx) {
       talenti: { 'Stile di Combattimento del Ranger': (q) => q } },
     antipaladino: { classe: 'Antipaladino', campo: 'crudelta', cosa: 'una crudeltà', voci: COMB.CRUDELTA, talenti: {} },
     magus: { classe: 'Magus', campo: 'segreti', cosa: 'un segreto', voci: COMB.SEGRETI, talenti: { Dirompente: 'Dirompente', Spezzaincantesimi: 'Spezzaincantesimi' } },
+    scaldo: { classe: 'Scaldo', campo: 'poteri', cosa: 'un potere d’ira', talenti: {}, voci: POTERI_IRA.filter((v) => !NATURA.IRA_VIETATI.includes(v.nome))
+      .map((v) => ({ nome: v.nome, liv: v.liv, req: v.req.join(', '), eff: () => '', piu: v.nome === 'Riduzione del Danno Aumentata', gruppo: 'Poteri d’ira', info: 'pf1-info-ira' })) },
+    sciamano: { classe: 'Sciamano', campo: 'fatture', cosa: 'una fattura', talenti: { Feticcio: 'Creare Oggetti Meravigliosi', Segreto: (q) => q },
+      voci: NATURA.FATTURE.map((v) => ({ ...v, liv: 0, req: '', gruppo: v.spiriti ? `Spirito: ${v.spiriti.join(' o ')}` : 'Fatture dello sciamano', info: 'pf1-info-scelta',
+        se: (d) => (v.spiriti && !v.spiriti.includes(spiritoDi(d)) ? [`spirito ${v.spiriti.join(' o ')}`] : []) })) },
   };
-  const SCELTA_SCRITTA = new Set([...CON_SCELTA, 'Addestramento nelle Armi', 'Maestro dello Stile', 'Stile di Combattimento del Ranger', 'Gesta Arcane', 'Misto di Incantesimi', 'Padronanza delle Manovre', 'Studi Estesi']);
+  const SCELTA_SCRITTA = new Set([...CON_SCELTA, 'Addestramento nelle Armi', 'Maestro dello Stile', 'Stile di Combattimento del Ranger', 'Gesta Arcane', 'Misto di Incantesimi', 'Padronanza delle Manovre', 'Studi Estesi', 'Fattura da Fattucchiere', 'Segreto', 'Maestro della Battaglia', 'Illuminazione Arcana']);
   const datiClasse = (d, k, base) => {
     const x = d[k] = d[k] || { ...base };
     const s = SCELTE[k];
@@ -5007,7 +5021,7 @@ window.creaPF1 = function creaPF1(ctx) {
   const scelteDi = (d, k) => datiClasse(d, k, {})[SCELTE[k].campo];
   const haScelta = (d, k, nome) => livelloClasse(d, SCELTE[k].classe) > 0 && scelteDi(d, k).some((x) => divDote(x)[0] === nome);
   const mancaScelta = (d, k, v) => [...(v.liv > livelloClasse(d, SCELTE[k].classe) ? [`${v.liv}° livello`] : []),
-    ...v.req.split(', ').filter((r) => SCELTE[k].voci.some((y) => y.nome === r) && !haScelta(d, k, r))];
+    ...v.req.split(', ').filter((r) => SCELTE[k].voci.some((y) => y.nome === r) && !haScelta(d, k, r)), ...(v.se ? v.se(d) : [])];
   const talentiScelte = (d) => Object.keys(SCELTE).filter((k) => livelloClasse(d, SCELTE[k].classe)).flatMap((k) => scelteDi(d, k).map(divDote).map(([nome, q]) => {
     const t = SCELTE[k].talenti[nome] || (k === 'ninja' || k === 'predatore' ? TALENTO_DA_DOTE[nome] : '');
     return { nome: typeof t === 'function' ? t(q) : t, fonte: `${SCELTE[k].classe}: ${nome}` };
@@ -5021,16 +5035,16 @@ window.creaPF1 = function creaPF1(ctx) {
     const righe = prese.map((x, i) => {
       const v = voce(x);
       const no = v ? mancaScelta(d, k, v) : [];
-      return `<li><b>${esc(x)}</b>${v?.furtivo ? ' <small class="muto">* attacco furtivo</small>' : ''}${v ? ` — ${esc(v.eff(L, cd, m))}` : ''}${no.length ? ` <span class="oltre">manca: ${esc(no.join(', '))}</span>` : ''}
+      return `<li><b>${esc(x)}</b>${v?.furtivo ? ' <small class="muto">* attacco furtivo</small>' : ''}${v?.eff(L, cd, m) ? ` — ${esc(v.eff(L, cd, m))}` : ''}${v?.info ? ` <button class="btn-mini" data-azione="${v.info}" data-k="${k}" data-nome="${esc(v.nome)}" title="Testo dal wiki">i</button>` : ''}${no.length ? ` <span class="oltre">manca: ${esc(no.join(', '))}</span>` : ''}
         <button class="btn-x" data-azione="pf1-scelta-togli" data-id="${p.id}" data-k="${k}" data-indice="${i}" title="Togli">×</button></li>`;
     }).join('');
     const liberi = s.voci.filter((v) => (v.piu || !prese.some((x) => divDote(x)[0] === v.nome)) && !mancaScelta(d, k, v).length);
     const menu = [...new Set(liberi.map((v) => v.gruppo))].map((g) => `<optgroup label="${esc(g)}">${liberi.filter((v) => v.gruppo === g)
-      .map((v) => `<option value="${esc(v.nome)}">${esc(v.nome)}${v.furtivo ? '*' : ''} — ${esc(v.eff(L, cd, m))}</option>`).join('')}</optgroup>`).join('');
+      .map((v) => `<option value="${esc(v.nome)}">${esc(v.nome)}${v.furtivo ? '*' : ''}${v.eff(L, cd, m) ? ` — ${esc(v.eff(L, cd, m))}` : `${v.liv ? ` (${v.liv}°)` : ''}`}</option>`).join('')}</optgroup>`).join('');
     return `<h4>${titolo} <b>${prese.length}</b> / ${tot}${manca > 0 ? ` <span class="oltre">${manca} da scegliere</span>` : manca < 0 ? ` <span class="pf-avviso">${-manca} di troppo</span>` : ''} ${nota(quando)}</h4>
       ${righe ? `<ul class="pf-poteri">${righe}</ul>` : ''}
       ${manca > 0 && liberi.length ? `<div class="pf-riga" style="flex-wrap:wrap"><select id="pf1-scelta-${k}-${p.id}" style="max-width:100%;min-width:0"><option value="">— scegli ${s.cosa} —</option>${menu}</select>
-        ${k === 'antipaladino' ? '' : `<input id="pf1-scelta-quale-${k}-${p.id}" placeholder="quale (arma, talento…)">`}
+        ${k === 'antipaladino' || k === 'scaldo' ? '' : `<input id="pf1-scelta-quale-${k}-${p.id}" placeholder="quale (arma, talento…)">`}
         <button class="btn-piccolo" data-azione="pf1-scelta" data-id="${p.id}" data-k="${k}">+ Prendi</button></div>` : ''}`;
   }
   const spunta = (id, chiave, acceso, testo) => `<label class="pf-chk"><input type="checkbox" data-pf1="${chiave}" data-id="${id}" ${acceso ? 'checked' : ''} data-ridisegna-pf1> ${testo}</label>`;
@@ -5205,10 +5219,8 @@ window.creaPF1 = function creaPF1(ctx) {
       if (mo.forma) {
         const tg = tagliaForma(mo.forma, mo.L);
         const f = COMB.FERINA[tg];
-        const di = (nome) => TAGLIE.find((x) => x[0] === nome) || TAGLIE[4];
-        const a = di(tg), b = di(d.taglia);
-        metti(`Forma di ${mo.forma.nome} (Morfico)`, ['FOR', f.FOR, f.FOR > 0 ? 'taglia' : undefined], ['DES', f.DES, f.DES > 0 ? 'taglia' : undefined], ['ca', f.nat, 'armatura naturale'],
-          ['colpire', a[1] - b[1]], ['ca', a[1] - b[1]], ['bmc', a[2] - b[2]], ['dmc', a[2] - b[2]], ...(mo.forma.nome === 'Deinonico' && mo.L >= 15 ? [['ca', 1, 'schivare']] : []));
+        out.push(...effettiForma(d, tg, f, `Forma di ${mo.forma.nome} (Morfico)`));
+        if (mo.forma.nome === 'Deinonico' && mo.L >= 15) metti('Forma di Deinonico (Morfico)', ['ca', 1, 'schivare']);
       }
     }
     return out;
@@ -5402,6 +5414,297 @@ window.creaPF1 = function creaPF1(ctx) {
         ${altri.map(([, nome, t]) => riga(nome, nota(esc(t)))).join('')}
       </div>
       ${a.conAspetti ? `<h4>Aspetti ${nota('al 1°, 5°, 10° e 15° livello')}</h4><ul class="pf-poteri">${scelteA}</ul>` : '<p class="muto">Gli aspetti sono sostituiti dall’archetipo: guarda la sezione Archetipi.</p>'}`;
+  }
+
+  // ---- Druido, Scaldo, Sciamano (dati in src/pf1-natura.js) ----
+  // Bonus di una forma presa con la magia: caratteristiche, armatura naturale e differenza di taglia
+  function effettiForma(d, tg, f, fonte) {
+    const di = (nome) => TAGLIE.find((x) => x[0] === nome) || TAGLIE[4];
+    const a = di(tg), b = di(d.taglia);
+    const tipo = (v) => (v > 0 ? 'taglia' : undefined);
+    return [['FOR', f.FOR, tipo(f.FOR)], ['DES', f.DES, tipo(f.DES)], ['COS', f.COS, f.cosPot ? 'potenziamento' : tipo(f.COS)], ['ca', f.nat, 'armatura naturale'],
+      ['colpire', a[1] - b[1]], ['ca', a[1] - b[1]], ['bmc', a[2] - b[2]], ['dmc', a[2] - b[2]]].filter(([, v]) => v).map(([k, v, t]) => ({ ...E(k, v, t), fonte }));
+  }
+  // Forme che si possono prendere: animali e vegetali del bestiario e i quattro elementali
+  const TAGLIA_F = { Minuto: 'Minuta', Minuscolo: 'Minuscola', Piccolo: 'Piccola', Medio: 'Media' };
+  let formeBestiario = null;
+  function formeDruido() {
+    if (formeBestiario) return formeBestiario;
+    const out = new Map();
+    for (const x of [...(window.PF1_MOSTRI || []), ...(window.PF1_MOSTRI_EXTRA || [])]) {
+      const nome = x[0];
+      if (out.has(nome) || /sciame|stormo|branco|mitic/i.test(nome)) continue;
+      const el = nome.match(/^(Elementale (?:dell'Acqua|dell'Aria|del Fuoco|della Terra)) (Piccolo|Medio|Grande|Enorme)$/);
+      const cat = el ? el[1] : (String(x[3]).match(/^(Animale|Vegetale)\b/) || [])[1];
+      const taglia = el ? TAGLIA_F[el[2]] || el[2] : TAGLIA_F[x[4]] || x[4];
+      const f = NATURA.FORME[cat]?.[taglia];
+      if (f) out.set(nome, { nome, cat, taglia, f, liv: f.liv, velocita: x[15], mischia: x[16] });
+    }
+    formeBestiario = out;
+    return out;
+  }
+  // «2 artigli +10 (1d8+6 più Afferrare), morso +9 (2d6+6)»: nome, quanti, dado, extra; molto più basso degli altri = secondario
+  function attacchiMostro(testo) {
+    const out = [...String(testo || '').matchAll(/(?:(\d+) )?([^+\-−–(),\d]+?) ([+\-−–]\d+)(?:\/[+\-−–]?\d+)* \((\d+d\d+)([^)]*)\)/g)].map((x) => ({
+      nome: x[2].replace(/^\s*[oe]\s+/, '').trim().replace(/^./, (y) => y.toUpperCase()), quanti: Number(x[1] || 1), tot: Number(x[3].replace(/[−–]/, '-')), dado: x[4],
+      extra: (x[5].match(/(?:più|plus)\s+(.+)$/) || [])[1] || '',
+    }));
+    const max = Math.max(...out.map((x) => x.tot));
+    return out.map((x) => ({ ...x, sec: max - x.tot >= 2 }));
+  }
+  function druidoDi(d) {
+    const L = livelloClasse(d, 'Druido');
+    const dr = datiClasse(d, 'druido', { forma: '', formaUsati: 0, livForma: '', nonMetallo: false });
+    const senza = (...x) => senzaPrivilegio(d, 'Druido', ...x);
+    const arc = (nome) => haArchetipo(d, 'Druido', nome);
+    const meno = arc('Parlafolletto') || arc('Sciamani Animali') ? 2 : 0;
+    const Lf = L < 4 || (senza('Forma Selvatica') && !meno) ? 0 : Math.max(0, Math.min(20, dr.livForma !== '' && dr.livForma != null ? n(dr.livForma) : L - meno));
+    const persi = vociTolte(d, 'Druido').filter((v) => /^usi?o? addizional/.test(v.base) && /forma selvatica/.test(v.base)).length;
+    const puo = (v) => v.liv <= Lf && !(v.cat.startsWith('Elementale') && (arc('Parlafolletto') || arc('Cantore degli Alberi (Elfo)'))) && !(v.cat === 'Animale' && arc('Cantore degli Alberi (Elfo)'))
+      && !(arc('Sussurratore delle Terre Selvagge') && (v.cat !== 'Animale' || v.liv > 4));
+    const vietata = d.armature.some((a) => a.indossata && diMetallo(a)) && !dr.nonMetallo;
+    const scelta = dr.forma ? formeDruido().get(dr.forma) : null;
+    const slot = slotFede(d).find((s) => s.classe === 'Druido');
+    return {
+      L, Lf, dr, senza, puo, vietata, forma: scelta && puo(scelta) && !vietata ? scelta : null,
+      usi: Lf < 4 ? 0 : Lf >= 20 ? Infinity : Math.max(0, Math.min(8, 1 + Math.floor((Lf - 4) / 2)) - persi),
+      dominio: slot?.scelta.dominio || '',
+      empatia: senza('Empatia Selvatica') ? null : L + livelloClasse(d, 'Cacciatore') + livelloClasse(d, 'Ranger'),
+      natura: L > 0 && !senza('Senso della Natura'),
+      richiamo: L >= 4 && !senza('Resistenza al Richiamo della Natura', 'Resistere al Richiamo della Natura', 'Richiamo della Natura'),
+    };
+  }
+  const formaDruido = (d) => (livelloClasse(d, 'Druido') >= 4 && d.druido?.forma ? druidoDi(d).forma : null);
+  const dominioDruido = (d) => (livelloClasse(d, 'Druido') ? slotFede(d).find((s) => s.classe === 'Druido')?.scelta.dominio || '' : '');
+  function attacchiDruido(d, c) {
+    const v = formaDruido(d);
+    if (!v) return [];
+    const elenco = attacchiMostro(v.mischia);
+    const soli = elenco.reduce((a, x) => a + x.quanti, 0) === 1;
+    const colpire = c.bab + c.m.FOR + (TAGLIE.find((x) => x[0] === d.taglia) || TAGLIE[4])[1] + n(c.bonusColpire);
+    const sec = haTalento(d, 'Multiattacco') ? 2 : 5;
+    return elenco.map((x) => {
+      const danniFor = c.m.FOR <= 0 ? c.m.FOR : x.sec ? Math.floor(c.m.FOR / 2) : soli ? Math.floor(c.m.FOR * 1.5) : c.m.FOR;
+      return { nome: x.nome, quanti: x.quanti, extra: x.extra, colpo: colpire - (x.sec ? sec : 0), danni: `${x.dado}${fmtMod(danniFor + n(c.bonusDanni))}` };
+    });
+  }
+
+  function scaldoDi(d, m = { CAR: 0 }) {
+    const L = livelloClasse(d, 'Scaldo');
+    const sc = datiClasse(d, 'scaldo', { roundUsati: 0, ira: false, poteri: [], versatile: [], intendimentoUsati: 0, sapereUsati: 0 });
+    if (!Array.isArray(sc.versatile)) sc.versatile = sc.versatile && typeof sc.versatile === 'object' ? Object.assign([], sc.versatile) : [];
+    const senza = (...x) => senzaPrivilegio(d, 'Scaldo', ...x);
+    const canto = L > 0 && !senza('Ira Ispirata');
+    const pesante = corazze(d).some((a) => /Pesanti/.test(categoriaArmatura(a)));
+    return {
+      L, sc, senza, canto, attiva: canto && !!sc.ira, cd: 10 + Math.floor(L / 2) + m.CAR,
+      round: L ? Math.max(0, 3 + m.CAR + 2 * (L - 1)) + 6 * quanteVolte(d, 'Esibizione Bardica Extra') : 0,
+      forCos: L >= 16 ? 6 : L >= 8 ? 4 : 2, vol: 1 + Math.floor(L / 4), ca: L >= 20 && !senza('Maestro Scaldo') ? 0 : -1,
+      azione: L >= 13 ? 'veloce' : L >= 7 ? 'di movimento' : 'standard',
+      rd: L >= 9 && !senza('Riduzione del Danno') ? passiDa(L, 9, 5, 3) : 0,
+      conoscenze: L && !senza('Conoscenze Bardiche') ? Math.max(1, Math.floor(L / 2)) : 0,
+      nVersatile: senza('Esecuzione Versatile') ? 0 : L >= 7 ? 2 + Math.floor((L - 7) / 5) : L >= 2 ? 1 : 0,
+      nPoteri: senza("Poteri d'Ira") ? 0 : Math.max(0, Math.floor(L / 3) - sceltePerse(d, 'Scaldo', /poter[ei] d'?\s?ira/, 3, L)) + (livelloClasse(d, 'Barbaro') ? 0 : quanteVolte(d, "Potere d'Ira Extra")),
+      avvezzo: L >= 2 && !senza('Avvezzo'),
+      intendimento: senza('Intendimento Incantato') ? 0 : passiDa(L, 5, 6, 3), sapere: senza('Maestro del Sapere') ? 0 : passiDa(L, 7, 6, 3),
+      pesante, fallimento: d.armature.filter((a) => a.indossata && a.tipo !== 'scudo' && /Pesanti/.test(categoriaArmatura(a))).reduce((s, a) => s + armaturaEffettiva(a).fallimento, 0),
+    };
+  }
+
+  const incSciamano = (d) => d.incantatori.find((x) => nomeClasse(x.classe) === 'Sciamano');
+  const spiritoDi = (d) => incSciamano(d)?.spirito || d.sciamano?.spirito || '';
+  function sciamanoDi(d, m = { SAG: 0, CAR: 0 }) {
+    const L = livelloClasse(d, 'Sciamano');
+    const sm = datiClasse(d, 'sciamano', { spirito: '', errante: '', fattErranti: [], fatture: [], battaglia: false, barriera: false });
+    if (!Array.isArray(sm.fattErranti)) sm.fattErranti = sm.fattErranti && typeof sm.fattErranti === 'object' ? Object.assign([], sm.fattErranti) : [];
+    const senza = (...x) => senzaPrivilegio(d, 'Sciamano', ...x);
+    const spirito = NATURA.SPIRITI[spiritoDi(d)] ? spiritoDi(d) : '';
+    const conErrante = L >= 4 && !senza('Spirito Errante');
+    const errante = conErrante && NATURA.SPIRITI[sm.errante] && sm.errante !== spirito ? sm.errante : '';
+    // grado: 0 = capacità base, 1 = superiore, 2 = pura (lo spirito errante ci arriva 4 livelli dopo)
+    const spiriti = [spirito && { nome: spirito, grado: L >= 16 ? 2 : L >= 8 ? 1 : 0 }, errante && { nome: errante, errante: true, grado: L >= 20 ? 2 : L >= 12 ? 1 : 0 }].filter(Boolean);
+    const ammesse = NATURA.FATTURE.filter((v) => v.spiriti?.some((x) => x === spirito || x === errante)).map((v) => v.nome);
+    const nErranti = L < 6 || senza('Fattura Errante') ? 0 : Math.max(0, (L >= 14 ? 2 : 1) - toltiAlLivello(d, 'Sciamano', 'Fattura Errante', L));
+    return {
+      L, sm, senza, spirito, errante, conErrante, spiriti, ammesse, nErranti, cd: 10 + Math.floor(L / 2) + m.SAG,
+      erranti: Array.from({ length: nErranti }, (_, i) => (ammesse.includes(sm.fattErranti[i]) ? sm.fattErranti[i] : '')),
+      nFatture: [2, 4, 8, 10, 12, 16, 18, 20].filter((x) => x <= L).length - sceltePerse(d, 'Sciamano', /^fattur[ae]$/, 2, L) + (livelloClasse(d, 'Fattucchiere') ? 0 : quanteVolte(d, 'Fattura Extra')),
+      animale: !senza('Animale Spirituale'),
+    };
+  }
+  // Fattura dello sciamano attiva: scelta (e ammessa dal suo spirito) o presa per oggi come fattura errante
+  const fattureSciamano = (d) => {
+    if (!livelloClasse(d, 'Sciamano')) return [];
+    const a = sciamanoDi(d);
+    return [...a.sm.fatture.map(divDote).filter(([nome]) => { const v = NATURA.FATTURE.find((x) => x.nome === nome); return v && (!v.spiriti || v.spiriti.includes(a.spirito)); }), ...a.erranti.filter(Boolean).map((x) => [x, ''])];
+  };
+  const haFatturaSc = (d, nome) => fattureSciamano(d).some(([x]) => x === nome);
+  const haSpirito = (d, nome, grado = 0) => livelloClasse(d, 'Sciamano') > 0 && sciamanoDi(d).spiriti.some((x) => x.nome === nome && x.grado >= grado);
+  const barrieraAria = (L) => 4 + 2 * Math.max(0, Math.floor((L - 3) / 4));
+
+  function talentiNatura(d) {
+    const out = [];
+    const metti = (nome, fonte) => out.push({ nome, fonte });
+    if (dominioDruido(d) === 'Lupo') metti('Sbilanciare Migliorato', 'Dominio del Lupo');
+    if (livelloClasse(d, 'Scaldo') && !senzaPrivilegio(d, 'Scaldo', 'Scrivere Pergamene')) metti('Scrivere Pergamene', 'Scaldo');
+    const L = livelloClasse(d, 'Sciamano');
+    for (const [nome, q] of fattureSciamano(d)) {
+      if (nome === 'Danza della Cenere') { if (L >= 5) metti('Passo Leggero', nome); if (L >= 10) metti('Passo Acrobatico', nome); }
+      if (nome === 'Piede Tonante') { if (L >= 7) metti('Oltrepassare Migliorato', nome); if (L >= 11) metti('Oltrepassare Superiore', nome); }
+      if (nome === 'Stabilità della Pietra') { if (L >= 5) metti('Sbilanciare Migliorato', nome); if (L >= 10) metti('Sbilanciare Superiore', nome); }
+      if (nome === 'Maestro della Battaglia' && q) { if (L >= 8) metti(`Arma Specializzata (${q})`, nome); if (L >= 16) metti(`Arma Focalizzata Superiore (${q})`, nome); }
+    }
+    return out;
+  }
+  function effettiNatura(d) {
+    const out = [];
+    const metti = (fonte, ...lista) => { for (const [b, v, t] of lista) if (v) out.push({ ...E(b, v, t), fonte }); };
+    if (livelloClasse(d, 'Druido')) {
+      if (druidoDi(d).natura) metti('Senso della Natura (Druido)', ['abil:Conoscenze (natura)', 2], ['abil:Sopravvivenza', 2]);
+      const v = formaDruido(d);
+      if (v) out.push(...effettiForma(d, v.taglia, v.f, `Forma Selvatica: ${v.nome}`));
+    }
+    if (livelloClasse(d, 'Scaldo')) {
+      const a = scaldoDi(d);
+      if (a.conoscenze) metti('Conoscenze Bardiche (Scaldo)', ...CONOSCENZE.map((k) => ['abil:' + k, a.conoscenze]));
+      if (a.attiva) metti('Ira Ispirata (Scaldo)', ['FOR', a.forCos, 'morale'], ['COS', a.forCos, 'morale'], ['volonta', a.vol, 'morale'], ...(livelloClasse(d, 'Barbaro') && d.barbaro?.ira ? [] : [['ca', a.ca]]));
+    }
+    const L = livelloClasse(d, 'Sciamano');
+    if (L) {
+      const a = sciamanoDi(d);
+      if (haSpirito(d, 'Battaglia') && a.sm.battaglia) { const v = 1 + (L >= 8 ? 1 : 0) + (L >= 16 ? 1 : 0); metti('Spirito della Battaglia (Sciamano)', ['colpire', v, 'morale'], ['danni', v, 'morale']); }
+      const mam = a.spiriti.find((x) => x.nome === 'Mammut' && x.grado >= 1);
+      if (mam) metti('Forza della Bestia (Sciamano)', ['FOR', mam.errante ? (L >= 18 ? 4 : 2) : L >= 20 ? 6 : L >= 14 ? 4 : 2, 'potenziamento']);
+      if (haSpirito(d, 'Sapere', 2)) metti('Perfetta Conoscenza (Sciamano)', ...[...CONOSCENZE, 'Linguistica', 'Sapienza Magica'].map((k) => ['abil:' + k, 10, 'competenza']));
+      if (haSpirito(d, 'Vita', 1)) metti('Tocco del Guaritore (Sciamano)', ['abil:Guarire', 4]);
+      if (a.sm.barriera && haFatturaSc(d, "Barriera d'Aria")) metti("Barriera d'Aria (Sciamano)", ['ca', barrieraAria(L), 'armatura']);
+    }
+    return out;
+  }
+  function condNatura(d) {
+    const out = [];
+    const metti = (id, testo, valore, ts, tratto, tipo = 'senza tipo') => out.push({ id, testo, valore, tipo, ts, tratto });
+    if (livelloClasse(d, 'Druido') && druidoDi(d).richiamo) metti('dru-richiamo', 'contro capacità magiche dei folletti ed effetti sui vegetali', 4, 'tutti', 'Resistenza al Richiamo della Natura (druido)');
+    if (livelloClasse(d, 'Scaldo') && scaldoDi(d).avvezzo) metti('sca-avvezzo', 'contro esibizioni bardiche, effetti sonori o di linguaggio', 4, 'tutti', 'Avvezzo (scaldo)');
+    if (livelloClasse(d, 'Sciamano') >= 8 && haFatturaSc(d, 'Essere Letale')) metti('sci-letale', 'contro effetti di morte e risucchio di energia', 4, 'tutti', 'Essere Letale (sciamano)');
+    return out;
+  }
+  // Resistenze all'energia: forma di elementale del fuoco, spiriti dello sciamano (30 con la manifestazione del 20°)
+  function resistenzeNatura(d) {
+    const out = [];
+    const v = formaDruido(d);
+    if (v?.cat === 'Elementale del Fuoco') out.push({ id: 'auto-druido-fuoco', nome: `Forma: ${v.nome}`, tipo: 'fuoco', valore: 20, auto: true });
+    const L = livelloClasse(d, 'Sciamano');
+    if (L) {
+      const tutti = { Fiamma: 'fuoco', Vento: 'elettricita', Pietra: 'acido', Onde: 'freddo' };
+      for (const x of sciamanoDi(d).spiriti) {
+        const valore = L >= 20 && !x.errante && tutti[x.nome] ? 30 : x.grado >= 1 && (x.nome === 'Fiamma' || x.nome === 'Vento') ? 10 : 0;
+        if (valore) out.push({ id: `auto-sciamano-${x.nome}`, nome: `Spirito: ${x.nome} (Sciamano)`, tipo: tutti[x.nome], valore, auto: true });
+      }
+    }
+    return out;
+  }
+  const velocitaNatura = (d) => (haFatturaSc(d, 'Danza della Cenere') ? 3 : 0);
+
+  function sezioneDruido(p, d, c) {
+    const id = p.id;
+    const a = druidoDi(d);
+    const { L, dr, Lf } = a;
+    const compagno = d.compagni.some((x) => x.tipo === 'compagno');
+    const altri = [[2, 'Andatura nel Bosco', 'nel sottobosco naturale si muove a velocità piena e senza danni'], [3, 'Passo Senza Tracce', 'non lascia tracce negli ambienti naturali'], [9, 'Immunità ai Veleni', 'immune a tutti i veleni'],
+      [13, 'Mille Volti', 'Alterare Se Stesso a volontà, nella forma naturale'], [15, 'Corpo Senza Tempo', 'nessuna penalità per l’età']].filter(([l, nome]) => L >= l && !a.senza(nome));
+    const libere = Lf >= 4 ? [...formeDruido().values()].filter(a.puo) : [];
+    const gruppi = [...new Set(Object.keys(NATURA.FORME).flatMap((cat) => Object.keys(NATURA.FORME[cat]).map((t) => `${cat}|${t}`)))].map((k) => {
+      const [cat, t] = k.split('|');
+      const voci = libere.filter((v) => v.cat === cat && v.taglia === t).sort((x, y) => x.nome.localeCompare(y.nome, 'it'));
+      return voci.length ? `<optgroup label="${esc(cat)} · ${t.toLowerCase()}">${voci.map((v) => `<option value="${esc(v.nome)}">${esc(v.nome)}</option>`).join('')}</optgroup>` : '';
+    }).join('');
+    const v = a.forma;
+    const max = v?.taglia === 'Minuta' || v?.taglia === 'Enorme' || Lf >= 8 ? '27 m' : Lf >= 6 ? '18 m' : '9 m';
+    const usi = a.usi === Infinity ? `<b>a volontà</b>` : contatore(id, 'druido|formaUsati', a.usi, n(dr.formaUsati));
+    return `<div class="fede-righe">
+        ${d.armature.some((x) => x.indossata && diMetallo(x)) ? riga('Armatura', `${spunta(id, 'druido|nonMetallo', dr.nonMetallo, 'quello che indossa non è di metallo')} ${a.vietata ? '<span class="oltre">con armature o scudi di metallo non lancia incantesimi da druido né usa le capacità magiche, anche nelle 24 ore dopo</span>' : ''}`) : ''}
+        ${a.senza('Legame con la Natura') ? '' : riga('Legame con la Natura', a.dominio ? `<b>Dominio: ${esc(a.dominio)}</b> ${nota(`si cambia nella sezione della fede; uno slot di dominio per livello${compagno ? ' · <span class="pf-avviso">c’è anche un compagno animale: di norma si sceglie uno dei due</span>' : ''}${NATURA.DOMINI_FAMIGLIO.includes(a.dominio) ? ' · dà anche un famiglio (aggiungilo nei Compagni)' : ''}`)}`
+          : nota(compagno ? 'compagno animale: il livello si calcola da solo nei Compagni' : 'scegli un dominio nella sezione della fede, oppure aggiungi un compagno animale nei Compagni'))}
+        ${a.empatia !== null ? riga('Empatia Selvatica', `<b>${segno(a.empatia + c.m.CAR)}</b> <button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="empatia" title="Tira l'empatia selvatica">🎲</button> ${nota('per migliorare l’atteggiamento di un animale; −4 con le bestie magiche')}`) : ''}
+        ${a.natura ? riga('Senso della Natura', `<b>+2</b> ${nota('a Conoscenze (natura) e Sopravvivenza, già nelle Abilità')}`) : ''}
+        ${a.senza('Lancio Spontaneo', 'Incantesimi Spontanei') ? '' : riga('Lancio spontaneo', nota('può perdere un incantesimo preparato (non di dominio) per un Evoca Alleato Naturale di livello pari o più basso'))}
+        ${a.richiamo ? riga('Resistenza al Richiamo della Natura', `<b>+4</b> ${nota('ai TS contro la magia dei folletti e gli effetti sui vegetali (nei Tiri salvezza, situazionale)')}`) : ''}
+        ${altri.map(([, nome, t]) => riga(nome, nota(esc(t)))).join('')}
+        ${Lf >= 4 ? riga('Forma Selvatica', `${usi} ${nota(`al giorno, azione standard, ${Lf} ore`)} <label>${nota('livello per la forma')} <input type="number" min="0" max="20" data-pf1="druido|livForma" data-id="${id}" value="${esc(dr.livForma ?? '')}" placeholder="${Lf}" data-ridisegna-pf1 style="width:4em" title="Solo se un archetipo lo cambia (per esempio −2)"></label>`) : ''}
+        ${v ? riga('Forma attuale', `<b>${esc(v.nome)}</b> ${nota(`${esc(v.taglia.toLowerCase())} · ${[['FOR', v.f.FOR], ['DES', v.f.DES], ['COS', v.f.COS]].filter(([, x]) => x).map(([k, x]) => `${segno(x)} ${k}`).join(', ')}, +${v.f.nat} armatura naturale e taglia: <b>già nella scheda</b>`)} ${pfAzione(id, 'pf1-druido-torna', '🐺 Torna normale', true)}`) : ''}
+        ${v ? riga('Attacchi in forma', attacchiDruido(d, c).map((x, i) => `<b>${x.quanti > 1 ? `${x.quanti} ` : ''}${esc(x.nome)}</b> ${segno(x.colpo)} <button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="formad:${i}|colpo" title="Tira per colpire">🎲</button> ${x.danni} <button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="formad:${i}|danni" title="Tira i danni">🎲</button>${x.extra ? ` ${nota(`più ${esc(x.extra)}`)}` : ''}`).join(' · ') || nota('vedi il bestiario')) : ''}
+        ${v ? riga('Movimento e sensi', nota(`${NATURA.SENSI[v.cat] || `${esc(v.velocita)} (volare, nuotare e scalare al massimo ${max})`}${v.cat.startsWith('Elementale') && /Grande|Enorme/.test(v.taglia) ? ` · immune a critici, furtivi e sanguinamento${v.taglia === 'Enorme' ? ', RD 5/—' : ''}` : ''} · armatura e scudo si fondono e non contano, salvo la proprietà Selvatica scritta nel nome · ${haTalento(d, 'Incantesimi Naturali') ? 'lancia incantesimi anche così (Incantesimi Naturali)' : 'per lanciare incantesimi in questa forma serve il talento Incantesimi Naturali'}`)) : ''}
+      </div>
+      ${Lf >= 4 && !a.vietata && gruppi ? `<div class="pf-riga" style="flex-wrap:wrap"><select id="pf1-druido-forma-${id}" style="max-width:100%;min-width:0"><option value="">— scegli una forma —</option>${gruppi}</select>
+        ${pfAzione(id, 'pf1-druido-forma', '🐾 Trasformati', false)}</div>` : ''}`;
+  }
+
+  function sezioneScaldo(p, d, c) {
+    const id = p.id;
+    const a = scaldoDi(d, c.m);
+    const { L, sc } = a;
+    const intr = (tipo) => { const k = Object.keys(c.abil).find((x) => norm(x) === norm(`Intrattenere (${tipo})`)); return c.abil[k || 'Intrattenere']; };
+    const versatili = Array.from({ length: a.nVersatile }, (_, i) => {
+      const t = sc.versatile[i] || '';
+      const v = t ? intr(t) : null;
+      const meglio = t && v !== undefined ? VERSATILE[t].map((x) => (v > n(c.abil[x]) ? `<b>${esc(x)} ${segno(v)}</b> (invece di ${segno(n(c.abil[x]))})` : `${esc(x)} ${segno(n(c.abil[x]))} (conviene il suo)`)).join(', ') : '';
+      return `<select data-pf1="scaldo|versatile|${i}" data-id="${id}" data-ridisegna-pf1><option value="">— tipo di Intrattenere (${i ? 2 + 5 * i : 2}°) —</option>${opz(Object.keys(VERSATILE).map((x) => [x, `${x}: ${VERSATILE[x].join(', ')}`]), t)}</select> ${meglio}`;
+    }).join('<br>');
+    const migl = L >= 8 && !a.senza('Schivare Prodigioso Migliorato');
+    const canti = NATURA.CANTI.filter(([nome]) => !a.senza(nome));
+    return `<div class="fede-righe">
+        ${riga('Canto Furioso', `${contatore(id, 'scaldo|roundUsati', a.round, n(sc.roundUsati))} ${a.canto ? pfAzione(id, 'pf1-scaldo-ira', sc.ira ? '🎵 In Ira Ispirata — termina' : '🎵 Inizia l’Ira Ispirata', sc.ira) : ''}
+          ${nota(`round al giorno, si inizia con un’azione ${a.azione} e si mantiene gratis · togli 1 round a ogni turno${a.canto ? ` · ${sc.ira ? '<b>già nella scheda</b>' : 'entra nella scheda quando la inizi'}: +${a.forCos} FOR e COS, +${a.vol} Volontà (morale)${a.ca ? ', −1 CA' : ''}; alla fine non è affaticato` : ''}`)}`)}
+        ${a.conoscenze ? riga('Conoscenze Bardiche', `<b>+${a.conoscenze}</b> ${nota('a tutte le Conoscenze, già nelle Abilità; si possono tirare anche senza gradi')}`) : ''}
+        ${a.nVersatile ? riga('Esecuzione Versatile', `${versatili} ${nota('usa il bonus di Intrattenere al posto di quello dell’abilità')}`) : ''}
+        ${a.avvezzo ? riga('Avvezzo', `<b>+4</b> ${nota('ai TS contro esibizioni bardiche ed effetti sonori o di linguaggio (nei Tiri salvezza, situazionale)')}`) : ''}
+        ${L >= 4 && !a.senza('Schivare Prodigioso') ? riga(`Schivare Prodigioso${migl ? ' Migliorato' : ''}`, nota(`mai impreparato e tiene la DES alla CA contro attaccanti invisibili${migl ? `; non può essere attaccato ai fianchi (salvo chi ha attacco furtivo e almeno ${L + 4} livelli)` : ''}`)) : ''}
+        ${a.intendimento ? riga('Intendimento Incantato', `${contatore(id, 'scaldo|intendimentoUsati', a.intendimento, n(sc.intendimentoUsati))} ${nota('al giorno: lancia un incantesimo da bardo, chierico o mago con uno slot da scaldo dello stesso livello, almeno 1 round completo')}`) : ''}
+        ${a.sapere ? riga('Maestro del Sapere', `${contatore(id, 'scaldo|sapereUsati', a.sapere, n(sc.sapereUsati))} ${nota('al giorno prende 20 a una Conoscenza con azione standard · prende sempre 10 a quelle in cui ha gradi')}`) : ''}
+        ${a.rd ? riga('Riduzione del Danno', `<b>${a.rd}/—</b> ${nota('anche agli alleati nella sua Ira Ispirata')}`) : ''}
+        ${riga('Lancio in armatura', a.fallimento ? `<b class="oltre">${a.fallimento}%</b> ${nota('di fallimento con l’armatura pesante')}` : nota('nessun fallimento per gli incantesimi da scaldo con armature leggere, medie e scudi'))}
+      </div>
+      <h4>Canti</h4><ul class="pf-poteri">${canti.map(([nome, liv, f]) => `<li class="${liv <= L ? '' : 'non-ancora'}"><b>${esc(nome)}</b> <small class="muto">(${liv}°)</small> — ${liv <= L ? esc(f(a)) : 'non ancora'}</li>`).join('')}</ul>
+      ${a.nPoteri || sc.poteri.length ? bloccoScelte(p, d, 'scaldo', 'Poteri d’ira', a.nPoteri, `uno al 3° e ogni 3 livelli; valgono anche per gli alleati nel canto, con il suo livello${livelloClasse(d, 'Barbaro') ? '; Potere d’Ira Extra è contato nel barbaro' : ''}`, L, a.cd, c.m) : ''}`;
+  }
+
+  function sezioneSciamano(p, d, c) {
+    const id = p.id;
+    const a = sciamanoDi(d, c.m);
+    const { L, sm, cd } = a;
+    const inc = incSciamano(d);
+    const nomi = Object.keys(NATURA.SPIRITI);
+    const capacita = (x) => {
+      const s = NATURA.SPIRITI[x.nome];
+      return `<h4>Spirito${x.errante ? ' errante' : ''}: ${esc(x.nome)} <button class="btn-mini" data-azione="pf1-info-scelta" data-k="spirito" data-nome="${esc(x.nome)}" title="Testo dello spirito dal wiki">i</button></h4>
+        <ul class="pf-poteri">${s.cap.map(([nome, usi, f], i) => {
+    const l = (x.errante ? [4, 12, 20] : [1, 8, 16])[i];
+    if (i > x.grado) return `<li class="non-ancora"><b>${esc(nome)}</b> <small class="muto">(${l}°)</small> — non ancora</li>`;
+    const tot = usi ? Math.max(0, usi(L, c.m)) : 0;
+    return `<li><b>${esc(nome)}</b> ${usi ? `${contatore(id, `sciamano|u_${x.nome}_${i}`, tot, n(sm[`u_${x.nome}_${i}`]))} al giorno` : ''} — ${f(L, cd, c.m)}${x.nome === 'Battaglia' && i === 0 ? ` ${spunta(id, 'sciamano|battaglia', sm.battaglia, 'attivo su di sé')}` : ''}</li>`;
+  }).join('')}${x.errante ? '' : `<li class="${L >= 20 ? '' : 'non-ancora'}"><b>Manifestazione</b> <small class="muto">(20°)</small> — ${L >= 20 ? esc(s.man) : 'non ancora'}</li>`}</ul>`;
+    };
+    // Magia dello Spirito: uno slot per livello di incantesimi, spontaneo, dagli incantesimi dei suoi spiriti
+    const listaSp = window.PF1_SPIRITI || {};
+    const livelli = Array.from({ length: 9 }, (_, i) => i + 1).filter((l) => TABELLE.alGiorno('Sciamano', L, l) !== '');
+    const magia = a.senza('Magia dello Spirito') || !a.spiriti.length ? '' : `<h4>Magia dello Spirito ${nota('uno slot per livello, senza prepararlo')}</h4><ul class="pf-poteri">${livelli.map((l) => {
+      const voci = a.spiriti.flatMap((x) => (listaSp[x.nome] || []).filter(([y]) => y === l).map(([, nome]) => nome));
+      return `<li>${l}° <span class="pf-pallini">${pallini(1, n(sm[`mag_${l}`]), `data-azione="pf1-sciamano-magia" data-id="${id}" data-l="${l}"`)}</span> ${[...new Set(voci)].map((x) => `${esc(x)}${incantesimoDi(x) ? ` <button class="btn-mini" data-azione="pf1-info-inc" data-nome="${esc(incantesimoDi(x).nome)}" title="Descrizione dal wiki">i</button>` : ''}`).join(' · ')}</li>`;
+    }).join('')}</ul>`;
+    const barriera = haFatturaSc(d, "Barriera d'Aria");
+    const testoF = (nome) => { const v = NATURA.FATTURE.find((x) => x.nome === nome); return v ? v.eff(L, cd, c.m) : ''; };
+    return `<div class="fede-righe">
+        ${riga('Spirito', `<select data-pf1="${inc ? `incantatori#${inc.id}|spirito` : 'sciamano|spirito'}" data-id="${id}" data-ridisegna-pf1><option value="">— scegli al 1° livello —</option>${opz(nomi.map((x) => [x, x]), a.spirito)}</select>
+          ${a.spirito && a.animale ? nota(`animale spirituale: ${esc(NATURA.SPIRITI[a.spirito].animale)}`) : ''}`)}
+        ${a.conErrante ? riga('Spirito errante', `<select data-pf1="sciamano|errante" data-id="${id}" data-ridisegna-pf1><option value="">— scegli per oggi —</option>${opz(nomi.filter((x) => x !== a.spirito).map((x) => [x, x]), a.errante)}</select> ${nota('si sceglie ogni giorno quando prepara gli incantesimi')}`) : ''}
+        ${a.animale ? riga('Animale spirituale', nota(`un famiglio con il livello da sciamano come livello da mago${d.compagni.some((x) => x.tipo === 'famiglio') ? '' : ' — aggiungilo nei Compagni'}; se muore non prepara incantesimi finché non lo sostituisce${L >= 3 ? '; trasmette incantesimi e fatture a contatto' : ''}`)) : ''}
+        ${a.nErranti ? riga(`Fattur${a.nErranti > 1 ? 'e erranti' : 'a errante'}`, a.erranti.map((x, i) => `<select data-pf1="sciamano|fattErranti|${i}" data-id="${id}" data-ridisegna-pf1><option value="">— scegli per oggi —</option>${opz(a.ammesse.filter((y) => y === x || !a.erranti.includes(y)).map((y) => [y, y]), x)}</select> ${x ? esc(testoF(x)) : ''}`).join('<br>')) : ''}
+        ${barriera ? riga('Barriera d’Aria', `${spunta(id, 'sciamano|barriera', sm.barriera, `attiva: <b>+${barrieraAria(L)}</b> di armatura alla CA`)} ${nota('non si somma all’armatura indossata: vale la più alta')}`) : ''}
+      </div>
+      ${L >= 2 ? bloccoScelte(p, d, 'sciamano', 'Fatture', a.nFatture, `al 2°, 4°, 8°, 10°, 12°, 16°, 18° e 20° · CD ${cd}, azione standard, entro 9 m`, L, cd, c.m) : ''}
+      ${a.spiriti.map(capacita).join('')}
+      ${magia}`;
   }
 
   function sezioneAttaccabrighe(p, d, c) {
@@ -6455,6 +6758,7 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const [tipo, valore, tratto] of razzaDi(d)?.resistenze || []) if (!viaTratti.has(chiaveTratto(tratto))) out.push({ id: `auto-razza-${tipo}`, nome: `${tratto} (razza)`, tipo, valore, auto: true });
     for (const a of alternativiScelti(d)) for (const [tipo, valore] of a.resistenze || []) out.push({ id: `auto-razza-${tipo}`, nome: `${a.nome} (razza)`, tipo, valore, auto: true });
     const riMon = livelloClasse(d, 'Monaco') >= 13 ? monacoDi(d).ri : 0; // Anima Adamantina
+    out.push(...resistenzeNatura(d));
     if (riMon) out.push({ id: 'auto-monaco-ri', nome: 'Anima Adamantina (Monaco)', tipo: 'ri', valore: riMon, auto: true });
     // Mastro Chimico con Mutageno Draconico, in forma mutagena: resistenza 20 all'energia del drago scelto
     const drago = livMC(d) && d.alchimista?.mutageno?.attivo && avanzatoMC(d, 'Mutageno Draconico') ? DRAGHI_MC.find((x) => x[0] === d.chimico?.drago) : null;
@@ -6820,6 +7124,11 @@ window.creaPF1 = function creaPF1(ctx) {
     if (or > 0 && d.oracolo.mistero === 'Vita' && (d.oracolo.rivelazioni || []).includes('Incanalare')) {
       out.push({ chiave: 'incanalareOracolo', nome: 'Incanalare (Mistero della Vita)', usi: 1 + c.m.CAR + incExtra, dadi: Math.ceil(or / 2), cd: 10 + Math.floor(or / 2) + c.m.CAR, incanala: true, pagina: 'Mistero_della_Vita' });
     }
+    // Sciamano con lo spirito della Vita; druido con i domini Acquatico, Artico, Palude
+    const sci = livelloClasse(d, 'Sciamano');
+    if (haSpirito(d, 'Vita')) out.push({ chiave: 'incanalareSciamano', nome: 'Incanalare (Spirito della Vita)', usi: 1 + c.m.CAR + incExtra, dadi: Math.ceil(sci / 2), cd: 10 + Math.floor(sci / 2) + c.m.CAR, incanala: true, pagina: 'Sciamano/Spiriti' });
+    const domDruido = NATURA.DOMINI_INCANALA[dominioDruido(d)];
+    if (domDruido) { const L = livelloClasse(d, 'Druido'); out.push({ chiave: 'incanalareDruido', nome: domDruido, usi: 3 + c.m.CAR + incExtra, dadi: Math.ceil(L / 2), cd: 10 + Math.floor(L / 2) + c.m.CAR, incanala: true, pagina: 'Druido/Domini' }); }
     return out.map((r) => ({ ...r, usi: Math.max(0, r.usi), usati: n(d.energia.usati[r.chiave]) }));
   }
   // Energia positiva o negativa: dalla scelta del giocatore, altrimenti dall'allineamento della divinità
@@ -7985,7 +8294,7 @@ window.creaPF1 = function creaPF1(ctx) {
       }
       return `<div class="pf-abil${a.padre ? ' abil-tipo' : ''}${a.famiglia ? ' abil-famiglia' : ''}">
         <label class="pf-chk">${a.padre ? (daCl ? '<input type="checkbox" checked disabled title="Di classe come la famiglia">' : spunta) : spunta}</label>
-        <span class="abil-nome">${a.padre ? `↳ ${esc(a.tipo)}` : esc(a.nome)} <small class="muto">${carAbilita(d)[a.nome] ? `<span title="${esc(carAbilita(d)[a.nome].fonte)}: usa la SAG al posto del ${esc(a.car)}">SAG ✦</span>` : esc(a.car)}${a.famiglia && !a.nascosta && (d.sottoAbil?.[a.nome] || []).length ? ' · senza tipo' : ''}</small></span>
+        <span class="abil-nome">${a.padre ? `↳ ${esc(a.tipo)}` : esc(a.nome)} <small class="muto">${carAbilita(d, c.m)[a.nome] ? `<span title="${esc(carAbilita(d, c.m)[a.nome].fonte)}: usa la SAG al posto del ${esc(a.car)}">SAG ✦</span>` : esc(a.car)}${a.famiglia && !a.nascosta && (d.sottoAbil?.[a.nome] || []).length ? ' · senza tipo' : ''}</small></span>
         <b class="pf-tot">${k('abil:' + a.nome)}</b>
         <label title="Gradi">gr ${num(`abil|${a.nome}|gradi`, s.gradi, 'min="0"')}</label>
         <label title="Bonus vari">var ${num(`abil|${a.nome}|varie`, s.varie)}</label>
@@ -8138,7 +8447,7 @@ window.creaPF1 = function creaPF1(ctx) {
         const voci = S[inc.spirito] || [];
         speciale = `<div class="pf-elenco-inc"><div class="pf-riga"><b>Spirito</b>
             ${sel(`incantatori#${inc.id}|spirito`, [['', '— scegli —'], ...Object.keys(S).map((x) => [x, x])], inc.spirito || '', 'data-ridisegna-pf1')}
-            <span class="muto">Magia dello spirito: uno slot in più per livello, solo per l'incantesimo dello spirito.</span></div>
+            <span class="muto">Magia dello spirito: uno slot in più per livello, solo per l'incantesimo dello spirito: si segna nella sezione «Sciamano».</span></div>
           ${voci.map(([L, nome, nota]) => `<div class="pf-voce-inc${accessibili.has(L) ? '' : ' non-ancora'}"><span class="muto">${L}°</span>
             <span>${bottoneSpeciale(nome, L, 'spirito', accessibili.has(L))}${nota ? ` <small class="muto">(${esc(nota)})</small>` : ''}</span></div>`).join('')}</div>`;
       }
@@ -8343,6 +8652,9 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, 'Antipaladino') ? sezione('antipaladino', 'Antipaladino: punire il bene, crudeltà, dono immondo', sezioneAntipaladino(p, d, c), d.antipaladino?.punire ? '<small class="pf-etichetta">punire il bene</small>' : '') : ''}
       ${livelloClasse(d, 'Magus') ? sezione('magus', 'Magus: riserva arcana, incantesimi in combattimento, segreti', sezioneMagus(p, d, c)) : ''}
       ${livelloClasse(d, 'Morfico') ? sezione('morfico', 'Morfico: artigli, aspetti, forma selvatica', sezioneMorfico(p, d, c), d.morfico?.forma ? `<small class="pf-etichetta">in forma di ${esc(d.morfico.forma)}</small>` : '') : ''}
+      ${livelloClasse(d, 'Druido') ? sezione('druido', 'Druido: legame, empatia, forma selvatica', sezioneDruido(p, d, c), formaDruido(d) ? `<small class="pf-etichetta">in forma di ${esc(d.druido.forma)}</small>` : '') : ''}
+      ${livelloClasse(d, 'Scaldo') ? sezione('scaldo', 'Scaldo: canto furioso e poteri d’ira', sezioneScaldo(p, d, c), d.scaldo?.ira ? '<small class="pf-etichetta">ira ispirata</small>' : '') : ''}
+      ${livelloClasse(d, 'Sciamano') ? sezione('sciamano', 'Sciamano: spiriti, fatture, magia dello spirito', sezioneSciamano(p, d, c)) : ''}
       ${livelloClasse(d, 'Convocatore') ? sezione('convocatore', 'Convocatore: evoca mostri, legame, scudo alleato', sezioneConvocatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Intrepido') ? sezione('intrepido', 'Intrepido: eleganza, gesta, leggiadria', sezioneIntrepido(p, d, c)) : ''}
       ${livelloClasse(d, 'Pistolero') ? sezione('pistolero', 'Pistolero: grinta, gesta, leggiadria', sezionePistolero(p, d, c)) : ''}
@@ -8600,6 +8912,11 @@ window.creaPF1 = function creaPF1(ctx) {
       const x = attacchiForma(dati(p), c)[Number(i)];
       return x ? (cosa === 'colpo' ? tiro(x.colpo, x.nome) : ctx.eseguiTiro(x.danni, `${p.nome} · danni ${x.nome}`)) : null;
     }
+    if (tipo === 'formad') { // attacchi della Forma Selvatica del druido
+      const [i, cosa] = arg.split('|');
+      const x = attacchiDruido(dati(p), c)[Number(i)];
+      return x ? (cosa === 'colpo' ? tiro(x.colpo, x.nome) : ctx.eseguiTiro(x.danni, `${p.nome} · danni ${x.nome}`)) : null;
+    }
     if (tipo === 'furtivo') { const dd = attaccoFurtivoDadi(dati(p)); return dd ? ctx.eseguiTiro(`${dd}d6`, `${p.nome} · Attacco furtivo`) : null; }
     if (tipo === 'bomba') {
       // "bomba:colpo" / "bomba:danni" (tipo scelto nel pannello) oppure "bomba:colpo:Bomba Acida" (borsello delle bombe)
@@ -8855,6 +9172,10 @@ window.creaPF1 = function creaPF1(ctx) {
       if (d.barbaro) d.barbaro.iraUsati = 0;
       if (d.bardo) Object.assign(d.bardo, { roundUsati: 0, sapereUsati: 0, coraggio: false });
       if (d.monaco) Object.assign(d.monaco, { kiUsati: 0, stordenteUsati: 0, palmoUsato: 0 });
+      if (d.druido?.forma || d.scaldo?.ira) cambiaConPf(p, () => { if (d.druido) d.druido.forma = ''; if (d.scaldo) d.scaldo.ira = false; });
+      if (d.druido) d.druido.formaUsati = 0;
+      if (d.scaldo) Object.assign(d.scaldo, { roundUsati: 0, intendimentoUsati: 0, sapereUsati: 0 });
+      if (d.sciamano) { for (const k of Object.keys(d.sciamano)) if (/^(u|mag)_/.test(k)) delete d.sciamano[k]; Object.assign(d.sciamano, { battaglia: false, barriera: false }); }
       if (d.cavaliere) Object.assign(d.cavaliere, { sfida: false, condizione: false, sfidaUsati: 0, tatticoUsati: 0, fermezzaUsati: 0, onorevoleUsati: 0 });
       if (d.ninja) d.ninja.kiUsati = 0;
       if (d.predatore) Object.assign(d.predatore, { studiato: false, preda: false, avanzataUsati: 0 });
@@ -9121,6 +9442,48 @@ window.creaPF1 = function creaPF1(ctx) {
       cambiaConPf(p, () => { a.mo.forma = via ? '' : el.dataset.nome; });
       ctx.salva();
       ctx.render();
+    },
+    'pf1-druido-forma'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const a = druidoDi(dati(p));
+      const nome = document.getElementById(`pf1-druido-forma-${p.id}`)?.value;
+      if (!nome) { ctx.toast('Scegli prima una forma', 'errore'); return; }
+      if (n(a.dr.formaUsati) >= a.usi) { ctx.toast('Forma Selvatica: usi finiti per oggi', 'errore'); return; }
+      cambiaConPf(p, () => { a.dr.forma = nome; });
+      if (a.usi !== Infinity) a.dr.formaUsati = n(a.dr.formaUsati) + 1;
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-druido-torna'(el) {
+      cambiaConPf(ctx.personaggio(el.dataset.id), (d) => { d.druido.forma = ''; });
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-scaldo-ira'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const a = scaldoDi(dati(p), calcola(p, ctx.regDi(p)).m);
+      if (!a.sc.ira && n(a.sc.roundUsati) >= a.round) { ctx.toast('Round di canto furioso finiti per oggi', 'errore'); return; }
+      if (!a.sc.ira) a.sc.roundUsati = n(a.sc.roundUsati) + 1;
+      cambiaConPf(p, () => { a.sc.ira = !a.sc.ira; });
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-sciamano-magia'(el) {
+      const { sm } = sciamanoDi(dati(ctx.personaggio(el.dataset.id)));
+      const k = `mag_${el.dataset.l}`;
+      sm[k] = sm[k] ? 0 : 1;
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-info-scelta'(el, e) { // fatture e spiriti dello sciamano: il testo dal wiki
+      e?.stopPropagation?.();
+      const nome = el.dataset.nome;
+      if (el.dataset.k === 'spirito') { apriInfo(`Spirito: ${nome}`, '', 'Sciamano/Spiriti', estraiSezione(nome, /^H[12]$/)); return; }
+      const v = NATURA.FATTURE.find((x) => x.nome === nome);
+      if (!v) return;
+      const cerca = norm({ 'Beneficio della Saggezza': 'Benificio della Saggezza', 'Risucchio Cerebrale': 'Risucchio Celebrale' }[nome] || nome);
+      apriInfo(`Fattura: ${nome}`, `<div class="info-fatti">${fatto('Spirito', v.spiriti ? v.spiriti.join(', ') : '')}</div>`, v.spiriti ? 'Sciamano/Spiriti' : 'Sciamano',
+        (doc) => blocchiTesto(doc).find((x) => norm(x).startsWith(cerca) && /^[^:]{0,60}:/.test(x)) || '');
     },
     'pf1-morfico-artigli'(el) {
       const d = dati(ctx.personaggio(el.dataset.id));
@@ -10106,7 +10469,7 @@ window.creaPF1 = function creaPF1(ctx) {
       apriInfo(`Dominio: ${dom.nome}${sub ? ' · ' + sub.nome : ''}`, `<div class="info-fatti">
           ${fatto('Poteri', poteri.map((pt) => `${pt.nome} (${pt.tipo}${pt.livello > 1 ? ', dal ' + pt.livello + '°' : ''})`).join(' · '))}
           ${fatto('Incantesimi', inc.map((s, i) => `${i + 1}° ${s}`).join(' · '))}
-        </div>`, dom.pagina, estraiDominio(sub?.nome));
+        </div>`, dom.pagina, testoDominio(dom, sub?.nome));
     },
     'pf1-arma-divinita'(el) {
       const p = ctx.personaggio(el.dataset.id);
@@ -10992,8 +11355,9 @@ window.creaPF1 = function creaPF1(ctx) {
     sezioneBardo: (p) => sezioneBardo(p, dati(p), calcola(p, ctx.regDi(p))),
     sezioneMonaco: (p) => sezioneMonaco(p, dati(p), calcola(p, ctx.regDi(p))),
     cambiaIra,
-    ...Object.fromEntries(Object.entries({ cavaliereDi, ninjaDi, predatoreDi, antipaladinoDi, magusDi, morficoDi }).map(([k, f]) => [k, (p) => f(dati(p), calcola(p, ctx.regDi(p)).m)])),
-    ...Object.fromEntries(Object.entries({ sezioneCavaliere, sezioneNinja, sezionePredatore, sezioneAntipaladino, sezioneMagus, sezioneMorfico, sezioneEnergia }).map(([k, f]) => [k, (p) => f(p, dati(p), calcola(p, ctx.regDi(p)))])),
+    ...Object.fromEntries(Object.entries({ cavaliereDi, ninjaDi, predatoreDi, antipaladinoDi, magusDi, morficoDi, druidoDi, scaldoDi, sciamanoDi }).map(([k, f]) => [k, (p) => f(dati(p), calcola(p, ctx.regDi(p)).m)])),
+    ...Object.fromEntries(Object.entries({ sezioneCavaliere, sezioneNinja, sezionePredatore, sezioneAntipaladino, sezioneMagus, sezioneMorfico, sezioneEnergia, sezioneDruido, sezioneScaldo, sezioneSciamano }).map(([k, f]) => [k, (p) => f(p, dati(p), calcola(p, ctx.regDi(p)))])),
+    attacchiDruido: (p) => attacchiDruido(dati(p), calcola(p, ctx.regDi(p))), formeDruido, attacchiMostro,
     attacchiForma: (p) => attacchiForma(dati(p), calcola(p, ctx.regDi(p))), scelteCombattimento: () => SCELTE,
     velocitaClasse: (p) => velocitaClasse(dati(p)),
     rangerDi: (p) => rangerDi(dati(p)),
