@@ -412,6 +412,32 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 .pf-scheda .pf-abil input[type=number] { width: 50px; }
 .pf-cap { border-top: 1px solid var(--bordo); padding: 6px 0; }
 .pf-cap textarea { font-size: 14px; }
+/* Talenti e capacità di Pathfinder 1: elenco compatto, una riga per voce */
+.cap-lista { border: 1px solid var(--bordo); border-radius: 6px; overflow: hidden; margin: 4px 0 12px; }
+.cap-lista .cap-riga { padding: 0; }
+.cap-lista .cap-riga:first-child { border-top: 0; }
+.cap-riga > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 7px 10px; cursor: pointer; list-style: none; }
+.cap-riga > summary::-webkit-details-marker { display: none; }
+.cap-riga > summary::before { content: '▸'; color: var(--muto); width: 10px; }
+.cap-riga[open] > summary::before { content: '▾'; }
+.cap-riga > summary:hover, .cap-riga[open] > summary { background: rgba(127, 127, 127, .1); }
+.cap-nome { flex: 0 0 180px; font-size: 15px; }
+.cap-testo { flex: 1 1 190px; font-size: 14px; line-height: 1.4; }
+.cap-nota { font-style: italic; color: var(--oro); white-space: pre-line; }
+.cap-breve + .cap-nota::before { content: '· '; }
+.cap-riga:not([open]) .cap-nota { display: -webkit-inline-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; vertical-align: top; }
+.cap-lato { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; margin-left: auto; font-size: 13px; }
+.cap-tag { font-size: 12px; padding: 1px 7px; border: 1px solid var(--bordo); border-radius: 10px; color: var(--muto); white-space: nowrap; }
+.cap-tag.conta { color: var(--verde, #6fbf73); border-color: currentColor; }
+.cap-corpo { padding: 4px 10px 10px 32px; font-size: 14px; }
+.cap-corpo > * + * { margin-top: 6px; }
+.cap-corpo textarea { width: 100%; }
+.cap-aggiungi { margin-top: 10px; }
+.cap-aggiungi > summary { display: inline-block; cursor: pointer; list-style: none; }
+.cap-aggiungi > summary::-webkit-details-marker { display: none; }
+.priv-etichette .priv-classe { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.priv-etichette .priv { font-size: 13px; line-height: 1.4; padding: 1px 8px; border: 1px solid var(--bordo); border-radius: 10px; }
+@media (max-width: 700px) { .cap-nome { flex-basis: calc(100% - 24px); } .cap-testo { flex-basis: 100%; padding-left: 22px; } .cap-corpo { padding-left: 12px; } }
 .priv-voce { font-size: 14px; line-height: 1.55; padding: 5px 0; border-top: 1px solid var(--bordo); }
 .pf-cap .priv-voce { border-top: 0; }
 .priv-scelta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }

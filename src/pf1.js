@@ -6311,7 +6311,23 @@ window.creaPF1 = function creaPF1(ctx) {
   // =====================================================================
   // Vista della scheda completa
   // =====================================================================
-  const chiuse = new Set(['talenti']); // sezioni chiuse dall'utente (l'elenco dei talenti parte chiuso)
+  const chiuse = new Set(['talenti', 'cap-aggiungi']); // sezioni chiuse dall'utente (l'elenco dei talenti e il riquadro per aggiungerne partono chiusi)
+
+  // ---- Elenco compatto dei talenti: righe aperte e righe in modifica (in memoria, non salvate) ----
+  const capAperte = new Set();
+  const capInModifica = new Set();
+  const effettoTalento = (nome, c) => window.PF1_TALENTI_EFFETTI?.effetto(nome, { bab: c?.bab, dv: c?.liv }) || '';
+  // Il bonus di questo talento è già sommato nei numeri della scheda?
+  const SEMPRE_CONTATI = new Set(['robustezza', 'bombe extra', 'incanalare extra', 'evoluzione extra']);
+  function talentoNeiNumeri(x, d, c) {
+    if ((x.tipo || '') !== 'Talento') return false;
+    const k = baseTalento(x.nome || '');
+    if (SEMPRE_CONTATI.has(k)) return true;
+    const scelta = norm(sceltaTalento(x.nome || ''));
+    if (/^(arma focalizzata|arma specializzata|critico migliorato)/.test(k)) return !!scelta && !/\(mitico\)/i.test(x.nome) && (d.armi || []).some((a) => norm(a.nome || '').includes(scelta));
+    if (/^incantesimi focalizzati/.test(k)) return !!scelta;
+    return effettiTalenti({ ...d, capacita: [x] }, Object.keys(c?.abil || {}).map((nome) => ({ nome }))).some((e) => e.fonte === x.nome);
+  }
 
   // ---- Elenco dei talenti del wiki con ricerca e filtri (filtri in memoria, non salvati) ----
   const filtriTalenti = { testo: '', tipo: '', pre: '', manuale: '', stato: '', mitici: 'no' };
@@ -6668,7 +6684,8 @@ window.creaPF1 = function creaPF1(ctx) {
   const bonusAperti = new Set(); // bonus con l'editor degli effetti aperto
   document.addEventListener('toggle', (e) => {
     const el = e.target;
-    if (el.classList?.contains('pf-sez') || el.dataset?.sez === 'talenti') { if (el.open) chiuse.delete(el.dataset.sez); else chiuse.add(el.dataset.sez); }
+    if (el.classList?.contains('cap-riga')) { if (el.open) capAperte.add(el.dataset.cap); else capAperte.delete(el.dataset.cap); }
+    if (el.classList?.contains('pf-sez') || el.dataset?.sez === 'talenti' || el.dataset?.sez === 'cap-aggiungi') { if (el.open) chiuse.delete(el.dataset.sez); else chiuse.add(el.dataset.sez); }
     // L'elenco dei talenti si costruisce solo quando lo si apre
     if (el.dataset?.sez === 'talenti' && el.open) {
       const box = el.querySelector('#elenco-talenti');
@@ -7256,40 +7273,56 @@ window.creaPF1 = function creaPF1(ctx) {
     const gruppi = TIPI_CAPACITA.map((tipo) => {
       const voci = d.capacita.filter((x) => (x.tipo || 'Altro') === tipo);
       if (!voci.length) return '';
-      return `<h4>${tipo} <small class="muto">${voci.length}</small></h4>` + voci.map((x) => {
-        // Talenti del wiki: descrizione e avviso se i prerequisiti non sono (più) soddisfatti
-        const t = tipo === 'Talento' ? TALENTI.talento(x.nome) || TALENTI.talento(x.nome.replace(/\s*\([^)]*\)\s*$/, '')) : null;
-        let nota = '';
+      return `<h4>${tipo} <small class="muto">${voci.length}</small></h4><div class="cap-lista">${voci.map((x) => {
+        // Una riga per voce: nome, effetto in breve, etichette e avvisi; aprendola prerequisiti, testo, modifica e togli
+        const trovato = tipo === 'Tratto' || tipo === 'Scoperta arcana' ? null : TALENTI.talento(x.nome) || TALENTI.talento(x.nome.replace(/\s*\([^)]*\)\s*$/, ''));
+        // Le capacità di classe o di razza che sono un talento (es. Armaiolo) si riconoscono solo tra quelli con l'effetto in breve
+        const t = trovato && (tipo === 'Talento' || tipo === 'Capacità mitica' || effettoTalento(trovato.nome, c)) ? trovato : null;
+        let avvisi = '', prerequisiti = '', info = '';
         if (t) {
-          // Il talento stesso non conta come requisito di sé: si verifica senza di lui
-          const senza = { ...d, capacita: d.capacita.filter((y) => y.id !== x.id) };
-          const s = statoTalento(t, p, senza, c);
-          const manca = s.req.filter((r) => r.esito === false).map((r) => r.testo).join(', ');
-          const spec = talentoConScelta(t.nome);
-          nota = `<button class="btn-mini" data-azione="pf1-info-talento" data-nome="${esc(t.nome)}" title="Descrizione dal wiki">i</button>
-            ${spec && !sceltaTalento(x.nome) ? `<button class="btn-piccolo oltre" data-azione="pf1-talento-scegli" data-id="${id}" data-cap="${x.id}" title="Senza la scelta il talento non dà nessun bonus">⚠ Scegli ${esc(PAROLE_SCELTA[spec.tipo].voce)}</button>` : ''}
-            ${s.stato === 'no' ? `<span class="oltre" title="Prerequisiti non soddisfatti: ${esc(manca)}">⚠ manca ${esc(manca)}</span>` : ''}`;
+          info = `<button class="btn-piccolo" data-azione="pf1-info-talento" data-nome="${esc(t.nome)}" title="Descrizione dal wiki">📖 Testo completo</button>`;
+          if (tipo === 'Talento') {
+            // Il talento stesso non conta come requisito di sé: si verifica senza di lui
+            const s = statoTalento(t, p, { ...d, capacita: d.capacita.filter((y) => y.id !== x.id) }, c);
+            const manca = s.req.filter((r) => r.esito === false).map((r) => r.testo).join(', ');
+            const spec = talentoConScelta(t.nome);
+            if (spec && !sceltaTalento(x.nome)) avvisi += `<button class="btn-piccolo oltre" data-azione="pf1-talento-scegli" data-id="${id}" data-cap="${x.id}" title="Senza la scelta il talento non dà nessun bonus">⚠ Scegli ${esc(PAROLE_SCELTA[spec.tipo].voce)}</button>`;
+            if (s.stato === 'no') avvisi += `<span class="oltre" title="Prerequisiti non soddisfatti: ${esc(manca)}">⚠ manca ${esc(manca)}</span>`;
+            prerequisiti = `<div class="cap-pre"><span class="muto">Prerequisiti:</span> ${s.req.length ? s.req.map((r) => `<span class="pre-${r.esito === true ? 'ok' : r.esito === false ? 'no' : 'forse'}">${esc(r.testo)}</span>`).join(', ') : '<span class="muto">nessuno</span>'}</div>`;
+          }
         }
         // Scoperta arcana del mago: descrizione dal wiki
         const sa = tipo === 'Scoperta arcana' && scopertaArcana(x.scoperta || x.nome.replace(/\s*\((Str|Sop|Mag)\).*$|\s+\d+$/, ''));
-        if (sa) nota = `<button class="btn-mini" data-azione="pf1-info-scoperta-arcana" data-nome="${esc(sa[0])}" title="Descrizione dal wiki">i</button>`;
-        return `<div class="pf-cap">
-          <div class="pf-riga">
-            <input class="pf-largo" data-pf1="capacita#${x.id}|nome" data-id="${id}" value="${esc(x.nome)}">
-            ${nota}
-            ${sel(`capacita#${x.id}|tipo`, TIPI_CAPACITA.map((t) => [t, t]), x.tipo, 'data-ridisegna-pf1')}
-            ${togli('capacita', x.id)}
+        if (sa) info = `<button class="btn-piccolo" data-azione="pf1-info-scoperta-arcana" data-nome="${esc(sa[0])}" title="Descrizione dal wiki">📖 Testo completo</button>`;
+        const breve = t ? effettoTalento(t.nome, c) : '';
+        const nota = String(x.descrizione || '').trim();
+        const testo = [breve ? `<span class="cap-breve">${esc(breve)}</span>` : '', nota ? `<span class="cap-nota">${esc(nota)}</span>` : ''].filter(Boolean).join(' ')
+          || (t?.prerequisiti ? `<span class="muto">richiede ${esc(t.prerequisiti)}</span>` : '');
+        const etichette = [talentoNeiNumeri(x, d, c) ? '<span class="cap-tag conta" title="La scheda lo somma già da sola">✓ nei numeri</span>' : '',
+          t && tipo === 'Talento' ? `<span class="cap-tag">${esc(t.tipi.join(', '))}</span>` : ''].join('');
+        const inModifica = capInModifica.has(x.id);
+        return `<details class="pf-cap cap-riga" data-cap="${x.id}" ${capAperte.has(x.id) || inModifica ? 'open' : ''}>
+          <summary><b class="cap-nome">${esc(x.nome)}</b><span class="cap-testo">${testo}</span><span class="cap-lato">${avvisi}${etichette}</span></summary>
+          <div class="cap-corpo">${prerequisiti}${t?.manuale ? `<div class="muto cap-fonte">${esc(t.manuale)}${t.en ? ` · ${esc(t.en)}` : ''}</div>` : ''}
+            ${inModifica ? `<div class="pf-riga">
+              <input class="pf-largo" data-pf1="capacita#${x.id}|nome" data-id="${id}" value="${esc(x.nome)}" aria-label="Nome">
+              ${sel(`capacita#${x.id}|tipo`, TIPI_CAPACITA.map((y) => [y, y]), x.tipo, 'data-ridisegna-pf1 aria-label="Tipo"')}
+            </div>
+            <textarea rows="3" data-pf1="capacita#${x.id}|descrizione" data-id="${id}" aria-label="Nota" placeholder="Effetto, scelte fatte, usi al giorno…">${esc(x.descrizione || '')}</textarea>` : ''}
+            <div class="pf-riga cap-azioni">${info}
+              <button class="btn-piccolo" data-azione="pf1-cap-modifica" data-cap="${x.id}">${inModifica ? '✔ Fatto' : '✏️ Modifica'}</button>
+              <button class="btn-piccolo pericolo" data-azione="pf1-rimuovi" data-id="${id}" data-lista="capacita" data-elem="${x.id}">🗑 Togli</button></div>
           </div>
-          <textarea rows="2" data-pf1="capacita#${x.id}|descrizione" data-id="${id}" placeholder="Effetto, prerequisiti, usi al giorno…">${esc(x.descrizione || '')}</textarea>
-        </div>`;
-      }).join('');
+        </details>`;
+      }).join('')}</div>`;
     }).join('');
     // Privilegi di classe presi da soli dalle tabelle di progressione e dagli archetipi scelti
     const auto = privilegiAutomatici(d);
     const perClasse = [...new Set(auto.map((x) => x.classe))].map((k) => `<div class="priv-classe"><span class="muto">${esc(k)}:</span> ${auto.filter((x) => x.classe === k)
-      .map((x) => `<span class="priv${x.sostituito ? ' sostituito' : ''}${x.fonte !== 'classe' ? ' da-archetipo' : ''}" title="${esc(`${x.livello ? x.livello + '° livello' : ''}${x.fonte !== 'classe' ? ' · archetipo ' + x.fonte : ''}${x.sostituito ? ' · sostituito dall\'archetipo' : ''}`)}">${esc(x.nome)}</span>`).join(', ')}</div>`).join('');
-    const corpoCap = `${perClasse ? `<h4>Privilegi di classe <small class="muto">dalle tabelle di progressione</small></h4>${perClasse}` : ''}
+      .map((x) => `<span class="priv${x.sostituito ? ' sostituito' : ''}${x.fonte !== 'classe' ? ' da-archetipo' : ''}" title="${esc(`${x.livello ? x.livello + '° livello' : ''}${x.fonte !== 'classe' ? ' · archetipo ' + x.fonte : ''}${x.sostituito ? ' · sostituito dall\'archetipo' : ''}`)}">${esc(x.nome)}</span>`).join(' ')}</div>`).join('');
+    const corpoCap = `${perClasse ? `<h4>Privilegi di classe <small class="muto">dalle tabelle di progressione</small></h4><div class="priv-etichette">${perClasse}</div>` : ''}
       ${gruppi || '<p class="muto">Nessun talento o capacità.</p>'}
+      <details class="cap-aggiungi" data-sez="cap-aggiungi" ${chiuse.has('cap-aggiungi') ? '' : 'open'}><summary class="bottone">+ Aggiungi talento o capacità</summary>
       <form class="riga-form pf-form" data-form="pf1-capacita" autocomplete="off">
         <input type="hidden" name="pg" value="${id}">
         <input name="nome" placeholder="Nome del talento (scrivi per cercare tra i talenti del wiki) o della capacità" list="pf1-talenti-wiki" required>
@@ -7298,7 +7331,7 @@ window.creaPF1 = function creaPF1(ctx) {
       </form>
       ${datalistFisso('pf1-talenti-wiki', () => TALENTI.voci.map((t) => `<option value="${esc(t.nome)}">${esc(t.tipi.join(', '))}</option>`).join(''))}
       <div class="pf-riga tal-rapida"><b>Scegli un talento:</b> ${sceltaTalentoHtml(p, `cap-talento-${id}`)}</div>
-      <details class="pf-elenco-inc tal-dentro" data-sez="talenti" ${chiuse.has('talenti') ? '' : 'open'}><summary><b>📜 Elenco completo dei talenti del wiki</b> <small class="muto">${TALENTI.voci.length} talenti, con ricerca, filtri e prerequisiti</small></summary>${sezioneTalenti(p)}</details>`;
+      <details class="pf-elenco-inc tal-dentro" data-sez="talenti" ${chiuse.has('talenti') ? '' : 'open'}><summary><b>📜 Elenco completo dei talenti del wiki</b> <small class="muto">${TALENTI.voci.length} talenti, con ricerca, filtri e prerequisiti</small></summary>${sezioneTalenti(p)}</details></details>`;
 
     // Incantesimi
     const incantatori = d.incantatori.map((inc) => {
@@ -7678,7 +7711,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (!voci.length) return '';
       // In stampa con le descrizioni: una voce per riga, ciascuna con il suo testo
       if (testiStampa) return voci.map((x) => `<div class="tav-cap"><b>${tipo}:</b> ${esc(x.nome)}${descStampa('cap:' + x.id)}</div>`).join('');
-      return `<div class="tav-cap"><b>${tipo}:</b> ${voci.map((x) => `<span title="${esc(x.descrizione || '')}">${esc(x.nome)}</span>`).join(', ')}</div>`;
+      return `<div class="tav-cap"><b>${tipo}:</b> ${voci.map((x) => `<span title="${esc(x.descrizione || effettoTalento(x.nome, c) || effettoTalento(baseTalento(x.nome), c))}">${esc(x.nome)}</span>`).join(', ')}</div>`;
     }).join('');
     // Tratti: in stampa con le descrizioni uno per riga con il suo testo
     const trattiTav = trattiDi(d).length ? (testiStampa
@@ -9698,6 +9731,13 @@ window.creaPF1 = function creaPF1(ctx) {
       const t = x && (TALENTI.talento(x.nome) || TALENTI.talento(x.nome.replace(/\s*\([^)]*\)\s*$/, '')));
       if (t && talentoConScelta(t.nome)) apriSceltaTalento(p, t, { sostituisci: x.id });
     },
+    // Riga dei talenti: apre e chiude i campi per cambiare nome, tipo e nota
+    'pf1-cap-modifica'(el) {
+      const k = el.dataset.cap;
+      if (capInModifica.has(k)) capInModifica.delete(k); else capInModifica.add(k);
+      capAperte.add(k);
+      ctx.render();
+    },
     'pf1-info-scoperta-arcana'(el) { infoScopertaArcana(el.dataset.nome); },
     'pf1-talento-scelto'(el) {
       const nome = document.getElementById(el.dataset.sel)?.value;
@@ -9800,7 +9840,9 @@ window.creaPF1 = function creaPF1(ctx) {
           return;
         }
       }
-      dati(p).capacita.push({ id: uid(), nome: f.get('nome').trim(), tipo: f.get('tipo'), descrizione: '' });
+      const nuova = { id: uid(), nome: f.get('nome').trim(), tipo: f.get('tipo'), descrizione: '' };
+      dati(p).capacita.push(nuova);
+      if (!t) capInModifica.add(nuova.id); // capacità scritta a mano: subito il campo per la sua descrizione
       ctx.salva();
       ctx.render();
     },
