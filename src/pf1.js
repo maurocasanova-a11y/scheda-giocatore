@@ -400,7 +400,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const nuovi = FAMIGLI_EXTRA.filter(([n]) => !base.famigli.some((f) => f[0] === n));
     return { ...base, famigli: [...base.famigli, ...nuovi].sort((a, b) => a[0].localeCompare(b[0], 'it')) };
   })();
-  const TIPI_COMPAGNO = [['compagno', 'Compagno animale'], ['famiglio', 'Famiglio'], ['eidolon', 'Eidolon']];
+  const TIPI_COMPAGNO = [['compagno', 'Compagno animale'], ['famiglio', 'Famiglio'], ['eidolon', 'Eidolon'], ['apparizione', 'Apparizione']];
   // Livello che fa avanzare il compagno: dalle classi del padrone, salvo valore scritto a mano
   function livelloPadrone(d, x) {
     if (x.livello !== '' && x.livello != null) return Math.max(0, Math.min(20, n(x.livello)));
@@ -417,7 +417,7 @@ window.creaPF1 = function creaPF1(ctx) {
     // Alchimista con la scoperta Famiglio Tumorale: il suo livello vale come livello da mago per il famiglio
     if (x.tipo === 'famiglio') return Math.min(20, L('Mago') + L('Stregone') + L('Fattucchiere') + L('Arcanista') + (haScoperta(d, 'Famiglio Tumorale') ? L('Alchimista') : 0) + (haScelta(d, 'magus', 'Famiglio') ? L('Magus') : 0)
       + (L('Sciamano') && !senzaPrivilegio(d, 'Sciamano', 'Animale Spirituale') ? L('Sciamano') : 0) + (NATURA.DOMINI_FAMIGLIO.includes(dominioDruido(d)) ? L('Druido') : 0));
-    return Math.min(20, L('Convocatore'));
+    return Math.min(20, L(x.tipo === 'apparizione' ? 'Spiritista' : 'Convocatore'));
   }
   const speciali = (righe, i) => [...new Set(righe.slice(0, i).flatMap((r) => String(r).split(/,\s*/)).filter((s) => s && !/^[—-]$/.test(s.trim())))];
   // Talenti del compagno animale (Golarion Insider, «Druido/Compagni Animali»): la lista consigliata;
@@ -431,6 +431,11 @@ window.creaPF1 = function creaPF1(ctx) {
     ['Percezione', 'SAG', true], ['Scalare', 'FOR', true], ['Sopravvivenza', 'SAG', false], ['Volare', 'DES', true]];
   // Abilità di classe dell'eidolon (pagina «Eidolon»)
   const ABIL_EIDOLON = ['Artigianato', 'Conoscenze (piani)', 'Furtività', 'Intuizione', 'Percezione', 'Raggirare'];
+  // Eidolon e apparizione: qualsiasi talento e abilità; quante abilità di classe in più sceglie il padrone
+  const ABIL_APPARIZIONE = ['Artigianato', 'Conoscenze (piani)', 'Furtività', 'Intimidire', 'Intuizione', 'Percezione', 'Raggirare', 'Volare'];
+  const liberoComp = (x) => x.tipo === 'eidolon' || x.tipo === 'apparizione';
+  const abilFisseComp = (x) => (x.tipo === 'apparizione' ? [...ABIL_APPARIZIONE, ...(OCC.FOCUS[x.forma]?.abil || [])] : ABIL_EIDOLON);
+  const nClasseComp = (x) => (x.tipo === 'apparizione' ? 1 : 4);
   const tutteAbilita = () => (window.REGOLAMENTI_PREDEFINITI || []).find((r) => r.id === 'pf1')?.abilita || [];
   // Talenti che danno +2 a due abilità (+4 con 10 gradi)
   const TALENTI_ABIL_COMP = { acrobatico: ['Acrobazia', 'Volare'], atletico: ['Nuotare', 'Scalare'], furtivo: ['Artista della Fuga', 'Furtività'] };
@@ -524,6 +529,26 @@ window.creaPF1 = function creaPF1(ctx) {
         // metà dei PF del padrone; con «PF massimi» metà dei suoi PF con tutti i dadi al massimo
         pf: Math.floor((x.pfMetodo === 'massimo' ? c.pfMaxMassimo ?? c.pfMax : c.pfMax) / 2),
       });
+    } else if (x.tipo === 'apparizione') {
+      const row = OCC.APPARIZIONE[L - 1];
+      const f = OCC.FOCUS[x.forma];
+      const inco = spiritistaDi(d).stato === 'inco';
+      const base = { FOR: 12 + (f?.forza ? 2 + row[7] : 0), DES: 14 + (f?.forza ? -2 : row[7]), COS: 13, INT: 7, SAG: 10, CAR: 13 + row[7] };
+      for (const s of CARS) out.car[s] = base[s] + n(extra[s]);
+      const taglia = TAGLIE.some((y) => y[0] === x.taglia) ? x.taglia : d.taglia || 'Media';
+      const col = Math.min(4, Math.floor((L - 1) / 4));
+      const nomi = Object.keys(OCC.SCHIANTO); // Piccola, Media, Grande, Enorme
+      const iT = Math.max(0, nomi.indexOf(taglia));
+      const dado = OCC.SCHIANTO[nomi[Math.min(nomi.length - 1, iT + (f?.forza ? 1 : 0))]][col];
+      const ts = (k) => (f?.buoni.includes(k) ? row[2] : row[3]);
+      const dev = Math.max(row[6], Math.floor((out.car.CAR - 10) / 2));
+      Object.assign(out, {
+        dv: row[0], bab: row[1], tsBase: { tempra: ts('tempra'), riflessi: ts('riflessi'), volonta: ts('volonta') }, natArm: inco ? 0 : 2 + row[6], inco, deviazione: inco ? dev : 0, schivare: inco ? 2 : 0,
+        taglia, vel: `9 m${inco && L >= 9 ? ', volare 12 m (buona)' : ''}`, att: `2 schianti ${dado}${f && x.forma === 'Zelo' ? ` (19–20/×${L >= 11 ? 3 : 2})` : ''}${inco ? ' (solo contro incorporei)' : L >= 4 ? ` (magici${L >= 10 ? ' e allineati' : ''})` : ''}`,
+        qs: inco ? `incorporea; trasmette incantesimi a contatto` : `RD ${L >= 20 ? '15/—' : L >= 15 ? '15/magia' : L >= 10 ? '10/magia' : L >= 5 ? '5/magia' : '5/tagliente'}; passa attraverso i muri a metà velocità`,
+        speciali: speciali(OCC.APPARIZIONE.map((y) => y[9]), L), dado: 10, bonusTal: f?.talento ? [f.talento] : [],
+        righe: [['Manifestazione', inco ? 'incorporea' : 'ectoplasmatica'], ['Abilità (gradi)', row[4]], ['Talenti', row[5]], [f?.forza ? 'Bonus For/Car' : 'Bonus Des/Car', `+${row[7]}`]],
+      });
     } else {
       const row = COMP.eidolon[L - 1];
       const f = COMP.forme[x.forma] || Object.values(COMP.forme)[0] || { car: {}, ts: {}, ca: 0 };
@@ -558,8 +583,8 @@ window.creaPF1 = function creaPF1(ctx) {
     }
     // Talenti del compagno animale con effetti fissi sui numeri
     // Talenti: compagno animale (lista del wiki, o tutti con INT 3+) ed eidolon (qualsiasi talento per cui è qualificato)
-    out.talenti = x.tipo === 'compagno' ? talentiCompagno(x, n(COMP.compagno[L - 1][6])) : x.tipo === 'eidolon' ? talentiCompagno(x, n(COMP.eidolon[L - 1][5])) : [];
-    const conta = (nome) => out.talenti.filter((y) => baseTalento(y) === norm(nome)).length;
+    out.talenti = x.tipo === 'compagno' ? talentiCompagno(x, n(COMP.compagno[L - 1][6])) : x.tipo === 'eidolon' ? talentiCompagno(x, n(COMP.eidolon[L - 1][5])) : x.tipo === 'apparizione' ? talentiCompagno(x, OCC.APPARIZIONE[L - 1][5]) : [];
+    const conta = (nome) => [...out.talenti, ...(out.bonusTal || [])].filter((y) => baseTalento(y) === norm(nome)).length;
     out.natArm += conta('Armatura Naturale Migliorata');
     const m = {};
     for (const s of CARS) m[s] = out.car[s] == null ? 0 : Math.floor((out.car[s] - 10) / 2);
@@ -570,9 +595,10 @@ window.creaPF1 = function creaPF1(ctx) {
     if (conta('Robustezza')) out.pf += Math.max(3, out.dv);
     if (out.bonus) out.pf += out.bonus.pf;
     const schiva = conta('Schivare') ? 1 : 0;
-    out.ca = 10 + m.DES + out.natArm + t[1] + schiva;
-    out.contatto = 10 + m.DES + t[1] + schiva;
-    out.sorpresa = 10 + out.natArm + t[1];
+    const dev = n(out.deviazione), schivaPiu = schiva + n(out.schivare); // apparizione incorporea
+    out.ca = 10 + m.DES + out.natArm + t[1] + schivaPiu + dev;
+    out.contatto = 10 + m.DES + t[1] + schivaPiu + dev;
+    out.sorpresa = 10 + out.natArm + t[1] + dev;
     out.ts = { tempra: out.tsBase.tempra + m.COS + (conta('Tempra Possente') ? 2 : 0), riflessi: out.tsBase.riflessi + m.DES + (conta('Riflessi Fulminei') ? 2 : 0),
       volonta: out.tsBase.volonta + m.SAG + (conta('Volontà di Ferro') ? 2 : 0) };
     out.colpire = out.bab + (conta('Arma Accurata') ? Math.max(m.FOR, m.DES) : m.FOR) + t[1];
@@ -580,28 +606,30 @@ window.creaPF1 = function creaPF1(ctx) {
     out.dmc = 10 + out.bab + m.FOR + m.DES + t[2];
     out.iniz = m.DES + (conta('Iniziativa Migliorata') ? 4 : 0);
     // Abilità del compagno animale: gradi da spendere (tabella), al massimo uno per DV in ciascuna; taglia a Furtività (×4) e Volare (×2)
-    if (x.tipo === 'compagno' || x.tipo === 'eidolon') {
-      const eid = x.tipo === 'eidolon';
+    if (x.tipo === 'compagno' || liberoComp(x)) {
+      const eid = liberoComp(x);
+      const app = x.tipo === 'apparizione';
+      const auto = app ? OCC.FOCUS[x.forma]?.abil || [] : []; // abilità del focus: gradi pari ai DV, gratis
       const libero = eid || n(out.car.INT) >= 3;
       const gradi = x.gradi || {};
       const passi = 4 - Math.max(0, TAGLIE.indexOf(t));
       // Eidolon: sei abilità di classe, più le 4 scelte dal convocatore (e Volare se ha l'evoluzione Volare)
-      const classeEid = new Set([...ABIL_EIDOLON, ...(Array.isArray(x.abilClasse) ? x.abilClasse : Object.values(x.abilClasse || {})).filter(Boolean).slice(0, 4),
+      const classeEid = new Set([...abilFisseComp(x), ...(Array.isArray(x.abilClasse) ? x.abilClasse : Object.values(x.abilClasse || {})).filter(Boolean).slice(0, nClasseComp(x)),
         ...(evoluzioniDi(x).some((v) => norm(v.nome) === 'volare') ? ['Volare'] : [])]);
       const base = new Map(eid ? [] : ABIL_COMPAGNO.map(([nome, car, cl]) => [nome, { nome, car, classe: cl }]));
       if (libero) for (const a of tutteAbilita()) if (!base.has(a.nome)) base.set(a.nome, { nome: a.nome, car: a.car, classe: eid && classeEid.has(a.nome) });
       for (const nome of Object.keys(gradi)) if (!base.has(nome) && n(gradi[nome])) base.set(nome, { nome, car: tutteAbilita().find((a) => a.nome === nome)?.car || 'DES', classe: false, fuori: !libero });
       // Eidolon: 6 + mod. INT gradi per DV (la tabella vale con INT 7)
-      out.gradiMax = eid ? Math.max(1, 6 + m.INT) * out.dv + (out.bonus?.gradi || 0) : n(COMP.compagno[L - 1][5]);
+      out.gradiMax = app ? Math.max(out.dv, OCC.APPARIZIONE[L - 1][4] + (m.INT + 2) * out.dv) : eid ? Math.max(1, 6 + m.INT) * out.dv + (out.bonus?.gradi || 0) : n(COMP.compagno[L - 1][5]);
       // Evoluzione Addestrato: +8 razziale alle abilità scelte
       const addestrato = eid ? evoluzioniDi(x).filter((v) => norm(v.nome) === 'addestrato').map((v) => norm(v.scelta || '')) : [];
       out.abilita = [...base.values()].map((a) => {
-        const g = Math.max(0, n(gradi[a.nome]));
+        const g = auto.includes(a.nome) ? out.dv : Math.max(0, n(gradi[a.nome]));
         const tal = Object.entries(TALENTI_ABIL_COMP).filter(([k, l]) => l.includes(a.nome) && conta(k)).length * (g >= 10 ? 4 : 2);
         const taglia = a.nome === 'Furtività' ? 4 * passi : a.nome === 'Volare' ? 2 * passi : 0;
-        return { ...a, gradi: g, oltre: g > out.dv, tot: g + m[a.car] + (a.classe && g > 0 ? 3 : 0) + tal + taglia + (addestrato.includes(norm(a.nome)) ? 8 : 0) };
+        return { ...a, gradi: g, auto: auto.includes(a.nome), oltre: g > out.dv, tot: g + m[a.car] + (a.classe && g > 0 ? 3 : 0) + tal + taglia + (addestrato.includes(norm(a.nome)) ? 8 : 0) };
       });
-      out.gradiUsati = out.abilita.reduce((a, y) => a + y.gradi, 0);
+      out.gradiUsati = out.abilita.reduce((a, y) => a + (y.auto ? 0 : y.gradi), 0);
     }
     return out;
   }
@@ -620,7 +648,7 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   // Scelta dei talenti del compagno animale: menu con la lista del wiki; con INT 3+ qualsiasi talento (campo con l'elenco completo)
   function talentiCompagnoHtml(x, s, id) {
-    const eid = x.tipo === 'eidolon';
+    const eid = liberoComp(x);
     const libero = eid || n(s.car.INT) >= 3;
     const effetti = { 'armatura naturale migliorata': '+1 armatura naturale', 'iniziativa migliorata': '+4 iniziativa', 'riflessi fulminei': '+2 Riflessi', 'tempra possente': '+2 Tempra',
       'volonta di ferro': '+2 Volontà', robustezza: `+${Math.max(3, s.dv)} PF`, schivare: '+1 CA', 'arma accurata': 'colpire con DES' };
@@ -638,21 +666,21 @@ window.creaPF1 = function creaPF1(ctx) {
       return `<div class="pf-riga"><span class="muto">${i + 1}°</span> ${scelta} ${nota}</div>`;
     }).join('');
     return `<div class="comp-talenti"><span class="muto">Talenti (${s.talenti.length})${eid ? ' · qualsiasi talento per cui è qualificato (con le appendici adatte)' : libero ? ' · INT 3+: qualsiasi talento che può usare' : ''}:</span>${righe}
-      <small class="muto">${eid ? 'I talenti dell\'eidolon restano fissi anche quando le evoluzioni cambiano.' : 'Lista del compagno animale da Golarion Insider; Abilità Focalizzata e Arma Focalizzata: scrivi la scelta tra parentesi nelle note. Il GM può ampliare la lista.'}</small></div>
+      <small class="muto">${eid ? 'I talenti restano fissi una volta scelti.' : 'Lista del compagno animale da Golarion Insider; Abilità Focalizzata e Arma Focalizzata: scrivi la scelta tra parentesi nelle note. Il GM può ampliare la lista.'}</small></div>
       ${libero ? datalistFisso('pf1-talenti-compagno-tutti', () => TALENTI.voci.map((t) => `<option value="${esc(t.nome)}">`).join('')) : ''}`;
   }
   // Gradi nelle abilità del compagno animale: con INT sotto 3 solo le sue nove, con INT 3+ tutte (le altre in un elenco a parte)
   function abilitaCompagnoHtml(x, s, id) {
     const riga = (a) => `<label class="comp-abil${a.oltre || a.fuori ? ' pf-avviso' : ''}" title="${esc(`${a.car}${a.classe ? ' · di classe (+3 con almeno un grado)' : ''}${a.oltre ? ` · al massimo ${s.dv} gradi (uno per DV)` : ''}${a.fuori ? ' · non è tra le abilità del compagno (serve INT 3+)' : ''}`)}">
-        ${esc(a.nome)}${a.classe ? '*' : ''} <input type="number" min="0" class="pf-corto" data-pf1="compagni#${x.id}|gradi|${a.nome}" data-id="${id}" data-tipo="numero" value="${a.gradi || ''}" data-ridisegna-pf1 placeholder="0">
+        ${esc(a.nome)}${a.classe ? '*' : ''} <input type="number" min="0" class="pf-corto" data-pf1="compagni#${x.id}|gradi|${a.nome}" data-id="${id}" data-tipo="numero" value="${a.gradi || ''}" data-ridisegna-pf1 placeholder="0"${a.auto ? ' disabled title="Gradi gratuiti del focus: pari ai DV"' : ''}>
         <b>${segno(a.tot)}</b></label>`;
-    const eid = x.tipo === 'eidolon';
+    const eid = liberoComp(x);
     const sue = s.abilita.filter((a) => (eid ? a.classe : ABIL_COMPAGNO.some(([y]) => y === a.nome)) || a.gradi || a.fuori);
-    const scelteClasse = eid ? Array.from({ length: 4 }, (_, i) => `<select data-pf1="compagni#${x.id}|abilClasse|${i}" data-id="${id}" data-ridisegna-pf1><option value="">— abilità di classe —</option>${opz(tutteAbilita().filter((a) => !ABIL_EIDOLON.includes(a.nome)).map((a) => [a.nome, a.nome]), (x.abilClasse || {})[i] || '')}</select>`).join(' ') : '';
+    const scelteClasse = eid ? Array.from({ length: nClasseComp(x) }, (_, i) => `<select data-pf1="compagni#${x.id}|abilClasse|${i}" data-id="${id}" data-ridisegna-pf1><option value="">— abilità di classe —</option>${opz(tutteAbilita().filter((a) => !abilFisseComp(x).includes(a.nome)).map((a) => [a.nome, a.nome]), (x.abilClasse || {})[i] || '')}</select>`).join(' ') : '';
     const altre = s.abilita.filter((a) => !sue.includes(a));
     const resto = s.gradiMax - s.gradiUsati;
     return `<div class="comp-talenti"><span class="muto">Abilità · gradi <b class="${resto < 0 ? 'pf-avviso' : ''}">${s.gradiUsati}/${s.gradiMax}</b>${resto > 0 ? ` (ne restano ${resto})` : resto < 0 ? ` (${-resto} di troppo)` : ''} · massimo ${s.dv} per abilità · * di classe</span>
-      ${eid ? `<div class="pf-riga"><small class="muto">4 abilità di classe in più scelte dal convocatore:</small> ${scelteClasse}</div>` : ''}
+      ${eid ? `<div class="pf-riga"><small class="muto">${x.tipo === 'apparizione' ? 'Abilità di classe in più scelta dallo spiritista' : '4 abilità di classe in più scelte dal convocatore'}:</small> ${scelteClasse}</div>` : ''}
       <div class="comp-abil-griglia">${sue.map(riga).join('')}</div>
       ${altre.length ? `<details><summary class="muto">${eid ? 'Altre abilità' : 'Altre abilità (INT 3+)'}</summary><div class="comp-abil-griglia">${altre.map(riga).join('')}</div></details>` : ''}
       <small class="muto">Totali con caratteristica, +3 di classe, taglia (Furtività, Volare) e i talenti Acrobatico, Atletico e Furtivo; i bonus razziali della specie (es. fiuto) restano nelle note.</small></div>`;
@@ -689,13 +717,15 @@ window.creaPF1 = function creaPF1(ctx) {
         ? `<label>Specie <input list="pf1-specie-compagno" data-pf1="compagni#${x.id}|specie" data-id="${id}" value="${esc(x.specie || '')}" data-ridisegna-pf1 placeholder="es. Lupo"></label>`
         : x.tipo === 'famiglio'
           ? `<label>Famiglio <input list="pf1-specie-famiglio" data-pf1="compagni#${x.id}|specie" data-id="${id}" value="${esc(x.specie || '')}" data-ridisegna-pf1 placeholder="es. Gatto"></label>`
+          : x.tipo === 'apparizione' ? `<label>Focus ${sel(`compagni#${x.id}|forma`, [['', '— focus emotivo —'], ...Object.keys(OCC.FOCUS).map((f) => [f, f])], x.forma || '', 'data-ridisegna-pf1')}</label>
+            <label>Taglia ${sel(`compagni#${x.id}|taglia`, [['', 'come lo spiritista'], ...Object.keys(OCC.SCHIANTO).slice(0, 3).map((t) => [t, t])], x.taglia || '', 'data-ridisegna-pf1')}</label>`
           : `<label>Forma ${sel(`compagni#${x.id}|forma`, Object.keys(COMP.forme).map((f) => [f, f]), x.forma || Object.keys(COMP.forme)[0], 'data-ridisegna-pf1')}</label>`;
       const fam = x.tipo === 'famiglio' ? COMP.famigli.find((f) => norm(f[0]) === norm(x.specie || '')) : null;
       const carRighe = CARS.map((k) => `<div class="comp-car"><span class="muto">${k}</span><b>${s.car[k] == null ? '—' : s.car[k]}</b><small>${s.car[k] == null ? '' : segno(s.m[k])}</small>
           ${x.tipo === 'famiglio' ? `<label title="Punteggio base della specie">base ${num(`compagni#${x.id}|carBase|${k}`, x.carBase?.[k] ?? '', 'data-ridisegna-pf1 class="pf-corto"')}</label>` : ''}
           <label title="Aumenti di caratteristica, oggetti, altro">+ ${num(`compagni#${x.id}|carExtra|${k}`, x.carExtra?.[k] ?? '', 'data-ridisegna-pf1 class="pf-corto"')}</label></div>`).join('');
       // Quante volte la tabella concede "Aumento di Caratteristica" fino al livello attuale
-      const nAumenti = x.tipo === 'famiglio' ? 0 : (x.tipo === 'compagno' ? COMP.compagno : COMP.eidolon).slice(0, s.L).filter((rr) => /Aumento di Caratteristica/i.test(rr[10])).length;
+      const nAumenti = x.tipo === 'famiglio' ? 0 : x.tipo === 'apparizione' ? OCC.APPARIZIONE.slice(0, s.L).filter((rr) => /Aumento di Caratteristica/i.test(rr[9])).length : (x.tipo === 'compagno' ? COMP.compagno : COMP.eidolon).slice(0, s.L).filter((rr) => /Aumento di Caratteristica/i.test(rr[10])).length;
       return `<div class="comp-scheda">
         <div class="pf-riga"><span class="comp-ritratto-box"><button class="ritratto comp-ritratto" data-azione="pf1-comp-immagine" data-id="${id}" data-comp="${x.id}" title="${immagineOk(x.immagine) ? 'Cambia immagine' : 'Aggiungi un\'immagine'}">${immagineOk(x.immagine) ? `<img src="${x.immagine}" alt="">` : '🐾'}</button>${immagineOk(x.immagine) ? `<button class="btn-mini ritratto-togli" data-azione="pf1-comp-immagine-togli" data-id="${id}" data-comp="${x.id}" title="Togli l'immagine">×</button>` : ''}</span>
           <b class="comp-tipo">${tipo}</b>
@@ -707,7 +737,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${!s.L ? '<p class="muto">Nessun livello utile: aggiungi la classe che lo concede (o scrivi il livello a mano).</p>' : `
         <div class="comp-griglia">
           <div><span class="muto">Livello effettivo</span> <b>${s.L}</b> · <span class="muto">DV</span> <b>${s.dv}</b> · <span class="muto">PF</span> ${num(`compagni#${x.id}|pfAttuali`, x.pfAttuali ?? '', `placeholder="${s.pf}" class="pf-corto"`)} / <b>${s.pf}</b></div>
-          <div><span class="muto">CA</span> <b>${s.ca}</b> <small class="muto">(contatto ${s.contatto}, impreparato ${s.sorpresa}; armatura naturale +${s.natArm})</small></div>
+          <div><span class="muto">CA</span> <b>${s.ca}</b> <small class="muto">(contatto ${s.contatto}, impreparato ${s.sorpresa}; ${s.inco ? `deviazione +${s.deviazione}, schivare +2` : `armatura naturale +${s.natArm}`})</small></div>
           <div><span class="muto">TS</span> Tem <b>${segno(s.ts.tempra)}</b> · Rif <b>${segno(s.ts.riflessi)}</b> · Vol <b>${segno(s.ts.volonta)}</b></div>
           <div><span class="muto">BAB</span> <b>${segno(s.bab)}</b> · <span class="muto">colpire in mischia</span> <b>${segno(s.colpire)}</b> · BMC <b>${segno(s.bmc)}</b> · DMC <b>${s.dmc}</b> · <span class="muto">Iniz.</span> <b>${segno(s.iniz)}</b></div>
           <div><span class="muto">Taglia</span> ${esc(s.taglia)}${s.vel ? ` · <span class="muto">Velocità</span> ${esc(s.vel)}` : ''}</div>
@@ -720,14 +750,15 @@ window.creaPF1 = function creaPF1(ctx) {
         ${fam ? `<p class="pf-aiuto"><span class="muto">Al padrone:</span> ${esc(fam[1])}${x.bonusId ? ' <small class="muto">(già tra i bonus attivi)</small>' : ''}</p>` : ''}
         <div class="priv-classe"><span class="muto">Capacità:</span> ${s.speciali.map((z) => esc(z)).join(', ') || '—'}</div>
         ${x.tipo === 'eidolon' && s.evo ? evoluzioniHtml(x, s, id) : ''}
-        ${(x.tipo === 'compagno' || x.tipo === 'eidolon') && s.talenti.length ? talentiCompagnoHtml(x, s, id) : ''}
-        ${(x.tipo === 'compagno' || x.tipo === 'eidolon') && s.abilita ? abilitaCompagnoHtml(x, s, id) : ''}`}
+        ${x.tipo === 'apparizione' ? focusApparizioneHtml(x, s) : ''}
+        ${(x.tipo === 'compagno' || liberoComp(x)) && s.talenti.length ? talentiCompagnoHtml(x, s, id) : ''}
+        ${(x.tipo === 'compagno' || liberoComp(x)) && s.abilita ? abilitaCompagnoHtml(x, s, id) : ''}`}
         ${campo(`compagni#${x.id}|note`, x.note || '', 'placeholder="note (talenti, trucchi, evoluzioni, oggetti…)" class="pf-largo comp-note"')}
       </div>`;
     }).join('');
     return `${schede || '<p class="muto">Nessun compagno.</p>'}
       <div class="pf-piede">${TIPI_COMPAGNO.map(([k2, nome]) => `<button class="btn-piccolo" data-azione="pf1-aggiungi-compagno" data-id="${id}" data-tipo="${k2}">+ ${nome}</button>`).join(' ')}
-        <span class="muto">Il livello si calcola dalle classi: Druido, Cacciatore, Cavaliere, Samurai, Ranger −3 (compagno); Mago, Stregone, Fattucchiere, Arcanista, Sciamano (famiglio); Convocatore (eidolon).</span></div>
+        <span class="muto">Il livello si calcola dalle classi: Druido, Cacciatore, Cavaliere, Samurai, Ranger −3 (compagno); Mago, Stregone, Fattucchiere, Arcanista, Sciamano (famiglio); Convocatore (eidolon); Spiritista (apparizione).</span></div>
       ${datalistFisso('pf1-specie-compagno', () => Object.keys(COMP.specie).map((s) => `<option value="${esc(s)}">`).join(''))}
       ${datalistFisso('pf1-specie-famiglio', () => COMP.famigli.map((f) => `<option value="${esc(f[0])}">${esc(f[1])}</option>`).join(''))}`;
   }
@@ -1257,6 +1288,8 @@ window.creaPF1 = function creaPF1(ctx) {
   // Druido, Scaldo, Sciamano: forme, domini del druido, canti, fatture e spiriti (src/pf1-natura.js)
   const NATURA = window.PF1_NATURA || { FORME: {}, SENSI: {}, DOMINI: {}, DOMINI_FAMIGLIO: [], DOMINI_INCANALA: {}, CANTI: [], IRA_VIETATI: [], FATTURE: [], SPIRITI: {} };
   Object.assign(FEDE.domini, NATURA.DOMINI);
+  // Classi occulte: elementi, spiriti, trucchi, catalizzatori, discipline, apparizione (src/pf1-occulte.js)
+  const OCC = window.PF1_OCCULTE || { ELEMENTI: {}, SEMPLICI: {}, COMPOSITE: {}, INFUSIONI: [], UTILITA: [], SPIRITI: {}, MEDIUM: [], TRUCCHI: [], OCCHIATE: [], SCUOLE: {}, POTERI: [], OCCULTISTA: [], AMPLIFICAZIONI: [], DISCIPLINE: {}, APPARIZIONE: [], SCHIANTO: {}, FOCUS: {}, SPIRITISTA: [] };
   // Domini dei druidi (legame con la natura)
   const DOMINI_NATURA = ['Acqua', 'Animale', 'Aria', 'Fuoco', 'Terra', 'Tempo Atmosferico', 'Vegetale'];
   // Classi che scelgono domini o benedizioni: quanti, con incantesimi di dominio o no
@@ -1927,7 +1960,7 @@ window.creaPF1 = function creaPF1(ctx) {
       for (const a of mis.abil) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push('Mistero ' + mis.nome); }
     }
     // Ordine del cavaliere o samurai, dote Scoprire Trappole del predatore
-    for (const [a, da] of abilCombattimento(d)) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push(da); }
+    for (const [a, da] of [...abilCombattimento(d), ...abilOcculte(d)]) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push(da); }
     // Samsaran (Frammenti del Passato): le due Conoscenze scelte sono sempre di classe
     for (const a of frammentiPassato(d)) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push('Frammenti del Passato'); }
     // Umani Azlanti (Linguista Dotato): Linguistica è sempre di classe
@@ -2100,10 +2133,11 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiTreClassi(d),
       ...effettiCombattimento(d),
       ...effettiNatura(d),
+      ...effettiOcculte(d, abilitaScheda(r, d)),
       // Scudo Alleato del Convocatore: +2 (+4 dal 12°) di circostanza ai TS entro la portata dell'eidolon
       ...(livelloClasse(d, 'Convocatore') >= 4 && d.convocatore?.scudo ? [{ ...E('ts', (livelloClasse(d, 'Convocatore') >= 12 ? 4 : 2) + bonusEidolon(d).scudo, 'circostanza'), fonte: 'Scudo Alleato (Convocatore)' }] : []),
     ];
-    const gradiGratis = gradiSegretiMS(d);
+    const gradiGratis = { ...gradiSegretiMS(d), ...gradiMedium(d) };
     const razza = razzaDi(d);
     const per = (...bersagli) => eff.filter((e) => bersagli.includes(e.bersaglio));
     const speciale = (k) => eff.some((e) => e.bersaglio === k);
@@ -2180,6 +2214,9 @@ window.creaPF1 = function creaPF1(ctx) {
     const morf = livelloClasse(d, 'Morfico') ? morficoDi(d, m) : null;
     const morCA = morf ? Math.max(0, morf.caSag + morf.caLiv - monCA - pugnoCA) : 0;
     if (morCA) contributi.push({ tipo: 'senza tipo', valore: morCA, fonte: 'Istinto Difensivo (Morfico)' });
+    // Asceta Elementale (Cineta) e Autoperfezionamento (Parapsichico): SAG alla CA, non due volte con monaco e simili
+    const occCA = Math.max(0, caOcculte(d, m) - monCA - pugnoCA - morCA);
+    if (occCA) contributi.push({ tipo: 'senza tipo', valore: occCA, fonte: livelloClasse(d, 'Cineta') ? 'Bonus alla CA (Asceta Elementale)' : 'Autoperfezionamento (Parapsichico)' });
     const ca = 10 + desCA + t[1] + cumula(contributi);
     const contatto = 10 + desCA + t[1] + cumula(contributi.filter((x) => !['armatura', 'scudo', 'armatura naturale', 'potenziamento arm. naturale'].includes(x.tipo)));
     const sorpresa = 10 + Math.min(desCA, 0) + t[1] + cumula(contributi.filter((x) => x.tipo !== 'schivare'));
@@ -2198,15 +2235,16 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const [k, , car] of TS) {
       const b = d.classi.reduce((a, c) => a + baseTs(c[k], n(c.livello), c.prestigio), 0);
       const lista = per('ts', k);
-      const fisso = b + m[car] + n(d.ts[k]?.varie) + grazia;
+      const ego = k === 'volonta' && livelloClasse(d, 'Mesmerista') ? Math.max(0, mesmeristaDi(d, m).ego - grazia) : 0; // Ego Torreggiante: CAR, non due volte
+      const fisso = b + m[car] + n(d.ts[k]?.varie) + grazia + ego;
       const bonus = cumula(lista);
       // Bonus situazionali: si cumulano con quelli attivi secondo le stesse regole (es. un +2 morale non si somma a un altro morale)
-      const cond = [...condRazza(d), ...condInvestigatore(d), ...condTreClassi(d), ...condCombattimento(d), ...condNatura(d), ...(d.tsCond || [])].filter((x) => x.ts === 'tutti' || x.ts === k).map((x) => {
+      const cond = [...condRazza(d), ...condInvestigatore(d), ...condTreClassi(d), ...condCombattimento(d), ...condNatura(d), ...condOcculte(d), ...(d.tsCond || [])].filter((x) => x.ts === 'tutti' || x.ts === k).map((x) => {
         const tot = fisso + cumula([...lista, { valore: x.valore, tipo: x.tipo, fonte: x.tratto || x.testo || 'situazionale' }]);
         return { id: x.id, testo: x.testo, valore: n(x.valore), tipo: x.tipo, tratto: x.tratto || '', tot, guadagno: tot - (fisso + bonus) };
       });
       ts[k] = { base: b, car: m[car], bonus, varie: n(d.ts[k]?.varie), tot: fisso + bonus, cond };
-      ts[k].dett = parti(fisso + bonus, [['base', b], [car, m[car]], ['varie', d.ts[k]?.varie], ['Grazia Divina', grazia]], lista);
+      ts[k].dett = parti(fisso + bonus, [['base', b], [car, m[car]], ['varie', d.ts[k]?.varie], ['Grazia Divina', grazia], ['Ego Torreggiante', ego]], lista);
     }
     const init = m.DES + n(d.iniz.varie) + cumula(per('iniz')) + Math.max(pist?.iniziativa || 0, intr?.iniziativa || 0) // Iniziativa del Pistolero (grinta ≥ 1) o dell'Intrepido (eleganza ≥ 1)
       + inizInquisitore(d, m.SAG); // Iniziativa Astuta dell'inquisitore
@@ -2218,7 +2256,7 @@ window.creaPF1 = function creaPF1(ctx) {
       init: parti(init, [['DES', m.DES], ['varie', d.iniz.varie]], per('iniz')),
       bmc: parti(bmc, [['BAB', bab], ['Addestramento alle Manovre', babMan], ['FOR', m.FOR], ['taglia', t[2]], ['varie', d.bmc.varie], ['Attacco Poderoso', -apPen]], per('bmc')),
     };
-    const dmc = 10 + bab + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc')) + pugnoCA + monCA + morCA;
+    const dmc = 10 + bab + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc')) + pugnoCA + monCA + morCA + occCA;
 
     const daClasse = abilDiClasse(d);
     // Dilettante Magistrale (Mistificatore): bonus di competenza pari alla categoria alle abilità senza gradi
@@ -2384,7 +2422,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const noti = (inc.incantesimi || []).filter((s) => !s.talentoId && !s.stirpe && !s.alleato).reduce((a, s) => { a[n(s.livello)] = (a[n(s.livello)] || 0) + 1; return a; }, {});
       const livelli = [];
       for (let L = 0; L <= 9; L++) {
-        const b = auto ? TABELLE.alGiorno(classe, livClasse, L) : (inc.slot?.[L]?.base ?? '');
+        const b = auto ? TABELLE.alGiorno(classeSlot(d, classe), livClasse, L) : (inc.slot?.[L]?.base ?? '');
         const disponibile = b !== '';
         const bonus = disponibile ? TABELLE.bonus(mm, L) + bonusScoperta(L) : 0;
         // Chierici e druidi con un dominio hanno uno slot in più per ogni livello (solo incantesimi di dominio)
@@ -5044,7 +5082,7 @@ window.creaPF1 = function creaPF1(ctx) {
     return `<h4>${titolo} <b>${prese.length}</b> / ${tot}${manca > 0 ? ` <span class="oltre">${manca} da scegliere</span>` : manca < 0 ? ` <span class="pf-avviso">${-manca} di troppo</span>` : ''} ${nota(quando)}</h4>
       ${righe ? `<ul class="pf-poteri">${righe}</ul>` : ''}
       ${manca > 0 && liberi.length ? `<div class="pf-riga" style="flex-wrap:wrap"><select id="pf1-scelta-${k}-${p.id}" style="max-width:100%;min-width:0"><option value="">— scegli ${s.cosa} —</option>${menu}</select>
-        ${k === 'antipaladino' || k === 'scaldo' ? '' : `<input id="pf1-scelta-quale-${k}-${p.id}" placeholder="quale (arma, talento…)">`}
+        ${['antipaladino', 'scaldo', 'cineta', 'mesmerista', 'mesmeristaOcchiate', 'occultista'].includes(k) ? '' : `<input id="pf1-scelta-quale-${k}-${p.id}" placeholder="${{ cinetaUtilita: 'elemento (Difesa Espansa)', parapsichico: 'talenti (Imitare Metamagia)' }[k] || 'quale (arma, talento…)'}">`}
         <button class="btn-piccolo" data-azione="pf1-scelta" data-id="${p.id}" data-k="${k}">+ Prendi</button></div>` : ''}`;
   }
   const spunta = (id, chiave, acceso, testo) => `<label class="pf-chk"><input type="checkbox" data-pf1="${chiave}" data-id="${id}" ${acceso ? 'checked' : ''} data-ridisegna-pf1> ${testo}</label>`;
@@ -5705,6 +5743,518 @@ window.creaPF1 = function creaPF1(ctx) {
       ${L >= 2 ? bloccoScelte(p, d, 'sciamano', 'Fatture', a.nFatture, `al 2°, 4°, 8°, 10°, 12°, 16°, 18° e 20° · CD ${cd}, azione standard, entro 9 m`, L, cd, c.m) : ''}
       ${a.spiriti.map(capacita).join('')}
       ${magia}`;
+  }
+
+  // =====================================================================
+  // Classi occulte: Cineta, Medium, Mesmerista, Occultista, Parapsichico, Spiritista (elenchi in src/pf1-occulte.js)
+  // =====================================================================
+  const FISICHE = ['FOR', 'DES', 'COS'];
+  const MENTALI = ['INT', 'SAG', 'CAR'];
+  const senzaScudoNeArmatura = (d) => !d.armature.some((a) => a.indossata);
+
+  // ---- Cineta ----
+  function cinetaDi(d, m = { DES: 0, COS: 0, SAG: 0, CAR: 0 }) {
+    const L = livelloClasse(d, 'Cineta');
+    const ci = datiClasse(d, 'cineta', { elemento: '', ampl7: '', ampl15: '', onde: [], bruciare: 0, provvista: 0, sudario: '', sovra: [], infusioni: [] });
+    for (const k of ['onde', 'sovra']) if (!Array.isArray(ci[k])) ci[k] = Object.assign([], ci[k] && typeof ci[k] === 'object' ? ci[k] : {});
+    const senza = (...x) => senzaPrivilegio(d, 'Cineta', ...x);
+    const arch = (x) => haArchetipo(d, 'Cineta', x);
+    const E_ = OCC.ELEMENTI;
+    const el = E_[ci.elemento] ? ci.elemento : '';
+    const amplia = L >= 7 && !senza('Elemento Ampliato');
+    const a7 = amplia && E_[ci.ampl7] ? ci.ampl7 : '';
+    const a15 = amplia && L >= 15 && E_[ci.ampl15] && (ci.ampl15 !== a7 || ci.ampl15 === el) ? ci.ampl15 : '';
+    const elementi = [el, a7, a15];
+    const semplici = [];
+    const scelteOnda = elementi.map((x) => {
+      if (!x) return null;
+      const libere = E_[x].semplici.filter((s) => !semplici.includes(s));
+      return { x, libere };
+    });
+    scelteOnda.forEach((s, i) => { // le ondate si aggiungono in ordine: la seconda scelta non può ripetere la prima
+      if (!s) return;
+      s.libere = E_[s.x].semplici.filter((y) => !semplici.includes(y));
+      s.presa = s.libere.includes(ci.onde[i]) ? ci.onde[i] : s.libere[0] || '';
+      if (s.presa) semplici.push(s.presa);
+    });
+    const ampliati = [a7, a15].filter(Boolean);
+    const composite = Object.entries(OCC.COMPOSITE).filter(([, v]) => (v.positiva ? semplici.includes('Positiva') && semplici.some((s) => s !== 'Positiva' && OCC.SEMPLICI[s].en)
+      : v.doppio ? el === v.doppio && ampliati.includes(el) : v.da.every((s) => semplici.includes(s)) && (!v.ampliato || ampliati.length > 0))).map(([k]) => k);
+    const chiave = arch('Anima Soverchiante') ? 'CAR' : arch('Psicocineta') ? 'SAG' : 'COS'; // danni
+    const chiaveCd = arch('Asceta Elementale') ? 'SAG' : chiave;
+    const mod = n(m[chiave]);
+    const passi = Math.ceil(L / 2);
+    const bruciare = Math.max(0, n(ci.bruciare));
+    const anima = arch('Anima Soverchiante');
+    const sovraflusso = !senza('Sovraflusso Elementale') && L >= 3;
+    const sovra = anima ? Math.floor(L / 3) : sovraflusso ? Math.min(bruciare, Math.floor(L / 3)) : 0;
+    const doppio = L >= 15 && el && a7 === el && a15 === el ? 1 : 0;
+    const danniPiu = (anima ? sovra : 2 * sovra) + doppio;
+    const onda = (k, comp) => {
+      const v = comp ? OCC.COMPOSITE[k] : OCC.SEMPLICI[k];
+      let dadi = comp && !v.comeSemplice ? 2 * passi : passi;
+      let fisso = v.en ? Math.floor(mod / 2) : dadi + mod;
+      if (k === 'Eterica') { dadi = passi; fisso = 2 * passi + mod; }
+      const costo = comp ? (L >= 16 ? 1 : 2) : 0;
+      return { k, nome: v.nome, en: !!v.en, comp, danno: v.danno, dadi, formula: `${dadi}d6${fmtMod(fisso + danniPiu)}`, costo };
+    };
+    const ondate = L && el ? [...semplici.map((k) => onda(k, false)), ...composite.map((k) => onda(k, true))] : [];
+    const cd = 10 + Math.min(9, Math.floor(L / 2)) + n(m[chiaveCd]) + doppio;
+    const extra = quanteVolte(d, 'Dote Istintiva Extra') + [a7, a15].filter((x, i) => x && (x === el || (i && x === a7))).length;
+    const extraInf = Math.min(extra, Math.max(0, n(ci.extraInf)));
+    const nInf = senza('Infusioni', 'Infusione') ? 0 : [1, 3, 5, 9, 11, 13, 17, 19].filter((x) => x <= L).length - sceltePerse(d, 'Cineta', /^infusion/, 1, L);
+    const nUt = Math.floor(L / 2) - sceltePerse(d, 'Cineta', /dot[ei] istintiv/, 2, L);
+    // Difese: quella dell'elemento primario e quelle prese con Difesa Espansa («Difesa Espansa: Terra»)
+    const difese = L >= 2 && el && !senza('Difesa Elementale') ? [el, ...datiClasse(d, 'cinetaUtilita', {}).utilita.map(divDote).filter(([x, q]) => x === 'Difesa Espansa' && ampliati.includes(q) && q !== el).map(([, q]) => q)] : [];
+    const inDifesa = (x) => Math.max(0, n(ci[`dif_${x}`]));
+    const sud = { base: (ci.sudario === 'scudo' ? 2 : 4) + Math.floor(Math.max(0, L - 2) / 4) };
+    sud.tot = sud.base + Math.min(inDifesa('Acqua'), Math.floor(sud.base / 2));
+    const v = {
+      sudario: sud.tot, legno: Math.min(7, 1 + Math.min(inDifesa('Legno'), 1 + Math.floor(Math.max(0, L - 2) / 3))),
+      rd: Math.min(L, 1 + Math.floor(Math.max(0, L - 2) / 2) + inDifesa('Terra')), fuoco: Math.max(1, Math.floor(L / 4)) * (1 + Math.min(7, inDifesa('Fuoco'))),
+      etere: L + Math.floor(L / 2) * inDifesa('Etere'), aria: Math.min(75, 20 + 5 * Math.floor(Math.max(0, L - 2) / 5) + 5 * inDifesa('Aria')),
+    };
+    // Bonus alle caratteristiche del sovraflusso: dal 6° con 3 punti, dall'11° con 5, dal 16° con 7
+    const grado = !sovraflusso || anima ? 0 : L >= 16 && bruciare >= 7 ? 3 : L >= 11 && bruciare >= 5 ? 2 : L >= 6 && bruciare >= 3 ? 1 : 0;
+    const psico = arch('Psicocineta');
+    const lista = psico ? MENTALI : FISICHE;
+    const primo = lista.includes(ci.sovra[0]) ? ci.sovra[0] : psico ? 'SAG' : 'COS';
+    const secondo = lista.includes(ci.sovra[1]) && ci.sovra[1] !== primo ? ci.sovra[1] : lista.find((x) => x !== primo);
+    const terzo = lista.find((x) => x !== primo && x !== secondo);
+    const bonusCar = grado === 3 ? [[primo, 6], [secondo, 4], [terzo, 2]] : grado === 2 ? [[primo, 4], [secondo, 2], [terzo, 2]] : grado === 1 ? [[primo, 2], [secondo, 2]] : [];
+    return {
+      L, ci, senza, el, a7, a15, elementi, amplia, scelteOnda, semplici, composite, ondate, chiave, chiaveCd, mod, cd, bruciare, anima, psico, sovraflusso, sovra, danniPiu, colpirePiu: sovra + doppio, doppio, extra, extraInf, nInf, nUt,
+      maxRound: L >= 6 ? 2 + Math.floor((L - 6) / 3) : 1, maxTot: Math.max(0, psico ? n(m.SAG) : 3 + n(m.COS)), bloccato: anima,
+      difese, inDifesa, v, grado, lista, primo, secondo, bonusCar, ignora: grado && !psico ? 5 * bruciare : 0,
+      riduzione: L >= 5 && !senza('Specializzazione nelle Infusioni', 'Specializzazione Infusioni') ? 1 + Math.floor((L - 5) / 3) : 0,
+      raccogli: L >= 11 ? [2, 3, 5] : [1, 2, 3], provvista: L >= 6 && !senza('Provvista Interiore') ? 1 + Math.floor((L - 6) / 5) : 0,
+      metacinesi: senza('Metacinesi') ? [] : [[5, 'potenziata', 1], [9, 'massimizzata', 2], [13, 'rapida', 3], [17, 'doppia', 4]].filter(([l]) => L >= l),
+    };
+  }
+  // Livello con cui si imparano i talenti di un elemento: quello ampliato vale 4 livelli in meno
+  const mancaElemento = (elementi, liv) => (d) => {
+    if (!elementi.length) return [];
+    const a = cinetaDi(d);
+    if (elementi.includes(a.el)) return [];
+    if (!elementi.some((x) => x === a.a7 || x === a.a15)) return [`elemento ${elementi.join(' o ')}`];
+    return a.L - 4 >= Math.max(1, 2 * liv) ? [] : [`${2 * liv + 4}° livello (elemento ampliato)`];
+  };
+  Object.assign(SCELTE, {
+    cineta: { classe: 'Cineta', campo: 'infusioni', cosa: 'un’infusione', talenti: {}, voci: OCC.INFUSIONI.map(([nome, elementi, liv, costo, tipo, onde, req, ts, eff]) => ({
+      nome, liv: liv < 2 ? 1 : 2 * liv, req, gruppo: `Infusioni di ${tipo}`, info: 'pf1-info-scelta',
+      eff: (L, cd, m) => `${eff} · Bruciare ${costo}${ts ? ` · ${ts} CD ${cd + (tipo === 'forma' ? n(m.DES) : n(m.chiave ?? m.COS))}` : ''}`,
+      se: (d) => { const manca = mancaElemento(elementi, liv)(d); if (manca.length || !onde.length) return manca; const a = cinetaDi(d); return onde.some((x) => a.semplici.includes(x) || a.composite.includes(x)) ? [] : [`ondata: ${onde.join(', ')}`]; },
+    })) },
+    cinetaUtilita: { classe: 'Cineta', campo: 'utilita', cosa: 'un talento di utilità', talenti: {}, voci: OCC.UTILITA.map(([nome, elementi, liv, costo, req]) => ({
+      nome, liv: liv < 2 ? 1 : 2 * liv, req, gruppo: elementi.length ? elementi.join(' o ') : 'Universale', info: 'pf1-info-scelta', piu: nome === 'Difesa Espansa',
+      eff: (L) => ({ 'Cineta Abile': `+${Math.floor(L / 2)} alle abilità del suo elemento, già nella scheda`, 'Adattamento Aereo': 'resistenza all’elettricità pari al doppio di Bruciare, già nelle Resistenze', 'Adattamento al Caldo': 'resistenza al fuoco pari al doppio di Bruciare, già nelle Resistenze',
+        'Adattamento al Freddo': 'resistenza al freddo pari al doppio di Bruciare, già nelle Resistenze', 'Difesa Espansa': 'la difesa di un elemento ampliato (scrivilo accanto)' }[nome] || (costo ? `Bruciare ${costo}` : '')),
+      se: mancaElemento(elementi, liv) })) },
+    mesmerista: { classe: 'Mesmerista', campo: 'trucchi', cosa: 'un trucco', talenti: {}, voci: OCC.TRUCCHI },
+    mesmeristaOcchiate: { classe: 'Mesmerista', campo: 'occhiate', cosa: 'un’occhiata audace', talenti: {}, voci: OCC.OCCHIATE },
+    occultista: { classe: 'Occultista', campo: 'poteri', cosa: 'un potere di focus', talenti: {}, voci: OCC.POTERI.map((v) => ({ ...v, se: (d) => (occultistaDi(d).cat.some((x) => x.scuola === v.scuola) ? [] : [`catalizzatore di ${v.scuola}`]) })) },
+    parapsichico: { classe: 'Parapsichico', campo: 'amplificazioni', cosa: 'un’amplificazione', talenti: {}, voci: OCC.AMPLIFICAZIONI },
+  });
+  SCELTA_SCRITTA.add('Difesa Espansa').add('Imitare Metamagia');
+
+  // ---- Medium ----
+  function mediumDi(d, m = { CAR: 0 }) {
+    const L = livelloClasse(d, 'Medium');
+    const me = datiClasse(d, 'medium', { spirito: '', influenza: 0, rinunciati: 0, tabu: false, impulsiUsati: 0, acutezza: [], donoAbil: '' });
+    if (!Array.isArray(me.acutezza)) me.acutezza = Object.assign([], me.acutezza || {});
+    const senza = (...x) => senzaPrivilegio(d, 'Medium', ...x);
+    const sp = OCC.SPIRITI[me.spirito] || null;
+    if (sp && n(me.influenza) < 1) me.influenza = 1; // la seduta cede sempre 1 punto
+    const influenza = sp ? n(me.influenza) : 0;
+    const attivo = !!sp && L > 0 && influenza < 5;
+    const nPoteri = [1, 6, 11, 17].filter((x) => L >= x).length;
+    const rinunciati = Math.min(nPoteri, Math.max(0, n(me.rinunciati)));
+    const tabu = L >= 2 && !!me.tabu && !senza('Tabù');
+    const bonus = senza('Bonus dello Spirito') ? 0 : 1 + Math.floor(L / 4);
+    return {
+      L, me, senza, sp, influenza, attivo, nPoteri, rinunciati, tabu, bonus, penalita: attivo && influenza >= 3 ? bonus : 0,
+      ha: (i) => attivo && i < nPoteri - rinunciati, dado: L >= 20 ? '1d10' : L >= 10 ? '1d8' : '1d6',
+      gratis: (tabu ? 2 : 0) + (L >= 19 && !senza('Padronanza degli Spiriti') ? 2 + 4 * rinunciati : 2 * rinunciati),
+      incanala: Math.max(0, 1 + n(m.CAR)),
+    };
+  }
+  // Arcimago, Gerofante e i loro spiriti leggendari: il medium usa gli slot al giorno del Mesmerista
+  const classeSlot = (d, classe) => { if (classe !== 'Medium') return classe; const a = mediumDi(d); return a.sp?.slotMesmerista && a.ha(0) ? 'Mesmerista' : classe; };
+  const acutezzaMedium = (d) => { if (!livelloClasse(d, 'Medium')) return []; const a = mediumDi(d); return a.sp?.acutezza && a.ha(0) ? [...new Set(a.me.acutezza.slice(0, 2).filter(Boolean))] : []; };
+  // Acutezza del Mistificatore: gradi in più pari al livello da medium, fino al livello del personaggio
+  const gradiMedium = (d) => {
+    const liv = d.classi.reduce((a, c) => a + n(c.livello), 0);
+    return Object.fromEntries(acutezzaMedium(d).map((a) => [a, Math.max(0, Math.min(livelloClasse(d, 'Medium'), liv - n(d.abil[a]?.gradi)))]));
+  };
+
+  // ---- Mesmerista ----
+  function mesmeristaDi(d, m = { CAR: 0 }) {
+    const L = livelloClasse(d, 'Mesmerista');
+    const ms = datiClasse(d, 'mesmerista', { trucchiUsati: 0, toccoUsati: 0, trucchi: [] });
+    const senza = (...x) => senzaPrivilegio(d, 'Mesmerista', ...x);
+    return {
+      L, ms, senza, cd: 10 + Math.floor(L / 2) + n(m.CAR), bugiardo: L && !senza('Consumato Bugiardo', 'Bugiardo Consumato') ? Math.max(1, Math.floor(L / 2)) : 0,
+      ego: L >= 2 && !senza('Ego Torreggiante') ? Math.max(0, n(m.CAR)) : 0, occhiata: senza('Occhiata Ipnotica') ? 0 : L >= 8 ? 3 : 2,
+      dolorosa: senza('Occhiata Dolorosa') ? 0 : Math.max(1, Math.floor(L / 2)), dadi: Math.floor(L / 3),
+      usi: Math.max(0, Math.max(1, Math.floor(L / 2)) + n(m.CAR) + 2 * quanteVolte(d, 'Trucco del Mesmerista Extra')), noti: 1 + Math.floor(L / 2) - sceltePerse(d, 'Mesmerista', /^trucc/, 1, L),
+      audaci: senza('Occhiata Audace') ? 0 : passiDa(L, 3, 4) - sceltePerse(d, 'Mesmerista', /occhiata audace/, 1, L),
+      insieme: L >= 5 && !senza('Trucchi Multipli') ? 2 + Math.floor((L - 5) / 4) : 1, tocco: L >= 3 && !senza('Tocco Terapeutico') ? Math.max(0, 3 + n(m.CAR)) : 0,
+      potenza: senza('Potenza Mentale') ? 0 : Math.min(4, Math.floor(L / 5)),
+    };
+  }
+
+  // ---- Occultista ----
+  function occultistaDi(d, m = { INT: 0 }) {
+    const L = livelloClasse(d, 'Occultista');
+    const oc = datiClasse(d, 'occultista', { scuole: [], focus: [], genericoUsati: 0, padronanza: '', fisica: 'FOR', poteri: [] });
+    for (const k of ['scuole', 'focus']) if (!Array.isArray(oc[k])) oc[k] = Object.assign([], oc[k] && typeof oc[k] === 'object' ? oc[k] : {});
+    const senza = (...x) => senzaPrivilegio(d, 'Occultista', ...x);
+    const nCat = Math.max(0, L ? 2 + passiDa(L, 2, 4) - (senza('Catalizzatori') ? 0 : sceltePerse(d, 'Occultista', /^catalizzator/, 1, L)) : 0);
+    const cat = Array.from({ length: nCat }, (_, i) => ({ i, scuola: OCC.SCUOLE[oc.scuole[i]] ? oc.scuole[i] : '', focus: Math.max(0, n(oc.focus[i])), usati: Math.max(0, n(oc[`u_${i}`])) }));
+    const maestro = L >= 20 && !senza('Padronanza dei Catalizzatori');
+    const focus = L ? Math.max(0, L + n(m.INT) + 2 * quanteVolte(d, 'Focus Mentale Extra') + (maestro ? 4 : 0)) : 0;
+    const investito = cat.reduce((a, x) => a + x.focus, 0);
+    return {
+      L, oc, senza, nCat, cat, focus, investito, generico: focus - investito, maestro, cd: 10 + Math.floor(L / 2) + n(m.INT),
+      congegni: L >= 2 && !senza('Abile con gli Oggetti Magici') ? Math.floor(L / 2) : 0,
+      nPoteri: L ? 1 + Math.floor((L - 1) / 2) + quanteVolte(d, 'Potere di Focus Extra') - sceltePerse(d, 'Occultista', /poter[ei]( di)? focus/, 1, L) : 0,
+      // potere risonante attivo: focus investito e non ancora speso tutto (vale il catalizzatore con più focus)
+      risonante: (s) => Math.max(0, ...cat.filter((x) => x.scuola === s && x.usati < x.focus).map((x) => x.focus)),
+    };
+  }
+
+  // ---- Parapsichico ----
+  function parapsichicoDi(d, m = { SAG: 0, CAR: 0 }) {
+    const L = livelloClasse(d, 'Parapsichico');
+    const ps = datiClasse(d, 'parapsichico', { disciplina: '', riservaUsati: 0, oscura: false, amplificazioni: [] });
+    const senza = (...x) => senzaPrivilegio(d, 'Parapsichico', ...x);
+    const via = senza('Disciplina Parapsichica');
+    const dis = !via && OCC.DISCIPLINE[ps.disciplina] ? { nome: ps.disciplina, ...OCC.DISCIPLINE[ps.disciplina] } : null;
+    const car = via ? 'CAR' : dis?.car || '';
+    return {
+      L, ps, senza, via, dis, car, cd: 10 + Math.floor(L / 2) + n(m.INT), riserva: L && car ? Math.max(0, Math.floor(L / 2) + n(m[car]) + 2 * quanteVolte(d, 'Riserva Frenica Ampliata')) : 0,
+      nAmp: [1, 3, 7, 11, 15, 19].filter((x) => x <= L).length + quanteVolte(d, 'Amplificazione Extra') - sceltePerse(d, 'Parapsichico', /^amplificazion/, 1, L),
+      inc: dis && !senza('Incantesimi della Disciplina') ? dis.inc.map((nome, i) => [nome, i ? 2 * i + 2 : 1]) : [], oscura: dis?.nome === 'Abominio' && !!ps.oscura,
+      ca: dis?.nome === 'Autoperfezionamento' && senzaScudoNeArmatura(d) ? Math.max(0, n(m.SAG)) : 0, fede: dis?.nome === 'Fede' && L >= 5 ? 2 + Math.floor((L - 5) / 5) : 0,
+    };
+  }
+
+  // ---- Spiritista ----
+  // stato: '' (apparizione nella coscienza), ecto / inco (manifestata), legataEcto / legataInco (Manifestazione Legata), via
+  const STATI_SP = [['', 'nella coscienza'], ['ecto', 'manifestata ectoplasmatica'], ['inco', 'manifestata incorporea'], ['legataEcto', 'legata ectoplasmatica'], ['legataInco', 'legata incorporea'], ['via', 'esiliata o assente']];
+  function spiritistaDi(d) {
+    const L = livelloClasse(d, 'Spiritista');
+    const st = datiClasse(d, 'spiritista', { stato: '', legataUsati: 0, spostaUsato: 0 });
+    const senza = (...x) => senzaPrivilegio(d, 'Spiritista', ...x);
+    const legabile = L >= 3 && !senza('Manifestazione Legata');
+    const stato = /^legata/.test(st.stato || '') && !legabile ? '' : st.stato || '';
+    const comp = d.compagni.find((x) => x.tipo === 'apparizione') || null;
+    const nome = OCC.FOCUS[comp?.forma] ? comp.forma : '';
+    const dentro = stato === '' || stato.startsWith('legata');
+    const cosc = L > 0 && !senza('Coscienza Condivisa') && (dentro || (L >= 10 && !senza('Coscienza Fusa') && (stato === 'ecto' || stato === 'inco')));
+    const interf = senza('Interferenza Spirituale') || L < 4 ? 0 : L >= 12 && !senza('Interferenza Spirituale Superiore') ? 4 : 2;
+    return { L, st, senza, stato, comp, focus: nome ? { nome, ...OCC.FOCUS[nome] } : null, dentro, cosc, mente: L >= 12 ? 8 : 4, legabile, interf, legata: 3 + (L >= 17 && !senza('Doppio Legame') ? 2 * L : L) };
+  }
+
+  // ---- Bonus calcolati da soli ----
+  // Abilità che diventano di classe
+  function abilOcculte(d) {
+    const out = [];
+    if (livelloClasse(d, 'Cineta')) {
+      const a = cinetaDi(d);
+      if (a.el) for (const x of OCC.ELEMENTI[a.el].abil) out.push([x, `Cineta (${a.el})`]);
+      if (a.anima) out.push(['Diplomazia', 'Anima Soverchiante'], ['Raggirare', 'Anima Soverchiante']);
+      if (a.psico) out.push(['Intuizione', 'Psicocineta']);
+      if (haScelta(d, 'cinetaUtilita', 'Cineta Abile Superiore')) out.push(['Conoscenze (piani)', 'Cineta Abile Superiore']);
+    }
+    for (const x of acutezzaMedium(d)) out.push([x, 'Acutezza del Mistificatore']);
+    if (livelloClasse(d, 'Medium')) { const a = mediumDi(d); if (a.attivo && a.sp.donoAbil && a.me.donoAbil) out.push([a.me.donoAbil, 'Dono del Mistificatore']); }
+    return out;
+  }
+  function effettiOcculte(d, abilita) {
+    const out = [];
+    const metti = (fonte, ...lista) => { for (const [b, v, t] of lista) if (v) out.push({ ...E(b, v, t), fonte }); };
+    const suCar = (car) => abilita.filter((a) => a.car === car).map((a) => a.nome);
+    if (livelloClasse(d, 'Cineta')) {
+      const a = cinetaDi(d);
+      if (a.difese.includes('Acqua') && !a.ci.difesaSpenta) metti('Sudario di Acqua (Cineta)', ['ca', a.v.sudario, a.ci.sudario === 'scudo' ? 'scudo' : 'armatura']);
+      if (a.difese.includes('Legno') && !a.ci.difesaSpenta) metti('Carne Lignea (Cineta)', ['ca', a.v.legno, 'potenziamento arm. naturale']);
+      metti('Sovraflusso Elementale (Cineta)', ...a.bonusCar.map(([k, v]) => [k, v, a.psico ? 'alchemico' : 'taglia']));
+      if (a.psico && a.bruciare) metti('Bruciare Mentale (Psicocineta)', ['volonta', -2 * a.bruciare], ...suCar('SAG').map((x) => ['abil:' + x, -2 * a.bruciare]));
+      if (a.el && haScelta(d, 'cinetaUtilita', 'Cineta Abile')) metti('Cineta Abile', ...OCC.ELEMENTI[a.el].abil.map((x) => ['abil:' + x, Math.floor(a.L / 2)]));
+    }
+    if (livelloClasse(d, 'Medium')) {
+      const a = mediumDi(d);
+      if (a.attivo) {
+        const nome = `Spirito: ${a.me.spirito} (Medium)`;
+        const voci = (lista, v) => lista.filter((x) => !x.startsWith('prove:')).flatMap((x) => (x.startsWith('car:') ? suCar(x.slice(4)).map((y) => ['abil:' + y, v]) : [[x, v]]));
+        metti(nome, ...voci(a.sp.bonus, a.bonus));
+        if (a.sp.donoEff) metti(`Dono della seduta: ${a.me.spirito}`, ...a.sp.donoEff);
+        if (a.sp.donoAbil && a.me.donoAbil) metti(`Dono della seduta: ${a.me.spirito}`, ['abil:' + a.me.donoAbil, 1]);
+        if (a.sp.raggirare && a.ha(0)) metti('Abile Ingannatore (Medium)', ['abil:Raggirare', Math.max(1, Math.floor(a.L / 2))]);
+        if (a.penalita) metti(`Influenza di ${a.me.spirito} (Medium)`, ['iniz', -2], ...voci(a.sp.pen, -a.penalita));
+      }
+    }
+    if (livelloClasse(d, 'Mesmerista')) metti('Consumato Bugiardo (Mesmerista)', ['abil:Raggirare', mesmeristaDi(d).bugiardo]);
+    if (livelloClasse(d, 'Occultista')) {
+      const a = occultistaDi(d);
+      metti('Abile con gli Oggetti Magici (Occultista)', ['abil:Utilizzare Congegni Magici', a.congegni]);
+      const max4 = (f) => Math.min(Math.floor(f / 2), 1 + Math.floor(a.L / 4));
+      metti('Talismano Protettivo (Occultista)', ['ts', max4(a.risonante('Abiurazione')), 'resistenza']);
+      metti('Presenza Gloriosa (Occultista)', ...suCar('CAR').map((x) => ['abil:' + x, max4(a.risonante('Ammaliamento')), 'competenza']));
+      metti('Terzo Occhio (Occultista)', ['abil:Percezione', Math.min(Math.floor(a.risonante('Divinazione') / 2), a.L), 'cognitivo']);
+      metti('Potenziamento Fisico (Occultista)', [FISICHE.includes(a.oc.fisica) ? a.oc.fisica : 'FOR', Math.min(2 * Math.floor(a.risonante('Trasmutazione') / 3), 2 + 2 * Math.floor(a.L / 6)), 'potenziamento']);
+    }
+    if (livelloClasse(d, 'Parapsichico')) {
+      const a = parapsichicoDi(d);
+      metti('Resistenza della Fede (Parapsichico)', ['ts', a.fede, 'resistenza']);
+      if (a.oscura) metti('Metà Oscura (Parapsichico)', ['volonta', 2, 'morale']);
+    }
+    if (livelloClasse(d, 'Spiritista')) {
+      const a = spiritistaDi(d);
+      if (a.cosc && a.focus) for (const x of a.focus.abil) {
+        if (!d.capacita.some((y) => baseTalento(y.nome || '') === 'abilita focalizzata' && norm(sceltaTalento(y.nome)) === norm(x))) metti(`Coscienza Condivisa: ${a.focus.nome} (Spiritista)`, ['abil:' + x, n(d.abil[x]?.gradi) >= 10 ? 6 : 3]);
+      }
+      if (a.dentro && a.focus?.talento === 'Volontà di Ferro' && !d.capacita.some((y) => baseTalento(y.nome || '') === norm('Volontà di Ferro'))) metti('Volontà di Ferro (apparizione)', ['volonta', 2]);
+      if (a.stato === 'legataEcto') metti('Manifestazione Legata (Spiritista)', ['ca', 4, 'scudo']);
+      if (a.stato === 'ecto') metti('Interferenza Spirituale (Spiritista)', ['ca', a.interf, 'scudo'], ['ts', a.interf, 'circostanza']);
+    }
+    return out;
+  }
+  // Saggezza alla CA: Asceta Elementale (Cineta) e Autoperfezionamento (Parapsichico). Vale il più alto
+  function caOcculte(d, m) {
+    const L = livelloClasse(d, 'Cineta');
+    const asceta = L >= 2 && haArchetipo(d, 'Cineta', 'Asceta Elementale') && senzaScudoNeArmatura(d) ? Math.max(0, m.SAG) + Math.floor((L - 2) / 3) : 0;
+    return Math.max(asceta, livelloClasse(d, 'Parapsichico') ? parapsichicoDi(d, m).ca : 0);
+  }
+  function condOcculte(d) {
+    const out = [];
+    const metti = (id, testo, valore, ts, tratto, tipo = 'senza tipo') => out.push({ id, testo, valore, tipo, ts, tratto });
+    if (livelloClasse(d, 'Medium')) {
+      const a = mediumDi(d);
+      if (a.attivo && a.influenza >= 3) { metti('med-possessione', 'contro la possessione', 4, 'tutti', 'Influenza dello spirito (medium)'); metti('med-mente', 'contro influenza mentale (non possessione)', 2, 'tutti', 'Influenza dello spirito (medium)'); }
+      if (a.attivo && a.me.spirito === 'Ingannatore') metti('med-ingannatore', 'contro compulsioni e divinazioni', a.bonus, 'tutti', 'Spirito: Ingannatore (medium)');
+    }
+    if (livelloClasse(d, 'Spiritista')) {
+      const a = spiritistaDi(d);
+      if (a.cosc) metti('spi-mente', 'contro influenza mentale', a.mente, 'tutti', 'Coscienza Condivisa (spiritista)');
+      if (a.stato === 'inco' && a.interf) metti('spi-interferenza', 'contro influenza mentale, entro 9 m dall’apparizione', a.interf, 'tutti', 'Interferenza Spirituale (spiritista)', 'circostanza');
+    }
+    return out;
+  }
+  function resistenzeOcculte(d) {
+    const out = [];
+    const L = livelloClasse(d, 'Cineta');
+    if (L) {
+      const a = cinetaDi(d);
+      for (const [nome, tipo] of [['Adattamento Aereo', 'elettricita'], ['Adattamento al Caldo', 'fuoco'], ['Adattamento al Freddo', 'freddo']]) if (a.bruciare && haScelta(d, 'cinetaUtilita', nome)) out.push({ id: `auto-cineta-${tipo}`, nome: `${nome} (Cineta)`, tipo, valore: 2 * a.bruciare, auto: true });
+    }
+    if (livelloClasse(d, 'Medium') >= 6) {
+      const a = mediumDi(d);
+      if (a.sp?.assorbe && a.ha(1)) for (const [tipo] of ENERGIE) out.push({ id: `auto-medium-${tipo}`, nome: 'Assorbire Colpi (Medium)', tipo, valore: Math.floor(a.L / 2), auto: true });
+    }
+    if (livelloClasse(d, 'Parapsichico') >= 13) { const a = parapsichicoDi(d); if (a.dis?.nome === 'Abominio') out.push({ id: 'auto-parapsichico-ri', nome: 'Salvaguardia Psichica (Parapsichico)', tipo: 'ri', valore: (a.oscura ? 16 : 8) + a.L, auto: true }); }
+    return out;
+  }
+  function riposoOcculte(p, d) {
+    if (d.cineta) cambiaConPf(p, () => { d.cineta.bruciare = 0; for (const k of Object.keys(d.cineta)) if (/^dif_/.test(k)) delete d.cineta[k]; });
+    if (d.medium) { Object.assign(d.medium, { impulsiUsati: 0, propUsati: 0, influenza: d.medium.spirito ? 1 : 0 }); for (const k of Object.keys(d.medium)) if (/^u_/.test(k)) delete d.medium[k]; }
+    if (d.mesmerista) Object.assign(d.mesmerista, { trucchiUsati: 0, toccoUsati: 0 });
+    if (d.occultista) cambiaConPf(p, () => { d.occultista.genericoUsati = 0; for (const k of Object.keys(d.occultista)) if (/^u_/.test(k)) delete d.occultista[k]; });
+    for (const k of ['parapsichico', 'spiritista']) if (d[k]) for (const x of Object.keys(d[k])) if (/^u_|Usati$|Usato$/.test(x)) d[k][x] = 0;
+    if (d.parapsichico) d.parapsichico.oscura = false;
+  }
+
+  // ---- Sezioni della scheda ----
+  const dadoOcc = (id, formula, testo) => `<button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="occ:${esc(formula)}|${esc(testo)}" title="${esc(testo)}: ${esc(formula)}">🎲</button>`;
+  const selOcc = (id, chiave, lista, scelto, vuoto) => `<select data-pf1="${chiave}" data-id="${id}" data-ridisegna-pf1 style="max-width:100%;min-width:0">${vuoto == null ? '' : `<option value="">— ${vuoto} —</option>`}${opz(lista.map((x) => (Array.isArray(x) ? x : [x, x])), scelto || '')}</select>`;
+  const infoOcc = (k, nome) => `<button class="btn-mini" data-azione="pf1-info-scelta" data-k="${k}" data-nome="${esc(nome)}" title="Testo dal wiki">i</button>`;
+  const capacitaOcc = (id, k, lista, L, arg, senza, i0 = 0) => `<ul class="pf-poteri">${lista.filter(([nome]) => !senza(nome)).map(([nome, liv, f, usi], i) => {
+    if (L < liv) return `<li class="non-ancora"><b>${esc(nome)}</b> <small class="muto">(${liv}°)</small> — non ancora</li>`;
+    const tot = typeof usi === 'function' ? Math.max(0, usi(L, arg[1])) : n(usi);
+    return `<li><b>${esc(nome)}</b> ${tot ? `${contatore(id, `${k}|u_${i0 + i}`, tot, n(arg[2][`u_${i0 + i}`]))} al giorno — ` : '— '}${esc(f(L, ...arg[0]))}</li>`;
+  }).join('')}</ul>`;
+
+  function attacchiCineta(d, c) {
+    const a = cinetaDi(d, c.m);
+    const colpire = c.bab + c.m.DES + (TAGLIE.find((x) => x[0] === d.taglia) || TAGLIE[4])[1] + n(c.bonusColpire) + a.colpirePiu;
+    return a.ondate.map((x) => ({ ...x, colpo: colpire }));
+  }
+  function sezioneCineta(p, d, c) {
+    const id = p.id;
+    const a = cinetaDi(d, c.m);
+    const { L, ci } = a;
+    const liv = d.classi.reduce((x, y) => x + n(y.livello), 0);
+    const nomi = Object.keys(OCC.ELEMENTI);
+    const scegliOnda = (i) => { const s = a.scelteOnda[i]; return !s ? '' : s.libere.length > 1 ? selOcc(id, `cineta|onde|${i}`, s.libere.map((x) => [x, OCC.SEMPLICI[x].nome]), s.presa) : s.presa ? nota(OCC.SEMPLICI[s.presa].nome) : nota('ha già tutte le ondate semplici: un talento in più'); };
+    const ampio = (i, k, l, x) => (a.amplia && L >= l ? riga(`Elemento ampliato (${l}°)`, `${selOcc(id, `cineta|${k}`, i === 2 ? nomi.filter((y) => y !== a.a7 || y === a.el) : nomi, x, 'elemento')} ${scegliOnda(i)}${x && x !== a.el ? ` ${nota(OCC.ELEMENTI[x].base)}` : ''}`) : '');
+    const btn = (g, testo, dif = '') => `<button class="btn-mini" data-azione="pf1-cineta-brucia" data-id="${id}" data-d="${g}" data-dif="${dif}" title="${g > 0 ? 'Accetta 1 punto di Bruciare' : 'Annulla 1 punto'}">${testo}</button>`;
+    const testiDif = {
+      Acqua: () => `${selOcc(id, 'cineta|sudario', [['', 'come armatura'], ['scudo', 'come scudo']], ci.sudario)} <b>+${a.v.sudario}</b> alla CA`, Legno: () => `<b>+${a.v.legno}</b> all’armatura naturale (potenziamento)`,
+      Terra: () => `RD <b>${a.v.rd}/adamantio</b>`, Fuoco: () => `<b>${a.v.fuoco}</b> da fuoco a chi lo colpisce con armi naturali o senz’armi (doppio in lotta)`,
+      Etere: () => `<b>${a.v.etere}</b> PF temporanei, tornano 1 al minuto`, Aria: () => `<b>${a.v.aria}%</b> di essere mancato da frecce e proiettili`,
+    };
+    const inScheda = (x) => (x === 'Acqua' || x === 'Legno' ? ', già nella CA' : '');
+    const att = attacchiCineta(d, c);
+    const mCd = { ...c.m, chiave: c.m[a.chiaveCd] };
+    const cdBase = 10 + Math.min(9, Math.floor(L / 2)) + a.doppio;
+    return `<div class="fede-righe">
+        ${riga('Elemento', `${selOcc(id, 'cineta|elemento', nomi, a.el, 'elemento')} ${scegliOnda(0)}${a.el ? ` ${nota(`${OCC.ELEMENTI[a.el].base} · di classe: ${OCC.ELEMENTI[a.el].abil.join(', ')}`)}` : ''}`)}
+        ${ampio(1, 'ampl7', 7, a.a7)}${ampio(2, 'ampl15', 15, a.a15)}
+        ${a.bloccato ? riga('Bruciare', nota('l’Anima Soverchiante non può accettarlo: usa solo ciò che riesce a ridurre a 0')) : riga('Bruciare', `<b class="${a.bruciare > a.maxTot ? 'oltre' : ''}">${a.bruciare}</b> / ${a.maxTot} ${btn(1, '+1')}${btn(-1, '−1')} ${nota(`al massimo ${a.maxRound} a round · ${a.psico ? `−${2 * a.bruciare} a Volontà e abilità di SAG, già nella scheda` : `ogni punto fa ${liv} danni non letali, aggiunti da soli e che non si curano finché non riposa`}`)}`)}
+        ${L ? riga('Raccogliere Potere', nota(`−${a.raccogli[0]} al costo con un’azione di movimento, −${a.raccogli[1]} con un round completo, −${a.raccogli[2]} con tutti e due`)) : ''}
+        ${a.riduzione ? riga('Specializzazione Infusioni', `<b>−${a.riduzione}</b> ${nota('al costo delle infusioni')}`) : ''}
+        ${a.anima && L >= 3 ? riga('Potere Soverchiante', `<b>+${a.sovra}</b> ${nota('a colpire e danni con le ondate, già qui sotto')}`) : ''}
+        ${a.sovraflusso && !a.anima ? riga('Sovraflusso Elementale', `<b>+${a.sovra}</b> a colpire, <b>+${2 * a.sovra}</b> ai danni ${nota('con le ondate, già qui sotto; cresce con Bruciare')}${L >= 6 ? `<br>${selOcc(id, 'cineta|sovra|0', a.lista, a.primo)} ${selOcc(id, 'cineta|sovra|1', a.lista.filter((x) => x !== a.primo), a.secondo)}
+          ${a.grado ? `${a.bonusCar.map(([k, v]) => `<b>+${v} ${k}</b>`).join(', ')} ${nota(`di ${a.psico ? 'tipo alchemico' : 'taglia'}, già nella scheda${a.ignora ? ` · ${a.ignora}% di ignorare critici e furtivi` : ''}`)}` : nota(`con almeno 3 punti di Bruciare${L >= 11 ? ' (5 e 7 per bonus più alti)' : ''} questi due punteggi salgono`)}` : ''}`) : ''}
+        ${a.difese.map((x, i) => riga(i ? 'Difesa Espansa' : 'Difesa Elementale', `<b>${OCC.ELEMENTI[x].difesa}</b>: ${testiDif[x]()} ${a.bloccato ? '' : `${nota(`Bruciare nella difesa: ${a.inDifesa(x)}`)} ${btn(1, '+1', x)}${a.inDifesa(x) ? btn(-1, '−1', x) : ''}`} ${infoOcc('cineta', OCC.ELEMENTI[x].difesa)}${i ? '' : ` ${spunta(id, 'cineta|difesaSpenta', ci.difesaSpenta, 'disattivata')}`}${ci.difesaSpenta ? '' : nota(inScheda(x))}`)).join('')}
+        ${a.provvista ? riga('Provvista Interiore', `${contatore(id, 'cineta|provvistaVuota', a.provvista, n(ci.provvistaVuota))} ${nota('punti da usare al posto di Bruciare; restano finché non li spende')}`) : ''}
+        ${a.metacinesi.length ? riga('Metacinesi', nota(a.metacinesi.map(([, nome, costo]) => `${nome} ${costo}`).join(' · ') + ' punti di Bruciare')) : ''}
+        ${L >= 19 && !a.senza('Padrone Metacinetico') ? riga('Padrone Metacinetico', nota('una metacinesi a scelta costa 1 punto in meno')) : ''}
+        ${L >= 20 && !a.senza('Omnicinesi') ? riga('Omnicinesi', nota('può cambiare temporaneamente elementi, ondate e talenti')) : ''}
+      </div>
+      ${att.length ? `<h4>Ondate cinetiche ${nota(`9 m, azione standard · CD ${a.cd}${a.anima || a.psico ? ` · ${a.chiave} al posto di COS` : ''}`)}</h4><ul class="pf-poteri">${att.map((x, i) => `<li><b>${esc(x.nome)}</b>${x.comp ? ` <small class="muto">composita, Bruciare ${x.costo}</small>` : ''} — ${x.en ? 'contatto a distanza' : 'a distanza'} <b>${segno(x.colpo)}</b>
+        <button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="ondata:${i}" title="Tira per colpire">🎲</button> <b>${x.formula}</b> ${dadoOcc(id, x.formula, `danni ${x.nome}`)} ${nota(esc(x.danno))}${x.k === 'Eterica' && L >= 15 ? ` ${nota('· anche su una composita, con 1 punto in più')}` : ''}</li>`).join('')}</ul>` : ''}
+      ${a.extra ? `<p class="muto">Talenti in più: ${a.extra} · quanti ne usa per le infusioni: <input type="number" min="0" max="${a.extra}" data-pf1="cineta|extraInf" data-id="${id}" value="${esc(ci.extraInf ?? '')}" placeholder="0" data-ridisegna-pf1 style="width:4em"></p>` : ''}
+      ${a.nInf + a.extraInf > 0 || ci.infusioni.length ? bloccoScelte(p, d, 'cineta', 'Infusioni', a.nInf + a.extraInf, 'al 1°, 3°, 5°, 9°, 11°, 13°, 17° e 19°; una di forma e una di sostanza per ondata', L, cdBase, mCd) : ''}
+      ${L >= 2 ? bloccoScelte(p, d, 'cinetaUtilita', 'Talenti di utilità', a.nUt + a.extra - a.extraInf, 'uno ogni livello pari', L, a.cd, c.m) : ''}`;
+  }
+
+  function sezioneMedium(p, d, c) {
+    const id = p.id;
+    const a = mediumDi(d, c.m);
+    const { L, me, sp, bonus } = a;
+    const base = Object.keys(OCC.SPIRITI).filter((x) => !OCC.SPIRITI[x].base), legg = Object.keys(OCC.SPIRITI).filter((x) => OCC.SPIRITI[x].base);
+    const abil = Object.keys(c.abil).sort((x, y) => x.localeCompare(y, 'it'));
+    const scegli = `<select data-pf1="medium|spirito" data-id="${id}" data-ridisegna-pf1 style="max-width:100%;min-width:0"><option value="">— spirito di oggi —</option><optgroup label="Leggende">${opz(base.map((x) => [x, x]), me.spirito)}</optgroup><optgroup label="Spiriti leggendari">${opz(legg.map((x) => [x, `${x} (${OCC.SPIRITI[x].base})`]), me.spirito)}</optgroup></select>`;
+    const livP = [1, 6, 11, 17];
+    const senzaSp = !sp ? '' : a.influenza >= 5 ? '<span class="oltre">lo spirito ha preso il controllo: il personaggio passa al GM e i bonus sono spenti</span>' : '';
+    return `<div class="fede-righe">
+        ${riga('Spirito', `${scegli} ${sp ? infoOcc('medium', me.spirito) : nota('un’ora di seduta al giorno')}`)}
+        ${sp ? riga('Influenza', `<b class="${a.influenza >= 3 ? 'oltre' : ''}">${a.influenza}</b> / 5 <button class="btn-mini" data-azione="pf1-conta" data-id="${id}" data-chiave="medium|influenza" data-max="5" data-d="1">+1</button><button class="btn-mini" data-azione="pf1-conta" data-id="${id}" data-chiave="medium|influenza" data-max="5" data-d="-1">−1</button>
+          ${senzaSp || nota(a.influenza >= 3 ? `−2 iniziativa e −${bonus}: ${sp.testoPen} (già nella scheda; le prove di caratteristica a mano)` : `parte da 1 · da 3: −2 iniziativa e −${bonus} a ${sp.testoPen} · a 5 lo spirito prende il controllo`)}`) : ''}
+        ${sp && bonus ? riga('Bonus dello spirito', `<b>+${bonus}</b> ${nota(`${sp.testoBonus}: già nella scheda, tranne le prove di caratteristica`)}`) : ''}
+        ${sp ? riga(`Dono della seduta`, nota(sp.dono)) : ''}
+        ${sp?.donoAbil && a.attivo ? riga('Abilità del dono', selOcc(id, 'medium|donoAbil', abil, me.donoAbil, 'abilità')) : ''}
+        ${sp?.acutezza && a.ha(0) ? riga('Acutezza', `${selOcc(id, 'medium|acutezza|0', abil, me.acutezza[0], 'abilità')} ${selOcc(id, 'medium|acutezza|1', abil, me.acutezza[1], 'abilità')} ${nota('gradi e abilità di classe già nella scheda')}`) : ''}
+        ${a.senza('Impulso dello Spirito') ? '' : riga('Impulso dello spirito', `<b>${a.dado}${sp?.impulso ? `+${bonus}` : ''}</b> ${dadoOcc(id, `${a.dado}${sp?.impulso ? `+${bonus}` : ''}`, 'Impulso dello spirito')} ${a.gratis ? `${contatore(id, 'medium|impulsiUsati', a.gratis, n(me.impulsiUsati))} ${nota('senza influenza, poi +1 influenza ogni volta')}` : nota('+1 influenza')} ${nota('· una volta per round, su un d20 fallito che usava il bonus dello spirito')}`)}
+        ${L >= 2 && !a.senza('Tabù') ? riga('Tabù', `${spunta(id, 'medium|tabu', me.tabu, 'accettato oggi')} ${nota('2 impulsi gratuiti; se lo viola: −2 a tutto per 1 ora e +1 influenza')}`) : ''}
+        ${riga('Spirito più debole', `rinuncia a ${selOcc(id, 'medium|rinunciati', Array.from({ length: a.nPoteri + 1 }, (_, i) => [i, i]), a.rinunciati)} poteri ${nota(`dal più forte; ${L >= 19 ? 4 : 2} impulsi gratuiti per ciascuno`)}`)}
+      </div>
+      ${sp ? `<h4>Poteri dello spirito</h4><ul class="pf-poteri">${sp.poteri.map(([nome, f, usi], i) => (L < livP[i] ? `<li class="non-ancora"><b>${esc(nome)}</b> <small class="muto">(${livP[i]}°)</small> — non ancora</li>` : !a.ha(i) ? `<li class="non-ancora"><b>${esc(nome)}</b> — ${a.attivo ? 'rinunciato oggi' : 'spento'}</li>`
+    : `<li><b>${esc(nome)}</b> ${usi ? `${contatore(id, `medium|u_sp${i}`, usi, n(me[`u_sp${i}`]))} al giorno ` : ''}— ${esc(f(L, c.m, bonus))}</li>`)).join('')}</ul>${sp.slotMesmerista && a.ha(0) ? '<p class="muto">Gli incantesimi al giorno qui sotto seguono la tabella del Mesmerista.</p>' : ''}` : ''}
+      <h4>Capacità del medium</h4>${capacitaOcc(id, 'medium', OCC.MEDIUM, L, [[c.m], c.m, me], a.senza)}`;
+  }
+
+  function sezioneMesmerista(p, d, c) {
+    const id = p.id;
+    const a = mesmeristaDi(d, c.m);
+    const { L, ms } = a;
+    const grado = [[3, 'affascinato, scosso'], [6, 'confuso, frastornato, infermo, spaventato'], [10, 'accovacciato, stordito, in preda al panico e altre gravi'], [14, 'charme e compulsioni (Spezzare Incantamento)']].filter(([l]) => L >= l).map(([, x]) => x);
+    return `<div class="fede-righe">
+        ${a.bugiardo ? riga('Consumato Bugiardo', `<b>+${a.bugiardo}</b> ${nota('a Raggirare, già nelle Abilità')}`) : ''}
+        ${a.occhiata ? riga('Occhiata Ipnotica', `<b>−${a.occhiata}</b> ${nota('a Volontà di un bersaglio entro 9 m, azione veloce; un bersaglio per volta')}`) : ''}
+        ${a.dolorosa ? riga('Occhiata Dolorosa', `<b>+${a.dolorosa}</b> ${nota('danni di precisione quando il bersaglio è ferito, una volta per round')}${a.dadi ? ` · con i propri attacchi <b>${a.dadi}d6+${a.dolorosa}</b> ${dadoOcc(id, `${a.dadi}d6+${a.dolorosa}`, 'Occhiata Dolorosa')}` : ''}`) : ''}
+        ${L >= 2 && !a.senza('Ego Torreggiante') ? riga('Ego Torreggiante', `<b>+${a.ego}</b> ${nota('a Volontà (CAR), già nei Tiri salvezza')}`) : ''}
+        ${riga('Trucchi al giorno', `${contatore(id, 'mesmerista|trucchiUsati', a.usi, n(ms.trucchiUsati))} ${nota(`CD ${a.cd} · ${a.insieme > 1 ? `${a.insieme} trucchi impiantati insieme` : 'un trucco impiantato per volta'}, uno per creatura · quelli da maestro costano 2 usi`)}`)}
+        ${a.tocco ? riga('Tocco Terapeutico', `${contatore(id, 'mesmerista|toccoUsati', a.tocco, n(ms.toccoUsati))} ${nota(`al giorno toglie una condizione: ${grado.join('; ')}`)}`) : ''}
+        ${a.potenza ? riga('Potenza Mentale', `<b>+${a.potenza}</b> ${nota('DV o creature colpite da ammaliamenti e illusioni')}`) : ''}
+        ${L >= 11 && !a.senza('Bugia Sfuggente') ? riga('Bugia Sfuggente', nota(`chi usa la magia per farlo dire il vero supera una prova di livello dell’incantatore CD ${15 + L}`)) : ''}
+        ${L >= 20 && !a.senza('Governare Menti') ? riga('Governare Menti', nota('domina a lungo le menti che ha piegato')) : ''}
+      </div>
+      ${bloccoScelte(p, d, 'mesmerista', 'Trucchi conosciuti', a.noti, 'uno al 1° e a ogni livello pari; dal 12° anche da maestro', L, a.cd, c.m)}
+      ${a.audaci ? bloccoScelte(p, d, 'mesmeristaOcchiate', 'Occhiata Audace', a.audaci, 'una al 3° e ogni 4 livelli', L, a.cd, c.m) : ''}`;
+  }
+
+  function sezioneOccultista(p, d, c) {
+    const id = p.id;
+    const a = occultistaDi(d, c.m);
+    const { L, oc } = a;
+    const nomi = Object.keys(OCC.SCUOLE);
+    const righe = a.cat.map((x) => {
+      const s = OCC.SCUOLE[x.scuola];
+      return `<li>${selOcc(id, `occultista|scuole|${x.i}`, nomi, x.scuola, `catalizzatore ${x.i + 1}`)} ${s ? `<label>focus <input type="number" min="0" data-pf1="occultista|focus|${x.i}" data-id="${id}" value="${esc(oc.focus[x.i] ?? '')}" placeholder="0" data-ridisegna-pf1 style="width:4em"></label> ${x.focus ? contatore(id, `occultista|u_${x.i}`, x.focus, x.usati) : ''} ${infoOcc('occultistaScuola', x.scuola)}
+        <br><b>${esc(s.risonante[0])}</b> ${x.focus && x.usati < x.focus ? esc(s.risonante[1](x.focus, L)) : nota(x.focus ? 'spento: focus esaurito' : 'nessun focus investito')}${x.scuola === 'Trasmutazione' && x.focus ? ` ${selOcc(id, 'occultista|fisica', FISICHE, oc.fisica || 'FOR')}` : ''}
+        <br><b>${esc(s.base[0])}</b> <small class="muto">base</small> — ${esc(s.base[1](L, a.cd, c.m))}` : ''}</li>`;
+    }).join('');
+    return `<div class="fede-righe">
+        ${riga('Focus mentale', `<b>${a.focus}</b> ${nota('punti al giorno')} · investiti <b class="${a.investito > a.focus ? 'oltre' : ''}">${a.investito}</b> · generico ${a.generico > 0 ? contatore(id, 'occultista|genericoUsati', a.generico, n(oc.genericoUsati)) : a.generico < 0 ? `<span class="oltre">${-a.generico} di troppo</span>` : '0'} ${nota('il focus generico costa il doppio')}`)}
+        ${riga('Poteri di focus', nota(`CD ${a.cd} · i poteri costano 1 focus, se non è scritto altro`))}
+        ${a.congegni ? riga('Abile con gli Oggetti Magici', `<b>+${a.congegni}</b> ${nota('a Utilizzare Congegni Magici, già nelle Abilità')}`) : ''}
+        ${a.maestro ? riga('Padronanza dei Catalizzatori', `${selOcc(id, 'occultista|padronanza', nomi, oc.padronanza, 'scuola')} ${nota('4 focus in più (già contati) da investire qui, CD e livello +4 con i suoi poteri')}`) : ''}
+      </div>
+      <h4>Catalizzatori <b>${a.cat.filter((x) => x.scuola).length}</b> / ${a.nCat} ${nota('due al 1°, uno al 2° e ogni 4 livelli; la stessa scuola si può ripetere. I bonus dei poteri risonanti sono già nella scheda')}</h4>
+      <ul class="pf-poteri">${righe}</ul>
+      ${bloccoScelte(p, d, 'occultista', 'Poteri di focus', a.nPoteri, 'uno al 1° e a ogni livello dispari, dalle scuole dei suoi catalizzatori', L, a.cd, c.m)}
+      <h4>Capacità dell’occultista</h4>${capacitaOcc(id, 'occultista', OCC.OCCULTISTA, L, [[a.cd, c.m], c.m, {}], a.senza, 90)}`;
+  }
+
+  function sezioneParapsichico(p, d, c) {
+    const id = p.id;
+    const a = parapsichicoDi(d, c.m);
+    const { L, ps, dis } = a;
+    const altri = [['Individuazione dei Pensieri', 2, () => 'come capacità magica, o spendendo uno slot', () => 1], ['Legame Telepatico', 9, () => 'come capacità magica, o con uno slot di 4° o più', () => 1], ['Telepatia', 17, () => 'comunica mentalmente entro 30 m'], ['Rifarsi', 20, () => 'un incantesimo permanente su di sé; le amplificazioni da 1 punto sono gratis']];
+    return `<div class="fede-righe">
+        ${a.via ? riga('Disciplina', nota('sostituita dall’archetipo')) : riga('Disciplina parapsichica', `${selOcc(id, 'parapsichico|disciplina', Object.keys(OCC.DISCIPLINE), ps.disciplina, 'disciplina')} ${dis ? infoOcc('parapsichicoDisciplina', dis.nome) : ''}`)}
+        ${a.car ? riga('Riserva frenica', `${contatore(id, 'parapsichico|riservaUsati', a.riserva, n(ps.riservaUsati))} ${nota(`punti: ½ livello + ${a.car}`)}`) : ''}
+        ${dis?.nome === 'Abominio' ? riga('Metà Oscura', `${spunta(id, 'parapsichico|oscura', ps.oscura, 'manifestata')} ${nota('+2 morale a Volontà già nella scheda; CD degli incantesimi +1 da aggiungere')}`) : ''}
+      </div>
+      ${dis ? `<h4>Poteri della disciplina</h4>${capacitaOcc(id, 'parapsichico', dis.poteri, L, [[c.m, a.cd], c.m, ps], () => false)}` : ''}
+      ${a.inc.length ? `<h4>Incantesimi della disciplina ${nota('conosciuti in più; un livello più alto ogni volta')}</h4><p>${a.inc.map(([nome, l]) => (L >= l ? `<b>${esc(nome)}</b>` : `<span class="muto">${esc(nome)} (${l}°)</span>`)).join(', ')}</p>` : ''}
+      ${bloccoScelte(p, d, 'parapsichico', 'Amplificazioni', a.nAmp, 'al 1°, 3° e ogni 4 livelli; dall’11° anche maggiori. Una per incantesimo', L, a.cd, c.m)}
+      <h4>Capacità del parapsichico</h4>${capacitaOcc(id, 'parapsichico', altri, L, [[], c.m, ps], a.senza, 50)}`;
+  }
+
+  function sezioneSpiritista(p, d, c) {
+    const id = p.id;
+    const a = spiritistaDi(d);
+    const { L, st, stato, focus } = a;
+    const stati = STATI_SP.filter(([k]) => a.legabile || !k.startsWith('legata'));
+    const legata = { legataEcto: `+4 di scudo alla CA, già nella scheda${L >= 8 ? '; due viticci ectoplasmatici attaccano come l’apparizione' : ''}`, legataInco: `occultamento contro gli attacchi a distanza${L >= 8 ? '; i suoi colpi toccano gli incorporei' : ''}${L >= 13 ? '; può diventare invisibile fino al turno dopo' : ''}${L >= 18 ? '; incorporeo, vola 9 m' : ''}` }[stato];
+    return `<div class="fede-righe">
+        ${a.comp ? riga('Focus emotivo', `${selOcc(id, `compagni#${a.comp.id}|forma`, Object.keys(OCC.FOCUS), focus?.nome, 'focus')} ${focus ? infoOcc('apparizione', focus.nome) : ''} ${nota('numeri dell’apparizione nei Compagni')}`)
+    : riga('Apparizione', `<button class="btn-piccolo" data-azione="pf1-aggiungi-compagno" data-id="${id}" data-tipo="apparizione">+ Crea l’apparizione</button> ${nota('compare nei Compagni con caratteristiche, CA, TS e attacchi')}`)}
+        ${riga('L’apparizione è', `${selOcc(id, 'spiritista|stato', stati, stato)}`)}
+        ${a.senza('Coscienza Condivisa') ? '' : riga('Coscienza Condivisa', a.cosc ? `${focus ? `<b>${focus.abil.map(esc).join(', ')}</b> ${nota('con Abilità Focalizzata, già nelle Abilità')} · ` : ''}<b>+${a.mente}</b> ${nota('ai TS contro l’influenza mentale (situazionale)')} · ${contatore(id, 'spiritista|spostaUsato', 1, n(st.spostaUsato))} ${nota('al giorno sposta sull’apparizione un’influenza mentale non resistita')}` : nota('spenta mentre l’apparizione è fuori'))}
+        ${a.legabile ? riga('Manifestazione Legata', `${contatore(id, 'spiritista|legataUsati', a.legata, n(st.legataUsati))} ${nota(`round al giorno, azione veloce${legata ? ` · ${legata}` : ''}`)}`) : ''}
+        ${a.interf ? riga('Interferenza Spirituale', `<b>+${a.interf}</b> ${nota(`${stato === 'ecto' ? 'scudo alla CA e circostanza ai TS, già nella scheda' : 'con l’apparizione ectoplasmatica vicina: scudo alla CA e circostanza ai TS'}${L >= 12 ? '; +2 agli alleati vicini' : ''}`)}`) : ''}
+        ${a.senza('Pastoia Eterica') ? '' : riga('Pastoia Eterica', nota('entro 15 m dall’apparizione (30 m con concentrazione, solo ectoplasmatica); può sacrificare i suoi PF per tenerla sul piano'))}
+      </div>
+      <h4>Capacità dello spiritista</h4>${capacitaOcc(id, 'spiritista', OCC.SPIRITISTA, L, [[], c.m, st], a.senza)}`;
+  }
+  // Capacità dell'apparizione secondo il focus emotivo (nella scheda del compagno)
+  function focusApparizioneHtml(x, s) {
+    const f = OCC.FOCUS[x.forma];
+    if (!f) return '<p class="muto pf-aiuto">Scegli il focus emotivo.</p>';
+    return `<div class="comp-talenti"><span class="muto">Focus: ${esc(x.forma)} · TS buoni ${f.buoni.map((k) => ({ tempra: 'Tempra', riflessi: 'Riflessi', volonta: 'Volontà' }[k])).join(' e ')}${f.talento ? ` · talento bonus ${esc(f.talento)}` : ''}</span>
+      <ul class="pf-poteri">${f.cap.map(([nome, l, t]) => (s.L < l ? `<li class="non-ancora"><b>${esc(nome)}</b> <small class="muto">(${l}°)</small> — non ancora</li>` : `<li><b>${esc(nome)}</b> — ${esc(t(10 + Math.floor(s.dv / 2) + s.m.CAR, s.dv, s.L))}</li>`)).join('')}</ul></div>`;
+  }
+
+  // Testo dal wiki delle voci delle classi occulte
+  function infoOcculte(k, nome) {
+    const ancora = nome.replace(/ /g, '_');
+    const inizia = (doc) => { const cerca = norm(nome === 'Pronostico Difensivo' ? 'Pronostico Difensiva' : nome); return blocchiTesto(doc).find((x) => norm(x).startsWith(cerca) && /^[^:]{0,70}:/.test(x)) || ''; };
+    const base = OCC.SPIRITI[nome]?.base;
+    const v = { cineta: ['Cineta/Elementi', estraiSezione(ancora)], cinetaUtilita: ['Cineta/Elementi', estraiSezione(ancora)], medium: ['Medium/Spiriti', estraiSezione(base ? `${ancora}_(${base})` : ancora, /^H[12]$/)],
+      mesmerista: ['Mesmerista', inizia], mesmeristaOcchiate: ['Mesmerista', inizia], occultista: ['Occultista/Catalizzatori_delle_Scuole', inizia], occultistaScuola: ['Occultista/Catalizzatori_delle_Scuole', estraiSezione(`Catalizzatori_di_${ancora}`, /^H[12]$/)],
+      parapsichico: ['Parapsichico', inizia], parapsichicoDisciplina: ['Parapsichico/Discipline_Parapsichiche', estraiSezione(ancora, /^H[12]$/)], apparizione: ['Spiritista/Apparizione', estraiSezione(ancora, /^H[1-3]$/)] }[k];
+    if (!v) return false;
+    apriInfo(nome, '', v[0], v[1]);
+    return true;
+  }
+  // Un punto di Bruciare in più o in meno: danni non letali e bonus del sovraflusso si aggiornano da soli
+  function bruciaCineta(p, quanti, dif) {
+    const c = calcola(p, ctx.regDi(p));
+    const d = dati(p);
+    const a = cinetaDi(d, c.m);
+    const { ci } = a;
+    const nelle = Object.keys(ci).filter((k) => /^dif_/.test(k)).reduce((x, k) => x + n(ci[k]), 0);
+    if (a.bloccato) return 'L’Anima Soverchiante non può accettare Bruciare';
+    if (quanti > 0 && a.bruciare >= a.maxTot) return `Non può accettare più di ${a.maxTot} punti di Bruciare`;
+    if (quanti < 0 && (a.bruciare < 1 || (dif ? a.inDifesa(dif) < 1 : a.bruciare <= nelle))) return dif || !nelle ? '' : 'Gli altri punti sono nelle difese: toglili da lì';
+    cambiaConPf(p, () => { ci.bruciare = a.bruciare + quanti; if (dif) ci[`dif_${dif}`] = a.inDifesa(dif) + quanti; });
+    if (!a.psico) d.pf.nonLetali = Math.max(0, n(d.pf.nonLetali) + quanti * d.classi.reduce((x, y) => x + n(y.livello), 0)) || '';
+    return '';
   }
 
   function sezioneAttaccabrighe(p, d, c) {
@@ -6758,7 +7308,7 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const [tipo, valore, tratto] of razzaDi(d)?.resistenze || []) if (!viaTratti.has(chiaveTratto(tratto))) out.push({ id: `auto-razza-${tipo}`, nome: `${tratto} (razza)`, tipo, valore, auto: true });
     for (const a of alternativiScelti(d)) for (const [tipo, valore] of a.resistenze || []) out.push({ id: `auto-razza-${tipo}`, nome: `${a.nome} (razza)`, tipo, valore, auto: true });
     const riMon = livelloClasse(d, 'Monaco') >= 13 ? monacoDi(d).ri : 0; // Anima Adamantina
-    out.push(...resistenzeNatura(d));
+    out.push(...resistenzeNatura(d), ...resistenzeOcculte(d));
     if (riMon) out.push({ id: 'auto-monaco-ri', nome: 'Anima Adamantina (Monaco)', tipo: 'ri', valore: riMon, auto: true });
     // Mastro Chimico con Mutageno Draconico, in forma mutagena: resistenza 20 all'energia del drago scelto
     const drago = livMC(d) && d.alchimista?.mutageno?.attivo && avanzatoMC(d, 'Mutageno Draconico') ? DRAGHI_MC.find((x) => x[0] === d.chimico?.drago) : null;
@@ -7129,6 +7679,9 @@ window.creaPF1 = function creaPF1(ctx) {
     if (haSpirito(d, 'Vita')) out.push({ chiave: 'incanalareSciamano', nome: 'Incanalare (Spirito della Vita)', usi: 1 + c.m.CAR + incExtra, dadi: Math.ceil(sci / 2), cd: 10 + Math.floor(sci / 2) + c.m.CAR, incanala: true, pagina: 'Sciamano/Spiriti' });
     const domDruido = NATURA.DOMINI_INCANALA[dominioDruido(d)];
     if (domDruido) { const L = livelloClasse(d, 'Druido'); out.push({ chiave: 'incanalareDruido', nome: domDruido, usi: 3 + c.m.CAR + incExtra, dadi: Math.ceil(L / 2), cd: 10 + Math.floor(L / 2) + c.m.CAR, incanala: true, pagina: 'Druido/Domini' }); }
+    // Medium con lo spirito del Gerofante o dell'Eretico (Fonte di Energia, dal 6°)
+    const med = livelloClasse(d, 'Medium') ? mediumDi(d, c.m) : null;
+    if (med?.sp?.incanala && med.ha(1)) out.push({ chiave: 'incanalareMedium', nome: `${med.sp.poteri[1][0]} (${d.medium.spirito})`, usi: 1 + c.m.CAR + incExtra, dadi: Math.ceil(med.L / 2), cd: 10 + Math.floor(med.L / 2) + c.m.CAR, incanala: true, pagina: 'Medium/Spiriti' });
     return out.map((r) => ({ ...r, usi: Math.max(0, r.usi), usati: n(d.energia.usati[r.chiave]) }));
   }
   // Energia positiva o negativa: dalla scelta del giocatore, altrimenti dall'allineamento della divinità
@@ -8655,6 +9208,12 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, 'Druido') ? sezione('druido', 'Druido: legame, empatia, forma selvatica', sezioneDruido(p, d, c), formaDruido(d) ? `<small class="pf-etichetta">in forma di ${esc(d.druido.forma)}</small>` : '') : ''}
       ${livelloClasse(d, 'Scaldo') ? sezione('scaldo', 'Scaldo: canto furioso e poteri d’ira', sezioneScaldo(p, d, c), d.scaldo?.ira ? '<small class="pf-etichetta">ira ispirata</small>' : '') : ''}
       ${livelloClasse(d, 'Sciamano') ? sezione('sciamano', 'Sciamano: spiriti, fatture, magia dello spirito', sezioneSciamano(p, d, c)) : ''}
+      ${livelloClasse(d, 'Cineta') ? sezione('cineta', 'Cineta: elementi, ondate, Bruciare', sezioneCineta(p, d, c), n(d.cineta?.bruciare) ? `<small class="pf-etichetta">Bruciare ${n(d.cineta.bruciare)}</small>` : '') : ''}
+      ${livelloClasse(d, 'Medium') ? sezione('medium', 'Medium: spirito, influenza, impulso', sezioneMedium(p, d, c), d.medium?.spirito ? `<small class="pf-etichetta">${esc(d.medium.spirito)}</small>` : '') : ''}
+      ${livelloClasse(d, 'Mesmerista') ? sezione('mesmerista', 'Mesmerista: occhiata e trucchi', sezioneMesmerista(p, d, c)) : ''}
+      ${livelloClasse(d, 'Occultista') ? sezione('occultista', 'Occultista: catalizzatori e focus mentale', sezioneOccultista(p, d, c)) : ''}
+      ${livelloClasse(d, 'Parapsichico') ? sezione('parapsichico', 'Parapsichico: disciplina, riserva frenica, amplificazioni', sezioneParapsichico(p, d, c)) : ''}
+      ${livelloClasse(d, 'Spiritista') ? sezione('spiritista', 'Spiritista: apparizione e coscienza condivisa', sezioneSpiritista(p, d, c)) : ''}
       ${livelloClasse(d, 'Convocatore') ? sezione('convocatore', 'Convocatore: evoca mostri, legame, scudo alleato', sezioneConvocatore(p, d, c)) : ''}
       ${livelloClasse(d, 'Intrepido') ? sezione('intrepido', 'Intrepido: eleganza, gesta, leggiadria', sezioneIntrepido(p, d, c)) : ''}
       ${livelloClasse(d, 'Pistolero') ? sezione('pistolero', 'Pistolero: grinta, gesta, leggiadria', sezionePistolero(p, d, c)) : ''}
@@ -8912,6 +9471,8 @@ window.creaPF1 = function creaPF1(ctx) {
       const x = attacchiForma(dati(p), c)[Number(i)];
       return x ? (cosa === 'colpo' ? tiro(x.colpo, x.nome) : ctx.eseguiTiro(x.danni, `${p.nome} · danni ${x.nome}`)) : null;
     }
+    if (tipo === 'occ') { const [formula, testo] = arg.split('|'); return ctx.eseguiTiro(formula, `${p.nome} · ${testo}`); }
+    if (tipo === 'ondata') { const x = attacchiCineta(dati(p), c)[Number(arg)]; return x ? tiro(x.colpo, x.nome) : null; }
     if (tipo === 'formad') { // attacchi della Forma Selvatica del druido
       const [i, cosa] = arg.split('|');
       const x = attacchiDruido(dati(p), c)[Number(i)];
@@ -9175,6 +9736,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (d.druido?.forma || d.scaldo?.ira) cambiaConPf(p, () => { if (d.druido) d.druido.forma = ''; if (d.scaldo) d.scaldo.ira = false; });
       if (d.druido) d.druido.formaUsati = 0;
       if (d.scaldo) Object.assign(d.scaldo, { roundUsati: 0, intendimentoUsati: 0, sapereUsati: 0 });
+      riposoOcculte(p, d);
       if (d.sciamano) { for (const k of Object.keys(d.sciamano)) if (/^(u|mag)_/.test(k)) delete d.sciamano[k]; Object.assign(d.sciamano, { battaglia: false, barriera: false }); }
       if (d.cavaliere) Object.assign(d.cavaliere, { sfida: false, condizione: false, sfidaUsati: 0, tatticoUsati: 0, fermezzaUsati: 0, onorevoleUsati: 0 });
       if (d.ninja) d.ninja.kiUsati = 0;
@@ -9478,12 +10040,19 @@ window.creaPF1 = function creaPF1(ctx) {
     'pf1-info-scelta'(el, e) { // fatture e spiriti dello sciamano: il testo dal wiki
       e?.stopPropagation?.();
       const nome = el.dataset.nome;
+      if (infoOcculte(el.dataset.k, nome)) return;
       if (el.dataset.k === 'spirito') { apriInfo(`Spirito: ${nome}`, '', 'Sciamano/Spiriti', estraiSezione(nome, /^H[12]$/)); return; }
       const v = NATURA.FATTURE.find((x) => x.nome === nome);
       if (!v) return;
       const cerca = norm({ 'Beneficio della Saggezza': 'Benificio della Saggezza', 'Risucchio Cerebrale': 'Risucchio Celebrale' }[nome] || nome);
       apriInfo(`Fattura: ${nome}`, `<div class="info-fatti">${fatto('Spirito', v.spiriti ? v.spiriti.join(', ') : '')}</div>`, v.spiriti ? 'Sciamano/Spiriti' : 'Sciamano',
         (doc) => blocchiTesto(doc).find((x) => norm(x).startsWith(cerca) && /^[^:]{0,60}:/.test(x)) || '');
+    },
+    'pf1-cineta-brucia'(el) {
+      const no = bruciaCineta(ctx.personaggio(el.dataset.id), n(el.dataset.d), el.dataset.dif);
+      if (no) ctx.toast(no, 'errore');
+      ctx.salva();
+      ctx.render();
     },
     'pf1-morfico-artigli'(el) {
       const d = dati(ctx.personaggio(el.dataset.id));
@@ -11355,8 +11924,9 @@ window.creaPF1 = function creaPF1(ctx) {
     sezioneBardo: (p) => sezioneBardo(p, dati(p), calcola(p, ctx.regDi(p))),
     sezioneMonaco: (p) => sezioneMonaco(p, dati(p), calcola(p, ctx.regDi(p))),
     cambiaIra,
-    ...Object.fromEntries(Object.entries({ cavaliereDi, ninjaDi, predatoreDi, antipaladinoDi, magusDi, morficoDi, druidoDi, scaldoDi, sciamanoDi }).map(([k, f]) => [k, (p) => f(dati(p), calcola(p, ctx.regDi(p)).m)])),
-    ...Object.fromEntries(Object.entries({ sezioneCavaliere, sezioneNinja, sezionePredatore, sezioneAntipaladino, sezioneMagus, sezioneMorfico, sezioneEnergia, sezioneDruido, sezioneScaldo, sezioneSciamano }).map(([k, f]) => [k, (p) => f(p, dati(p), calcola(p, ctx.regDi(p)))])),
+    ...Object.fromEntries(Object.entries({ cavaliereDi, ninjaDi, predatoreDi, antipaladinoDi, magusDi, morficoDi, druidoDi, scaldoDi, sciamanoDi, cinetaDi, mediumDi, mesmeristaDi, occultistaDi, parapsichicoDi, spiritistaDi }).map(([k, f]) => [k, (p) => f(dati(p), calcola(p, ctx.regDi(p)).m)])),
+    ...Object.fromEntries(Object.entries({ sezioneCavaliere, sezioneNinja, sezionePredatore, sezioneAntipaladino, sezioneMagus, sezioneMorfico, sezioneEnergia, sezioneDruido, sezioneScaldo, sezioneSciamano, sezioneCineta, sezioneMedium, sezioneMesmerista, sezioneOccultista, sezioneParapsichico, sezioneSpiritista }).map(([k, f]) => [k, (p) => f(p, dati(p), calcola(p, ctx.regDi(p)))])),
+    attacchiCineta: (p) => attacchiCineta(dati(p), calcola(p, ctx.regDi(p))), bruciaCineta,
     attacchiDruido: (p) => attacchiDruido(dati(p), calcola(p, ctx.regDi(p))), formeDruido, attacchiMostro,
     attacchiForma: (p) => attacchiForma(dati(p), calcola(p, ctx.regDi(p))), scelteCombattimento: () => SCELTE,
     velocitaClasse: (p) => velocitaClasse(dati(p)),
