@@ -2002,6 +2002,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       try {
         const url = await ctx.scegliImmagine(1280);
         if (!url) return;
+        scena_.togli(ctx.campagna(el.dataset.camp)); // solo a immagine scelta: annullando, la scena resta
         const x = { id: uid(), img: url, nome: '', cb: '' };
         sceneDi(inc).push(x);
         inc.scenaAttiva = x.id;
@@ -2921,7 +2922,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   Object.assign(azioni, scena_.azioni);
   Object.assign(moduli, scena_.moduli);
   // Chi mostra un'immagine del tracker (o toglie quella che c'è) vuole vedere quella: la scena lascia il posto
-  for (const k of ['inc-scena-mostra', 'inc-scena-scorri', 'inc-scena-modo', 'inc-scena-x', 'inc-scena', 'sm-mostra']) {
+  for (const k of ['inc-scena-mostra', 'inc-scena-scorri', 'inc-scena-modo', 'inc-scena-x', 'sm-mostra']) {
     const era = azioni[k];
     azioni[k] = (el, e) => { if (k !== 'inc-scena-x' || !el.dataset.scena) scena_.togli(ctx.campagna(el.dataset.camp)); return era(el, e); };
   }

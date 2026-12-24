@@ -13,6 +13,7 @@ window.creaScena = function creaScena(ctx, t) {
   const OGGETTI = [['📦', 'Cassa'], ['💎', 'Tesoro'], ['💰', 'Monete'], ['🚪', 'Porta'], ['🔑', 'Chiave'], ['📖', 'Libro'], ['📜', 'Pergamena'], ['🔥', 'Fuoco'], ['🕯', 'Candele'], ['🗿', 'Statua'], ['⚱️', 'Urna'], ['⚰️', 'Bara'],
     ['🪑', 'Sedia'], ['🛏', 'Letto'], ['🪨', 'Masso'], ['🌳', 'Albero'], ['⛺', 'Tenda'], ['⛲', 'Fontana'], ['🛒', 'Carro'], ['🐎', 'Cavallo'], ['⛵', 'Barca'], ['🪜', 'Scala'], ['⚙️', 'Meccanismo'], ['🔮', 'Oggetto magico'], ['💀', 'Resti'], ['❓', 'Mistero']];
   const TAGLIE = [[1, 'Normale'], [2, 'Grande (×2)'], [3, 'Enorme (×3)'], [4, 'Mastodontica (×4)'], [0.6, 'Piccola']];
+  const nella = (z, g) => g.x >= z.x && g.x <= z.x + z.w && g.y >= z.y && g.y <= z.y + z.h;
   const immagineOk = (x) => (x && t.RE_IMMAGINE.test(String(x)) ? x : '');
   const fra = (v, min, max, base) => { const k = Number(v); return Number.isFinite(k) ? Math.min(max, Math.max(min, k)) : base; };
   const dentro = (v) => fra(v, 0, 1, 0.5);
@@ -49,6 +50,7 @@ window.creaScena = function creaScena(ctx, t) {
       const i = infoDi(g, cb);
       g.visto = !cb.nascosto;
       g.terra = aTerra(i);
+      g.ignoto = !!cb.ignoto; // chi non è stato identificato resta sconosciuto anche a scontro finito
       if (g.tipo === 'mostro' && i?.nome) g.nome = i.nome;
       const img = g.tipo === 'mostro' && !g.img && !g.scheda ? t.immagineMostroCb(cb) : '';
       if (immagineOk(img) && img.length < 200000) g.img = img;
@@ -64,7 +66,7 @@ window.creaScena = function creaScena(ctx, t) {
       img: immagineOk(g.img) || immagineOk(p?.immagine) || immagineOk(sch?.immagine) || (cb && !cb.pgId ? immagineOk(t.immagineMostroCb(cb)) : ''),
       icona: g.tipo === 'oggetto' ? g.icona || '📦' : TIPI[g.tipo]?.[0] || '',
       visto: g.tipo === 'appunto' ? false : cb && g.tipo !== 'pg' ? !cb.nascosto : !!g.visto && !cb?.nascosto,
-      ignoto: !!cb?.ignoto, turno: !!cb && !!incDi(c).fase && incDi(c).attivo === cb.id,
+      ignoto: cb ? !!cb.ignoto : !!g.ignoto, turno: !!cb && !!incDi(c).fase && incDi(c).attivo === cb.id,
       terra: cb || g.tipo === 'pg' ? aTerra(i) : !!g.terra,
     };
   }
@@ -156,7 +158,8 @@ window.creaScena = function creaScena(ctx, t) {
     ritagli.clear();
     ritagli.set(chiave, '');
     if (typeof Image === 'undefined') return '';
-    ritaglia(s).then((url) => { if (url && ritagli.has(chiave)) { ritagli.set(chiave, url); ctx.salva(); } }).catch(() => {}); // il salvataggio fa ripartire l'invio
+    ritaglia(s).then((url) => { if (!url) throw new Error('immagine troppo grande'); if (ritagli.has(chiave)) { ritagli.set(chiave, url); ctx.salva(); } }) // il salvataggio fa ripartire l'invio
+      .catch((e) => ctx.toast(`La mappa non arriva ai telefoni collegati: ${esc(e.message)}`, 'errore'));
     return '';
   }
 
@@ -180,7 +183,7 @@ window.creaScena = function creaScena(ctx, t) {
   const tasto = (az, testo, a, titolo, acceso = null, extra = '') => `<button type="button" class="btn-piccolo${acceso ? ' acceso' : ''}" data-azione="${az}" ${a}${acceso === null ? '' : ` aria-pressed="${!!acceso}"`} title="${esc(titolo)}"${extra}>${testo}</button>`;
   function disegnaComandi(c, s) {
     const a = attr(c, s), q = st(s.id), viva = leggi(c).mostrata === s.id;
-    const nascoste = s.segni.filter((g) => g.tipo !== 'appunto' && !chi(c, g).visto).length;
+    const nascoste = s.segni.filter((g) => g.tipo !== 'appunto' && nella(zonaDi(s), g) && !chi(c, g).visto).length;
     return `<div class="sn-riga">
         <button type="button" class="${viva ? 'btn-piccolo acceso' : 'btn-piccolo primario'}" data-azione="sn-mostra" ${a} aria-pressed="${viva}" title="${viva ? 'I giocatori la stanno vedendo: clic per toglierla' : 'La mette sullo schermo dei giocatori e sui telefoni collegati'}">${viva ? '📺 La vedono i giocatori · togli' : '📺 Mostra ai giocatori'}</button>
         <button type="button" class="btn-piccolo" data-azione="inc-schermo" data-camp="${c.id}" title="Apre la finestra da mettere sulla TV o sul secondo monitor">🖥 Apri lo schermo</button>
@@ -220,8 +223,9 @@ window.creaScena = function creaScena(ctx, t) {
         ${g.tipo === 'oggetto' ? `<select data-sn-campo="icona" ${a} aria-label="Che oggetto è">${OGGETTI.map(([ic, n]) => `<option value="${ic}"${g.icona === ic ? ' selected' : ''}>${ic} ${n}</option>`).join('')}</select>` : ''}
         <select data-sn-campo="taglia" ${a} aria-label="Grandezza">${TAGLIE.map(([v, n]) => `<option value="${v}"${fra(g.taglia, 0.5, 6, 1) === v ? ' selected' : ''}>${n}</option>`).join('')}</select>
         ${['mostro', 'png'].includes(g.tipo) && !k.cb ? tasto('sn-terra', '☠ A terra', a, 'Segnalo come sconfitto', !!g.terra) : ''}
+        ${['mostro', 'png'].includes(g.tipo) ? tasto('sn-ignoto', k.ignoto ? '❓ Sconosciuto' : '❓ Identificato', a, k.ignoto ? 'I giocatori vedono «?», senza nome né immagine: clic quando lo identificano' : 'Clic per mostrarlo ai giocatori come «?», senza nome né immagine', k.ignoto) : ''}
         ${g.tipo === 'pg' || g.tipo === 'appunto' ? '' : tasto('sn-volto', '🖼', a, 'Immagine della pedina')}${g.img ? tasto('sn-volto-x', '× 🖼', a, 'Togli l’immagine della pedina') : ''}
-        ${g.pg || g.cb ? '' : tasto('sn-doppia', '⧉', a, 'Un’altra uguale')}
+        ${g.pg || k.cb ? '' : tasto('sn-doppia', '⧉', a, 'Un’altra uguale')}
         <button type="button" class="btn-x" data-azione="sn-via" ${a} title="Togli dalla mappa">×</button></div>
       <textarea class="sn-testo" rows="1" placeholder="Appunto solo per te (CD, danni, cosa contiene…)" aria-label="Appunto" data-sn-campo="testo" ${a}>${esc(g.testo || '')}</textarea></div>`;
   }
@@ -320,11 +324,11 @@ window.creaScena = function creaScena(ctx, t) {
     const inc = t.incontroDi(c), z = zonaDi(s), nuovi = [], gruppi = {};
     for (const g of s.segni) {
       if (!['pg', 'png', 'mostro'].includes(g.tipo) || combattenteDi(c, g) || g.terra) continue;
-      if (g.x < z.x || g.x > z.x + z.w || g.y < z.y || g.y > z.y + z.h) continue;
+      if (!nella(z, g)) continue;
       if (g.pg) {
         const p = ctx.personaggio(g.pg);
         if (!p) continue;
-        nuovi.push(Object.assign(t.combattentePersonaggio(p), g.tipo === 'png' && !g.visto ? { nascosto: true } : {}));
+        nuovi.push(Object.assign(t.combattentePersonaggio(p), g.tipo === 'png' && !g.visto ? { nascosto: true } : {}, g.tipo === 'png' && g.ignoto ? { ignoto: true } : {}));
         continue;
       }
       const sch = g.scheda ? ctx.personaggio(g.scheda) : null, base = sch?.nome || g.mostro || g.nome || 'Mostro';
@@ -332,6 +336,7 @@ window.creaScena = function creaScena(ctx, t) {
       if (g.nome && ![...inc.combattenti, ...nuovi].some((x) => !x.pgId && norm(x.nome) === norm(g.nome))) cb.nome = g.nome;
       if (g.img) cb.immagine = g.img;
       if (!g.visto) cb.nascosto = true;
+      if (g.ignoto) cb.ignoto = true;
       g.cb = cb.id;
       nuovi.push(cb);
       (gruppi[norm(base)] = gruppi[norm(base)] || []).push(cb);
@@ -372,7 +377,7 @@ window.creaScena = function creaScena(ctx, t) {
     },
     'sn-elimina'(el) {
       const { c, s } = daEl(el);
-      if (!s || !confirm(`Eliminare la scena «${s.nome || 'senza nome'}» con le sue ${s.segni.length} pedine?`)) return;
+      if (!s || !confirm(`Eliminare la scena «${s.nome || 'senza nome'}» con le sue pedine (${s.segni.length})? Resta nel cestino per 30 giorni.`)) return;
       c.tavolo.elenco = c.tavolo.elenco.filter((x) => x !== s);
       if (c.tavolo.mostrata === s.id) c.tavolo.mostrata = '';
       c.tavolo.aperta = c.tavolo.elenco[0]?.id || '';
@@ -399,7 +404,7 @@ window.creaScena = function creaScena(ctx, t) {
       if (!s) return;
       const z = zonaDi(s);
       for (const g of s.segni) {
-        if (g.tipo === 'appunto' || g.x < z.x || g.x > z.x + z.w || g.y < z.y || g.y > z.y + z.h) continue;
+        if (g.tipo === 'appunto' || !nella(z, g)) continue;
         g.visto = true;
         const cb = combattenteDi(c, g);
         if (cb) cb.nascosto = false;
@@ -456,16 +461,26 @@ window.creaScena = function creaScena(ctx, t) {
       ctx.salva();
       if (cb) ctx.render(); else aggiorna(c, s);
     },
+    'sn-ignoto'(el) {
+      const { c, s, g } = segnoDi(el);
+      if (!g) return;
+      const cb = combattenteDi(c, g);
+      g.ignoto = !chi(c, g).ignoto;
+      if (cb) cb.ignoto = g.ignoto;
+      ctx.salva();
+      if (cb) ctx.render(); else aggiorna(c, s);
+    },
     'sn-terra'(el) { const { c, s, g } = segnoDi(el); if (g) { g.terra = !g.terra; fatto(c, s); } },
     async 'sn-volto'(el) {
       const { c, s, g } = segnoDi(el);
       try { const img = g && await ctx.scegliImmagine(200); if (img) { g.img = img; const cb = combattenteDi(c, g); if (cb && !cb.pgId) cb.immagine = img; fatto(c, s); } } catch (e) { errore(e); }
     },
-    'sn-volto-x'(el) { const { c, s, g } = segnoDi(el); if (g) { delete g.img; fatto(c, s); } },
+    'sn-volto-x'(el) { const { c, s, g } = segnoDi(el); if (!g) return; const cb = combattenteDi(c, g); if (cb && cb.immagine === g.img) delete cb.immagine; delete g.img; fatto(c, s); },
     'sn-doppia'(el) {
       const { c, s, g } = segnoDi(el);
       if (!g) return;
       const k = { ...g, id: uid(), x: dentro(g.x + fra(s.grandezza, 1, 30, 5) / 100), terra: false };
+      delete k.cb; // il legame con uno scontro finito resta all'originale
       if (g.tipo === 'mostro' && g.nome) { const base = g.nome.replace(/\s+\d+$/, ''); k.nome = `${base} ${numerato(s, base) || 2}`; }
       s.segni.push(k);
       st(s.id).segno = k.id;

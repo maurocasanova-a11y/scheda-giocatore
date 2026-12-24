@@ -4354,6 +4354,13 @@
     if (via && (via.nome || via.note || via.bottino || via.mostri?.length || via.png?.length || via.sfondo || via.scene?.length)) { memorizzaEliminazione('scontro', via.nome, c.id, { scontri: [{ campagnaId: c.id, s: via }] }, `Scontro <b>${esc(via.nome || 'senza nome')}</b> eliminato`); salva(); }
     return r;
   };
+  // Anche una scena eliminata (src/scena.js)
+  const snElimina = azioni['sn-elimina'];
+  if (snElimina) azioni['sn-elimina'] = (el, ...x) => {
+    const c = campagna(el.dataset.camp), via = (c?.tavolo?.elenco || []).find((s) => s.id === el.dataset.sn);
+    snElimina(el, ...x);
+    if (via && !c.tavolo.elenco.includes(via)) { memorizzaEliminazione('scena', via.nome, c.id, { scene: [{ campagnaId: c.id, s: via }] }, `Scena <b>${esc(via.nome || 'senza nome')}</b> eliminata`); salva(); }
+  };
   Object.assign(azioni, dnd.azioni);
   Object.assign(azioni, vsb.azioni);
   Object.assign(azioni, window.Lancio.azioni(azioni, (h, t) => toast(h, t)));

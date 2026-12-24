@@ -1,12 +1,12 @@
 // Cestino: quello che si elimina resta recuperabile per 30 giorni, poi sparisce da solo.
 // Sta nei dati come S.cestino = [{ id, quando, tipo, titolo, campagnaId, cosa, libero? }]; «cosa» contiene gli elementi tolti:
-// { campagne, sessioni, personaggi, astronavi, regolamenti, combattenti: [{ campagnaId, cb }], scontri: [{ campagnaId, s }], pagine: [{ di: 'campagna:id' | 'personaggio:id', posto, pagina }] }.
+// { campagne, sessioni, personaggi, astronavi, regolamenti, combattenti: [{ campagnaId, cb }], scontri: [{ campagnaId, s }], scene: [{ campagnaId, s }], pagine: [{ di: 'campagna:id' | 'personaggio:id', posto, pagina }] }.
 // Gli allegati delle sessioni restano nella cartella dei dati, quindi tornano anche loro.
 (function () {
   const GIORNI = 30;
   const GIORNO = 86400000;
   const ELENCHI = ['campagne', 'sessioni', 'personaggi', 'astronavi', 'regolamenti'];
-  const TIPI = { campagna: ['🗺', 'Campagna'], sessione: ['📜', 'Sessione'], personaggio: ['🧝', 'Personaggio'], astronave: ['🚀', 'Astronave'], regolamento: ['📚', 'Regolamento'], scontro: ['⚔', 'Scontro preparato'], pagina: ['📄', 'Pagina'] };
+  const TIPI = { campagna: ['🗺', 'Campagna'], sessione: ['📜', 'Sessione'], personaggio: ['🧝', 'Personaggio'], astronave: ['🚀', 'Astronave'], regolamento: ['📚', 'Regolamento'], scontro: ['⚔', 'Scontro preparato'], scena: ['🎭', 'Scena'], pagina: ['📄', 'Pagina'] };
   const elenco = (S) => (Array.isArray(S.cestino) ? S.cestino : (S.cestino = []));
 
   function metti(S, { tipo, titolo, campagnaId = '', cosa }, id, ora = Date.now()) {
@@ -28,7 +28,7 @@
   function manca(S, v) {
     const c = v.cosa;
     const camp = (id) => !id || v.libero || S.campagne.some((x) => x.id === id) || (c.campagne || []).some((x) => x.id === id);
-    if ([...(c.sessioni || []), ...(c.personaggi || [])].some((x) => !camp(x.campagnaId)) || (c.scontri || []).some((x) => !camp(x.campagnaId))) return 'campagna';
+    if ([...(c.sessioni || []), ...(c.personaggi || [])].some((x) => !camp(x.campagnaId)) || [...(c.scontri || []), ...(c.scene || [])].some((x) => !camp(x.campagnaId))) return 'campagna';
     for (const { di } of c.pagine || []) {
       const [tipo, id] = String(di).split(':');
       if (tipo === 'campagna' ? !camp(id) : !S.personaggi.some((x) => x.id === id)) return tipo;
@@ -43,6 +43,7 @@
     for (const r of v.cosa.regolamenti || []) if (Array.isArray(S.tolti)) S.tolti = S.tolti.filter((x) => x !== r.id);
     for (const { campagnaId, cb } of v.cosa.combattenti || []) { const inc = S.campagne.find((c) => c.id === campagnaId)?.incontro; if (inc?.combattenti) aggiungi(inc.combattenti, cb); }
     for (const { campagnaId, s } of v.cosa.scontri || []) { const c = S.campagne.find((x) => x.id === campagnaId); if (c) aggiungi(c.scontri = c.scontri || [], s); }
+    for (const { campagnaId, s } of v.cosa.scene || []) { const c = S.campagne.find((x) => x.id === campagnaId); if (c) { c.tavolo = c.tavolo || {}; aggiungi(c.tavolo.elenco = c.tavolo.elenco || [], s); } }
     for (const { di, posto, pagina } of v.cosa.pagine || []) {
       const [tipo, x] = String(di).split(':');
       const o = tipo === 'campagna' ? S.campagne.find((c) => c.id === x) : S.personaggi.find((p) => p.id === x);
