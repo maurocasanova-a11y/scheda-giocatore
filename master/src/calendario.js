@@ -142,9 +142,10 @@ window.creaCalendario = function creaCalendario(ctx) {
         <div class="cal-griglia" style="--giorni:${cal.settimana.length}">${cal.settimana.map((g) => `<span class="cal-nome" title="${esc(g)}">${esc(cal.decadi ? g : g.slice(0, 3))}</span>`).join('')}${caselle.join('')}</div></section>
       <div class="cal-lato"><section class="pannello"><h3>${esc(K.scrivi(cal, v.scelto))}</h3>
           ${delGiorno.map((x) => voce(x)).join('') || '<p class="muto">Nessun evento in questo giorno.</p>'}
-          <form class="cal-nuovo" data-form="cal-evento" autocomplete="off"><input type="hidden" name="campagna" value="${c.id}"><input name="titolo" id="cal-titolo" placeholder="Nuovo evento" required><textarea name="note" rows="3" placeholder="Testo (facoltativo)" aria-label="Testo dell'evento"></textarea>
+          <form class="cal-nuovo" data-form="cal-evento" autocomplete="off"><input type="hidden" name="campagna" value="${c.id}"><div class="cal-riga"><input name="titolo" id="cal-titolo" placeholder="Nuovo evento in questo giorno" aria-label="Nuovo evento" required><button title="Aggiungi l'evento">+ Aggiungi</button></div>
+            <details class="cal-piu"><summary>Testo, sessione, ogni anno</summary><textarea name="note" rows="3" placeholder="Testo (facoltativo)" aria-label="Testo dell'evento"></textarea>
             ${scegliSessione(ss)}
-            <label class="riv"><input type="checkbox" name="ogniAnno" value="1"> Si ripete ogni anno</label><button>+ Aggiungi evento</button></form>
+            <label class="riv"><input type="checkbox" name="ogniAnno" value="1"> Si ripete ogni anno</label></details></form>
           ${stessa(v.scelto, ora) ? '' : `<button class="btn-piccolo" data-azione="cal-oggi" ${attr}>Fai diventare oggi questo giorno</button>`}</section>
         <section class="pannello"><h3>Prossimi 60 giorni</h3>${prossimi.map((x) => voce(x, true)).join('') || '<p class="muto">Niente in programma.</p>'}</section></div></div>
       <details class="pannello cal-imposta"><summary>Data e calendario</summary>

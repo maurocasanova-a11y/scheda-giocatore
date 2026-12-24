@@ -516,12 +516,21 @@
   const PIEDE_LICENZE = () => `<footer class="piede-licenze">Contenuti di gioco: ${LINK_OGL} (Pathfinder, Starfinder) · marchi Paizo secondo la ${LINK_CUP}, app gratuita non approvata da Paizo ·
     D&D: ${LINK_SRD} di Wizards of the Coast, ${LINK_CC} · testi italiani di Golarion Insider, Absalom Outsider e Dungeons & Dragons Wiki · <a href="#/fonti">Crediti e licenze</a></footer>`;
 
+  // Schede della campagna: quelle in c.schedeNascoste non compaiono nella barra (il loro contenuto resta, e i link le aprono lo stesso)
+  const SCHEDE_FISSE = ['diario', 'dettagli'];
+  const schedaNascosta = (c, k) => !SCHEDE_FISSE.includes(k) && Array.isArray(c.schedeNascoste) && c.schedeNascoste.includes(k);
+  function schedeCampagna(c) {
+    const r = regolamento(c.regolamentoId), navi = S.astronavi.filter((x) => x.campagnaId === c.id);
+    return [['diario', 'Diario', 'Diario delle sessioni'], ['prima', 'Prima', 'Prima della sessione'], ['personaggi', 'Personaggi'], ['lore', `Lore${c.lore?.length ? ` (${c.lore.length})` : ''}`], ['combattimento', 'Combattimento'], ['scena', 'Scena', 'Scena: mappa e pedine per i giocatori'], ['missioni', `Missioni${mis.aperte(c).length ? ` (${mis.aperte(c).length})` : ''}`], ['calendario', 'Calendario'], ['relazioni', 'Relazioni'], ...(r?.scheda === 'sf' ? [['astronavi', `Astronavi${navi.length ? ` (${navi.length})` : ''}`]] : []), ['dettagli', 'Dettagli']];
+  }
+  const scegliSchede = (c) => `<section class="pannello camp-schede"><h3>Schede da mostrare</h3>
+        <div class="riv-griglia">${schedeCampagna(c).filter(([k]) => !SCHEDE_FISSE.includes(k)).map(([k, t, tutto = t]) => `<label class="riv"><input type="checkbox" data-azione="campagna-scheda" data-id="${c.id}" data-k="${k}" ${schedaNascosta(c, k) ? '' : 'checked'}> ${tutto}</label>`).join('')}</div>
+        <p class="muto">Togli la spunta a quelle che non usi: spariscono dalla barra in alto, ma quello che contengono resta. Diario e Dettagli ci sono sempre.</p></section>`;
   function vistaCampagna(id, scheda, sotto) {
     const c = campagna(id);
     if (!c) return nonTrovato();
     const r = regolamento(c.regolamentoId);
-    const navi = S.astronavi.filter((x) => x.campagnaId === c.id);
-    const schede = [['diario', 'Diario', 'Diario delle sessioni'], ['prima', 'Prima', 'Prima della sessione'], ['personaggi', 'Personaggi'], ['lore', `Lore${c.lore?.length ? ` (${c.lore.length})` : ''}`], ['combattimento', 'Combattimento'], ['scena', 'Scena', 'Scena: mappa e pedine per i giocatori'], ['missioni', `Missioni${mis.aperte(c).length ? ` (${mis.aperte(c).length})` : ''}`], ['calendario', 'Calendario'], ['relazioni', 'Relazioni'], ...(r?.scheda === 'sf' ? [['astronavi', `Astronavi${navi.length ? ` (${navi.length})` : ''}`]] : []), ['dettagli', 'Dettagli']];
+    const schede = schedeCampagna(c).filter(([k]) => !schedaNascosta(c, k) || k === scheda);
     let corpo = '';
     if (scheda === 'personaggi') corpo = schedaPersonaggi(c, sotto);
     else if (scheda === 'lore') corpo = schedaLore(c, sotto);
@@ -990,6 +999,7 @@
         <label class="largo">Frase di copertina <small class="muto">— una riga che compare sulla copertina della campagna (vuota: l'inizio della descrizione)</small><input maxlength="160" value="${esc(c.motto || '')}" ${b('motto')}></label>
         <label class="largo">Descrizione, ambientazione, appunti<textarea rows="10" ${b('descrizione')}>${esc(c.descrizione || '')}</textarea></label>
       </div>
+      ${scegliSchede(c)}
       <section class="pannello"><h3>Immagine di sfondo</h3>${regolaSfondo(c)}</section>
       <p class="muto">Cambiando regolamento i valori già inseriti nelle schede restano, ma compaiono solo i campi con lo stesso nome.</p>
       <div class="zona-pericolo"><button class="pericolo" data-azione="elimina-campagna" data-id="${c.id}">Elimina campagna</button>
@@ -2980,6 +2990,14 @@
       menuCopertina = null;
       salva(); render();
       toast(`📜 <b>${esc(c.nome)}</b>: ${esc(c.stato.toLowerCase())}`);
+    },
+    'campagna-scheda'(el) {
+      const c = campagna(el.dataset.id), k = el.dataset.k;
+      if (!c) return;
+      const via = new Set(Array.isArray(c.schedeNascoste) ? c.schedeNascoste : []);
+      if (el.checked) via.delete(k); else via.add(k);
+      if (via.size) c.schedeNascoste = [...via]; else delete c.schedeNascoste;
+      salva(); render();
     },
     'campagna-sposta'(el) {
       if (spostaCampagna(el.dataset.id, { delta: Number(el.dataset.d) })) { salva(); render(); }

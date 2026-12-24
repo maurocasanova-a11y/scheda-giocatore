@@ -894,7 +894,10 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
 
 /* ================= Calendario (src/calendario.js) ================= */
 .cal-oggi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
-.cal-data { font-family: var(--titoli); font-size: 26px; line-height: 1.2; color: var(--oro-chiaro); }
+.cal-oggi.pannello { padding-top: 10px; padding-bottom: 10px; }
+.cal-riga { display: flex; gap: 6px; } .cal-riga input { flex: 1; min-width: 0; } .cal-riga button { flex: none; }
+.cal-piu summary { cursor: pointer; font-size: 13px; color: var(--muto); } .cal-piu[open] { display: grid; gap: 8px; } .cal-piu select { width: 100%; }
+.cal-data { font-family: var(--titoli); font-size: 22px; line-height: 1.2; color: var(--oro-chiaro); }
 .cal-data-piccola { font-size: 18px; }
 .cal-passi, .cal-altri { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cal-altri input { width: 84px; }
