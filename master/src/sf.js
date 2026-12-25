@@ -648,7 +648,14 @@ window.creaSF = function creaSF(ctx) {
     const CATEGORIE = [['mischia base', 'Mischia base'], ['mischia avanzata', 'Mischia avanzata'], ['piccola', 'Arma piccola'], ['lunga', 'Arma lunga'], ['pesante', 'Arma pesante'], ['precisione', 'Arma di precisione'], ['granata', 'Granata'], ['speciale', 'Speciale']];
     const armi = d.armi.map((a) => {
       const ca = c.armi.find((x) => x.id === a.id);
-      return `<div class="pf-arma"><div class="pf-riga">
+      // Le munizioni si contano al tavolo: restano in vista (per le armi da mischia sono tra le caselle)
+      const munizioni = `<label>Munizioni ${num(`armi#${a.id}|munizioni`, a.munizioni, 'class="pf-corto"')}</label>`;
+      const conMunizioni = a.tipo !== 'mischia' || (a.munizioni !== '' && a.munizioni != null);
+      return window.Luoghi.riga({ id: a.id, nome: a.nome, vuoto: 'Arma senza nome', classe: 'arma-riga',
+        testa: `<span class="ogg-slot">${a.tipo === 'mischia' ? 'mischia' : 'distanza'}</span>
+        <span class="pf-arma-tiri"><span>Colpire <b>${k(`arma:${a.id}:colpo`)}</b> ${dado('colpo:' + a.id, 'attacco')}</span> <span>Danni <b>${k(`arma:${a.id}:danni`)}</b> ${dado('danni:' + a.id, 'danni')}</span>
+          ${conMunizioni ? munizioni : ''}</span><small class="muto arma-nota" data-mostra="critico">${esc(a.critico || '')}</small>`,
+        corpo: `<div class="pf-riga">
         <input class="pf-largo" data-sf="armi#${a.id}|nome" data-id="${id}" value="${esc(a.nome)}" placeholder="Arma">
         ${sel(`armi#${a.id}|categoria`, CATEGORIE, a.categoria, 'data-ridisegna-sf')}
         ${sel(`armi#${a.id}|tipo`, [['distanza', 'a distanza (DES)'], ['mischia', 'in mischia (FOR)']], a.tipo, 'data-ridisegna-sf')}
@@ -658,8 +665,7 @@ window.creaSF = function creaSF(ctx) {
         <label class="pf-chk" title="Arma specializzata dal 3° livello: +livello ai danni (+½ livello con le armi piccole)">${chk(`armi#${a.id}|specializzata`, a.specializzata !== false, 'data-ridisegna-sf')} Specializzata${ca?.spec ? ` (+${ca.spec})` : ''}</label>
         <label title="Volume: un numero, L (leggero) o vuoto se trascurabile">Volume ${campo(`armi#${a.id}|volume`, a.volume, 'class="pf-corto" placeholder="L" data-ridisegna-sf')}</label>
         ${togli('armi', a.id)}</div>
-        <div class="pf-arma-tiri"><span>Colpire <b>${k(`arma:${a.id}:colpo`)}</b> ${dado('colpo:' + a.id, 'attacco')}</span><span>Danni <b>${k(`arma:${a.id}:danni`)}</b> ${dado('danni:' + a.id, 'danni')}</span>
-          <label>Munizioni ${num(`armi#${a.id}|munizioni`, a.munizioni, 'class="pf-corto"')}</label>${ca?.nota ? `<small class="muto">${esc(ca.nota)}</small>` : ''}</div></div>`;
+        ${conMunizioni ? '' : munizioni}${ca?.nota ? `<small class="muto">${esc(ca.nota)}</small>` : ''}` });
     }).join('');
     const gruppiArmi = new Map();
     for (const a of C.armi) { const g = `${a[12] || 'Altro'} · ${a[1] || '—'}`; if (!gruppiArmi.has(g)) gruppiArmi.set(g, []); gruppiArmi.get(g).push(a); }
@@ -689,15 +695,15 @@ window.creaSF = function creaSF(ctx) {
       const tutti = [...new Set(righe.flatMap((r) => String(r[4]).split(/,\s*/)).filter((x) => x && x !== '-' && x !== '—'))];
       return tutti.length ? `<div class="priv-classe"><span class="muto">${esc(kk)}:</span> ${tutti.map(esc).join(', ')}</div>` : '';
     }).join('');
-    const capacita = d.capacita.map((x) => `<div class="pf-cap"><div class="pf-riga">
+    const capacita = d.capacita.map((x) => window.Luoghi.rigaCapacita({ id: x.id, nome: x.nome, tipo: x.tipo, testo: x.descrizione, corpo: `<div class="pf-riga">
         <input class="pf-largo" data-sf="capacita#${x.id}|nome" data-id="${id}" value="${esc(x.nome)}" placeholder="Talento o capacità">
-        ${sel(`capacita#${x.id}|tipo`, ['Talento', 'Capacità di classe', 'Capacità razziale', 'Capacità del tema', 'Altro'].map((t) => [t, t]), x.tipo)}
+        ${sel(`capacita#${x.id}|tipo`, ['Talento', 'Capacità di classe', 'Capacità razziale', 'Capacità del tema', 'Altro'].map((t) => [t, t]), x.tipo, 'data-ridisegna-sf')}
         ${togli('capacita', x.id)}</div>
-        <textarea rows="2" data-sf="capacita#${x.id}|descrizione" data-id="${id}" placeholder="Effetto, usi…">${esc(x.descrizione || '')}</textarea></div>`).join('');
+        <textarea rows="2" data-sf="capacita#${x.id}|descrizione" data-id="${id}" placeholder="Effetto, usi…">${esc(x.descrizione || '')}</textarea>` })).join('');
     const nTalenti = Math.floor((c.liv + 1) / 2) + (/^umano$/i.test(d.razza.nome) ? 1 : 0);
     const corpoCap = `${privilegi ? `<h4>Privilegi di classe <small class="muto">dalle tabelle</small></h4>${privilegi}` : ''}
       <h4>Talenti e capacità <small class="muto">talenti dal livello: ${nTalenti}${/^umano$/i.test(d.razza.nome) ? ' (incluso quello bonus umano)' : ''} · presi: ${d.capacita.filter((x) => x.tipo === 'Talento').length}</small></h4>
-      ${capacita || '<p class="muto">Nessuno.</p>'}<div class="pf-piede">${aggiungi('capacita', 'Talento o capacità')}</div>
+      ${capacita ? `<div class="cap-lista">${capacita}</div>` : '<p class="muto">Nessuno.</p>'}<div class="pf-piede">${aggiungi('capacita', 'Talento o capacità')}</div>
       <details class="pf-alternativi" ${filtriTalenti.aperto ? 'open' : ''} data-sf-talenti><summary>Elenco talenti del wiki <small class="muto">(${TALENTI.length})</small></summary>
         <div class="tal-filtri">
           <label>Cerca <input type="search" data-sf-filtro="testo" value="${esc(filtriTalenti.testo)}" placeholder="nome, originale o prerequisito"></label>
@@ -740,8 +746,12 @@ window.creaSF = function creaSF(ctx) {
     }).join('');
 
     // Bonus attivabili
-    const bonus = d.bonus.map((b) => `<div class="pf-bonus${b.attivo ? ' attivo' : ''}"><div class="pf-riga">
-        <label class="pf-chk">${chk(`bonus#${b.id}|attivo`, b.attivo, 'data-ridisegna-sf')}</label>
+    const nomeBersaglio = (x) => (String(x).startsWith('abil:') ? x.slice(5) : BERSAGLI.find((y) => y[0] === x)?.[1] || x);
+    const riassuntoBonus = (b) => (b.effetti || []).map((e) => `${nomeBersaglio(e.bersaglio)} ${segno(n(e.valore))}${e.tipo && e.tipo !== 'senza tipo' ? ` ${e.tipo}` : ''}`).join(', ');
+    const bonus = d.bonus.map((b) => window.Luoghi.riga({ id: b.id, nome: b.nome, vuoto: 'Bonus senza nome', classe: `bonus-riga${b.attivo ? ' attivo' : ''}`, forza: !String(b.nome || '').trim() || !(b.effetti || []).length,
+        prima: `<label class="pf-chk" title="Attivo">${chk(`bonus#${b.id}|attivo`, b.attivo, 'data-ridisegna-sf')}</label>`,
+        testa: `<span class="bonus-effetti">${esc(riassuntoBonus(b) || 'nessun effetto')}</span>`,
+        corpo: `<div class="pf-riga">
         <input class="pf-largo" data-sf="bonus#${b.id}|nome" data-id="${id}" value="${esc(b.nome)}">
         ${togli('bonus', b.id)}</div>
         <div class="pf-effetti">${(b.effetti || []).map((e) => `<div class="pf-riga">
@@ -749,7 +759,7 @@ window.creaSF = function creaSF(ctx) {
           ${sel(`bonus#${b.id}|effetti#${e.id}|tipo`, TIPI_BONUS.map((x) => [x, x]), e.tipo, 'data-ridisegna-sf')}
           ${num(`bonus#${b.id}|effetti#${e.id}|valore`, e.valore, 'class="pf-corto" data-ridisegna-sf')}
           ${togli(`bonus#${b.id}|effetti`, e.id)}</div>`).join('')}
-          <button class="btn-piccolo" data-azione="sf-effetto" data-id="${id}" data-bonus="${b.id}">+ Effetto</button></div></div>`).join('');
+          <button class="btn-piccolo" data-azione="sf-effetto" data-id="${id}" data-bonus="${b.id}">+ Effetto</button></div>` })).join('');
     const corpoBonus = `<p class="muto pf-aiuto">Bonus dello stesso tipo non si sommano (vale il più alto), tranne circostanza e senza tipo; le penalità si sommano sempre.</p>
       ${bonus || '<p class="muto">Nessun bonus.</p>'}
       <div class="pf-piede"><select id="sf-preset-${id}">${opz(Object.keys(PRESET).map((x) => [x, x]))}</select>
@@ -757,16 +767,18 @@ window.creaSF = function creaSF(ctx) {
         <button class="btn-piccolo" data-azione="sf-preset" data-id="${id}" data-vuoto="1">+ Bonus personalizzato</button></div>`;
 
     // Equipaggiamento
-    const armature = d.armature.map((a) => `<div class="pf-riga">
-        <label class="pf-chk" title="Indossata">${chk(`armature#${a.id}|indossata`, a.indossata, 'data-ridisegna-sf')}</label>
+    const armature = d.armature.map((a) => window.Luoghi.riga({ id: a.id, nome: a.nome, vuoto: 'Armatura senza nome', classe: `prot-riga${a.indossata ? '' : ' spento'}`,
+        prima: `<label class="pf-chk" title="Indossata">${chk(`armature#${a.id}|indossata`, a.indossata, 'data-ridisegna-sf')}</label>`,
+        testa: `<span class="ogg-slot">${esc(a.tipo || '')}</span><span class="prot-dati"><span>CAE <b>${segno(n(a.cae))}</b></span><span>CAC <b>${segno(n(a.cac))}</b></span>${a.desMax === '' || a.desMax == null ? '' : `<span>DES max ${segno(n(a.desMax))}</span>`}${n(a.penalita) ? `<span>penalità −${Math.abs(n(a.penalita))}</span>` : ''}</span>`,
+        corpo: `<div class="pf-riga">
         <input class="pf-largo" data-sf="armature#${a.id}|nome" data-id="${id}" value="${esc(a.nome)}" placeholder="Armatura o scudo">
-        ${sel(`armature#${a.id}|tipo`, [['leggera', 'leggera'], ['pesante', 'pesante'], ['potenziata', 'potenziata'], ['scudo', 'scudo']], a.tipo)}
+        ${sel(`armature#${a.id}|tipo`, [['leggera', 'leggera'], ['pesante', 'pesante'], ['potenziata', 'potenziata'], ['scudo', 'scudo']], a.tipo, 'data-ridisegna-sf')}
         <label>CAE ${num(`armature#${a.id}|cae`, a.cae, 'class="pf-corto" data-ridisegna-sf')}</label><label>CAC ${num(`armature#${a.id}|cac`, a.cac, 'class="pf-corto" data-ridisegna-sf')}</label>
         <label>DES max ${num(`armature#${a.id}|desMax`, a.desMax, 'class="pf-corto" data-ridisegna-sf')}</label><label>Penalità ${num(`armature#${a.id}|penalita`, a.penalita, 'class="pf-corto" data-ridisegna-sf')}</label>
         <label>Velocità ${campo(`armature#${a.id}|velocita`, a.velocita, 'class="pf-corto"')}</label>
         <label>Upgrade ${campo(`armature#${a.id}|upgrade`, a.upgrade, 'class="pf-largo" placeholder="upgrade installati"')}</label>
         <label title="Volume: un numero, L (leggero) o vuoto se trascurabile">Volume ${campo(`armature#${a.id}|volume`, a.volume, 'class="pf-corto" placeholder="1" data-ridisegna-sf')}</label>
-        ${togli('armature', a.id)}</div>`).join('');
+        ${togli('armature', a.id)}</div>` })).join('');
     const L = window.Luoghi;
     const rigaOggetto = (o) => {
       const corpo = `<div class="pf-riga luogo-riga">

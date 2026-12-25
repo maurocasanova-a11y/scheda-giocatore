@@ -1122,7 +1122,11 @@ window.creaDND = function creaDND(ctx) {
     const crit = (tiro, espr) => (espr ? `<button class="btn-dado" data-azione="dnd-tira" data-id="${id}" data-tiro="${esc(tiro)}" title="Colpo critico: ${esc(espr)}">💥</button>` : '');
     const armi = c.forma ? c.armi.map((a) => `<div class="pf-arma"><div class="pf-arma-tiri"><b>🐾 ${esc(a.nome)}</b><span>Colpire <b>${k(`arma:${a.id}:colpo`)}</b> ${dado('colpo:' + a.id, a.nome)}</span><span>Danni <b>${k(`arma:${a.id}:danni`)}</b> ${dado('danni:' + a.id, 'danni')}${crit('critico:' + a.id, a.critico)}</span></div></div>`).join('') : d.armi.map((a) => {
       const x = c.armi.find((y) => y.id === a.id);
-      return `<div class="pf-arma"><div class="pf-riga">
+      const usi = `${x?.mischia && !x.dueMani ? `<label class="pf-chk" title="Combattere con due armi: attacco con l'azione bonus, senza il modificatore ai danni (a meno dello stile Due Armi)">${chk(`armi#${a.id}|seconda`, a.seconda, 'data-ridisegna-dnd')} seconda arma</label>` : ''}${x?.puoRischiare ? `<label class="pf-chk" title="${x.mischia ? "Maestro d'Armi Possenti" : 'Tiratore Scelto'}: già nei tiri quando è spuntato">${chk(`armi#${a.id}|rischio`, a.rischio, 'data-ridisegna-dnd')} −5 a colpire, +10 ai danni</label>` : ''}${x?.mischia && c.occulto.patto === 'Patto della Lama' ? `<label class="pf-chk" title="Patto della Lama: arma magica in cui sei sempre competente">${chk(`armi#${a.id}|patto`, a.patto, 'data-ridisegna-dnd')} arma del patto</label>` : ''}`;
+      return window.Luoghi.riga({ id: a.id, nome: a.nome, vuoto: 'Arma senza nome', classe: 'arma-riga',
+        testa: `${x && !x.comp ? '<span class="ogg-slot manca" title="Il bonus di competenza non si somma">non competente</span>' : ''}<span class="pf-arma-tiri"><span>Colpire <b>${k(`arma:${a.id}:colpo`)}</b> ${dado('colpo:' + a.id, 'attacco')}</span> <span>Danni <b>${k(`arma:${a.id}:danni`)}</b> ${dado('danni:' + a.id, 'danni')}${crit('critico:' + a.id, x?.critico)}</span>
+          ${x?.due ? `<span>A due mani <b>${k(`arma:${a.id}:due`)}</b> ${dado('due:' + a.id, 'danni a due mani')}${crit('duecritico:' + a.id, x.due.critico)}</span>` : ''}</span>${usi ? `<span class="arma-usi">${usi}</span>` : ''}`,
+        corpo: `<div class="pf-riga">
         <input class="pf-largo" data-dnd="armi#${a.id}|nome" data-id="${id}" value="${esc(a.nome)}" placeholder="Arma">
         <label>Caratteristica ${sel(`armi#${a.id}|car`, [['FOR', 'FOR (mischia)'], ['DES', 'DES (distanza)'], ['accurata', 'accurata (la migliore)'], ...['INT', 'SAG', 'CAR'].map((x) => [x, x])], a.car, 'data-ridisegna-dnd')}</label>
         <label>Danni ${campo(`armi#${a.id}|danni`, a.danni, 'class="pf-corto" placeholder="1d8"')}</label>
@@ -1130,10 +1134,7 @@ window.creaDND = function creaDND(ctx) {
         ${(() => { const forzata = a.compForzata === true || a.compForzata === false; return `<label class="pf-chk" title="${x?.auto === null ? 'Arma non del manuale: decidi tu' : `Secondo classe e razza: ${x?.auto ? 'competente' : 'non competente'}`}">${chk(`armi#${a.id}|compForzata`, x?.comp, 'data-ridisegna-dnd')} competente${x?.auto !== null && forzata && a.compForzata !== x?.auto ? ' <small class="oltre">(a mano)</small>' : ''}</label>`; })()}
         <label>Magia ${num(`armi#${a.id}|magia`, a.magia, 'class="pf-corto" min="0" max="3"')}</label>${menuSpeciale(p, 'armi', a, Object.keys(OGG.ARMI))}
         <label>Proprietà ${campo(`armi#${a.id}|proprieta`, a.proprieta, 'class="pf-largo" placeholder="versatile, lancio (6/18 m)…"')}</label>
-        ${togli('armi', a.id)}</div>${rigaSpeciale(p, 'armi', a, 'ARMI')}
-        <div class="pf-arma-tiri"><span>Colpire <b>${k(`arma:${a.id}:colpo`)}</b> ${dado('colpo:' + a.id, 'attacco')}</span><span>Danni <b>${k(`arma:${a.id}:danni`)}</b> ${dado('danni:' + a.id, 'danni')}${crit('critico:' + a.id, x?.critico)}</span>
-          ${x?.due ? `<span>A due mani <b>${k(`arma:${a.id}:due`)}</b> ${dado('due:' + a.id, 'danni a due mani')}${crit('duecritico:' + a.id, x.due.critico)}</span>` : ''}
-          ${x?.mischia && !x.dueMani ? `<label class="pf-chk" title="Combattere con due armi: attacco con l'azione bonus, senza il modificatore ai danni (a meno dello stile Due Armi)">${chk(`armi#${a.id}|seconda`, a.seconda, 'data-ridisegna-dnd')} seconda arma</label>` : ''}${x?.puoRischiare ? `<label class="pf-chk" title="${x.mischia ? "Maestro d'Armi Possenti" : 'Tiratore Scelto'}: già nei tiri quando è spuntato">${chk(`armi#${a.id}|rischio`, a.rischio, 'data-ridisegna-dnd')} −5 a colpire, +10 ai danni</label>` : ''}${x?.mischia && c.occulto.patto === 'Patto della Lama' ? `<label class="pf-chk" title="Patto della Lama: arma magica in cui sei sempre competente">${chk(`armi#${a.id}|patto`, a.patto, 'data-ridisegna-dnd')} arma del patto</label>` : ''}</div></div>`;
+        ${togli('armi', a.id)}</div>` }) + rigaSpeciale(p, 'armi', a, 'ARMI');
     }).join('');
     const gruppiArmi = [...new Set(ARMI_BASE.map((a) => a[1]))];
     const sceltaArma = `<span class="pf-dal-wiki">dal manuale: <select id="dnd-scelta-arma-${id}"><option value="">— scegli —</option>${gruppiArmi.map((g) => `<optgroup label="Armi ${esc(g)}">${ARMI_BASE.filter((a) => a[1] === g).map((a) => `<option value="${esc(a[0])}">${esc(a[0])} (${esc(a[2] || '—')})</option>`).join('')}</optgroup>`).join('')}</select>
@@ -1218,20 +1219,21 @@ window.creaDND = function creaDND(ctx) {
       const tutti = iP < 0 ? [] : [...new Set(righe.flatMap((r) => String(r[iP]).split(/,\s*/)).map((x) => x.replace(/"/g, '').trim()).filter((x) => x && !/^[-—─]+$/.test(x) && !(sottoDiClasse(cl) && /^Privilegio de/.test(x))))]; // quelli della sottoclasse sono elencati sotto
       return tutti.length ? `<div class="priv-classe"><span class="muto">${esc(kk.nome)}${cl.sottoclasse ? ` (${esc(cl.sottoclasse)})` : ''}:</span> ${tutti.map(esc).join(', ')}</div>` : '';
     }).join('');
-    const capacita = d.capacita.map((x) => `<div class="pf-cap" data-cap="${x.id}"><div class="pf-riga">
+    const capacita = d.capacita.map((x) => `<div class="cap-voce" data-cap="${x.id}">${window.Luoghi.rigaCapacita({ id: x.id, nome: x.nome, tipo: x.tipo, testo: x.descrizione, corpo: `<div class="pf-riga">
         <input class="pf-largo" data-dnd="capacita#${x.id}|nome" data-id="${id}" value="${esc(x.nome)}" placeholder="Talento, privilegio, tratto" data-ridisegna-dnd>
-        ${sel(`capacita#${x.id}|tipo`, ['Talento', 'Privilegio di classe', 'Tratto razziale', 'Background', 'Altro'].map((t) => [t, t]), x.tipo)}${togli('capacita', x.id)}</div>
-        ${rigaTalento(p, d, c, x)}
-        <textarea rows="2" data-dnd="capacita#${x.id}|descrizione" data-id="${id}" placeholder="Effetto, usi…">${esc(x.descrizione || '')}</textarea></div>`).join('');
-    const corpoCap = `${privilegi ? `<h4>Privilegi di classe <small class="muto">dalle tabelle</small></h4>${privilegi}` : ''}${c.privilegi.map((b) => boxSottoclasse(p, d, c, b)).join('')}<h4>Talenti e capacità</h4>${capacita || '<p class="muto">Nessuna.</p>'}<div class="pf-piede"><span class="pf-dal-wiki">dal manuale: <select id="dnd-scelta-talento-${id}"><option value="">— scegli un talento —</option>${opzTalenti(d, c)}</select> <button class="btn-piccolo" data-azione="dnd-talento-aggiungi" data-id="${id}">Aggiungi</button></span>${aggiungi('capacita', 'Altra capacità')}</div>`;
+        ${sel(`capacita#${x.id}|tipo`, ['Talento', 'Privilegio di classe', 'Tratto razziale', 'Background', 'Altro'].map((t) => [t, t]), x.tipo, 'data-ridisegna-dnd')}${togli('capacita', x.id)}</div>
+        <textarea rows="2" data-dnd="capacita#${x.id}|descrizione" data-id="${id}" placeholder="Effetto, usi…">${esc(x.descrizione || '')}</textarea>` })}${rigaTalento(p, d, c, x)}</div>`).join('');
+    const corpoCap = `${privilegi ? `<h4>Privilegi di classe <small class="muto">dalle tabelle</small></h4>${privilegi}` : ''}${c.privilegi.map((b) => boxSottoclasse(p, d, c, b)).join('')}<h4>Talenti e capacità</h4>${capacita ? `<div class="cap-lista">${capacita}</div>` : '<p class="muto">Nessuna.</p>'}<div class="pf-piede"><span class="pf-dal-wiki">dal manuale: <select id="dnd-scelta-talento-${id}"><option value="">— scegli un talento —</option>${opzTalenti(d, c)}</select> <button class="btn-piccolo" data-azione="dnd-talento-aggiungi" data-id="${id}">Aggiungi</button></span>${aggiungi('capacita', 'Altra capacità')}</div>`;
 
     // Equipaggiamento
-    const armature = d.armature.map((a) => `<div class="pf-riga">
-        <label class="pf-chk" title="Indossata">${chk(`armature#${a.id}|indossata`, a.indossata, 'data-ridisegna-dnd')}</label>
+    const armature = d.armature.map((a) => window.Luoghi.riga({ id: a.id, nome: a.nome, vuoto: 'Armatura senza nome', classe: `prot-riga${a.indossata ? '' : ' spento'}`,
+        prima: `<label class="pf-chk" title="Indossata">${chk(`armature#${a.id}|indossata`, a.indossata, 'data-ridisegna-dnd')}</label>`,
+        testa: `<span class="ogg-slot">${esc(a.tipo || '')}</span><span class="prot-dati"><span>CA <b>${a.tipo === 'scudo' ? segno(n(a.ca)) : n(a.ca)}</b>${n(a.magia) ? ` ${segno(n(a.magia))}` : ''}</span>${a.furtivita ? '<span title="Svantaggio alle prove di Furtività">svant. Furtività</span>' : ''}</span>`,
+        corpo: `<div class="pf-riga">
         <input class="pf-largo" data-dnd="armature#${a.id}|nome" data-id="${id}" value="${esc(a.nome)}" placeholder="Armatura o scudo">
         ${sel(`armature#${a.id}|tipo`, [['leggera', 'leggera (+DES)'], ['media', 'media (+DES max 2)'], ['pesante', 'pesante'], ['scudo', 'scudo']], a.tipo, 'data-ridisegna-dnd')}
         <label>CA ${num(`armature#${a.id}|ca`, a.ca, 'class="pf-corto" data-ridisegna-dnd')}</label><label>Magia ${num(`armature#${a.id}|magia`, a.magia, 'class="pf-corto" data-ridisegna-dnd')}</label>${menuSpeciale(p, 'armature', a, Object.keys(OGG.ARMATURE).filter((x) => x.startsWith('Scudo') === (a.tipo === 'scudo')))}
-        <label class="pf-chk" title="Svantaggio alle prove di Furtività">${chk(`armature#${a.id}|furtivita`, a.furtivita)} svantaggio Furtività</label>${togli('armature', a.id)}</div>${rigaSpeciale(p, 'armature', a, 'ARMATURE')}`).join('');
+        <label class="pf-chk" title="Svantaggio alle prove di Furtività">${chk(`armature#${a.id}|furtivita`, a.furtivita, 'data-ridisegna-dnd')} svantaggio Furtività</label>${togli('armature', a.id)}</div>` }) + rigaSpeciale(p, 'armature', a, 'ARMATURE')).join('');
     const L = window.Luoghi;
     const rigaOggetto = (o) => {
       const q = magicoDi(o, d);

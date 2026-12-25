@@ -120,6 +120,19 @@
         ${slot ? `<span class="ogg-slot${slot.manca ? ' manca' : ''}"${slot.manca ? ' title="Indossato, ma non si sa dove: apri l\'oggetto e scegli lo slot (o «senza slot»)"' : ''}>${esc(slot.manca ? 'slot da scegliere' : slot.nome)}</span>` : ''}</summary>
       <div class="ogg-corpo">${corpo}</div></details>`;
   }
+  // Riga compatta per qualsiasi altra voce (armi, armature, bonus, resistenze, evoluzioni…): stesso aspetto e stesso comportamento.
+  //   prima: html prima del nome (es. la spunta «indossata»); testa: html dopo il nome; forza: nasce aperta (voce appena creata)
+  function riga({ id, nome = '', vuoto = 'Senza nome', prima = '', testa = '', corpo, classe = '', forza = !String(nome).trim() }) {
+    return `<details class="ogg-riga ${classe}" data-ogg-riga="${esc(id)}"${rigaAperta(id, forza) ? ' open' : ''}>
+      <summary title="Apri o chiudi le caselle">${prima}<span class="ogg-nome" data-mostra="nome" data-vuoto="${esc(vuoto)}">${esc(nome || vuoto)}</span>${testa}</summary>
+      <div class="ogg-corpo">${corpo}</div></details>`;
+  }
+  // Talento o capacità di D&D e Starfinder: nome, testo intero e tipo; le caselle si aprono con un clic (aspetto di Pathfinder 1)
+  function rigaCapacita({ id, nome, tipo, testo, corpo }) {
+    return `<details class="pf-cap cap-riga cap-intera" data-ogg-riga="${esc(id)}"${rigaAperta(id, !String(nome || '').trim()) ? ' open' : ''}>
+      <summary title="Apri o chiudi le caselle"><b class="cap-nome"><span data-mostra="nome" data-vuoto="Senza nome">${esc(nome || 'Senza nome')}</span> <small class="cap-tipo">${esc(tipo || '')}</small></b><span class="cap-testo"><span class="cap-nota" data-mostra="descrizione">${esc(String(testo || '').trim())}</span></span></summary>
+      <div class="cap-corpo ogg-corpo">${corpo}</div></details>`;
+  }
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('toggle', (e) => {
       const id = e.target?.dataset?.oggRiga;
@@ -129,13 +142,13 @@
     document.addEventListener('input', (e) => {
       const riga = e.target?.closest?.('.ogg-corpo')?.parentElement;
       const via = riga && (e.target.dataset.pf1 || e.target.dataset.dnd || e.target.dataset.sf);
-      if (!via || !/^oggetti#|\|incantesimi#/.test(via)) return;
+      if (!via) return;
       const ultimo = via.split('|').pop();
       const campo = ultimo === 'ingombro' ? 'peso' : ultimo;
       const el = riga.querySelector(`summary [data-mostra="${campo}"]`);
       if (!el) return;
       const v = e.target.value.trim();
-      el.textContent = campo === 'nome' ? v || (via.startsWith('oggetti#') ? 'Oggetto senza nome' : 'Incantesimo senza nome') : campo === 'qta' ? testoQta(v) : campo === 'peso' ? (v && v !== '0' ? `${v.replace('.', ',')} ${el.dataset.unita}` : '') : v;
+      el.textContent = campo === 'nome' ? v || el.dataset.vuoto || (via.startsWith('oggetti#') ? 'Oggetto senza nome' : 'Incantesimo senza nome') : campo === 'qta' ? testoQta(v) : campo === 'peso' ? (v && v !== '0' ? `${v.replace('.', ',')} ${el.dataset.unita}` : '') : v;
     });
   }
   // ---- Vendita di un oggetto: valore in monete (campo "valore" o prezzo scritto nelle note, es. "2.000 mo") ----
@@ -176,5 +189,5 @@
     const v = Number(t.match(/^\d+(\.\d+)?/)?.[0] || 0);
     return { interi: v * q, leggeri: 0 };
   }
-  window.Luoghi = { LISTA, lista, volumeDi, luogo, porta, opzioni, sezione, istanze, tipoDi, valoreDi, vendita, apriVendita, rigaOggetto, rigaAperta, TIPI_BORSA, conTipiBorsa, pesoBorse };
+  window.Luoghi = { LISTA, lista, volumeDi, luogo, porta, opzioni, sezione, istanze, tipoDi, valoreDi, vendita, apriVendita, rigaOggetto, rigaAperta, riga, rigaCapacita, TIPI_BORSA, conTipiBorsa, pesoBorse };
 })();

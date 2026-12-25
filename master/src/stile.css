@@ -605,6 +605,28 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 @media (max-width: 600px) { .inc-riga .inc-scuola, .inc-riga > summary > .ogg-nota { display: none; } .inc-copie { width: 24px; } .inc-riga > summary { flex-wrap: wrap; } .inc-riga .inc-lancia { margin-left: auto; } }
 .inc-riga.finito .ogg-nome { color: var(--muto); font-weight: 400; } .inc-riga.finito .inc-lancia { opacity: .45; }
 .inc-riga .pf-incantesimo { border-top: 0; }
+/* Le altre righe compatte (rigaOggetto e riga in src/luoghi.js): armi, armature, bonus, resistenze, evoluzioni e blocchi del compagno */
+.arma-riga > summary > .ogg-nome { flex: 1 1 130px; }
+.arma-nota { flex: 1 0 100%; padding-left: 22px; box-sizing: border-box; } .arma-nota:empty { display: none; }
+.arma-riga .pf-arma-tiri { gap: 2px 14px; padding: 0; margin: 0 0 0 22px; background: none; border: 0; align-items: center; }
+.arma-riga .pf-arma-tiri > span { white-space: nowrap; } .arma-riga .pf-arma-tiri b { white-space: normal; }
+.arma-usi { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 2px 14px; padding-left: 22px; font-size: 13px; }
+.prot-riga > summary > .ogg-nome, .bonus-riga > summary > .ogg-nome, .res-riga > summary > .ogg-nome { flex: 1 1 130px; }
+.prot-dati { flex: 1 0 100%; padding-left: 46px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 13px; color: var(--muto); } .prot-dati b, .res-dato b { color: var(--oro); font-size: 15px; }
+.prot-riga.spento .ogg-nome, .bonus-riga:not(.attivo) .ogg-nome { color: var(--muto); font-weight: 400; }
+.bonus-riga.attivo .ogg-nome { color: var(--verde, #6fbf73); }
+.bonus-effetti { flex: 1 1 170px; font-size: 13px; color: var(--muto); } .res-dato { font-size: 14px; }
+.ogg-corpo textarea { field-sizing: content; min-height: 3.2em; }
+.cap-tipo { display: block; font-weight: 400; font-size: 12px; color: var(--muto); }
+.cap-intera:not([open]) .cap-nota { display: inline; } .cap-intera[open] .cap-testo { visibility: hidden; height: 0; }
+.cap-voce + .cap-voce { border-top: 1px solid var(--bordo); } .cap-voce > .priv-voce { border-top: 0; padding: 0 10px 8px 32px; }
+.mit-dopo { margin: 6px 0; } .mit-dopo > summary { cursor: pointer; color: var(--muto); padding: 5px 0; } .mit-dopo > summary:hover, .mit-dopo > summary b { color: var(--oro); }
+.comp-chi { display: flex; flex-direction: column; min-width: 0; } .comp-nome { font-size: 18px; color: var(--oro); overflow-wrap: anywhere; }
+.comp-numeri { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; margin: 4px 0; }
+.comp-numeri > div { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px; border: 1px solid var(--bordo); border-radius: 6px; } .comp-numeri b { color: var(--oro); font-size: 16px; }
+.comp-numeri > div > .muto:first-child { font-size: 12px; }
+.comp-elenco { flex: 1 1 200px; font-size: 13px; line-height: 1.5; } .comp-elenco b { color: var(--oro); } .comp-car-voce { white-space: nowrap; margin-right: 8px; }
+.evo-scelta { color: var(--oro); } .evo-effetto { flex: 1 0 100%; padding-left: 22px; box-sizing: border-box; }
 /* Vendita di un oggetto dell'inventario */
 .luogo-vendi { white-space: nowrap; }
 .vendita { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 10px; margin: 2px 0 4px;
