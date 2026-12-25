@@ -102,6 +102,39 @@
     }).join('');
     return `<div class="luoghi">${gruppi}</div>`;
   }
+  // ---- Riga compatta di un oggetto: nome, slot, peso e quantità; con un clic si aprono le caselle da compilare ----
+  //   segni: html sempre visibile accanto al nome (bonus attivo, cariche, info…); slot: { nome } o { manca: true };
+  //   peso: testo già pronto (es. "0,5 kg"); corpo: html delle caselle. Gli oggetti senza nome nascono aperti.
+  const oggettiAperti = new Set();
+  const testoQta = (q) => (q === '' || q == null || Number(q) === 1 ? '' : `×${q}`);
+  function rigaOggetto({ o, immagine = '', segni = '', slot = null, peso = '', unita = '', corpo }) {
+    if (!String(o.nome || '').trim() || venditaAperta === o.id) oggettiAperti.add(o.id);
+    const nota = String(o.note || '').trim().replace(slot && !slot.manca ? /^slot [^·]+(· *|$)/i : /^$/, ''); // lo slot si vede già a destra
+    if (unita && Number(o.qta) > 1) unita += ' cad.'; // il peso scritto è quello di un pezzo
+    return `<details class="ogg-riga" data-ogg-riga="${esc(o.id)}"${oggettiAperti.has(o.id) ? ' open' : ''}>
+      <summary title="Apri o chiudi le caselle dell'oggetto">${immagine}<span class="ogg-nome" data-mostra="nome">${esc(o.nome || 'Oggetto senza nome')}</span><b class="ogg-qta" data-mostra="qta">${esc(testoQta(o.qta))}</b>${segni}
+        <small class="ogg-nota muto" data-mostra="note">${esc(nota)}</small>
+        <small class="ogg-peso muto" data-mostra="peso" data-unita="${esc(unita)}">${peso !== '' && peso != null && peso !== 0 ? esc(`${String(peso).replace('.', ',')} ${unita}`) : ''}</small>
+        ${slot ? `<span class="ogg-slot${slot.manca ? ' manca' : ''}"${slot.manca ? ' title="Indossato, ma non si sa dove: apri l\'oggetto e scegli lo slot (o «senza slot»)"' : ''}>${esc(slot.manca ? 'slot da scegliere' : slot.nome)}</span>` : ''}</summary>
+      <div class="ogg-corpo">${corpo}</div></details>`;
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('toggle', (e) => {
+      const id = e.target?.dataset?.oggRiga;
+      if (id) { if (e.target.open) oggettiAperti.add(id); else oggettiAperti.delete(id); }
+    }, true);
+    // Mentre si scrive nelle caselle, la riga in testa si aggiorna da sola
+    document.addEventListener('input', (e) => {
+      const riga = e.target?.closest?.('.ogg-corpo')?.parentElement;
+      const via = riga && (e.target.dataset.pf1 || e.target.dataset.dnd || e.target.dataset.sf);
+      if (!via || !via.startsWith('oggetti#')) return;
+      const campo = via.split('|')[1] === 'ingombro' ? 'peso' : via.split('|')[1];
+      const el = riga.querySelector(`summary [data-mostra="${campo}"]`);
+      if (!el) return;
+      const v = e.target.value.trim();
+      el.textContent = campo === 'nome' ? v || 'Oggetto senza nome' : campo === 'qta' ? testoQta(v) : campo === 'peso' ? (v && v !== '0' ? `${v.replace('.', ',')} ${el.dataset.unita}` : '') : v;
+    });
+  }
   // ---- Vendita di un oggetto: valore in monete (campo "valore" o prezzo scritto nelle note, es. "2.000 mo") ----
   const valoreDi = (o) => {
     if (o?.valore !== '' && o?.valore != null && Number(o.valore) > 0) return Number(o.valore);
@@ -140,5 +173,5 @@
     const v = Number(t.match(/^\d+(\.\d+)?/)?.[0] || 0);
     return { interi: v * q, leggeri: 0 };
   }
-  window.Luoghi = { LISTA, lista, volumeDi, luogo, porta, opzioni, sezione, istanze, tipoDi, valoreDi, vendita, apriVendita, TIPI_BORSA, conTipiBorsa, pesoBorse };
+  window.Luoghi = { LISTA, lista, volumeDi, luogo, porta, opzioni, sezione, istanze, tipoDi, valoreDi, vendita, apriVendita, rigaOggetto, TIPI_BORSA, conTipiBorsa, pesoBorse };
 })();

@@ -9245,11 +9245,16 @@ window.creaPF1 = function creaPF1(ctx) {
       const ow = oggettoDi(o.nome);
       const b = o.bonusId ? d.bonus.find((x) => x.id === o.bonusId) : null;
       const creato = o.creazioneId ? (d.creazioni || []).find((x) => x.id === o.creazioneId) : null;
-      return `<div class="pf-riga luogo-riga">
-        ${immagineOk(creato?.immagine) ? `<button class="off-mini" data-azione="pf1-off-immagine-vedi" data-id="${id}" data-off="${creato.id}" title="Immagine dell'oggetto"><img src="${creato.immagine}" alt=""></button>` : ''}
-        <input class="pf-largo" data-pf1="oggetti#${o.id}|nome" data-id="${id}" value="${esc(o.nome)}" placeholder="Oggetto">${creato?.crescita ? riassuntoCrescita(d, creato) : ''}${creato?.categoria === 'bacchetta' && creato.rarita !== 'normale' ? caricheBacchetta(id, creato, calcolaCreazione(creato, d)) : ''}
+      const addosso = !L || L.tipoDi(L.luogo(o, d), d).k === 'indossato';
+      const chiaveAuto = slotAuto(o, d);
+      const nomeSlot = (k) => (k === 'anello' ? 'Anello' : k === 'nessuno' ? 'senza slot' : SLOT_CORPO.find((s) => s[0] === k)?.[1] || '');
+      const slotScelto = nomeSlot(o.slot || chiaveAuto) || (/^(-|—|nessuno)?$/.test(norm(ow?.[2] || 'x')) ? 'senza slot' : '');
+      const immagine = `${immagineOk(creato?.immagine) ? `<button class="off-mini" data-azione="pf1-off-immagine-vedi" data-id="${id}" data-off="${creato.id}" title="Immagine dell'oggetto"><img src="${creato.immagine}" alt=""></button>` : ''}`;
+      const segni = `${creato?.categoria === 'bacchetta' && creato.rarita !== 'normale' ? caricheBacchetta(id, creato, calcolaCreazione(creato, d)) : ''}
         ${ow ? `<button class="btn-mini" data-azione="pf1-info-oggetto" data-nome="${esc(ow[0])}" title="Descrizione dal wiki">i</button>` : ''}
-        ${b ? `<label class="pf-chk" title="Bonus attivo (${esc(riassuntoBonus(b))})">${chk(`bonus#${b.id}|attivo`, b.attivo, 'data-ridisegna-pf1')} attivo</label>` : ''}
+        ${b ? `<label class="pf-chk" title="Bonus attivo (${esc(riassuntoBonus(b))})">${chk(`bonus#${b.id}|attivo`, b.attivo, 'data-ridisegna-pf1')} attivo</label>` : ''}`;
+      const corpo = `<div class="pf-riga luogo-riga">
+        <input class="pf-largo" data-pf1="oggetti#${o.id}|nome" data-id="${id}" value="${esc(o.nome)}" placeholder="Oggetto">${creato?.crescita ? riassuntoCrescita(d, creato) : ''}
         <label>Qtà ${num(`oggetti#${o.id}|qta`, o.qta, 'min="0"')}</label>
         <label>Peso cad. ${num(`oggetti#${o.id}|peso`, o.peso, 'step="0.1"')}</label>
         <label title="Valore di un pezzo in monete d'oro (per la vendita)">Valore ${num(`oggetti#${o.id}|valore`, o.valore, `min="0" step="0.01" class="pf-corto" placeholder="${L?.valoreDi(o) || 'mo'}" data-ridisegna-pf1`)}</label>
@@ -9264,6 +9269,8 @@ window.creaPF1 = function creaPF1(ctx) {
         })() : ''}
         ${togli('oggetti', o.id)}
       </div>`;
+      if (!L) return corpo;
+      return L.rigaOggetto({ o, immagine, segni, slot: addosso ? (slotScelto ? { nome: slotScelto } : { manca: true }) : null, peso: n(o.peso) || '', unita: 'kg', corpo });
     };
     const oggetti = L
       ? L.sezione({

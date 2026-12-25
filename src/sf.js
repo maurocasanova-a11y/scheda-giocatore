@@ -767,13 +767,16 @@ window.creaSF = function creaSF(ctx) {
         <label title="Volume: un numero, L (leggero) o vuoto se trascurabile">Volume ${campo(`armature#${a.id}|volume`, a.volume, 'class="pf-corto" placeholder="1" data-ridisegna-sf')}</label>
         ${togli('armature', a.id)}</div>`).join('');
     const L = window.Luoghi;
-    const rigaOggetto = (o) => `<div class="pf-riga luogo-riga">
+    const rigaOggetto = (o) => {
+      const corpo = `<div class="pf-riga luogo-riga">
         <input class="pf-largo" data-sf="oggetti#${o.id}|nome" data-id="${id}" value="${esc(o.nome)}" placeholder="Oggetto">
         <label>Qtà ${num(`oggetti#${o.id}|qta`, o.qta, 'class="pf-corto" data-ridisegna-sf')}</label><label title="Volume: un numero, L (leggero, 10 = 1 volume) o vuoto se trascurabile">Volume ${campo(`oggetti#${o.id}|ingombro`, o.ingombro, 'class="pf-corto" placeholder="L" data-ridisegna-sf')}</label>
         <label title="Valore di un pezzo in crediti (per la vendita)">Valore ${num(`oggetti#${o.id}|valore`, o.valore, `class="pf-corto" min="0" placeholder="${L?.valoreDi(o) || 'cr'}" data-ridisegna-sf`)}</label>
         ${campo(`oggetti#${o.id}|note`, o.note, 'class="pf-largo" placeholder="note"')}
         ${L ? L.vendita(o, id, 'sf') : ''}
         ${L ? `<label class="luogo-dove" title="Dove si trova"><select data-sf="oggetti#${o.id}|dove" data-id="${id}" data-ridisegna-sf>${L.opzioni(L.luogo(o, d, 'sf'), d, 'sf')}</select></label>` : ''}${togli('oggetti', o.id)}</div>`;
+      return L ? L.rigaOggetto({ o, peso: String(o.ingombro ?? '').trim(), unita: 'vol.', corpo }) : corpo;
+    };
     // Volume di una riga (per il totale del luogo): "L" = un decimo, altrimenti il numero scritto
     const ingombroDi = (o) => { const v = volumeDi(o.ingombro, o.qta === '' || o.qta == null ? 1 : o.qta); return v.interi + v.leggeri / 10; };
     const oggetti = L ? L.sezione({

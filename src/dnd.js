@@ -1232,9 +1232,11 @@ window.creaDND = function creaDND(ctx) {
         <label>CA ${num(`armature#${a.id}|ca`, a.ca, 'class="pf-corto" data-ridisegna-dnd')}</label><label>Magia ${num(`armature#${a.id}|magia`, a.magia, 'class="pf-corto" data-ridisegna-dnd')}</label>${menuSpeciale(p, 'armature', a, Object.keys(OGG.ARMATURE).filter((x) => x.startsWith('Scudo') === (a.tipo === 'scudo')))}
         <label class="pf-chk" title="Svantaggio alle prove di Furtività">${chk(`armature#${a.id}|furtivita`, a.furtivita)} svantaggio Furtività</label>${togli('armature', a.id)}</div>${rigaSpeciale(p, 'armature', a, 'ARMATURE')}`).join('');
     const L = window.Luoghi;
-    const rigaOggetto = (o) => `<div class="pf-riga luogo-riga"><input class="pf-largo" data-dnd="oggetti#${o.id}|nome" data-id="${id}" value="${esc(o.nome)}" placeholder="Oggetto">
-        ${o.magico ? `<a class="btn-mini" href="${esc(WIKI + o.nome.replace(/ /g, '_'))}" target="_blank" rel="noopener" title="Descrizione sul wiki">i</a>` : ''}
-        ${vuoleSintonia(o) ? `<label class="pf-chk" title="Sintonizzato (massimo 3 oggetti)">${chk(`oggetti#${o.id}|sintonizzato`, o.sintonizzato, 'data-ridisegna-dnd')} sintonia</label>` : ''}
+    const rigaOggetto = (o) => {
+      const q = magicoDi(o, d);
+      const segni = `${o.magico ? `<a class="btn-mini" href="${esc(WIKI + o.nome.replace(/ /g, '_'))}" target="_blank" rel="noopener" title="Descrizione sul wiki">i</a>` : ''}
+        ${vuoleSintonia(o) ? `<label class="pf-chk" title="Sintonizzato (massimo 3 oggetti)">${chk(`oggetti#${o.id}|sintonizzato`, o.sintonizzato, 'data-ridisegna-dnd')} sintonia</label>` : ''}${q?.tipo === 'oggetto' && q.numerico && o.conta !== false ? `<span class="ogg-attivo${q.attivo ? '' : ' no'}">${q.attivo ? '✓ attivo' : 'non attivo'}</span>` : ''}`;
+      const corpo = `<div class="pf-riga luogo-riga"><input class="pf-largo" data-dnd="oggetti#${o.id}|nome" data-id="${id}" value="${esc(o.nome)}" placeholder="Oggetto">
         <label>Qtà ${num(`oggetti#${o.id}|qta`, o.qta, 'class="pf-corto"')}</label>
         <label title="Valore di un pezzo in monete d'oro (per la vendita)">Valore ${num(`oggetti#${o.id}|valore`, o.valore, `class="pf-corto" min="0" step="0.01" placeholder="${L?.valoreDi(o) || 'mo'}" data-ridisegna-dnd`)}</label>${campo(`oggetti#${o.id}|note`, o.note, 'class="pf-largo" placeholder="note"')}
         ${L ? L.vendita(o, id, 'dnd') : ''}
@@ -1245,6 +1247,11 @@ window.creaDND = function creaDND(ctx) {
           return `<label class="pf-slot" title="Parte del corpo su cui è indossato (figura in cima all'equipaggiamento)">parte <select data-dnd="oggetti#${o.id}|slot" data-id="${id}" data-ridisegna-dnd>
             ${opz([['', nomeAuto ? `auto (${nomeAuto})` : '— nessuna —'], ['anello', 'Anello'], ...SLOT_DND.filter(([k]) => !/^anello|^armatura$|^scudo$/.test(k)).map(([k, nm]) => [k, nm]), ['nessuno', 'nessuna parte']], o.slot || '')}</select></label>`;
         })() : ''}${togli('oggetti', o.id)}</div>${rigaMagico(p, d, o)}`;
+      if (!L) return segni + corpo;
+      const parte = o.slot || slotAutoDnd(o);
+      const nomeParte = parte === 'anello' ? 'Anello' : parte === 'nessuno' ? 'nessuna parte' : SLOT_DND.find((s) => s[0] === parte)?.[1] || '';
+      return L.rigaOggetto({ o, segni, slot: L.tipoDi(L.luogo(o, d), d).k === 'indossato' ? (nomeParte ? { nome: nomeParte } : { manca: true }) : null, corpo });
+    };
     const oggetti = L ? L.sezione({
       oggetti: d.oggetti, riga: rigaOggetto, dati: d, pg: id, sistema: 'dnd',
       aggiungi: (k) => `<button class="btn-mini" data-azione="dnd-aggiungi" data-id="${id}" data-lista="oggetti" data-dove="${k}" title="Aggiungi un oggetto qui">+</button>`,

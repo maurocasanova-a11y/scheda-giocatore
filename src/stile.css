@@ -540,6 +540,22 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 .luogo-riga { flex-wrap: wrap; margin-top: 4px; }
 .luogo-dove select { max-width: 170px; }
 .luogo-fissi { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px 32px; }
+/* Oggetti in elenco compatto: una riga ciascuno, le caselle si aprono con un clic */
+.ogg-riga { border-top: 1px solid var(--bordo); }
+.ogg-riga > summary { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; padding: 7px 6px; min-height: 40px; box-sizing: border-box; cursor: pointer; list-style: none; }
+.ogg-riga > summary::-webkit-details-marker { display: none; }
+.ogg-riga > summary::before { content: '▸'; color: var(--oro); width: 12px; flex: none; }
+.ogg-riga[open] > summary::before { content: '▾'; }
+.ogg-riga > summary:hover, .ogg-riga[open] > summary { background: rgba(127, 127, 127, .1); }
+.ogg-nome { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.ogg-qta { color: var(--oro); }
+.ogg-qta:empty, .ogg-peso:empty { display: none; }
+.ogg-nota { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ogg-peso { white-space: nowrap; }
+.ogg-slot { font-size: 12px; padding: 1px 9px; border: 1px solid var(--bordo); border-radius: 10px; white-space: nowrap; min-width: 62px; text-align: center; }
+.ogg-slot.manca { border-style: dashed; border-color: var(--oro); color: var(--oro); }
+.ogg-attivo { font-size: 12px; color: var(--verde, #6fbf73); white-space: nowrap; } .ogg-attivo.no { color: var(--muto); }
+.ogg-corpo { padding: 4px 6px 12px 28px; }
 /* Vendita di un oggetto dell'inventario */
 .luogo-vendi { white-space: nowrap; }
 .vendita { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 10px; margin: 2px 0 4px;
