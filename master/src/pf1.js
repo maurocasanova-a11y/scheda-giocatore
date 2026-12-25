@@ -9101,22 +9101,48 @@ window.creaPF1 = function creaPF1(ctx) {
           <span class="pf-pallini">${l.troppoAlto ? `<span class="oltre">serve ${esc(inc.car)} ${10 + l.L}</span>` : usoSlot(p, inc, ci, l)}
             ${mostraConosciuti && l.conosciuti !== '' ? `<span class="${l.noti > l.conosciuti ? 'oltre' : 'muto'}" title="${ibrido(inc) ? 'Incantesimi preparati oggi (dal libro): nell\'elenco / massimo. Non si consumano: lanciarli usa gli slot' : 'Incantesimi conosciuti: nell\'elenco / massimo'}">${ibrido(inc) ? 'preparati' : 'conosciuti'} ${l.noti}/${l.conosciuti}</span>` : ''}</span>
         </div>`).join('');
-      const perLivello = [...new Set(incantesimi.map((s) => n(s.livello)))].sort((a, b) => a - b).map((L) => `<h4>Livello ${L}</h4>` +
-        incantesimi.filter((s) => n(s.livello) === L).map((s) => {
-          const v = incantesimoDi(s.nome);
-          return `<div class="pf-riga pf-incantesimo">
-          <input class="pf-largo" data-pf1="incantatori#${inc.id}|incantesimi#${s.id}|nome" data-id="${id}" value="${esc(s.nome)}">
-          ${s.nome && incMitici(d).has(norm(s.nome)) ? SEGNO_MITICO : ''}
-          ${libroDi(inc) && s.nome && !nelLibro(inc, s.nome) ? `<small class="oltre" title="Non è scritto nel ${esc(libroDi(inc)[0].toLowerCase())}: non si può preparare">non nel ${libroDi(inc)[0] === 'Famiglio' ? 'famiglio' : libroDi(inc)[0] === 'Formulario' ? 'formulario' : 'libro'}</small>` : ''}
-          ${v ? `<small class="pf-scuola" title="${esc(v.scuola)}">${esc(v.base)}</small><button class="btn-mini" data-azione="pf1-info-inc" data-nome="${esc(v.nome)}" title="Descrizione dal wiki">i</button>` : ''}
-          ${(() => { const f = v ? focusScuola(d, v.scuola) : 0; const cdL = ci.livelli.find((l) => l.L === n(s.livello))?.cd; return f && cdL ? `<small class="pf-cd-foc" title="CD dei tiri salvezza con Incantesimi Focalizzati${f > 1 ? ' e Superiore' : ''} (+${f})">CD ${cdL + f}</small>` : ''; })()}
-          ${spontaneo ? '' : `<label title="Copie preparate">prep ${num(`incantatori#${inc.id}|incantesimi#${s.id}|preparati`, s.preparati, 'min="0"')}</label><span class="muto">lanciati ${n(s.lanciati)}</span>`}
-          ${!spontaneo && nomeClasse(inc.classe) === 'Mago' && d.mago.scuola && d.mago.scuola !== 'Universale' ? `<label class="pf-chk" title="Incantesimo di una scuola opposta: ogni copia preparata occupa 2 slot">${chk(`incantatori#${inc.id}|incantesimi#${s.id}|opposta`, s.opposta, 'data-ridisegna-pf1')} opp.</label>` : ''}
-          ${campo(`incantatori#${inc.id}|incantesimi#${s.id}|note`, s.note, 'placeholder="note (scuola, effetto…)" class="pf-largo"')}
-          <button class="btn-piccolo" data-azione="pf1-lancia" data-id="${id}" data-inc="${inc.id}" data-inc-sp="${s.id}">Lancia</button>
-          ${togli(`incantatori#${inc.id}|incantesimi`, s.id)}
-        </div>`;
-        }).join('')).join('');
+      const aperta = (chiave, forza) => (window.Luoghi?.rigaAperta?.(chiave, forza) ? ' open' : '');
+      // Un incantesimo per riga: copie rimaste, nome, segni e «Lancia»; le caselle si aprono con un clic
+      const rigaIncantesimo = (s) => {
+        const v = incantesimoDi(s.nome);
+        const L = n(s.livello);
+        const prep = n(s.preparati), resta = Math.max(0, prep - n(s.lanciati));
+        const conCopie = !spontaneo && L > 0;
+        const copie = !conCopie ? '' : !prep ? '<span class="inc-copie muto" title="Nessuna copia preparata">—</span>'
+          : `<span class="inc-copie" title="${resta} da lanciare su ${prep} preparat${prep === 1 ? 'o' : 'i'}">${prep > 5 ? `<b>${resta}</b>/${prep}` : `${'<i></i>'.repeat(resta)}${'<i class="usata"></i>'.repeat(prep - resta)}`}</span>`;
+        const f = v ? focusScuola(d, v.scuola) : 0;
+        const cdL = ci.livelli.find((l) => l.L === L)?.cd;
+        const nomeLibro = libroDi(inc)?.[0];
+        return `<details class="ogg-riga inc-riga${conCopie && !resta ? ' finito' : ''}" data-ogg-riga="${esc(s.id)}"${aperta(s.id, !String(s.nome || '').trim())}>
+          <summary title="Apri o chiudi le caselle dell'incantesimo">${conCopie ? copie : ''}<span class="ogg-nome" data-mostra="nome">${esc(s.nome || 'Incantesimo senza nome')}</span>
+            ${v ? `<button class="btn-mini" data-azione="pf1-info-inc" data-nome="${esc(v.nome)}" title="Descrizione dal wiki">i</button>` : ''}
+            ${s.nome && incMitici(d).has(norm(s.nome)) ? SEGNO_MITICO : ''}
+            ${nomeLibro && s.nome && !nelLibro(inc, s.nome) ? `<small class="oltre" title="Non è scritto nel ${esc(nomeLibro.toLowerCase())}: non si può preparare">non nel ${nomeLibro === 'Famiglio' ? 'famiglio' : nomeLibro === 'Formulario' ? 'formulario' : 'libro'}</small>` : ''}
+            <small class="ogg-nota inc-nota" data-mostra="note">${esc(String(s.note || '').trim())}</small>
+            ${f && cdL ? `<small class="pf-cd-foc" title="CD dei tiri salvezza con Incantesimi Focalizzati${f > 1 ? ' e Superiore' : ''} (+${f})">CD ${cdL + f}</small>` : ''}
+            ${v ? `<small class="inc-scuola muto" title="${esc(v.scuola)}">${esc(v.base)}${s.opposta ? ' · opposta' : ''}</small>` : ''}
+            <button class="btn-piccolo inc-lancia" data-azione="pf1-lancia" data-id="${id}" data-inc="${inc.id}" data-inc-sp="${s.id}">Lancia</button></summary>
+          <div class="ogg-corpo"><div class="pf-riga pf-incantesimo">
+            <input class="pf-largo" data-pf1="incantatori#${inc.id}|incantesimi#${s.id}|nome" data-id="${id}" value="${esc(s.nome)}" placeholder="Nome dell'incantesimo">
+            ${spontaneo ? '' : `<label title="Copie preparate">copie preparate ${num(`incantatori#${inc.id}|incantesimi#${s.id}|preparati`, s.preparati, 'min="0"')}</label><span class="muto">lanciati ${n(s.lanciati)}</span>`}
+            ${!spontaneo && nomeClasse(inc.classe) === 'Mago' && d.mago.scuola && d.mago.scuola !== 'Universale' ? `<label class="pf-chk" title="Incantesimo di una scuola opposta: ogni copia preparata occupa 2 slot">${chk(`incantatori#${inc.id}|incantesimi#${s.id}|opposta`, s.opposta, 'data-ridisegna-pf1')} opposta</label>` : ''}
+            ${campo(`incantatori#${inc.id}|incantesimi#${s.id}|note`, s.note, 'placeholder="note (dominio, effetto…)" class="pf-largo"')}
+            ${togli(`incantatori#${inc.id}|incantesimi`, s.id)}
+          </div></div></details>`;
+      };
+      // Un blocco per livello: quelli disponibili (anche ancora vuoti) e quelli che hanno già incantesimi
+      const conRighe = new Set(incantesimi.map((s) => n(s.livello)));
+      const perLivello = [...new Set([...conRighe, ...ci.livelli.filter((l) => l.base !== '' && l.base != null && (n(l.tot) > 0 || l.troppoAlto)).map((l) => l.L)])].sort((a, b) => a - b).map((L) => {
+        const suoi = incantesimi.filter((s) => n(s.livello) === L);
+        const l = ci.livelli.find((x) => x.L === L);
+        const daLanciare = suoi.reduce((a, s) => a + Math.max(0, n(s.preparati) - n(s.lanciati)), 0);
+        const noti = mostraConosciuti && l && l.conosciuti !== '' ? `<span class="${l.noti > l.conosciuti ? 'oltre' : 'muto'}" title="${ibrido(inc) ? 'Incantesimi preparati oggi (dal libro): nell\'elenco / massimo. Non si consumano: lanciarli usa gli slot' : 'Incantesimi conosciuti: nell\'elenco / massimo'}">${ibrido(inc) ? 'preparati' : 'conosciuti'} ${l.noti}/${l.conosciuti}</span>` : '';
+        return `<section class="inc-liv"><header class="inc-liv-testa"><b>${L ? `${L}° livello` : 'Trucchetti'}</b>
+          ${l ? `<span class="inc-cd" title="Classe difficoltà dei tiri salvezza">CD ${k(`inc:${inc.id}:cd:${L}`)}</span>
+          <span class="inc-uso pf-pallini">${l.troppoAlto ? `<span class="oltre">serve ${esc(inc.car)} ${10 + L}</span>` : usoSlot(p, inc, ci, l)}</span>
+          ${!spontaneo && L > 0 && daLanciare ? `<span class="inc-restano">${daLanciare} da lanciare</span>` : ''}${noti}` : ''}</header>
+          ${suoi.map(rigaIncantesimo).join('')}</section>`;
+      }).join('');
       // Elenco della classe dal wiki: suggerimenti nel campo nome e consultazione per livello e scuola
       const codice = listaDi(inc);
       // Tutta la lista della classe (0°–9°) da consultare; si aggiungono solo i livelli già accessibili
@@ -9183,7 +9209,13 @@ window.creaPF1 = function creaPF1(ctx) {
           }).join('')}</div>` : ''}
         </div>`;
       const datalist = elencoOk.length ? `<datalist id="elenco-inc-${inc.id}">${elencoOk.map((v) => `<option value="${esc(v.nome)}">${v.livelli[codice]}° · ${esc(v.base)}</option>`).join('')}</datalist>` : '';
+      const daImpostare = !String(inc.classe || '').trim() || !ci.livelli.some((l) => l.base !== '' && l.base != null);
       return `<div class="pf-inc">
+        <div class="inc-testa"><b class="inc-classe">${esc(inc.classe || 'Nuova classe da incantatore')}</b>
+          <span>${esc(inc.car)} <b>${segno(ci.mod)}</b></span><span>Liv. incantatore <b>${k(`inc:${inc.id}:cl`)}</b></span>
+          <span>Concentrazione <b>${k(`inc:${inc.id}:conc`)}</b> ${dado('conc:' + inc.id, 'Concentrazione')}</span>
+        </div>
+        <details class="inc-impostazioni" data-ogg-riga="inc-${esc(inc.id)}"${aperta(`inc-${inc.id}`, daImpostare)}><summary>⚙ Impostazioni e tabella degli incantesimi al giorno</summary>
         <div class="pf-riga">
           <input class="pf-largo" data-pf1="incantatori#${inc.id}|classe" data-id="${id}" value="${esc(inc.classe)}" placeholder="Classe">
           <label>Caratteristica ${sel(`incantatori#${inc.id}|car`, CARS.map((s) => [s, s]), inc.car)}</label>
@@ -9191,13 +9223,12 @@ window.creaPF1 = function creaPF1(ctx) {
             : `<label>Liv. incantatore ${num(`incantatori#${inc.id}|livello`, inc.livello)}</label>`}
           ${haTabella ? `<label class="pf-chk" title="Incantesimi al giorno e conosciuti presi dalla tabella della classe (Golarion Insider)">${chk(`incantatori#${inc.id}|auto`, inc.auto, 'data-ridisegna-pf1')} Tabella del wiki</label>` : ''}
           <label>${sel(`incantatori#${inc.id}|tipo`, [['preparati', 'Prepara'], ['spontanei', 'Spontaneo']], inc.tipo)}</label>
-          <span>Concentrazione <b>${k(`inc:${inc.id}:conc`)}</b> ${dado('conc:' + inc.id, 'Concentrazione')}</span>
           <button class="btn-piccolo pf-togli-classe" data-azione="pf1-rimuovi" data-id="${id}" data-lista="incantatori" data-elem="${esc(inc.id)}" data-conferma="1" title="Togli questa classe da incantatore con tutti i suoi incantesimi (es. se scelta per errore)">🗑 Togli incantatore</button>
         </div>
         <div class="pf-slot-blocco"><div class="pf-slot-tabella">
         <div class="pf-slot pf-slot-testa"><span>Liv</span><span>Base</span><span>Bonus</span><span>Tot</span><span>CD</span><span>${spontaneo ? 'Usati' : ''}</span></div>
         ${righeSlot}</div>
-        ${riepilogoSlot(inc, ci, c)}</div>
+        ${riepilogoSlot(inc, ci, c)}</div></details>
         ${libro ? vistaLibro(p, inc, libro, elenco, codice, togli) : ''}
         ${haBreviario(inc) ? `<div class="pf-riga brev-apri"><button class="btn-piccolo" data-azione="pf1-apri-breviario" data-id="${id}" data-inc="${inc.id}" title="Apre il breviario in una finestra a parte: scegli e memorizza le preghiere del giorno">✠ Apri il breviario</button>
           <span class="muto">memorizza le preghiere del giorno sfogliando un libro sacro</span></div>` : ''}

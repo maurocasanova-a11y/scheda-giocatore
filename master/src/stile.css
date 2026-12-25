@@ -584,6 +584,27 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 .ogg-slot.manca { border-style: dashed; border-color: var(--oro); color: var(--oro); }
 .ogg-attivo { font-size: 12px; color: var(--verde, #6fbf73); white-space: nowrap; } .ogg-attivo.no { color: var(--muto); }
 .ogg-corpo { padding: 4px 6px 12px 28px; }
+/* Incantesimi di Pathfinder 1: testa con i numeri, un blocco per livello, una riga per incantesimo */
+.inc-testa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.inc-classe { font-family: var(--titoli, inherit); font-size: 18px; color: var(--oro-chiaro, var(--oro)); }
+.inc-impostazioni { margin: 6px 0 10px; }
+.inc-impostazioni > summary { cursor: pointer; color: var(--muto); font-size: 13px; padding: 4px 0; }
+.inc-impostazioni > summary:hover { color: var(--oro); }
+.inc-liv { border: 1px solid var(--bordo); border-radius: var(--raggio, 6px); margin: 10px 0; overflow: hidden; }
+.inc-liv-testa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 7px 10px; font-size: 14px; background: rgba(127, 127, 127, .12); }
+.inc-liv-testa > b { font-family: var(--titoli, inherit); font-size: 15px; color: var(--oro-chiaro, var(--oro)); min-width: 84px; }
+.inc-uso { align-items: center; }
+.inc-restano { margin-left: auto; color: var(--oro); font-weight: 600; }
+.inc-riga > summary { flex-wrap: nowrap; } .inc-riga > summary > * { flex-shrink: 0; } .inc-riga > summary > .ogg-nome { flex-shrink: 1; min-width: 80px; }
+.inc-copie { display: inline-flex; flex-wrap: wrap; gap: 3px; width: 47px; flex: none; }
+.inc-copie i { width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--oro); background: var(--oro); }
+.inc-copie i.usata { background: transparent; border-color: var(--muto); }
+.inc-riga .ogg-nota { color: var(--oro); }
+.inc-riga > summary > .inc-scuola { flex: 0 2 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inc-riga > summary > .ogg-nota { flex: 1 1 0; }
+@media (max-width: 600px) { .inc-riga .inc-scuola, .inc-riga > summary > .ogg-nota { display: none; } .inc-copie { width: 24px; } .inc-riga > summary { flex-wrap: wrap; } .inc-riga .inc-lancia { margin-left: auto; } }
+.inc-riga.finito .ogg-nome { color: var(--muto); font-weight: 400; } .inc-riga.finito .inc-lancia { opacity: .45; }
+.inc-riga .pf-incantesimo { border-top: 0; }
 /* Vendita di un oggetto dell'inventario */
 .luogo-vendi { white-space: nowrap; }
 .vendita { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 10px; margin: 2px 0 4px;

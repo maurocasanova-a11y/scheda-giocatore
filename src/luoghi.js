@@ -106,6 +106,8 @@
   //   segni: html sempre visibile accanto al nome (bonus attivo, cariche, info…); slot: { nome } o { manca: true };
   //   peso: testo già pronto (es. "0,5 kg"); corpo: html delle caselle. Gli oggetti senza nome nascono aperti.
   const oggettiAperti = new Set();
+  // Riga aperta? (forza = si apre da sola, es. una voce ancora senza nome). Vale anche per gli incantesimi di Pathfinder 1
+  const rigaAperta = (id, forza) => { if (forza) oggettiAperti.add(id); return oggettiAperti.has(id); };
   const testoQta = (q) => (q === '' || q == null || Number(q) === 1 ? '' : `×${q}`);
   function rigaOggetto({ o, immagine = '', segni = '', slot = null, peso = '', unita = '', corpo }) {
     if (!String(o.nome || '').trim() || venditaAperta === o.id) oggettiAperti.add(o.id);
@@ -127,12 +129,13 @@
     document.addEventListener('input', (e) => {
       const riga = e.target?.closest?.('.ogg-corpo')?.parentElement;
       const via = riga && (e.target.dataset.pf1 || e.target.dataset.dnd || e.target.dataset.sf);
-      if (!via || !via.startsWith('oggetti#')) return;
-      const campo = via.split('|')[1] === 'ingombro' ? 'peso' : via.split('|')[1];
+      if (!via || !/^oggetti#|\|incantesimi#/.test(via)) return;
+      const ultimo = via.split('|').pop();
+      const campo = ultimo === 'ingombro' ? 'peso' : ultimo;
       const el = riga.querySelector(`summary [data-mostra="${campo}"]`);
       if (!el) return;
       const v = e.target.value.trim();
-      el.textContent = campo === 'nome' ? v || 'Oggetto senza nome' : campo === 'qta' ? testoQta(v) : campo === 'peso' ? (v && v !== '0' ? `${v.replace('.', ',')} ${el.dataset.unita}` : '') : v;
+      el.textContent = campo === 'nome' ? v || (via.startsWith('oggetti#') ? 'Oggetto senza nome' : 'Incantesimo senza nome') : campo === 'qta' ? testoQta(v) : campo === 'peso' ? (v && v !== '0' ? `${v.replace('.', ',')} ${el.dataset.unita}` : '') : v;
     });
   }
   // ---- Vendita di un oggetto: valore in monete (campo "valore" o prezzo scritto nelle note, es. "2.000 mo") ----
@@ -173,5 +176,5 @@
     const v = Number(t.match(/^\d+(\.\d+)?/)?.[0] || 0);
     return { interi: v * q, leggeri: 0 };
   }
-  window.Luoghi = { LISTA, lista, volumeDi, luogo, porta, opzioni, sezione, istanze, tipoDi, valoreDi, vendita, apriVendita, rigaOggetto, TIPI_BORSA, conTipiBorsa, pesoBorse };
+  window.Luoghi = { LISTA, lista, volumeDi, luogo, porta, opzioni, sezione, istanze, tipoDi, valoreDi, vendita, apriVendita, rigaOggetto, rigaAperta, TIPI_BORSA, conTipiBorsa, pesoBorse };
 })();
