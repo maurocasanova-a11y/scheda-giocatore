@@ -7345,14 +7345,11 @@ window.creaPF1 = function creaPF1(ctx) {
       const voci = BASE_MITICHE.filter((b) => b[0] === cat);
       const carSel = CAT_CAR.includes(cat) ? `<select data-pf1="mitico|car|${cat}" data-id="${id}" data-ridisegna-pf1 ${cat > g ? 'disabled' : ''}>${opz([['', '— +2 a… —'], ...CARS.map((s) => [s, `+2 ${NOMI_CAR[s]}`])], m.car?.[cat] || '')}</select>` : '';
       const talento = cat % 2 === 1 ? '<span class="mit-tal">talento mitico</span>' : '';
-      return `<tr class="${cat <= g ? 'raggiunta' : 'futura'}${cat === g ? ' attuale' : ''}">
-        <td><b>${cat}°</b></td>
-        <td>${voci.map((b) => `<span class="mit-base" title="${esc(b[3])}">${esc(b[1])} ${infoMitica(titoloBase(b[1]), 'Eroi_Mitici', b[2])}</span>`).join(' ')}
-          ${voci.length ? `<div class="muto mit-riass">${voci.map((b) => esc(b[3])).join(' · ')}</div>` : ''}</td>
-        <td>${carSel}${talento}${CAT_CAR.includes(cat) && cat <= g && !m.car?.[cat] ? ' <span class="oltre">⚠ da scegliere</span>' : ''}</td>
-        <td class="muto">${cat === 1 ? 'ascensione' : `${CIMENTI[cat]} ciment${CIMENTI[cat] > 1 ? 'i' : 'o'}`}</td></tr>`;
+      return `<div class="mit-cat ${cat <= g ? 'raggiunta' : 'futura'}${cat === g ? ' attuale' : ''}">
+        <div class="mit-cat-testa"><b class="mit-num" title="Categoria mitica">${cat}°</b><span class="mit-lato"><small class="muto">${cat === 1 ? 'ascensione' : `${CIMENTI[cat]} ciment${CIMENTI[cat] > 1 ? 'i' : 'o'}`}</small>${carSel}${talento}${CAT_CAR.includes(cat) && cat <= g && !m.car?.[cat] ? ' <span class="oltre">⚠ da scegliere</span>' : ''}</span></div>
+        ${voci.map((b) => `<div class="mit-voce"><b>${esc(b[1])}</b> ${infoMitica(titoloBase(b[1]), 'Eroi_Mitici', b[2])} <span class="muto">${esc(b[3])}</span></div>`).join('')}</div>`;
     }).slice(da, a).join('');
-    const tabBase = (righe) => `<div class="prog-scorri"><table class="mit-tab"><thead><tr><th>Cat.</th><th>Capacità</th><th>Caratteristica / talento</th><th>Per salire</th></tr></thead><tbody>${righe}</tbody></table></div>`;
+    const tabBase = (righe) => `<div class="mit-categorie">${righe}</div>`;
     const base = `<h4>Capacità mitiche base</h4>
       ${tabBase(righeBase(0, g))}
       ${g < 10 ? `<details class="mit-dopo" data-ogg-riga="mit-dopo-${id}"${window.Luoghi.rigaAperta(`mit-dopo-${id}`) ? ' open' : ''}><summary>Prossime categorie (${10 - g})</summary>${tabBase(righeBase(g, 10))}</details>` : ''}`;
@@ -7396,10 +7393,11 @@ window.creaPF1 = function creaPF1(ctx) {
       const sotto = s.nome === 'Potenziare Caratteristica'
         ? `<select data-pf1="mitico|scelte#${s.id}|car" data-id="${id}" data-ridisegna-pf1>${opz([['', '— caratteristica —'], ...CARS.filter((k) => k === s.car || !scelte.some((y) => y !== s && y.nome === s.nome && y.car === k)).map((k) => [k, `+2 ${NOMI_CAR[k]}`])], s.car || '')}</select>`
         : `<input data-pf1="mitico|scelte#${s.id}|dettaglio" data-id="${id}" value="${esc(s.dettaglio || '')}" placeholder="scelta / note (es. piano, scuola, nemico…)">`;
-      return `<li class="mit-presa"><span><b>${esc(s.nome)}</b> <small class="muto">(${esc(x?.tipo || '')}${uni ? ', universale' : ''}${daSecondo ? `, ${esc(secondoPercorso(d))}` : ''}${x ? `, ${x.cat}° cat.` : ''}${s.cat ? `, presa alla ${s.cat}°` : ''})</small>
-          ${x?.req?.length ? `<div class="muto mit-req">Requisito: ${esc(x.req.join(' '))}</div>` : ''}</span>
-        ${sotto}${infoMitica(s.nome, pag, x?.tipo)}
-        <button class="btn-x" data-azione="pf1-mit-togli" data-id="${id}" data-elem="${s.id}" title="Togli (la scelta normalmente non si cambia)">×</button></li>`;
+      const conCar = s.nome === 'Potenziare Caratteristica';
+      return `<li>${window.Luoghi.riga({ id: s.id, nome: s.nome, classe: 'mit-riga', forza: conCar && !s.car,
+        testa: `${infoMitica(s.nome, pag, x?.tipo)}<small class="muto mit-info">${esc(x?.tipo || '')}${uni ? ', universale' : ''}${daSecondo ? `, ${esc(secondoPercorso(d))}` : ''}${x ? `, ${x.cat}° cat.` : ''}${s.cat ? `, presa alla ${s.cat}°` : ''}</small>${conCar ? (s.car ? `<span class="mit-scelta">+2 ${esc(NOMI_CAR[s.car] || s.car)}</span>` : '<span class="oltre">⚠ da scegliere</span>') : `<span class="mit-scelta" data-mostra="dettaglio">${esc(s.dettaglio || '')}</span>`}`,
+        corpo: `<div class="pf-riga">${sotto}
+        <button class="btn-x" data-azione="pf1-mit-togli" data-id="${id}" data-elem="${s.id}" title="Togli (la scelta normalmente non si cambia)">×</button></div>${x?.req?.length ? `<div class="muto mit-req">Requisito: ${esc(x.req.join(' '))}</div>` : ''}` })}</li>`;
     }).join('');
     const disponibile = (x) => x.cat <= g && quanteScelte(d, x.nome) < limiteMitica(x, g);
     const gruppo = (titolo, lista) => {
@@ -7424,9 +7422,10 @@ window.creaPF1 = function creaPF1(ctx) {
         ${talMit.length ? `<br>Presi: ${talMit.map((x) => esc(x.nome)).join(', ')}` : ''}</p>`;
     const incMit = dm.incMitici ? `<h4>Incantesimi mitici <small class="${(m.incantesimi || []).length > dm.incMitici ? 'oltre' : 'muto'}">${(m.incantesimi || []).length} / ${dm.incMitici}</small></h4>
       <p class="muto pf-aiuto">Pari alla categoria per ogni volta che si è presa «Incantesimi Mitici»; serve saper lanciare la versione normale. Si spende potere mitico per potenziarli.</p>
-      ${(m.incantesimi || []).map((s) => `<div class="pf-riga"><input class="pf-largo" list="pf1-incantesimi-mitici" data-pf1="mitico|incantesimi#${s.id}|nome" data-id="${id}" value="${esc(s.nome || '')}" placeholder="Incantesimo" data-ridisegna-pf1>
-        ${s.nome ? infoMitica(s.nome, `Incantesimi/${s.nome.replace(/ /g, '_')}`, '') : ''}
-        <button class="btn-x" data-azione="pf1-mit-inc-togli" data-id="${id}" data-elem="${s.id}" title="Togli">×</button></div>`).join('')}
+      ${(m.incantesimi || []).map((s) => window.Luoghi.riga({ id: s.id, nome: s.nome, vuoto: 'Incantesimo da scegliere', classe: 'mit-riga',
+        testa: s.nome ? infoMitica(s.nome, `Incantesimi/${s.nome.replace(/ /g, '_')}`, '') : '',
+        corpo: `<div class="pf-riga"><input class="pf-largo" list="pf1-incantesimi-mitici" data-pf1="mitico|incantesimi#${s.id}|nome" data-id="${id}" value="${esc(s.nome || '')}" placeholder="Incantesimo" data-ridisegna-pf1>
+        <button class="btn-x" data-azione="pf1-mit-inc-togli" data-id="${id}" data-elem="${s.id}" title="Togli">×</button></div>` })).join('')}
       <div class="pf-piede"><button class="btn-piccolo" data-azione="pf1-mit-inc" data-id="${id}">+ Incantesimo mitico</button></div>
       <datalist id="pf1-incantesimi-mitici">${d.incantatori.flatMap((inc) => (inc.incantesimi || []).map((s) => s.nome)).filter((v, i, a) => v && a.indexOf(v) === i).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>` : '';
 
