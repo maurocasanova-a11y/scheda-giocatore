@@ -1,7 +1,8 @@
 'use strict';
 // Equipaggiamento comune di Pathfinder 1ª edizione dalle pagine di Golarion Insider (golarion.altervista.org), solo i fatti.
-// Generato da strumenti/pf1/equipaggiamento/genera.js. Gruppi: Alloggi e servizi, Animali, Armi alchemiche, Attrezzature alchemiche, Attrezzi di classe e abilità, Cibo e bevande, Intrattenimento, Merci di scambio, Oggetti d'avventura, Rimedi alchemici, Strumenti di tortura, Trasporti, Veleni, Vestiario.
+// Generato da strumenti/pf1/equipaggiamento/genera.js. Gruppi: Alloggi e servizi, Animali, Armi alchemiche, Attrezzature alchemiche, Attrezzi di classe e abilità, Cibo e bevande, Intrattenimento, Merci di scambio, Munizioni, Oggetti d'avventura, Rimedi alchemici, Strumenti di tortura, Trasporti, Veleni, Vestiario.
 // catalogo: [gruppo, nome, costo, peso in kg, dettagli, valore in mo, fonte (vuota = Manuale di Gioco), pagina del wiki]
+// Munizioni: in più [pezzi della confezione, luogo dove vanno, nome del singolo pezzo]
 window.PF1_MERCI = {
   catalogo: [
     ["Alloggi e servizi","Alloggio in Locanda (Buona)","2 mo","","",2,"","Alloggi_e_Servizi"],
@@ -405,6 +406,36 @@ window.PF1_MERCI = {
     ["Merci di scambio","Zafferano (0,5 kg)","15 mo",0.5,"merce di scambio: si vende a prezzo pieno",15,"","Intrattenimento_e_Merci_di_Scambio#Merci_di_Scambio"],
     ["Merci di scambio","Zenzero (0,5 kg)","2 mo",0.5,"merce di scambio: si vende a prezzo pieno",2,"","Intrattenimento_e_Merci_di_Scambio#Merci_di_Scambio"],
     ["Merci di scambio","Zucchero (0,5 kg)","3 mr",0.5,"merce di scambio: si vende a prezzo pieno",0.03,"","Intrattenimento_e_Merci_di_Scambio#Merci_di_Scambio"],
+    ["Munizioni","Cartuccia Alchemica (a Sale)","12 mo","","arma arcaica: ricarica più veloce di un passo · inceppamento +1 · solo cono a dispersione: danni non letali",12,"Guida al Combattimento","Armi/Cartuccia_Alchemica",1,"zaino","Cartuccia Alchemica (a Sale)"],
+    ["Munizioni","Cartuccia Alchemica (Carta, Proiettile o Pallino)","12 mo","","arma arcaica: ricarica più veloce di un passo · inceppamento +1",12,"Guida al Combattimento","Armi/Cartuccia_Alchemica",1,"zaino","Cartuccia Alchemica (Carta, Proiettile o Pallino)"],
+    ["Munizioni","Cartuccia Alchemica (Colpo Intralciante)","40 mo","","arma arcaica: ricarica più veloce di un passo · inceppamento +2 · solo armi a dispersione: metà danni, Riflessi CD 15 o intralciato per 2d4 round",40,"Guida al Combattimento","Armi/Cartuccia_Alchemica",1,"zaino","Cartuccia Alchemica (Colpo Intralciante)"],
+    ["Munizioni","Cartuccia Alchemica (Lampo)","10 mo","","arma arcaica: ricarica più veloce di un passo · inceppamento +2 (+1 con Pistola Drago e Trombone) · metà danni e accecato 1 round (Tempra CD 15: abbagliato); entro 6 m abbagliati 1 round (Tempra CD 15 nega)",10,"Guida al Combattimento","Armi/Cartuccia_Alchemica",1,"zaino","Cartuccia Alchemica (Lampo)"],
+    ["Munizioni","Cartuccia Alchemica (Soffio di Drago)","40 mo","","ricarica più veloce di un passo · solo armi a dispersione: cono da 2d6 da fuoco, Riflessi CD 15 dimezza · si inceppa con un 1 su un dado di danno",40,"Guida al Combattimento","Armi/Cartuccia_Alchemica",1,"zaino","Cartuccia Alchemica (Soffio di Drago)"],
+    ["Munizioni","Cartuccia di Metallo","15 mo","","per armi da fuoco avanzate",15,"Guida al Combattimento","Armi/Cartuccia_di_Metallo",1,"zaino","Cartuccia di Metallo"],
+    ["Munizioni","Cartuccia Dragone","30 mo","","per Pistola e Moschetto Dragone · 3 colpi senza ricaricare · ricaricarla: azione di round completo · non aumenta l'inceppamento",30,"Villain Codex","Armi/Cartuccia_Dragone",1,"zaino","Cartuccia Dragone"],
+    ["Munizioni","Dardi da Kestros (10)","5 mo",2.5,"per Kestros",5,"vedi wiki","Armi/Dardi_da_Kestros",10,"faretra","Dardi da Kestros"],
+    ["Munizioni","Dardi per Cerbottana (10)","5 ma","","per Cerbottana",0.5,"","Armi/Dardi_per_Cerbottana",10,"faretra","Dardi per Cerbottana"],
+    ["Munizioni","Dardi Piuma (10)","1 mo","","per Cerbottana e Sparadardi da Polso · iniettano veleno senza fare danni; RD e durezza lo impediscono · Percezione CD 20 per trovare la puntura",1,"vedi wiki","Armi/Dardi_Piuma",10,"faretra","Dardi Piuma"],
+    ["Munizioni","Dardo da Propulsore","1 mo",1,"per Propulsore · senza, vale come un Giavellotto",1,"vedi wiki","Armi/Dardo_da_Propulsore",1,"faretra","Dardo da Propulsore"],
+    ["Munizioni","Frecce (20)","1 mo",1.5,"per archi",1,"","Armi/Frecce",20,"faretra","Frecce"],
+    ["Munizioni","Frecce Alleggerite (20)","2 mo",1.5,"per archi · gittata +6 m (arco lungo) o +3 m (arco corto) · danni come di una taglia in meno",2,"vedi wiki","Armi/Frecce_Alleggerite",20,"faretra","Frecce Alleggerite"],
+    ["Munizioni","Frecce con Punta di Ferro da Tiro Lungo (20)","1 mo",2,"per archi · gittata +3 m · −1 ai danni per incremento di gittata (minimo 1)",1,"vedi wiki","Armi/Frecce_con_Punta_di_Ferro_da_Tiro_Lungo",20,"faretra","Frecce con Punta di Ferro da Tiro Lungo"],
+    ["Munizioni","Frecce di Bambù (10)","1 mo",0.25,"per Tubo Lancia Frecce",1,"vedi wiki","Armi/Frecce_di_Bambù",10,"faretra","Frecce di Bambù"],
+    ["Munizioni","Frecce Fischianti (20)","2 mo",1.5,"per archi · il fischio si sente fino a 150 m",2,"vedi wiki","Armi/Frecce_Fischianti",20,"faretra","Frecce Fischianti"],
+    ["Munizioni","Frecce Smussate (20)","2 mo",1.5,"per archi · danni contundenti · anche non letali, con −4 a colpire",2,"vedi wiki","Armi/Frecce_Smussate",20,"faretra","Frecce Smussate"],
+    ["Munizioni","Freccia Fumogena","10 mo","","per archi · dove colpisce crea un cubo di fumo di 1,5 m",10,"vedi wiki","Armi/Freccia_Fumogena",1,"faretra","Freccia Fumogena"],
+    ["Munizioni","Pallini (30 Manciate)","30 mo",0.25,"per armi a dispersione, con una dose di polvere nera",30,"Guida al Combattimento","Armi/Pallini",30,"zaino","Pallini (Manciata)"],
+    ["Munizioni","Pallini (Manciata)","1 mo","","per armi a dispersione, con una dose di polvere nera",1,"Guida al Combattimento","Armi/Pallini",1,"zaino","Pallini (Manciata)"],
+    ["Munizioni","Polvere Nera (Barilotto)","1.000 mo",2.5,"100 dosi · fuoco, elettricità o inceppamento la fanno esplodere: 5d6 da fuoco entro 6 m, Riflessi CD 15 dimezza",1000,"Guida al Combattimento","Armi/Polvere_Nera",1,"zaino","Polvere Nera (Barilotto)"],
+    ["Munizioni","Polvere Nera (Dose)","10 mo","","un colpo di un'arma a una o due mani; 10 dosi per un cannone · bagnata è inutile",10,"Guida al Combattimento","Armi/Polvere_Nera",1,"zaino","Polvere Nera (Dose)"],
+    ["Munizioni","Proiettile d'Argento","25 mo","","critici confermati da soli contro i licantropi · −1 ai danni (minimo 1)",25,"Guida al Combattimento","Armi/Proiettile_d'Argento",1,"zaino","Proiettile d'Argento"],
+    ["Munizioni","Proiettile di Adamantio","61 mo","","ignora la durezza 20 o meno degli oggetti",61,"Guida al Combattimento","Armi/Proiettile_di_Adamantio",1,"zaino","Proiettile di Adamantio"],
+    ["Munizioni","Proiettile Poroso","5 mo","","porta un veleno solidificato (non compreso nel costo), con CD −2 · non va nelle cartucce alchemiche",5,"Guida al Combattimento","Armi/Proiettile_Poroso",1,"zaino","Proiettile Poroso"],
+    ["Munizioni","Proiettili per Arma da Fuoco (1)","1 mo","","serve una dose di polvere nera per colpo",1,"Guida al Combattimento","Armi/Proiettile_per_Arma_da_Fuoco",1,"zaino","Proiettili per Arma da Fuoco"],
+    ["Munizioni","Proiettili per Arma da Fuoco (30)","30 mo",0.25,"serve una dose di polvere nera per colpo",30,"Guida al Combattimento","Armi/Proiettile_per_Arma_da_Fuoco",30,"zaino","Proiettili per Arma da Fuoco"],
+    ["Munizioni","Proiettili per Fionda (10)","1 ma",2.5,"per Fionda e Bastone Fionda Halfling",0.1,"","Armi/Proiettili_per_Fionda",10,"zaino","Proiettili per Fionda"],
+    ["Munizioni","Quadrelli da Balestra (10)","1 mo",0.5,"per balestre non a ripetizione",1,"","Armi/Quadrelli_da_Balestra",10,"faretra","Quadrelli da Balestra"],
+    ["Munizioni","Quadrelli da Balestra a Ripetizione (5)","1 mo",0.5,"un astuccio per balestra a ripetizione",1,"","Armi/Quadrelli_da_Balestra_a_Ripetizione",5,"faretra","Quadrelli da Balestra a Ripetizione"],
     ["Oggetti d'avventura","Acciarino e Pietra Focaia","1 mo","","",1,"Guida all'Equipaggiamento","Oggetti_d'Avventura"],
     ["Oggetti d'avventura","Aeratore Comune","5 ma","","",0.5,"Guida all'Equipaggiamento","Oggetti_d'Avventura"],
     ["Oggetti d'avventura","Aeratore Perfetto","5 mo","","",5,"Guida all'Equipaggiamento","Oggetti_d'Avventura"],

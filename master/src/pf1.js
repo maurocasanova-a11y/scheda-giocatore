@@ -934,6 +934,12 @@ window.creaPF1 = function creaPF1(ctx) {
   const oggettoDi = (nome) => OGGETTI.find((o) => norm(o[0]) === norm(nome)) || null;
   // Equipaggiamento comune dal wiki (src/pf1-merci.js): [gruppo, nome, costo, peso in kg, dettagli, valore in mo, fonte, pagina]
   const MERCI = window.PF1_MERCI?.catalogo || [];
+  // Munizioni divise per arma: archi, balestre, fionde e cerbottane, armi da fuoco
+  const opzMunizioni = () => {
+    const tutte = MERCI.filter((x) => x[8]);
+    const tipo = (x) => (/^Frecc/.test(x[1]) ? 'Frecce' : /^Quadrell/.test(x[1]) ? 'Quadrelli' : /Fionda|^Dard/.test(x[1]) ? 'Fionde, cerbottane e dardi' : 'Armi da fuoco');
+    return ['Frecce', 'Quadrelli', 'Fionde, cerbottane e dardi', 'Armi da fuoco'].map((g) => `<optgroup label="${g}">${tutte.filter((x) => tipo(x) === g).map((x) => `<option value="${esc(x[1])}">${esc(x[1])} · ${esc(x[2])}</option>`).join('')}</optgroup>`).join('');
+  };
   const merceDi = (nome) => MERCI.find((x) => norm(x[1]) === norm(nome || '')) || null;
   // Descrizione di un oggetto comune: la riga della tabella della pagina del gruppo (per le varianti, la riga dell'oggetto base)
   const estraiMerce = (nome) => (doc) => {
@@ -9345,7 +9351,10 @@ window.creaPF1 = function creaPF1(ctx) {
         <span class="pf-dal-wiki">oggetto magico dal wiki: <input id="scelta-oggetto-${id}" list="pf1-oggetti-magici" placeholder="scrivi per cercare (${OGGETTI.length})" class="pf-largo">
           <button class="btn-piccolo" data-azione="pf1-oggetto-wiki" data-id="${id}">Aggiungi</button>
           <button class="btn-mini" data-azione="pf1-info-oggetto" data-campo="scelta-oggetto-${id}" title="Descrizione dal wiki dell'oggetto scritto">i</button></span>
-        ${MERCI.length ? `<span class="pf-dal-wiki">equipaggiamento comune: <input id="scelta-merce-${id}" list="pf1-merci" placeholder="corda, tenda, razioni, cavallo… (${MERCI.length})" class="pf-largo">
+        ${MERCI.length ? `<span class="pf-dal-wiki">munizioni: <select id="scelta-munizioni-${id}"><option value="">— scegli —</option>${opzMunizioni()}</select>
+          <button class="btn-piccolo" data-azione="pf1-merce" data-id="${id}" data-campo="scelta-munizioni-${id}">Aggiungi</button>
+          <button class="btn-mini" data-azione="pf1-info-merce" data-campo="scelta-munizioni-${id}" title="Costo, peso e descrizione dal wiki">i</button></span>
+        <span class="pf-dal-wiki">equipaggiamento comune: <input id="scelta-merce-${id}" list="pf1-merci" placeholder="corda, tenda, razioni, cavallo… (${MERCI.length})" class="pf-largo">
           <button class="btn-piccolo" data-azione="pf1-merce" data-id="${id}">Aggiungi</button>
           <button class="btn-mini" data-azione="pf1-info-merce" data-campo="scelta-merce-${id}" title="Costo, peso e descrizione dal wiki">i</button></span>
         ${datalistFisso('pf1-merci', () => MERCI.map((x) => `<option value="${esc(x[1])}">${esc([x[0], x[2], x[3] !== '' ? `${String(x[3]).replace('.', ',')} kg` : ''].filter(Boolean).join(' · '))}</option>`).join(''))}` : ''}
@@ -11567,9 +11576,21 @@ window.creaPF1 = function creaPF1(ctx) {
     },
     'pf1-merce'(el) {
       const p = ctx.personaggio(el.dataset.id);
-      const x = merceDi(document.getElementById(`scelta-merce-${el.dataset.id}`)?.value);
+      const x = merceDi(document.getElementById(el.dataset.campo || `scelta-merce-${el.dataset.id}`)?.value);
       if (!p || !x) { ctx.toast("Scrivi o scegli un oggetto dall'elenco dell'equipaggiamento", 'errore'); return; }
-      const [gruppo, nome, costo, peso, dettagli, valore] = x;
+      const [gruppo, nome, costo, peso, dettagli, valore, , , pezzi, luogo, singolo] = x;
+      // Munizioni: si contano a pezzi (peso e valore di ciascuno); se ci sono già, aumenta la quantità
+      if (pezzi) {
+        const oggetti = dati(p).oggetti;
+        const gia = oggetti.find((o) => norm(o.nome) === norm(singolo) && (o.dove || 'zaino') === luogo);
+        const pesoPezzo = peso === '' ? '' : Math.round((peso / pezzi) * 1e4) / 1e4;
+        if (gia) { gia.qta = n(gia.qta) + pezzi; if (!n(gia.peso)) gia.peso = pesoPezzo; }
+        else oggetti.push({ ...NUOVI.oggetti(), nome: singolo, qta: pezzi, peso: pesoPezzo, valore: Math.round((valore / pezzi) * 1e4) / 1e4, dove: luogo, note: dettagli });
+        ctx.salva();
+        ctx.render();
+        ctx.toast(`🏹 <b>${esc(singolo)}</b> +${pezzi}${gia ? ` (ora ${gia.qta})` : ''} ${luogo === 'faretra' ? 'nella faretra' : 'nello zaino'} (${esc(costo)})`);
+        return;
+      }
       // Animali, trasporti e alloggi non si portano addosso: «A casa», così il loro peso non conta
       const fuori = /^(Animali|Trasporti|Alloggi)/.test(gruppo);
       dati(p).oggetti.push({ ...NUOVI.oggetti(), nome, peso: peso === '' ? '' : peso, valore, dove: fuori ? 'casa' : 'zaino',
@@ -11582,7 +11603,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const x = merceDi(document.getElementById(el.dataset.campo)?.value);
       if (!x) { ctx.toast("Scrivi o scegli un oggetto dall'elenco dell'equipaggiamento", 'errore'); return; }
       apriInfo(x[1], `<div class="info-fatti">${fatto('Gruppo', x[0])}${fatto('Costo', x[2])}${fatto('Peso', x[3] !== '' ? `${String(x[3]).replace('.', ',')} kg` : '')}${fatto('Regole', x[4])}${fatto('Manuale', x[6] || 'Manuale di Gioco')}</div>`,
-        x[7], estraiMerce(x[1]));
+        x[7], x[8] ? estraiIncantesimo : estraiMerce(x[1]));
     },
     'pf1-info-oggetto'(el) {
       const nome = el.dataset.nome || document.getElementById(el.dataset.campo)?.value || '';
