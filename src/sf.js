@@ -668,18 +668,19 @@ window.creaSF = function creaSF(ctx) {
     const corpoAttacchi = `${armi || '<p class="muto">Nessuna arma.</p>'}<div class="pf-piede">${aggiungi('armi', 'Arma')}${sceltaArmi}<span class="muto">Mischia: BAB + FOR (e FOR ai danni; con le armi operative si usa la DES se è migliore); distanza: BAB + DES (le armi da lancio aggiungono la FOR ai danni). Dal 3° livello si aggiunge la specializzazione ai danni (½ livello con le armi piccole e le armi operative da mischia).</span></div>`;
 
     // Abilità
+    const VA = window.VistaAbilita;
     const righeAbil = D.abilita.map(([nome, car, senza]) => {
       const s = d.abil[nome] || {};
       const a = c.abil[nome];
-      return `<div class="pf-abil${a.classe ? ' di-classe' : ''}">
+      return `<div class="pf-abil${a.classe ? ' di-classe' : ''}${n(s.gradi) || a.gratis ? '' : ' senza'}">
         <label class="pf-chk" title="Abilità di classe (spunta per quelle extra)">${chk(`abil|${nome}|classe`, s.classe || a.classe, a.classe && !s.classe ? 'disabled' : 'data-ridisegna-sf')}</label>
-        <span class="pf-abil-nome">${esc(nome)} <small class="muto">${car}${senza ? '' : ' · solo addestrata'}${CON_PENALITA.has(nome) ? ' · pen.' : ''}</small></span>
-        <label title="Gradi${a.gratisMax ? ` (più ${a.gratis} gratuiti)` : ''}">${num(`abil|${nome}|gradi`, s.gradi, `min="0" max="${c.liv}" class="pf-corto"${a.gratisMax ? ' data-ridisegna-sf' : ''}`)}</label>
-        <label title="Varie">${num(`abil|${nome}|varie`, s.varie, 'class="pf-corto"')}</label>
+        <span class="pf-abil-nome">${esc(nome)} <small class="muto">${car}${senza ? '' : ' · solo addestrata'}${CON_PENALITA.has(nome) ? ' · pen.' : ''}</small>${VA ? VA.dettaglio(s.gradi, s.varie) : ''}</span>
+        <label title="Gradi${a.gratisMax ? ` (più ${a.gratis} gratuiti)` : ''}">gradi ${num(`abil|${nome}|gradi`, s.gradi, `min="0" max="${c.liv}" class="pf-corto"${a.gratisMax ? ' data-ridisegna-sf' : ''}`)}</label>
+        <label title="Varie">vari ${num(`abil|${nome}|varie`, s.varie, 'class="pf-corto"')}</label>
         <b class="pf-tot">${k('abil:' + nome)}</b>${dado('abil:' + nome, nome)}
         ${a.gratisMax ? `<small class="${a.sprecati ? 'oltre' : 'muto'} sf-abil-gratis">${a.sprecati ? `⚠ ${a.sprecati} ${a.sprecati === 1 ? 'grado sprecato' : 'gradi sprecati'}: i gradi gratuiti (${Math.min(a.gratisMax, c.liv)}) la portano già al massimo di ${c.liv}; spostali su un'altra abilità` : `+${a.gratis} gradi gratuiti`}</small>` : ''}</div>`;
     }).join('');
-    const corpoAbil = `<div class="pf-griglia-abil">${righeAbil}</div><div class="pf-piede"><label>Gradi extra ${num('gradiExtra', d.gradiExtra)}</label></div>`;
+    const corpoAbil = `${VA ? VA.barra({ legenda: '<i class="abil-punto"></i> di classe', restano: n(c.gradiDisp) - n(c.gradiSpesi) }) : ''}<div class="${VA ? VA.classi() : 'pf-griglia-abil'}">${righeAbil}</div><div class="pf-piede"><label>Gradi extra ${num('gradiExtra', d.gradiExtra)}</label></div>`;
 
     // Talenti e capacità (con i privilegi di classe dalle tabelle)
     const privilegi = d.classi.map((cl) => {

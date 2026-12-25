@@ -400,7 +400,7 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 .dnd-tiri-inc { margin-bottom: 10px; }
 .dnd-tiro-inc { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .dnd-slot-scelta { flex-wrap: wrap; }
-.pf-griglia-abil { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 2px 18px; }
+.pf-griglia-abil { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 2px 18px; }
 .pf-abil { display: flex; align-items: center; gap: 6px; padding: 2px 0; border-bottom: 1px solid rgba(57, 51, 71, .5); }
 .pf-abil .abil-nome { flex: 1; font-size: 14px; }
 /* Artigianato e Professione: la famiglia con il menu dei tipi, e i tipi rientrati sotto */
@@ -410,6 +410,34 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 .pf-abil.abil-tipo { padding-left: 14px; background: rgba(212, 175, 55, .04); }
 .pf-abil.abil-tipo .abil-nome { font-size: 13.5px; }
 .pf-scheda .pf-abil input[type=number] { width: 50px; }
+/* Abilità in lettura: pallino, nome con dettaglio, totale e dado; le caselle compaiono con «Modifica» (src/abilita-vista.js) */
+.abil-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; }
+.abil-filtri { display: inline-flex; }
+.abil-filtri button { padding: 5px 12px; font-size: 13px; border: 1px solid var(--bordo); background: transparent; color: var(--muto); cursor: pointer; }
+.abil-filtri button + button { border-left: 0; }
+.abil-filtri button[aria-pressed=true] { color: var(--oro); background: rgba(127, 127, 127, .16); font-weight: 600; }
+.abil-legenda { flex: 1; }
+.abil-restano { color: var(--oro); font-weight: 600; }
+.abil-punto, .abil-vista:not(.modifica) .pf-abil::before { content: ''; display: inline-block; box-sizing: border-box; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--muto); }
+.abil-punto, .abil-vista:not(.modifica) .pf-abil:has(> .pf-chk input:checked)::before { background: var(--oro); border-color: var(--oro); }
+.abil-vista:not(.modifica) .pf-abil.maestria::before { content: '★'; width: 9px; height: auto; border: 0; background: none; color: var(--oro); font-size: 13px; line-height: 1; margin: 0 2px 0 -2px; }
+.abil-vista:not(.modifica) { grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); }
+.abil-vista:not(.modifica) .pf-abil { gap: 10px; padding: 5px 8px; min-height: 40px; box-sizing: border-box; }
+.abil-vista:not(.modifica) .pf-abil > label, .abil-vista:not(.modifica) .abil-tipi, .abil-vista:not(.modifica) .pf-abil > .btn-x, .abil-barra:not(.modifica) + .pf-aiuto { display: none; }
+.abil-vista .abil-nome, .abil-vista .pf-abil-nome { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 600; }
+.abil-vista.modifica .abil-nome, .abil-vista.modifica .pf-abil-nome { font-size: 14px; }
+.abil-vista .abil-nome small, .abil-vista .pf-abil-nome small { font-weight: 400; }
+.abil-vista .abil-det { display: block; font-size: 12.5px; }
+.abil-vista.modifica .abil-det, .abil-vista .abil-det:empty { display: none; }
+.abil-vista .pf-tot { order: 2; min-width: 42px; }
+.abil-vista:not(.modifica) .pf-tot { font-size: 20px; }
+.abil-vista .btn-dado { order: 3; } .abil-vista .pf-abil > .btn-x { order: 4; } .abil-vista .abil-tipi, .abil-vista .sf-abil-gratis { order: 5; }
+.abil-vista:not(.modifica) .pf-abil.senza :is(.abil-nome, .pf-abil-nome) { font-weight: 400; color: var(--muto); }
+.abil-vista:not(.modifica) .pf-abil.senza .pf-tot { font-size: 16px; font-weight: 400; color: var(--muto); text-shadow: none; }
+.abil-vista.solo:not(.modifica) .pf-abil.senza { display: none; }
+.abil-legenda { white-space: nowrap; }
+.pf-scheda .abil-vista .pf-abil input[type=number].pf-corto, .abil-vista .pf-abil input[type=number] { width: 52px; min-width: 0; padding-left: 6px; padding-right: 4px; }
+@media (max-width: 600px) { .abil-vista.modifica .pf-abil { flex-wrap: wrap; } .abil-vista.modifica :is(.abil-nome, .pf-abil-nome) { flex-basis: calc(100% - 90px); } }
 .pf-cap { border-top: 1px solid var(--bordo); padding: 6px 0; }
 .pf-cap textarea { font-size: 14px; }
 /* Talenti e capacità di Pathfinder 1: elenco compatto, una riga per voce */

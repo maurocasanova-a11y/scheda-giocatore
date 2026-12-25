@@ -8983,6 +8983,7 @@ window.creaPF1 = function creaPF1(ctx) {
       </div>` : '';
 
     // Abilità
+    const VA = window.VistaAbilita;
     const abil = abilitaScheda(r, d).map((a) => {
       const s = d.abil[a.nome] || {};
       const daCl = c.daClasse.get(a.padre || a.nome);
@@ -9000,20 +9001,20 @@ window.creaPF1 = function creaPF1(ctx) {
         return `<div class="pf-abil abil-famiglia"><label class="pf-chk">${spunta}</label>
           <span class="abil-nome">${esc(a.nome)} <small class="muto">${esc(a.car)} · ogni tipo ha i suoi gradi</small></span>${menu}</div>`;
       }
-      return `<div class="pf-abil${a.padre ? ' abil-tipo' : ''}${a.famiglia ? ' abil-famiglia' : ''}">
+      return `<div class="pf-abil${a.padre ? ' abil-tipo' : ''}${a.famiglia ? ' abil-famiglia' : ''}${n(s.gradi) ? '' : ' senza'}">
         <label class="pf-chk">${a.padre ? (daCl ? '<input type="checkbox" checked disabled title="Di classe come la famiglia">' : spunta) : spunta}</label>
-        <span class="abil-nome">${a.padre ? `↳ ${esc(a.tipo)}` : esc(a.nome)} <small class="muto">${carAbilita(d, c.m)[a.nome] ? `<span title="${esc(carAbilita(d, c.m)[a.nome].fonte)}: usa la SAG al posto del ${esc(a.car)}">SAG ✦</span>` : esc(a.car)}${a.famiglia && !a.nascosta && (d.sottoAbil?.[a.nome] || []).length ? ' · senza tipo' : ''}</small></span>
+        <span class="abil-nome">${a.padre ? `↳ ${esc(a.tipo)}` : esc(a.nome)} <small class="muto">${carAbilita(d, c.m)[a.nome] ? `<span title="${esc(carAbilita(d, c.m)[a.nome].fonte)}: usa la SAG al posto del ${esc(a.car)}">SAG ✦</span>` : esc(a.car)}${a.famiglia && !a.nascosta && (d.sottoAbil?.[a.nome] || []).length ? ' · senza tipo' : ''}</small>${VA ? VA.dettaglio(s.gradi, s.varie) : ''}</span>
         <b class="pf-tot">${k('abil:' + a.nome)}</b>
-        <label title="Gradi">gr ${num(`abil|${a.nome}|gradi`, s.gradi, 'min="0"')}</label>
-        <label title="Bonus vari">var ${num(`abil|${a.nome}|varie`, s.varie)}</label>
+        <label title="Gradi">gradi ${num(`abil|${a.nome}|gradi`, s.gradi, 'min="0"')}</label>
+        <label title="Bonus vari">vari ${num(`abil|${a.nome}|varie`, s.varie)}</label>
         ${dado('abil:' + a.nome, a.nome)}
         ${a.padre ? `<button class="btn-x" data-azione="pf1-sottoabil-togli" data-id="${id}" data-padre="${esc(a.padre)}" data-tipo="${esc(a.tipo)}" title="Togli questo tipo${n(s.gradi) ? ` (e i suoi ${n(s.gradi)} gradi)` : ''}">×</button>` : ''}
         ${menu}
       </div>`;
     }).join('');
     const testaAbil = `<span class="pf-sommario${c.gradiSpesi > c.gradiDisp ? ' oltre' : ''}" data-gradi-avviso>Gradi ${k('gradi')} · max ${k('gradiMax')} per abilità</span>`;
-    const corpoAbil = `<p class="muto pf-aiuto">Le abilità di classe si spuntano da sole in base alle classi (spunta grigia); quelle extra da tratti o talenti le spunti tu. Totale = gradi + caratteristica + 3 (se di classe con almeno 1 grado) + varie + bonus attivi − penalità dell'armatura (FOR e DES).</p>
-      <div class="pf-griglia-abil">${abil}</div>
+    const corpoAbil = `${VA ? VA.barra({ legenda: '<i class="abil-punto"></i> di classe', restano: n(c.gradiDisp) - n(c.gradiSpesi) }) : ''}<p class="muto pf-aiuto">Le abilità di classe si spuntano da sole in base alle classi (spunta grigia); quelle extra da tratti o talenti le spunti tu. Totale = gradi + caratteristica + 3 (se di classe con almeno 1 grado) + varie + bonus attivi − penalità dell'armatura (FOR e DES).</p>
+      <div class="${VA ? VA.classi() : 'pf-griglia-abil'}">${abil}</div>
       <div class="pf-piede"><label>Gradi extra (classe preferita, ecc.) ${num('gradiExtra', d.gradiExtra)}</label></div>`;
 
     // Talenti e capacità
@@ -9780,6 +9781,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const cat = CAT_SEZ[k2] || 'classe';
       if (catScheda !== 'tutto' && catScheda !== cat) { catScheda = cat; scrivi('pf1-categoria', cat); }
       if (modoScheda === 'tavolo' && SEZ_COSTRUZIONE.has(k2)) { modoScheda = 'costruzione'; scrivi('pf1-modo', modoScheda); }
+      if (k2 === 'abilita') window.VistaAbilita?.modifica(true); // si va lì per assegnare i gradi: caselle già aperte
       chiuse.delete(k2);
       ctx.render();
       setTimeout(() => {
