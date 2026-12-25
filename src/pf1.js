@@ -940,6 +940,9 @@ window.creaPF1 = function creaPF1(ctx) {
     const tipo = (x) => (/^Frecc/.test(x[1]) ? 'Frecce' : /^Quadrell/.test(x[1]) ? 'Quadrelli' : /Fionda|^Dard/.test(x[1]) ? 'Fionde, cerbottane e dardi' : 'Armi da fuoco');
     return ['Frecce', 'Quadrelli', 'Fionde, cerbottane e dardi', 'Armi da fuoco'].map((g) => `<optgroup label="${g}">${tutte.filter((x) => tipo(x) === g).map((x) => `<option value="${esc(x[1])}">${esc(x[1])} · ${esc(x[2])}</option>`).join('')}</optgroup>`).join('');
   };
+  // Una voce dell'inventario è una munizione se è nata nella sua sezione o se si chiama come una munizione (anche magica)
+  const munizione = (o) => !!o.munizione || (/^(frecc[ae]|quadrell[oi]|proiettil[ei]|pallini|cartucc[ae]|polvere nera|dard[oi]|shuriken|munizion[ei])\b/.test(norm(o.nome)) && !/^freccia a rampino/.test(norm(o.nome)));
+  const munizioneWiki = (nome) => MERCI.find((x) => x[8] && (norm(x[10]) === norm(nome) || norm(x[1]) === norm(nome)));
   const merceDi = (nome) => MERCI.find((x) => norm(x[1]) === norm(nome || '')) || null;
   // Descrizione di un oggetto comune: la riga della tabella della pagina del gruppo (per le varianti, la riga dell'oggetto base)
   const estraiMerce = (nome) => (doc) => {
@@ -9299,7 +9302,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${cambia ? `<span class="muto">effettivi: CA <b>${segno(ae.bonus)}</b> · DES max <b>${ae.desMax === '' || ae.desMax == null ? '—' : segno(ae.desMax)}</b> · penalità <b>${ae.penalita ? '−' + ae.penalita : '0'}</b> · fall. <b>${ae.fallimento}%</b> · peso <b>${kg(ae.peso)} kg</b></span>` : ''}</div>` });
     }).join('');
     const L = window.Luoghi;
-    const rigaOggetto = (o) => {
+    const rigaOggetto = (o, _i, _t, comeMunizione) => {
       const ow = oggettoDi(o.nome);
       const b = o.bonusId ? d.bonus.find((x) => x.id === o.bonusId) : null;
       const creato = o.creazioneId ? (d.creazioni || []).find((x) => x.id === o.creazioneId) : null;
@@ -9328,33 +9331,47 @@ window.creaPF1 = function creaPF1(ctx) {
         ${togli('oggetti', o.id)}
       </div>`;
       if (!L) return corpo;
+      if (comeMunizione === true) {
+        const q = o.qta === '' || o.qta == null ? 1 : n(o.qta);
+        const posto = L.istanze(d, 'pf1').find((x) => x.id === L.luogo(o, d));
+        const w = munizioneWiki(o.nome);
+        return L.riga({ id: o.id, nome: o.nome, vuoto: 'Munizione senza nome', classe: `mun-riga${q > 0 ? '' : ' finite'}`,
+          testa: `${!ow && w ? `<button class="btn-mini" data-azione="pf1-info-merce" data-nome="${esc(w[1])}" title="Costo, peso e descrizione dal wiki">i</button>` : ''}${segni}
+            <small class="muto mun-dove" title="Dove si trova">${posto ? `${posto.tipo.icona} ${esc(posto.nome)}` : ''}</small>
+            <span class="mun-conta"><button class="btn-piccolo" data-azione="pf1-munizione" data-id="${id}" data-elem="${o.id}" data-quante="-1" title="Usata una"${q > 0 ? '' : ' disabled'}>−</button><b data-mostra="qta" data-nudo>${q}</b><button class="btn-piccolo" data-azione="pf1-munizione" data-id="${id}" data-elem="${o.id}" data-quante="1" title="Recuperata una">+</button></span>
+            <small class="muto mun-nota" data-mostra="note">${esc(o.note || '')}</small>`, corpo });
+      }
       return L.rigaOggetto({ o, immagine, segni, slot: addosso ? (slotScelto ? { nome: slotScelto } : { manca: true }) : null, peso: n(o.peso) || '', unita: 'kg', corpo });
     };
     const oggetti = L
       ? L.sezione({
-        oggetti: d.oggetti, riga: rigaOggetto, unita: 'kg', dati: d, pg: id, sistema: 'pf1',
+        oggetti: d.oggetti, riga: (o) => rigaOggetto(o), fuori: munizione, unita: 'kg', dati: d, pg: id, sistema: 'pf1',
         peso: (o) => n(o.peso) * (o.qta === '' || o.qta == null ? 1 : n(o.qta)),
         aggiungi: (k) => `<button class="btn-mini" data-azione="pf1-aggiungi" data-id="${id}" data-lista="oggetti" data-dove="${k}" title="Aggiungi un oggetto qui">+</button>`,
         // Armature indossate e armi: si gestiscono nelle loro sezioni, qui sono ricordate sotto "Indossato"
         extra: (k) => {
-          if (k !== 'indossato') return '';
-          const fissi = [...d.armature.filter((a) => a.indossata && a.nome).map((a) => `🛡 ${esc(a.nome)}`), ...d.armi.filter((a) => a.nome).map((a) => `⚔ ${esc(a.nome)}`)];
+          const mun = d.oggetti.filter((o) => munizione(o) && o.nome && L.luogo(o, d) === k);
+          if (k !== 'indossato') return mun.length ? `<div class="luogo-fissi" title="Si contano nella sezione Munizioni">${mun.map((o) => `<span class="luogo-fisso">🏹 ${esc(o.nome)} ×${o.qta === '' || o.qta == null ? 1 : n(o.qta)}</span>`).join('')}</div>` : '';
+          const fissi = [...d.armature.filter((a) => a.indossata && a.nome).map((a) => `🛡 ${esc(a.nome)}`), ...d.armi.filter((a) => a.nome).map((a) => `⚔ ${esc(a.nome)}`), ...mun.map((o) => `🏹 ${esc(o.nome)} ×${o.qta === '' || o.qta == null ? 1 : n(o.qta)}`)];
           return fissi.length ? `<div class="luogo-fissi" title="Armi e armature indossate (si modificano nelle loro sezioni)">${fissi.map((x) => `<span class="luogo-fisso">${x}</span>`).join('')}</div>` : '';
         },
       })
-      : d.oggetti.map(rigaOggetto).join('');
+      : d.oggetti.map((o) => rigaOggetto(o)).join('');
+    const munizioni = L ? d.oggetti.filter(munizione).map((o) => rigaOggetto(o, 0, 0, true)).join('') : '';
     const corpoEquip = `<h4>Oggetti magici indossati</h4>${schemaSlot(d)}
       ${livelloClasse(d, 'Alchimista') ? sezioneBombe(p, d, c) : ''}<h4>Armature e scudi</h4>${armature || '<p class="muto">Nessuna.</p>'}
       <div class="pf-piede">${aggiungi('armature', 'Armatura o scudo')}${sceltaEquip(p, 'armature')}</div>
+      ${L ? `<h4>Munizioni <small class="muto">− quando ne usi una, + se la recuperi</small></h4>${munizioni || '<p class="muto">Nessuna.</p>'}
+      <div class="pf-piede"><button class="btn-piccolo" data-azione="pf1-munizione-nuova" data-id="${id}">+ Munizione</button>
+        ${MERCI.length ? `<span class="pf-dal-wiki">dal wiki: <select id="scelta-munizioni-${id}"><option value="">— scegli —</option>${opzMunizioni()}</select>
+          <button class="btn-piccolo" data-azione="pf1-merce" data-id="${id}" data-campo="scelta-munizioni-${id}">Aggiungi</button>
+          <button class="btn-mini" data-azione="pf1-info-merce" data-campo="scelta-munizioni-${id}" title="Costo, peso e descrizione dal wiki">i</button></span>` : ''}</div>` : ''}
       <h4>Oggetti <small class="muto">per luogo · il peso conta solo per ciò che porti addosso (indossato, zaino, faretra, porta pergamene)</small></h4>${oggetti || '<p class="muto">Nessun oggetto.</p>'}
       <div class="pf-piede">${aggiungi('oggetti', 'Oggetto (nello zaino)')}
         <span class="pf-dal-wiki">oggetto magico dal wiki: <input id="scelta-oggetto-${id}" list="pf1-oggetti-magici" placeholder="scrivi per cercare (${OGGETTI.length})" class="pf-largo">
           <button class="btn-piccolo" data-azione="pf1-oggetto-wiki" data-id="${id}">Aggiungi</button>
           <button class="btn-mini" data-azione="pf1-info-oggetto" data-campo="scelta-oggetto-${id}" title="Descrizione dal wiki dell'oggetto scritto">i</button></span>
-        ${MERCI.length ? `<span class="pf-dal-wiki">munizioni: <select id="scelta-munizioni-${id}"><option value="">— scegli —</option>${opzMunizioni()}</select>
-          <button class="btn-piccolo" data-azione="pf1-merce" data-id="${id}" data-campo="scelta-munizioni-${id}">Aggiungi</button>
-          <button class="btn-mini" data-azione="pf1-info-merce" data-campo="scelta-munizioni-${id}" title="Costo, peso e descrizione dal wiki">i</button></span>
-        <span class="pf-dal-wiki">equipaggiamento comune: <input id="scelta-merce-${id}" list="pf1-merci" placeholder="corda, tenda, razioni, cavallo… (${MERCI.length})" class="pf-largo">
+        ${MERCI.length ? `<span class="pf-dal-wiki">equipaggiamento comune: <input id="scelta-merce-${id}" list="pf1-merci" placeholder="corda, tenda, razioni, cavallo… (${MERCI.length})" class="pf-largo">
           <button class="btn-piccolo" data-azione="pf1-merce" data-id="${id}">Aggiungi</button>
           <button class="btn-mini" data-azione="pf1-info-merce" data-campo="scelta-merce-${id}" title="Costo, peso e descrizione dal wiki">i</button></span>
         ${datalistFisso('pf1-merci', () => MERCI.map((x) => `<option value="${esc(x[1])}">${esc([x[0], x[2], x[3] !== '' ? `${String(x[3]).replace('.', ',')} kg` : ''].filter(Boolean).join(' · '))}</option>`).join(''))}` : ''}
@@ -11585,7 +11602,7 @@ window.creaPF1 = function creaPF1(ctx) {
         const gia = oggetti.find((o) => norm(o.nome) === norm(singolo) && (o.dove || 'zaino') === luogo);
         const pesoPezzo = peso === '' ? '' : Math.round((peso / pezzi) * 1e4) / 1e4;
         if (gia) { gia.qta = n(gia.qta) + pezzi; if (!n(gia.peso)) gia.peso = pesoPezzo; }
-        else oggetti.push({ ...NUOVI.oggetti(), nome: singolo, qta: pezzi, peso: pesoPezzo, valore: Math.round((valore / pezzi) * 1e4) / 1e4, dove: luogo, note: dettagli });
+        else oggetti.push({ ...NUOVI.oggetti(), nome: singolo, munizione: true, qta: pezzi, peso: pesoPezzo, valore: Math.round((valore / pezzi) * 1e4) / 1e4, dove: luogo, note: dettagli });
         ctx.salva();
         ctx.render();
         ctx.toast(`🏹 <b>${esc(singolo)}</b> +${pezzi}${gia ? ` (ora ${gia.qta})` : ''} ${luogo === 'faretra' ? 'nella faretra' : 'nello zaino'} (${esc(costo)})`);
@@ -11599,8 +11616,24 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.render();
       ctx.toast(`🎒 <b>${esc(nome)}</b> aggiunto agli oggetti${costo ? ` (${esc(costo)})` : ''}`);
     },
+    'pf1-munizione'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const o = p && dati(p).oggetti.find((x) => x.id === el.dataset.elem);
+      if (!o) return;
+      o.qta = Math.max(0, (o.qta === '' || o.qta == null ? 1 : n(o.qta)) + Number(el.dataset.quante));
+      ctx.salva();
+      ctx.render();
+      if (!o.qta) ctx.toast(`🏹 <b>${esc(o.nome || 'Munizioni')}</b>: finite`);
+    },
+    'pf1-munizione-nuova'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      if (!p) return;
+      dati(p).oggetti.push({ ...NUOVI.oggetti(), qta: 20, dove: 'faretra', munizione: true });
+      ctx.salva();
+      ctx.render();
+    },
     'pf1-info-merce'(el) {
-      const x = merceDi(document.getElementById(el.dataset.campo)?.value);
+      const x = merceDi(el.dataset.nome || document.getElementById(el.dataset.campo)?.value);
       if (!x) { ctx.toast("Scrivi o scegli un oggetto dall'elenco dell'equipaggiamento", 'errore'); return; }
       apriInfo(x[1], `<div class="info-fatti">${fatto('Gruppo', x[0])}${fatto('Costo', x[2])}${fatto('Peso', x[3] !== '' ? `${String(x[3]).replace('.', ',')} kg` : '')}${fatto('Regole', x[4])}${fatto('Manuale', x[6] || 'Manuale di Gioco')}</div>`,
         x[7], x[8] ? estraiIncantesimo : estraiMerce(x[1]));

@@ -627,6 +627,12 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 .comp-numeri > div > .muto:first-child { font-size: 12px; }
 .comp-elenco { flex: 1 1 200px; font-size: 13px; line-height: 1.5; } .comp-elenco b { color: var(--oro); } .comp-car-voce { white-space: nowrap; margin-right: 8px; }
 .evo-scelta { color: var(--oro); } .evo-effetto { flex: 1 0 100%; padding-left: 22px; box-sizing: border-box; }
+/* Munizioni: quantità con − e + sempre in vista */
+.mun-riga > summary > .ogg-nome { flex: 0 1 auto; }
+.mun-dove { white-space: nowrap; }
+.mun-conta { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; } .mun-conta b { min-width: 34px; text-align: center; font-size: 18px; color: var(--oro); } .mun-conta .btn-piccolo { min-width: 34px; }
+.mun-nota { flex: 1 0 100%; padding-left: 22px; box-sizing: border-box; } .mun-nota:empty { display: none; }
+.mun-riga.finite .ogg-nome, .mun-riga.finite .mun-conta b { color: var(--muto); font-weight: 400; }
 /* Vendita di un oggetto dell'inventario */
 .luogo-vendi { white-space: nowrap; }
 .vendita { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 10px; margin: 2px 0 4px;
@@ -1352,8 +1358,8 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
 .pf-titolo-prep { margin-top: 12px; }
 .pf-speciale.presa { color: var(--oro); font-weight: 600; }
 .pf-voce-inc.non-ancora, .pf-speciale.non-ancora { opacity: .55; }
-.pf-dal-wiki { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: 10px; }
-.pf-dal-wiki select { max-width: 260px; }
+.pf-dal-wiki { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: 10px; max-width: calc(100% - 10px); box-sizing: border-box; }
+.pf-dal-wiki select { max-width: min(260px, 100%); }
 .arc-scelto { margin: 6px 0 10px; }
 .arc-poteri { border-collapse: collapse; margin-top: 4px; font-size: 14px; width: 100%; }
 .arc-poteri td { padding: 2px 8px 2px 0; vertical-align: top; }

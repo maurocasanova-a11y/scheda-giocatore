@@ -72,8 +72,9 @@
   // Sezione completa divisa per luogo.
   //   oggetti: lista; riga(o): html di una riga; aggiungi(id): bottone "+ Oggetto" per quel luogo;
   //   peso(o): peso/ingombro di una riga (facoltativo); unita: 'kg', 'ingombro'…; extra(id): html in testa a un luogo;
+  //   fuori(o): vero per gli oggetti elencati altrove (es. munizioni): contano nei totali del luogo, ma senza riga;
   //   dati: i dati della scheda (copie dei luoghi); pg, sistema: per creare, rinominare e togliere i luoghi (azioni in app.js)
-  function sezione({ oggetti, riga, aggiungi, peso, unita = '', extra: testaExtra, dati, pg = '', sistema = '' }) {
+  function sezione({ oggetti, riga, aggiungi, peso, unita = '', extra: testaExtra, fuori, dati, pg = '', sistema = '' }) {
     const attr = `data-id="${esc(pg)}" data-sistema="${esc(sistema)}"`;
     const tutte = istanze(dati, sistema);
     const gruppi = tutte.map((i, pos) => {
@@ -93,7 +94,7 @@
         ${l.porta || !i.base ? '' : `<div class="luogo-nota muto">${esc(l.nota)}</div>`}
         ${l.k === 'borsa' && conTipiBorsa(sistema) && pg ? testaBorsa(dati, i.id, tot, attr) : ''}
         ${testa}
-        ${dentro.map(riga).join('')}
+        ${(fuori ? dentro.filter((o) => !fuori(o)) : dentro).map(riga).join('')}
         ${ultima && pg ? `<details class="luogo-altro"><summary>⊕ un altro luogo «${esc(l.nome.toLowerCase())}»</summary>
           <input class="luogo-altro-nome" placeholder="Nome (es. ${esc({ borsa: 'Borsa del mago', casa: sistema === 'sf' ? 'Alloggio su Absalom' : 'Casa a Sandpoint', cavallo: 'Mulo da soma', castello: 'Rocca di famiglia', astronave: 'Navetta di scorta', zaino: 'Zaino tattico' }[l.k] || `${l.nome} 2`)})">
           ${l.k === 'borsa' && conTipiBorsa(sistema) ? `<select class="luogo-altro-tipo" aria-label="Tipo di borsa">${opzTipiBorsa('')}</select>` : ''}
@@ -148,7 +149,7 @@
       const el = riga.querySelector(`summary [data-mostra="${campo}"]`);
       if (!el) return;
       const v = e.target.value.trim();
-      el.textContent = campo === 'nome' ? v || el.dataset.vuoto || (via.startsWith('oggetti#') ? 'Oggetto senza nome' : 'Incantesimo senza nome') : campo === 'qta' ? testoQta(v) : campo === 'peso' ? (v && v !== '0' ? `${v.replace('.', ',')} ${el.dataset.unita}` : '') : v;
+      el.textContent = campo === 'nome' ? v || el.dataset.vuoto || (via.startsWith('oggetti#') ? 'Oggetto senza nome' : 'Incantesimo senza nome') : campo === 'qta' ? ('nudo' in el.dataset ? v || '1' : testoQta(v)) : campo === 'peso' ? (v && v !== '0' ? `${v.replace('.', ',')} ${el.dataset.unita}` : '') : v;
     });
   }
   // ---- Vendita di un oggetto: valore in monete (campo "valore" o prezzo scritto nelle note, es. "2.000 mo") ----
