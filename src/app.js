@@ -2022,6 +2022,9 @@
         if (ta && !ta.value) ta.focus();
       }
       if (p[0] === 'cerca') { const el = $('#cerca-pagina'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    } else if (contenuto.scrollTop !== eraA) {
+      // Stessa pagina ridisegnata: si resta dov'era. Con i blocchi su più colonne l'altezza manca finché non sono disposti e il browser risale
+      contenuto.scrollTop = eraA;
     }
   }
 
