@@ -474,7 +474,20 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // PNG pronti di Pathfinder 1 (src/png-pronti.js): stesse righe del bestiario, riconosciute dalla chiave «png:pagina»
   const nomeRiga = (m) => m.chiave || m[0];
   const prontoDi = (cb) => (cb.pgId && !cb.compagnoId && PP ? PP.rigaDi(ctx.personaggio(cb.pgId)) : null);
-  const statDi = (cb) => (cb.mostro ? mostroDi(cb.mostro, cb.sistema) : prontoDi(cb));
+  // Compagno di un PG (animale, famiglio, eidolon): i numeri della scheda del padrone nella forma dei mostri, così attacchi,
+  // tiri salvezza, bersaglio e condizioni funzionano come per loro
+  function statCompagno(cb) {
+    const p = ctx.padroneDi?.(cb.compagnoId);
+    if (!p) return null;
+    const d = dati(p), x = d.compagni.find((y) => y.id === cb.compagnoId), s = calcolaCompagno(d, calcola(p, ctx.regDi(p)), x);
+    if (!s.L) return null;
+    const testo = (l) => l.map((a) => `${a.quanti > 1 ? `${a.quanti} ` : ''}${a.nome.replace(/[,;()]/g, ' ')}${a.secondo ? ' (2°)'.replace(/[()]/g, '') : ''} ${segno(a.colpo)} (${[`${a.danni || '—'}${a.critico ? `/${a.critico}` : ''}`, a.nota.replace(/[()]/g, '')].filter(Boolean).join(' più ')})`).join(', ');
+    const m = [x.nome || x.specie || '', '', '', TIPI_COMPAGNO.find((t) => t[0] === x.tipo)?.[1] || 'Compagno', s.taglia, '', s.iniz, s.abilita?.find((a) => a.nome === 'Percezione')?.tot ?? '', s.ca, s.contatto, s.sorpresa, s.pf, '',
+      [s.ts.tempra, s.ts.riflessi, s.ts.volonta], '', s.vel, testo(s.attacchi.filter((a) => !a.distanza)), testo(s.attacchi.filter((a) => a.distanza)), ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'].map((k) => s.car[k]), s.bab, s.bmc, s.dmc, ''];
+    m.compagno = true;
+    return m;
+  }
+  const statDi = (cb) => (cb.compagnoId ? statCompagno(cb) : cb.mostro ? mostroDi(cb.mostro, cb.sistema) : prontoDi(cb));
   // PNG pronti schierati come nemici: anche loro danno PE
   const pngNemico = (cb) => (parteDi(cb) === 'mostro' && prontoDi(cb)) || null;
   // ---- Mostri del bestiario (dati in src/pf1-mostri.js) ----
@@ -764,13 +777,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const bersagli = inc.combattenti.filter((x) => x.id !== cb.id && !fuoriGioco(x, inc));
     const scegliBersaglio = att ? `<label class="comb-bersaglio" title="Scegli chi attacca: il tiro per colpire si confronta con la sua CA e, se colpisce, i danni che tiri dopo gli vengono tolti">🎯 <select data-inc="combattenti#${cb.id}|bersaglio" ${attr}><option value="">— bersaglio —</option>${bersagli.map((x) => `<option value="${x.id}"${x.id === cb.bersaglio ? ' selected' : ''}>${esc(nomeCb(x))}${caAttuale(inc, x) !== '' ? ` (CA ${caAttuale(inc, x)})` : ''}</option>`).join('')}</select></label>${cb.colpo ? ` <span class="badge badge-turno" title="L'ultimo attacco ha colpito: tira i danni">💥 ha colpito ${esc(nomeCb(inc.combattenti.find((x) => x.id === cb.colpo.bersaglio) || { nome: '' }))}${cb.colpo.critico ? ' (critico)' : ''}</span>` : ''}` : '';
     return `<div class="comb-scheda">
-      <small class="muto">GS ${esc(gs)} · ${esc(pe)} PE · ${esc(taglia)} ${esc(tipo)}${dv && !dnd ? ` · DV ${esc(dv)}` : ''}</small>
+      <small class="muto">${m.compagno ? `${esc(tipo)} · ${esc(taglia)}` : `GS ${esc(gs)} · ${esc(pe)} PE · ${esc(taglia)} ${esc(tipo)}`}${dv && !dnd ? ` · DV ${esc(dv)}` : ''}</small>
       ${difesa}
       <span class="comb-gruppo">${tsBtn}</span>
       ${scegliBersaglio}
       ${att ? `<span class="comb-gruppo">${att}</span>` : ''}
       ${difese ? `<small class="muto">${esc(difese)}</small>` : ''}
-      <button class="btn-mini" data-azione="inc-info-mostro" data-nome="${esc(m.chiave || nome)}" data-sistema="${esc(cb.sistema || 'pf1')}" title="${m[24] ? 'Tutta la scheda del mostro' : 'Blocco statistiche dal wiki'}">i</button>
+      ${m.compagno ? '' : `<button class="btn-mini" data-azione="inc-info-mostro" data-nome="${esc(m.chiave || nome)}" data-sistema="${esc(cb.sistema || 'pf1')}" title="${m[24] ? 'Tutta la scheda del mostro' : 'Blocco statistiche dal wiki'}">i</button>`}
       ${dnd && MD ? MD.scheda(cb, m, { tiro: (espr, etich, testo, perche) => tiro(espr, etich, testo, 0, perche), attr }) : ''}
     </div>`;
   }

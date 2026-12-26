@@ -1134,7 +1134,7 @@ window.creaDND = function creaDND(ctx) {
         ${(() => { const forzata = a.compForzata === true || a.compForzata === false; return `<label class="pf-chk" title="${x?.auto === null ? 'Arma non del manuale: decidi tu' : `Secondo classe e razza: ${x?.auto ? 'competente' : 'non competente'}`}">${chk(`armi#${a.id}|compForzata`, x?.comp, 'data-ridisegna-dnd')} competente${x?.auto !== null && forzata && a.compForzata !== x?.auto ? ' <small class="oltre">(a mano)</small>' : ''}</label>`; })()}
         <label>Magia ${num(`armi#${a.id}|magia`, a.magia, 'class="pf-corto" min="0" max="3"')}</label>${menuSpeciale(p, 'armi', a, Object.keys(OGG.ARMI))}
         <label>Proprietà ${campo(`armi#${a.id}|proprieta`, a.proprieta, 'class="pf-largo" placeholder="versatile, lancio (6/18 m)…"')}</label>
-        ${togli('armi', a.id)}</div>` }) + rigaSpeciale(p, 'armi', a, 'ARMI');
+        ${window.ScambioOggetti?.tasto(id, 'armi', a.id) || ''}${togli('armi', a.id)}</div>` }) + rigaSpeciale(p, 'armi', a, 'ARMI');
     }).join('');
     const gruppiArmi = [...new Set(ARMI_BASE.map((a) => a[1]))];
     const sceltaArma = `<span class="pf-dal-wiki">dal manuale: <select id="dnd-scelta-arma-${id}"><option value="">— scegli —</option>${gruppiArmi.map((g) => `<optgroup label="Armi ${esc(g)}">${ARMI_BASE.filter((a) => a[1] === g).map((a) => `<option value="${esc(a[0])}">${esc(a[0])} (${esc(a[2] || '—')})</option>`).join('')}</optgroup>`).join('')}</select>
@@ -1233,7 +1233,7 @@ window.creaDND = function creaDND(ctx) {
         <input class="pf-largo" data-dnd="armature#${a.id}|nome" data-id="${id}" value="${esc(a.nome)}" placeholder="Armatura o scudo">
         ${sel(`armature#${a.id}|tipo`, [['leggera', 'leggera (+DES)'], ['media', 'media (+DES max 2)'], ['pesante', 'pesante'], ['scudo', 'scudo']], a.tipo, 'data-ridisegna-dnd')}
         <label>CA ${num(`armature#${a.id}|ca`, a.ca, 'class="pf-corto" data-ridisegna-dnd')}</label><label>Magia ${num(`armature#${a.id}|magia`, a.magia, 'class="pf-corto" data-ridisegna-dnd')}</label>${menuSpeciale(p, 'armature', a, Object.keys(OGG.ARMATURE).filter((x) => x.startsWith('Scudo') === (a.tipo === 'scudo')))}
-        <label class="pf-chk" title="Svantaggio alle prove di Furtività">${chk(`armature#${a.id}|furtivita`, a.furtivita, 'data-ridisegna-dnd')} svantaggio Furtività</label>${togli('armature', a.id)}</div>` }) + rigaSpeciale(p, 'armature', a, 'ARMATURE')).join('');
+        <label class="pf-chk" title="Svantaggio alle prove di Furtività">${chk(`armature#${a.id}|furtivita`, a.furtivita, 'data-ridisegna-dnd')} svantaggio Furtività</label>${window.ScambioOggetti?.tasto(id, 'armature', a.id) || ''}${togli('armature', a.id)}</div>` }) + rigaSpeciale(p, 'armature', a, 'ARMATURE')).join('');
     const L = window.Luoghi;
     const rigaOggetto = (o) => {
       const q = magicoDi(o, d);
@@ -1249,7 +1249,7 @@ window.creaDND = function creaDND(ctx) {
           const nomeAuto = auto === 'anello' ? 'Anello' : SLOT_DND.find((s) => s[0] === auto)?.[1] || '';
           return `<label class="pf-slot" title="Parte del corpo su cui è indossato (figura in cima all'equipaggiamento)">parte <select data-dnd="oggetti#${o.id}|slot" data-id="${id}" data-ridisegna-dnd>
             ${opz([['', nomeAuto ? `auto (${nomeAuto})` : '— nessuna —'], ['anello', 'Anello'], ...SLOT_DND.filter(([k]) => !/^anello|^armatura$|^scudo$/.test(k)).map(([k, nm]) => [k, nm]), ['nessuno', 'nessuna parte']], o.slot || '')}</select></label>`;
-        })() : ''}${togli('oggetti', o.id)}</div>${rigaMagico(p, d, o)}`;
+        })() : ''}${window.ScambioOggetti?.tasto(id, 'oggetti', o.id) || ''}${togli('oggetti', o.id)}</div>${rigaMagico(p, d, o)}`;
       if (!L) return segni + corpo;
       const parte = o.slot || slotAutoDnd(o);
       const nomeParte = parte === 'anello' ? 'Anello' : parte === 'nessuno' ? 'nessuna parte' : SLOT_DND.find((s) => s[0] === parte)?.[1] || '';
@@ -2413,6 +2413,7 @@ window.creaDND = function creaDND(ctx) {
 
   return {
     CAMPI_CALCOLATI,
+    dati,
     vistaScheda,
     vistaGrimorio,
     vistaBreviario,

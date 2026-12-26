@@ -66,15 +66,25 @@ window.RicercaVeloce = (() => {
       }
       for (const p of S.personaggi) {
         const x = { mio: true, qui: p.campagnaId === qui };
-        out.push(voce(p.tipo || 'PNG', p.nome || 'Senza nome', { ...x, sotto: [nomeCamp(p.campagnaId), p.ruolo].filter(Boolean).join(' · '), altro: norm([p.alias, p.giocatore, p.ruolo].filter(Boolean).join(' ')), href: `#/personaggio/${p.id}`, subito: x.qui && p.tipo === 'PG' }));
+        out.push(voce(p.tipo || 'PNG', p.nome || 'Senza nome', { ...x, sotto: [nomeCamp(p.campagnaId), p.ruolo].filter(Boolean).join(' · '), altro: norm([p.alias, p.giocatore, p.ruolo].filter(Boolean).join(' ')), href: `#/personaggio/${p.id}`, pg: p.id, subito: x.qui && p.tipo === 'PG' }));
       }
       for (const s of S.sessioni) out.push(voce('Sessione', `#${s.numero} ${ctx.titoloSessione(s)}`, { mio: true, qui: s.campagnaId === qui, sotto: [nomeCamp(s.campagnaId), ctx.fmtData(s.data)].filter(Boolean).join(' · '), href: `#/sessione/${s.id}` }));
       for (const [nome, href] of [['Campagne', '#/campagne'], ['Tiradadi', '#/dadi'], ['Biblioteca', '#/fonti'], ['Archivio', '#/archivio'], ['Impostazioni', '#/impostazioni'], ['Help', '#/help']]) out.push(voce('Pagina', nome, { mio: true, sotto: '', href, subito: !qui }));
       return out.sort((a, b) => (b.tipo === 'PG') - (a.tipo === 'PG'));
     }
 
-    const righe = () => trovate.map((v, i) => `<button type="button" role="option" id="rv-${i}" class="rv-voce${i === scelta ? ' scelta' : ''}" aria-selected="${i === scelta}" data-rv="${i}">
-        <span class="rv-tipo">${esc(v.tipo)}</span><b>${esc(v.nome)}</b><small class="muto">${esc(v.sotto || '')}</small></button>`).join('');
+    // Mostro del regolamento della campagna aperta: si può mandare subito nello scontro
+    const daScontro = (v) => { const c = ctx.aggiungi && ctx.campagna(ctx.qui()); return !!c && (v.pg ? v.qui && v.tipo === 'Mostro' : v.az === 'inc-info-mostro' && v.sistema === ctx.sistemaDi(c)); };
+    function allaBattaglia(i) {
+      const v = trovate[i];
+      if (!v || !daScontro(v)) return;
+      try { ctx.aggiungi(ctx.campagna(ctx.qui()), v); } catch (e) { ctx.toast?.(esc(e.message), 'errore'); return; }
+      v.messi = (v.messi || 0) + 1;
+      const b = box?.querySelector(`[data-rv-piu="${i}"]`);
+      if (b) b.textContent = `⚔ aggiunto${v.messi > 1 ? ` ×${v.messi}` : ''}`;
+    }
+    const righe = () => trovate.map((v, i) => `<div class="rv-riga"><button type="button" role="option" id="rv-${i}" class="rv-voce${i === scelta ? ' scelta' : ''}" aria-selected="${i === scelta}" data-rv="${i}">
+        <span class="rv-tipo">${esc(v.tipo)}</span><b>${esc(v.nome)}</b><small class="muto">${esc(v.sotto || '')}</small></button>${daScontro(v) ? `<button type="button" class="btn-piccolo rv-piu" data-rv-piu="${i}" title="Aggiungilo al combattimento della campagna (Ctrl+Invio)">⚔ Allo scontro</button>` : ''}</div>`).join('');
     function disegna() {
       const q = box.querySelector('input').value;
       const c = ctx.campagna(ctx.qui());
@@ -114,12 +124,13 @@ window.RicercaVeloce = (() => {
       box.innerHTML = `<div class="rv-box" role="dialog" aria-label="Ricerca veloce">
         <input type="search" role="combobox" aria-expanded="true" aria-controls="rv-elenco" placeholder="Nome di un PG, mostro, incantesimo, sessione…" autocomplete="off" spellcheck="false">
         <div class="rv-elenco" id="rv-elenco" role="listbox"></div>
-        <div class="rv-piede muto"><kbd>↑ ↓</kbd> scorre <kbd>Invio</kbd> apre <kbd>Esc</kbd> chiude</div></div>`;
+        <div class="rv-piede muto"><kbd>↑ ↓</kbd> scorre <kbd>Invio</kbd> apre ${ctx.aggiungi && ctx.campagna(ctx.qui()) ? '<kbd>Ctrl+Invio</kbd> mette il mostro nello scontro ' : ''}<kbd>Esc</kbd> chiude</div></div>`;
       document.body.appendChild(box);
       const campo = box.querySelector('input');
       campo.addEventListener('input', (e) => { e.stopPropagation(); disegna(); });
       box.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { scelta = trovate.length ? (scelta + (e.key === 'ArrowDown' ? 1 : -1) + trovate.length) % trovate.length : 0; attiva(); }
+        else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.dataset?.rvPiu)) allaBattaglia(Number(e.target.dataset?.rvPiu ?? e.target.dataset?.rv ?? scelta));
         else if (e.key === 'Enter' && !e.target.closest('a')) vai(trovate[e.target.dataset?.rv ?? scelta]);
         else if (e.key === 'Escape') chiudi();
         else return;
@@ -127,8 +138,8 @@ window.RicercaVeloce = (() => {
         e.stopPropagation();
       });
       box.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-rv]');
-        if (b) { e.stopPropagation(); vai(trovate[Number(b.dataset.rv)]); } else if (e.target === box) chiudi(); else if (e.target.closest('a')) setTimeout(() => chiudi(false));
+        const b = e.target.closest('[data-rv]'), piu = e.target.closest('[data-rv-piu]');
+        if (piu) { e.stopPropagation(); allaBattaglia(Number(piu.dataset.rvPiu)); } else if (b) { e.stopPropagation(); vai(trovate[Number(b.dataset.rv)]); } else if (e.target === box) chiudi(); else if (e.target.closest('a')) setTimeout(() => chiudi(false));
       });
       disegna();
       campo.focus();

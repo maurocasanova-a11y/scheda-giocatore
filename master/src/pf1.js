@@ -805,6 +805,19 @@ window.creaPF1 = function creaPF1(ctx) {
       <small class="muto">${nota} I bonus degli oggetti attivi sono già nei numeri: non ripeterli nei campi «+» delle caratteristiche.</small>
       ${datalistFisso('pf1-oggetti-magici', () => OGGETTI.map((o) => `<option value="${esc(o[0])}">${esc(`${o[2]} · ${o[3] === '-' ? o[1] : o[3]}`)}</option>`).join(''))}</div>`;
   }
+  // Specie del famiglio nel bestiario: attacchi, caratteristiche, taglia, velocità e armatura naturale (tra gli omonimi il più piccolo)
+  const soloLettere = (t) => norm(String(t || '')).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const specieFamiglio = new Map();
+  function specieDelFamiglio(x) {
+    const k = soloLettere(x.specie);
+    if (!k) return null;
+    if (!specieFamiglio.has(k)) {
+      const passo = (m) => TAGLIE.findIndex((t) => t[0] === String(m[4] || '').replace(/o$/, 'a'));
+      const m = [...(window.PF1_MOSTRI || []), ...(window.PF1_MOSTRI_EXTRA || [])].filter((y) => soloLettere(y[0]) === k && passo(y) >= 0 && passo(y) <= 3).sort((a, b) => passo(a) - passo(b))[0];
+      specieFamiglio.set(k, m ? { att: String(m[16] || ''), car: Object.fromEntries(CARS.map((s, i) => [s, m[18]?.[i]])), taglia: TAGLIE[passo(m)][0], vel: m[15] || '', natArm: Math.max(0, n(m[8]) - n(m[9])) } : null);
+    }
+    return specieFamiglio.get(k);
+  }
   function calcolaCompagno(d, c, x) {
     const L = livelloPadrone(d, x);
     const extra = x.carExtra || {};
@@ -831,12 +844,15 @@ window.creaPF1 = function creaPF1(ctx) {
       if (av) out.qs += `${out.qs ? ' · ' : ''}avanzamento al ${sp.l}° applicato`;
     } else if (x.tipo === 'famiglio') {
       const row = COMP.famiglio[Math.min(COMP.famiglio.length, Math.ceil(L / 2)) - 1];
-      const base = x.carBase || {};
-      for (const s of CARS) out.car[s] = (s === 'INT' ? Math.max(n(row[2]), n(base[s]) || 0) : (base[s] === '' || base[s] == null ? 10 : n(base[s]))) + n(extra[s]);
+      const sp = specieDelFamiglio(x);
+      const scritta = (s) => x.carBase?.[s] !== '' && x.carBase?.[s] != null;
+      const base = Object.fromEntries(CARS.map((s) => [s, scritta(s) ? n(x.carBase[s]) : sp?.car[s] ?? 10]));
+      out.specie = sp;
+      for (const s of CARS) out.car[s] = (s === 'INT' ? Math.max(n(row[2]), scritta(s) ? base[s] : n(sp?.car[s])) : base[s]) + n(extra[s]);
       // Il famiglio usa BAB e tiri salvezza base del padrone, metà dei suoi PF, e i suoi DV sono il livello del padrone
       Object.assign(out, {
         dv: L, bab: c.bab, tsBase: { tempra: c.ts.tempra.base, riflessi: c.ts.riflessi.base, volonta: c.ts.volonta.base },
-        natArm: n(row[1]) + n(x.natBase), taglia: x.taglia || 'Minuscola', vel: x.vel || '', att: x.att || '',
+        natArm: n(row[1]) + (n(x.natBase) || n(sp?.natArm)), taglia: x.taglia || sp?.taglia || 'Minuscola', vel: x.vel || sp?.vel || '', att: x.att || sp?.att || '',
         speciali: speciali(COMP.famiglio.map((r) => r[3]), Math.ceil(L / 2)), righe: [['Intelligenza minima', row[2]], ['Armatura naturale (bonus)', '+' + row[1]]],
         // metà dei PF del padrone; con «PF massimi» metà dei suoi PF con tutti i dadi al massimo
         pf: Math.floor((x.pfMetodo === 'massimo' ? c.pfMaxMassimo ?? c.pfMax : c.pfMax) / 2),
@@ -1054,7 +1070,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const pp = 1 + Math.floor(Math.max(0, s.bab) / 4);
     const opzioni = [scegli('foc', 'Arma Focalizzata'), scegli('mig', 'Attacco Naturale Migliorato'),
       s.haPoderoso ? `<label class="pf-chk" title="Penalità a colpire e bonus ai danni secondo il BAB; già nei numeri">${chk(`compagni#${x.id}|poderoso`, x.poderoso, 'data-ridisegna-pf1')} Attacco Poderoso (−${pp} a colpire)</label>` : ''].filter(Boolean).join(' ');
-    return `<div class="comp-attacchi"><span class="muto">Attacchi</span>${righe || `<small class="muto">${x.tipo === 'famiglio' ? 'scrivili in «⚙ Nome, tipo e livello» (es. 2 artigli (1d2), morso (1d3)): l\'app aggiunge colpire e FOR' : '—'}</small>`}${opzioni ? `<div class="pf-riga">${opzioni}</div>` : ''}</div>`;
+    return `<div class="comp-attacchi"><span class="muto">Attacchi</span>${righe || `<small class="muto">${s.specie && !s.att ? 'questa specie non ha attacchi naturali' : x.tipo === 'famiglio' ? 'scrivili in «⚙ Nome, tipo e livello» (es. 2 artigli (1d2), morso (1d3)): l\'app aggiunge colpire e FOR' : '—'}</small>`}${opzioni ? `<div class="pf-riga">${opzioni}</div>` : ''}</div>`;
   }
   // Compagni nella scheda da tavolo, in stampa e nel file .md
   function compagniTavolo(d, c, id) {
@@ -1141,7 +1157,7 @@ window.creaPF1 = function creaPF1(ctx) {
           : `<label>Forma ${sel(`compagni#${x.id}|forma`, Object.keys(COMP.forme).map((f) => [f, f]), x.forma || Object.keys(COMP.forme)[0], 'data-ridisegna-pf1')}</label>`;
       const fam = x.tipo === 'famiglio' ? COMP.famigli.find((f) => norm(f[0]) === norm(x.specie || '')) : null;
       const carRighe = CARS.map((k) => `<div class="comp-car"><span class="muto">${k}</span><b>${s.car[k] == null ? '—' : s.car[k]}</b><small>${s.car[k] == null ? '' : segno(s.m[k])}</small>
-          ${x.tipo === 'famiglio' ? `<label title="Punteggio base della specie">base ${num(`compagni#${x.id}|carBase|${k}`, x.carBase?.[k] ?? '', 'data-ridisegna-pf1 class="pf-corto"')}</label>` : ''}
+          ${x.tipo === 'famiglio' ? `<label title="Punteggio base della specie">base ${num(`compagni#${x.id}|carBase|${k}`, x.carBase?.[k] ?? '', `data-ridisegna-pf1 class="pf-corto" placeholder="${s.specie?.car[k] ?? 10}"`)}</label>` : ''}
           <label title="${conOggetti(x) ? 'Aumenti di caratteristica e altro (gli oggetti magici hanno il loro elenco)' : 'Aumenti di caratteristica, oggetti, altro'}">+ ${num(`compagni#${x.id}|carExtra|${k}`, x.carExtra?.[k] ?? '', 'data-ridisegna-pf1 class="pf-corto"')}</label></div>`).join('');
       // Quante volte la tabella concede "Aumento di Caratteristica" fino al livello attuale
       const nAumenti = x.tipo === 'famiglio' ? 0 : x.tipo === 'apparizione' ? OCC.APPARIZIONE.slice(0, s.L).filter((rr) => /Aumento di Caratteristica/i.test(rr[9])).length : (x.tipo === 'compagno' ? COMP.compagno : COMP.eidolon).slice(0, s.L).filter((rr) => /Aumento di Caratteristica/i.test(rr[10])).length;
@@ -1151,7 +1167,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${window.Luoghi.riga({ id: `comp-imp-${x.id}`, nome: '⚙ Nome, tipo e livello', classe: 'comp-blocco', forza: !s.L || (['compagno', 'famiglio'].includes(x.tipo) && !x.specie) || (x.tipo === 'apparizione' && !x.forma), corpo: `<div class="pf-riga">
           <input class="pf-largo" data-pf1="compagni#${x.id}|nome" data-id="${id}" value="${esc(x.nome || '')}" placeholder="Nome" data-ridisegna-pf1>
           ${scelta}
-          ${x.tipo === 'famiglio' ? `<label>Attacchi ${campo(`compagni#${x.id}|att`, x.att || '', 'placeholder="es. 2 artigli (1d2)" class="pf-largo" data-ridisegna-pf1')}</label>` : ''}
+          ${x.tipo === 'famiglio' ? `<label>Attacchi ${campo(`compagni#${x.id}|att`, x.att || '', `placeholder="${esc(s.specie?.att || 'es. 2 artigli (1d2)')}" title="Vuoto = quelli della specie nel bestiario" class="pf-largo" data-ridisegna-pf1`)}</label>` : ''}
           <label title="Vuoto = calcolato dalle classi del personaggio">Livello ${num(`compagni#${x.id}|livello`, x.livello ?? '', `data-ridisegna-pf1 placeholder="${s.L}" class="pf-corto"`)}</label>
           <label title="${x.tipo === 'famiglio' ? 'Il famiglio ha metà dei PF del padrone: con «massimi» metà dei suoi PF con tutti i dadi vita al massimo' : 'Dadi vita del compagno: media (regola) o tutti al massimo'}">PF ${sel(`compagni#${x.id}|pfMetodo`, [['', x.tipo === 'famiglio' ? 'metà del padrone' : 'media'], ['massimo', 'massimi']], x.pfMetodo || '', 'data-ridisegna-pf1')}</label>
           ${togli('compagni', x.id)}</div>` })}
@@ -2473,6 +2489,12 @@ window.creaPF1 = function creaPF1(ctx) {
     const d = p.pf1;
     // Schede create con versioni precedenti: aggiunge i campi nuovi senza toccare quelli esistenti
     if (!d.pfCalc) d.pfCalc = { auto: d.pf?.max === '' || d.pf?.max == null, metodo: 'media', preferita: '', robustezza: false, varie: '' };
+    // Famigli di prima che la specie desse le caratteristiche: chi aveva corretto un valore partendo da 10 lo ritrova uguale. Una volta sola
+    for (const x of Array.isArray(d.compagni) ? d.compagni : []) {
+      if (x?.tipo !== 'famiglio' || x.baseSpecie) continue;
+      for (const s of CARS) if (n(x.carExtra?.[s]) && (x.carBase?.[s] === '' || x.carBase?.[s] == null)) (x.carBase = x.carBase || {})[s] = 10;
+      x.baseSpecie = true;
+    }
     const def = predefiniti();
     // Elementi con lo stesso codice (schede vecchie o duplicati): ognuno riceve il suo, così si modificano e si tolgono separatamente
     for (const lista of Object.values(d)) {
@@ -9329,7 +9351,7 @@ window.creaPF1 = function creaPF1(ctx) {
           <label>${sel(`armi#${a.id}|tipo`, [['mischia', 'Mischia'], ['distanza', 'Distanza']], a.tipo, 'data-ridisegna-pf1')}</label>
           ${a.tipo === 'mischia' ? `<label class="pf-chk" title="Usa DES per colpire (Arma Accurata)">${chk(`armi#${a.id}|accurata`, a.accurata)} Accurata</label>` : ''}
           <label>Bonus colpire ${num(`armi#${a.id}|bonus`, a.bonus)}</label>
-          ${togli('armi', a.id)}
+          ${window.ScambioOggetti?.tasto(id, 'armi', a.id) || ''}${togli('armi', a.id)}
         </div>
         <div class="pf-riga">
           <label>Danni ${campo(`armi#${a.id}|danni`, a.danni, 'placeholder="1d8" class="pf-corto"')}</label>
@@ -9641,7 +9663,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <label>Penalità ${num(`armature#${a.id}|penalita`, a.penalita, 'data-ridisegna-pf1')}</label>
         <label>Fall. % ${num(`armature#${a.id}|fallimento`, a.fallimento, 'data-ridisegna-pf1')}</label>
         <label>Peso ${num(`armature#${a.id}|peso`, a.peso, 'step="0.5"')}</label>
-        ${togli('armature', a.id)}
+        ${window.ScambioOggetti?.tasto(id, 'armature', a.id) || ''}${togli('armature', a.id)}
       </div>
       <div class="pf-riga pf-magia">${controlliMagia('armature', a, chk, sel)}
         ${cambia ? `<span class="muto">effettivi: CA <b>${segno(ae.bonus)}</b> · DES max <b>${ae.desMax === '' || ae.desMax == null ? '—' : segno(ae.desMax)}</b> · penalità <b>${ae.penalita ? '−' + ae.penalita : '0'}</b> · fall. <b>${ae.fallimento}%</b> · peso <b>${kg(ae.peso)} kg</b></span>` : ''}</div>` });
@@ -9674,7 +9696,7 @@ window.creaPF1 = function creaPF1(ctx) {
             ${opz([['', nomeAuto ? `auto (${nomeAuto})` : '— nessuno —'], ['anello', 'Anello'], ...SLOT_CORPO.filter(([k]) => !/^anello/.test(k)).map(([k, nm]) => [k, nm]), ['nessuno', 'senza slot']], o.slot || '')}</select></label>`;
         })() : ''}
         ${o.nome && !munizione(o) ? d.compagni.filter(conOggetti).map((y) => `<button class="btn-piccolo" data-azione="pf1-ogg-dai" data-id="${id}" data-ogg="${o.id}" data-comp="${y.id}" title="Passa ${n(o.qta) > 1 ? 'un pezzo' : 'l’oggetto'} a ${esc(nomeCompagno(y))}: lascia il tuo equipaggiamento e i bonus vanno a lui">🐾 Dai a ${esc(nomeCompagno(y))}</button>`).join(' ') : ''}
-        ${togli('oggetti', o.id)}
+        ${window.ScambioOggetti?.tasto(id, 'oggetti', o.id) || ''}${togli('oggetti', o.id)}
       </div>`;
       if (!L) return corpo;
       if (comeMunizione === true) {
@@ -12627,6 +12649,7 @@ window.creaPF1 = function creaPF1(ctx) {
     CAMPI_CALCOLATI,
     ...tracker.interfaccia,
     aggiungiMostro,
+    dati,
     paginaWiki,
     editorMostro,
     creaMostroVuoto: NUOVO_MOSTRO,

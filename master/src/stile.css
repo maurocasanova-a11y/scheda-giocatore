@@ -2533,6 +2533,10 @@ button.pf-cr-num:hover { background: rgba(212, 166, 74, .16); }
 .pp-car { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 4px; }
 .pp-tiro, .pp-tiro:hover { display: inline; width: auto; min-width: 0; min-height: 0; padding: 0 3px; margin: 0; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; background: none; box-shadow: none; color: var(--oro); font: inherit; font-weight: 700; text-transform: none; letter-spacing: normal; }
 @media (max-width: 760px) { .pp-apri, .pp-apri:hover { grid-template-columns: repeat(3, auto); justify-content: start; gap: 2px 14px; } .pp-nome, .pp-chi { grid-column: 1 / -1; } }
+#scambio-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.rv-riga { display: flex; align-items: center; gap: 6px; }
+.rv-riga .rv-voce { flex: 1; min-width: 0; }
+.rv-piu { flex: none; white-space: nowrap; }
 /* Ricerca veloce (Ctrl+K, src/ricerca-veloce.js) */
 #apri-veloce { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: 6px; padding: 5px 10px; font-size: 13px; background: none; border: 1px solid var(--bordo); color: var(--muto, inherit); }
 #apri-veloce kbd { font-size: 11px; opacity: .8; }

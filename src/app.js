@@ -2635,6 +2635,7 @@
     salva: () => salva(),
     render: () => render(),
     toast: (h, t, extra) => toast(h, t, extra),
+    padroneDi: (id) => S.personaggi.find((p) => p.pf1?.compagni?.some?.((x) => x.id === id)), // di chi è un compagno nel tracker
     // Scheda collegata a uno scontro dal vivo: i combattenti visibili sullo schermo del tavolo (bersagli degli incantesimi)
     bersagliDalVivo: () => bersagliDalVivo(),
     eseguiTiro: (e, et, o) => eseguiTiro(e, et, o),
@@ -4440,7 +4441,16 @@
     return a === 'campagna' ? id : a === 'sessione' ? sessione(id)?.campagnaId || '' : personaggio(id)?.campagnaId || '';
   };
   const veloce = GIOCATORE || SCHERMO ? null : window.RicercaVeloce.crea({ S: () => S, esc, norm, campagna, fmtData, titoloSessione, sistemaDi: (c) => pf1.sistemaDi(c), qui: campagnaQui, azioni,
-    schedeCampagna: (c) => schedeCampagna(c).filter(([k]) => !schedaNascosta(c, k)), ...pf1.perRicerca });
+    schedeCampagna: (c) => schedeCampagna(c).filter(([k]) => !schedaNascosta(c, k)), ...pf1.perRicerca, toast: (h, t) => toast(h, t),
+    aggiungi: (c, v) => conAnnulla('rv-mostro', c.id, () => {
+      pf1.aggiungiMostro(c, v.pg ? personaggio(v.pg) : { nome: v.nome, mostro: v.dati.nome });
+      render();
+      toast(`⚔ <b>${esc(v.nome)}</b> nello scontro di ${esc(c.nome)}`);
+    }) });
+  // Oggetti che passano da un personaggio all'altro (src/scambio-oggetti.js)
+  if (!GIOCATORE && !SCHERMO) Object.assign(azioni, window.ScambioOggetti.crea({ esc, uid, personaggio, personaggiDi, regDi, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t),
+    dati: (sis, p) => ({ pf1, dnd, sf }[sis]).dati(p),
+    fotoScheda: (id, fn) => { if (schedaAperta?.id !== id) return; const f = JSON.parse(schedaAperta.foto); fn(f); schedaAperta.foto = JSON.stringify(f); } }));
   azioni['ricerca-veloce'] = () => veloce?.apri();
   if (veloce) document.addEventListener('keydown', veloce.tasto, true);
   // Uno scontro preparato eliminato (src/scontri.js) passa dal cestino, se non era vuoto

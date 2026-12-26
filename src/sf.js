@@ -664,7 +664,7 @@ window.creaSF = function creaSF(ctx) {
         <label>Bonus colpire ${num(`armi#${a.id}|bonus`, a.bonus, 'class="pf-corto"')}</label><label>Bonus danni ${num(`armi#${a.id}|bonusDanni`, a.bonusDanni, 'class="pf-corto"')}</label>
         <label class="pf-chk" title="Arma specializzata dal 3° livello: +livello ai danni (+½ livello con le armi piccole)">${chk(`armi#${a.id}|specializzata`, a.specializzata !== false, 'data-ridisegna-sf')} Specializzata${ca?.spec ? ` (+${ca.spec})` : ''}</label>
         <label title="Volume: un numero, L (leggero) o vuoto se trascurabile">Volume ${campo(`armi#${a.id}|volume`, a.volume, 'class="pf-corto" placeholder="L" data-ridisegna-sf')}</label>
-        ${togli('armi', a.id)}</div>
+        ${window.ScambioOggetti?.tasto(id, 'armi', a.id) || ''}${togli('armi', a.id)}</div>
         ${conMunizioni ? '' : munizioni}${ca?.nota ? `<small class="muto">${esc(ca.nota)}</small>` : ''}` });
     }).join('');
     const gruppiArmi = new Map();
@@ -778,7 +778,7 @@ window.creaSF = function creaSF(ctx) {
         <label>Velocità ${campo(`armature#${a.id}|velocita`, a.velocita, 'class="pf-corto"')}</label>
         <label>Upgrade ${campo(`armature#${a.id}|upgrade`, a.upgrade, 'class="pf-largo" placeholder="upgrade installati"')}</label>
         <label title="Volume: un numero, L (leggero) o vuoto se trascurabile">Volume ${campo(`armature#${a.id}|volume`, a.volume, 'class="pf-corto" placeholder="1" data-ridisegna-sf')}</label>
-        ${togli('armature', a.id)}</div>` })).join('');
+        ${window.ScambioOggetti?.tasto(id, 'armature', a.id) || ''}${togli('armature', a.id)}</div>` })).join('');
     const L = window.Luoghi;
     const rigaOggetto = (o) => {
       const corpo = `<div class="pf-riga luogo-riga">
@@ -787,7 +787,7 @@ window.creaSF = function creaSF(ctx) {
         <label title="Valore di un pezzo in crediti (per la vendita)">Valore ${num(`oggetti#${o.id}|valore`, o.valore, `class="pf-corto" min="0" placeholder="${L?.valoreDi(o) || 'cr'}" data-ridisegna-sf`)}</label>
         ${campo(`oggetti#${o.id}|note`, o.note, 'class="pf-largo" placeholder="note"')}
         ${L ? L.vendita(o, id, 'sf') : ''}
-        ${L ? `<label class="luogo-dove" title="Dove si trova"><select data-sf="oggetti#${o.id}|dove" data-id="${id}" data-ridisegna-sf>${L.opzioni(L.luogo(o, d, 'sf'), d, 'sf')}</select></label>` : ''}${togli('oggetti', o.id)}</div>`;
+        ${L ? `<label class="luogo-dove" title="Dove si trova"><select data-sf="oggetti#${o.id}|dove" data-id="${id}" data-ridisegna-sf>${L.opzioni(L.luogo(o, d, 'sf'), d, 'sf')}</select></label>` : ''}${window.ScambioOggetti?.tasto(id, 'oggetti', o.id) || ''}${togli('oggetti', o.id)}</div>`;
       return L ? L.rigaOggetto({ o, peso: String(o.ingombro ?? '').trim(), unita: 'vol.', corpo }) : corpo;
     };
     // Volume di una riga (per il totale del luogo): "L" = un decimo, altrimenti il numero scritto
@@ -1656,6 +1656,7 @@ window.creaSF = function creaSF(ctx) {
 
   return {
     CAMPI_CALCOLATI,
+    dati,
     vistaScheda,
     vistaOlografico,
     azioni,
