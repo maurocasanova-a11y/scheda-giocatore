@@ -414,7 +414,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   // Grandezza del testo dello schermo (per la TV): resta in questo dispositivo
   function scalaSchermo() { try { return Math.min(2, Math.max(0.7, Number(localStorage.getItem('schermo-scala')) || 1)); } catch { return 1; } }
-  // «Tocca a…» a tutto schermo per qualche secondo, con il corno di guerra
+  // «Tocca a…» a tutto schermo per qualche secondo, con un breve suono
   function annunciaTurno(testo, suona) {
     document.getElementById('sch-annuncio')?.remove();
     const el = document.createElement('div');
@@ -425,39 +425,20 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     if (!suona) return;
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      // Corno di guerra: due note profonde (tre denti di sega appena scordati, filtro che si apre), con un compressore perché resti forte senza distorcere
       const ac = new Ctx();
       ac.resume?.();
-      const uscita = ac.createDynamicsCompressor();
-      uscita.threshold.value = -14;
-      uscita.ratio.value = 6;
-      const finale = ac.createGain();
-      finale.gain.value = 0.9; // il picco resta sotto il massimo
-      uscita.connect(finale).connect(ac.destination);
-      for (const [f, t, durata, volume] of [[147, 0, 0.5, 0.4], [220, 0.45, 1.2, 0.45]]) {
-        const T = ac.currentTime + 0.03 + t;
-        const filtro = ac.createBiquadFilter();
+      [[660, 0], [880, 0.16]].forEach(([f, t]) => {
+        const o = ac.createOscillator();
         const g = ac.createGain();
-        filtro.type = 'lowpass';
-        filtro.frequency.setValueAtTime(300, T);
-        filtro.frequency.linearRampToValueAtTime(1500, T + 0.18);
-        filtro.frequency.linearRampToValueAtTime(700, T + durata);
-        g.gain.setValueAtTime(0.0001, T);
-        g.gain.linearRampToValueAtTime(volume, T + 0.09);
-        g.gain.setValueAtTime(volume, T + durata * 0.65);
-        g.gain.linearRampToValueAtTime(0.0001, T + durata);
-        filtro.connect(g).connect(uscita);
-        for (const scarto of [-5, 0, 5]) {
-          const o = ac.createOscillator();
-          o.type = 'sawtooth';
-          o.frequency.value = f;
-          o.detune.value = scarto;
-          o.connect(filtro);
-          o.start(T);
-          o.stop(T + durata + 0.05);
-        }
-      }
-      setTimeout(() => ac.close(), 2500);
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, ac.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(0.25, ac.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.35);
+        o.connect(g).connect(ac.destination);
+        o.start(ac.currentTime + t);
+        o.stop(ac.currentTime + t + 0.4);
+      });
+      setTimeout(() => ac.close(), 1000);
     } catch { /* audio non disponibile */ }
   }
   function vistaSchermo(c) {
