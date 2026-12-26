@@ -2628,7 +2628,7 @@
   // alcune sono dichiarate più avanti nel file.
   // Combattenti visibili dello scontro a cui la scheda è collegata dal vivo (null se non c'è): servono per scegliere i bersagli
   const bersagliDalVivo = () => (GIOCATORE && dvG.codice && dvAttivo() && schermoDalVivo.dati?.fase
-    ? (schermoDalVivo.dati.carte || []).map((x) => ({ id: String(x.id), nome: String(x.nome) })) : null);
+    ? (schermoDalVivo.dati.carte || []).map((x) => ({ id: String(x.id), nome: String(x.nome), parte: ['alleato', 'nemico'].includes(x.parte) ? x.parte : '', giu: x.sconfitto === true })) : null);
   const annullaTracker = window.Annulla.crea({ campagna: (id) => campagna(id), personaggiDi: (id) => personaggiDi(id), personaggio: (id) => personaggio(id), stato: () => S });
   const pf1 = window.creaPF1({
     esc, uid, norm, numero,
@@ -3642,7 +3642,8 @@
       const el = $('#dv-scontro');
       if (el) el.outerHTML = scontroDvGiocatore();
     },
-    'dv-tiri'() { dvG.tiriPrivati = !dvG.tiriPrivati; dvGRicorda(); render(); },
+    'dv-tiri'() { dvG.tiriPrivati = !dvG.tiriPrivati; dvGRicorda(); aggiornaBersaglio(); render(); },
+    'dv-bersaglio'() { scegliBersaglio(); },
     'dv-tiri-pulisci'() { dvM.tiri = []; render(); },
     async 'dv-scollega'() {
       const codice = dvG.codice;
@@ -3968,6 +3969,10 @@
       try { d = copia?.testo ? JSON.parse(copia.testo) : null; } catch { d = null; }
       const prima = schermoDalVivo.dati;
       schermoDalVivo.dati = d;
+      // Bersaglio uscito dallo scontro o a terra: al prossimo attacco si sceglie di nuovo
+      const ora = bersagliDalVivo() || [];
+      dvG.bersagli = (dvG.bersagli || []).filter((id) => id === '-' || ora.some((x) => x.id === id && !x.giu));
+      aggiornaBersaglio();
       if (location.hash.startsWith('#/schermo-vivo') || !d !== !prima) dvRidisegna();
     }, negata);
     dvG.stopScena = DV.ascolta(`sessioni/${codice}/scena`, (copia) => {
@@ -4002,6 +4007,11 @@
       const cambiato = JSON.stringify(st) !== JSON.stringify(dvG.statoMaster);
       dvG.statoMaster = st;
       if (st?.iniz && !eraIniz) { toast('⚔ <b>Tira l\'iniziativa!</b>'); try { navigator.vibrate?.([150, 80, 150]); } catch { /* niente */ } }
+      // Com'è andato l'attacco, detto dal tracker del master (quello già visto prima di ricollegarsi non si ripete)
+      const es = st?.esito;
+      if (es?.n && dvG.ultimoEsito !== undefined && es.n !== dvG.ultimoEsito && Array.isArray(es.righe)) toast(es.righe.map((r) => `🎯 <b>${esc(r.nome)}</b>: ${r.colpito === true ? '<b>colpito!</b> Tira i danni' : r.colpito === false ? 'mancato' : 'decide il master'}`).join('<br>'));
+      dvG.ultimoEsito = es?.n || '';
+      if (st?.turno && !eraTurno) dvG.lancio = null; // gli incantesimi del turno prima non c'entrano più
       if (!st?.turno) dvG.fineInviato = false; // al prossimo turno il pulsante «Fine turno» torna attivo
       if (st?.turno && !eraTurno) { toast(`⚔ <b>Tocca a te!</b>${st.round ? ` (round ${st.round})` : ''}`); try { navigator.vibrate?.([200, 100, 200]); } catch { /* niente */ } }
       if (cambiato) { const el = $('#dv-scontro'); if (el) el.outerHTML = scontroDvGiocatore(); if (p?.sf && pf1.pfDalVivo(p.id)?.ferito) dvRidisegna(); }
@@ -4012,8 +4022,43 @@
     if (!dvG.codice || dvG.tiriPrivati || !dvAttivo()) return;
     const t = window.TiriVivo.confeziona(tiro, personaggio(dvG.pgId)?.nome);
     if (!t) return;
+    const per = window.TiriVivo.perCosa(dvG.chiaveTiro || '', tiro.etichetta, tiro.espr);
+    const su = per && bersagliDalVivo() ? bersagliTiro(dvG.chiaveTiro).filter((id) => id !== '-') : [];
+    if (su.length) Object.assign(t, { per, bersagli: su });
     const codice = dvG.codice;
     DV.mioUid().then((io) => DV.aggiungi(`sessioni/${codice}/eventi`, { uid: io, testo: window.TiriVivo.riga(t).slice(0, 480), t: DV.ORA, tiro: t })).catch(() => {});
+  }
+  // ---------- Giocatore: bersaglio di attacchi e incantesimi ----------
+  // dvG.bersagli: quello scelto per gli attacchi, resta finché non si cambia (['-'] = senza bersaglio);
+  // dvG.lancio: { nome, ids } dell'ultimo incantesimo lanciato in questo turno, per i suoi tiri di attacco, danni e cure
+  const incTiro = (chiave) => { const id = /^inc:([^:]+)/.exec(chiave || '')?.[1], p = id && personaggio(dvG.pgId); return id ? (p?.[regDi(p).scheda]?.incantesimi || []).find((x) => x.id === id)?.nome || 'Incantesimo' : ''; };
+  const bersagliTiro = (chiave) => { const nome = incTiro(chiave); return nome ? (dvG.lancio?.nome === nome ? dvG.lancio.ids : []) : dvG.bersagli || []; };
+  function aggiornaBersaglio() {
+    if (!GIOCATORE) return;
+    const possibili = dvG.tiriPrivati ? null : bersagliDalVivo();
+    let el = document.getElementById('dv-bersaglio');
+    if (!possibili || !personaggio(dvG.pgId)) { el?.remove(); return; }
+    if (!el) { el = document.createElement('button'); el.id = 'dv-bersaglio'; el.dataset.azione = 'dv-bersaglio'; el.title = 'Bersaglio dei tuoi attacchi: tocca per cambiarlo'; document.body.appendChild(el); }
+    const nomi = (dvG.bersagli || []).map((id) => possibili.find((x) => x.id === id)?.nome).filter(Boolean);
+    el.innerHTML = `🎯 ${nomi.length ? `<b>${esc(nomi.join(', '))}</b>` : dvG.bersagli?.[0] === '-' ? 'senza bersaglio' : 'Scegli il bersaglio'}`;
+  }
+  const scegliBersaglio = (poi) => window.Lancio.scegli({ esc, norm }, { titolo: 'Chi attacchi?', nota: 'Vale per i prossimi attacchi e danni, finché non lo cambi.', possibili: bersagliDalVivo() || [], mio: personaggio(dvG.pgId)?.nome || '', scelti: dvG.bersagli || [] },
+    (ids) => { dvG.bersagli = ids.length ? ids : ['-']; aggiornaBersaglio(); poi?.(); });
+  // I tasti dei dadi delle schede: prima di un attacco senza bersaglio si chiede su chi; di un incantesimo non lanciato da qui, su chi vale
+  function conBersaglio(k) {
+    const prima = azioni[k];
+    if (!prima) return;
+    azioni[k] = (el, ...x) => {
+      const chiave = String(el.dataset.tiro || ''), vai = () => { dvG.chiaveTiro = chiave; try { return prima(el, ...x); } finally { dvG.chiaveTiro = ''; } };
+      if (!dvG.codice || dvG.pgId !== el.dataset.id || dvG.tiriPrivati || !bersagliDalVivo()?.length) return prima(el, ...x);
+      const nome = incTiro(chiave);
+      if (nome && !bersagliTiro(chiave).length) {
+        window.Lancio.scegli({ esc, norm }, { titolo: nome, nota: 'Su chi vale? Puoi sceglierne più d’uno.', possibili: bersagliDalVivo(), mio: personaggio(dvG.pgId)?.nome || '', molti: true }, (ids) => { dvG.lancio = { nome, ids: ids.length ? ids : ['-'] }; vai(); });
+        return undefined;
+      }
+      if (!nome && !dvG.bersagli?.length && window.TiriVivo.perCosa(chiave) === 'colpo') { scegliBersaglio(vai); return undefined; }
+      return vai();
+    };
   }
   // Pulsante dell'iniziativa adatto alla scheda
   const tastoIniziativa = (p) => {
@@ -4043,6 +4088,8 @@
     dvG.stopSchermo = null;
     dvG.stopScena = null;
     schermoDalVivo.dati = null;
+    dvG.bersagli = []; dvG.lancio = null; dvG.ultimoEsito = undefined;
+    aggiornaBersaglio();
     schermoDalVivo.scena = '';
     schermoDalVivo.sfondo = '';
     // Le astronavi ricevute restano com'erano, ma non si aggiornano più
@@ -4121,7 +4168,7 @@
   // ---------- Master: sessione aperta dal tracker ----------
   // base[pgId]: la scheda come la conosce il giocatore; inAttesa[pgId]: correzioni mandate e non ancora confermate;
   // statoInviato[uid]: l'ultimo stato dello scontro mandato a quel giocatore
-  const dvM = { tiri: [], codice: '', campagnaId: '', stop: null, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, timer: null };
+  const dvM = { esiti: {}, tiri: [], codice: '', campagnaId: '', stop: null, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, timer: null };
   // Campi della scheda che restano del master (non viaggiano verso il giocatore)
   const CAMPI_DEL_MASTER = ['id', 'campagnaId', 'tipo', 'importato', 'documenti', 'idGiocatore'];
   const schedaPerGiocatore = (p) => { const x = senzaLocali(p); for (const k of CAMPI_DEL_MASTER) delete x[k]; return x; };
@@ -4210,6 +4257,7 @@
       const st = cb ? {
         inScontro: !!inc.fase, iniz: cb.iniz === '' || cb.iniz == null, turno: !!(inc.fase && inc.attivo === cb.id), round: inc.fase === 'sorpresa' ? 0 : Number(inc.round) || 0,
         di: attivo && attivo.id !== cb.id ? (attivo.pgId ? personaggio(attivo.pgId)?.nome : attivo.nome) || '' : '',
+        ...(inc.fase && dvM.esiti[p.id] ? { esito: dvM.esiti[p.id] } : {}), // com'è andato il suo ultimo attacco
         condizioni: (cb.condizioni || []).map((x) => ({ nome: String(x.nome), durata: x.durata === '' || x.durata == null ? 0 : Number(x.durata) })),
         // Incantesimi ed effetti attivi su di lui (anche lanciati da altri)
         effetti: (inc.effetti || []).filter((ef) => (ef.bersagli || []).includes(cb.id)).slice(0, 12).map((ef) => {
@@ -4369,9 +4417,12 @@
   function dvTiroArrivato(c, chi, pgId, t) {
     dvM.tiri = [{ chi, ...t, quando: Date.now() }, ...dvM.tiri].slice(0, 12);
     const messa = t.iniziativa && pgId ? pf1.iniziativaDalVivo(c, pgId, t.totale) : '';
+    const mira = t.per && pgId ? pf1.tiroDalVivo(c, pgId, t) : null; // bersaglio scelto dal giocatore
+    if (mira?.per === 'colpo') dvM.esiti[pgId] = { n: uid(), righe: mira.righe.map((r) => ({ nome: String(r.nome).slice(0, 80), colpito: r.colpito })) };
     pf1.tiroSulloSchermo([c], { etichetta: `${chi} · ${t.etichetta || t.espr}`, espr: t.espr, totale: t.totale });
-    toast(`🎲 <b>${esc(chi)}</b> · ${esc(t.etichetta || t.espr)}: <b>${esc(t.totale)}</b>${t.nat === 20 ? ' ⭐ 20 naturale' : t.nat === 1 ? ' 💥 1 naturale' : ''}${messa === 'messa' ? '<br>Iniziativa nel tracker' : messa === 'gia' ? '<br>L\'iniziativa nel tracker resta quella di prima' : ''}`);
-    if (messa === 'messa') return true;
+    // Danni e cure da applicare: con il tracker davanti basta la riga con i tasti, l'avviso la coprirebbe
+    if (!(mira && mira.per !== 'colpo' && $('.inc-testata'))) toast(`🎲 <b>${esc(chi)}</b> · ${esc(t.etichetta || t.espr)}: <b>${esc(t.totale)}</b>${t.nat === 20 ? ' ⭐ 20 naturale' : t.nat === 1 ? ' 💥 1 naturale' : ''}${messa === 'messa' ? '<br>Iniziativa nel tracker' : messa === 'gia' ? '<br>L\'iniziativa nel tracker resta quella di prima' : ''}${mira ? mira.righe.map((r) => `<br>🎯 ${esc(r.vero)}: ${mira.per === 'colpo' ? esc(r.come) : 'applica dal tracker'}`).join('') : ''}`);
+    if (messa === 'messa' || mira) return true;
     salva();
     const box = document.getElementById('dv-tiri-box');
     if (box) box.innerHTML = tiriDalVivo();
@@ -4416,6 +4467,7 @@
       const effetto = ef ? { nome: String(ef.nome).slice(0, 80), round: ef.round, durata: String(ef.durata || '').slice(0, 120), raggio: String(ef.raggio || '').slice(0, 120) } : null;
       // Lancio con i bersagli scelti (sé stessi = "io", gli altri con l'id del combattente nel tracker del master)
       const l = extra?.lancio;
+      if (l) dvG.lancio = { nome: String(l.nome), ids: l.bersagli?.length ? l.bersagli.map(String) : ['-'] }; // i suoi danni vanno agli stessi
       const lancio = l ? { nome: String(l.nome).slice(0, 80), bersagli: (l.bersagli || []).map(String).slice(0, 20), durata: String(l.durata || '').slice(0, 120), raggio: String(l.raggio || '').slice(0, 120),
         ...(l.round ? { round: l.round, inRound: l.inRound !== false } : {}), ...(l.sconosciuto ? { sconosciuto: true } : {}), ...(l.libera ? { libera: true } : {}), ...(l.conc ? { conc: true } : {}) } : null;
       DV.mioUid().then((io) => DV.aggiungi(`sessioni/${dvG.codice}/eventi`, { uid: io, testo, t: DV.ORA, ...(lancio ? { lancio } : effetto ? { effetto } : {}) })).catch(() => {});
@@ -4430,6 +4482,7 @@
 
   Object.assign(azioni, sg.azioni);
   Object.assign(moduli, sg.moduli);
+  if (GIOCATORE) setTimeout(() => ['pf1-tira', 'dnd-tira', 'sf-tira'].forEach(conBersaglio), 0); // quando le azioni delle schede ci sono tutte
   Object.assign(azioni, pf1.azioni);
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);

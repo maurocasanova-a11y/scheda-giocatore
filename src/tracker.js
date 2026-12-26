@@ -313,7 +313,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       } : null;
       const ignoto = !!cb.ignoto;
       return {
-        id: cb.id, pgId: cb.pgId || '', iniz: cb.iniz === '' || cb.iniz == null ? '' : String(cb.iniz), nome: nomeVisto(cb, i),
+        id: cb.id, pgId: cb.pgId || '', parte: ignoto || parteDi(cb) === 'mostro' ? 'nemico' : 'alleato', iniz: cb.iniz === '' || cb.iniz == null ? '' : String(cb.iniz), nome: nomeVisto(cb, i),
         badge: i.pg ? i.tipo : ignoto ? '?' : cb.mostro ? 'Mostro' : 'PNG', badgePg: i.pg && i.tipo === 'PG',
         img: immagini && !ignoto ? immagineCb(cb, i) : '', iniziali: ignoto ? '❓' : cb.mostro ? '👹' : String(i.nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join(''),
         attivo: cb.id === inc.attivo, aTerra: !!statoPf(i, cb, inc), sconfitto: giu(cb), stato: giu(cb) ? statoPf(i, cb, inc) : '', sorpreso: inc.fase === 'sorpresa' && cb.consapevole === false, impreparato: impreparato(inc, cb), attesa: !!cb.ritardo, remoto: !!(cb.pgId && (inc.collegati || []).includes(cb.pgId)),
@@ -1878,6 +1878,52 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     azioni['inc-turno']({ dataset: { camp: c.id } });
     return nomeCb(cb);
   }
+  // ---- Attacchi, danni e cure tirati dal giocatore sulla sua scheda, con il bersaglio scelto da lui ----
+  const vistoDaPg = (x) => (x.ignoto ? 'Creatura misteriosa' : nomeCb(x));
+  const caContatto = (inc, cb) => {
+    const i = info(cb);
+    if (i.scheda) return i.c?.contatto ?? '';
+    const m = statDi(cb);
+    return m && m[9] !== '' && m[9] != null ? n(m[9]) + (variazioni(inc, cb).contatto || 0) : '';
+  };
+  // Il colpo si confronta con la CA; danni e cure restano in attesa: li applica il master (interi, a metà o per niente).
+  // Restituisce { per, righe: [{ nome (come lo vede il giocatore), vero, colpito: true | false | null }] } o null
+  function tiroDalVivo(c, pgId, t) {
+    const inc = c?.incontro;
+    const chi = inc?.fase && t?.per ? inc.combattenti.find((x) => x.pgId && x.pgId === pgId) : null;
+    if (!chi) return null;
+    const su = [...new Set((t.bersagli || []).map((b) => (b === 'io' ? chi.id : b)))].map((id) => inc.combattenti.find((x) => x.id === id && !x.nascosto)).filter(Boolean);
+    if (!su.length) return null;
+    if (t.per === 'colpo') {
+      const contatto = inc.sistema !== 'dnd' && inc.sistema !== 'sf' && /contatto/i.test(t.etichetta);
+      chi.colpiVivi = {};
+      const righe = su.map((b) => {
+        const ca = contatto ? caContatto(inc, b) : caAttuale(inc, b);
+        const cac = inc.sistema === 'sf' ? (info(b).scheda ? info(b).cac ?? '' : caContatto(inc, b)) : ca; // Starfinder: energia contro CAE, cinetica contro CAC
+        const mira = inc.sistema === 'sf' ? `CAE ${ca}, CAC ${cac}` : `CA${contatto ? ' di contatto' : ''} ${ca}`;
+        const passa = (x) => t.totale >= x;
+        const colpito = ca === '' ? null : t.nat === 1 ? false : t.nat === 20 ? true : cac === '' || passa(ca) === passa(cac) ? passa(ca) : null;
+        chi.colpiVivi[b.id] = colpito;
+        const come = ca === '' ? 'CA sconosciuta, decidi tu' : `contro ${mira}, ${colpito === null ? 'colpisce solo la più bassa: decidi tu' : colpito ? `colpito${/critico/i.test(t.esito) ? ' (critico)' : ''}` : 'mancato'}`;
+        annota(inc, `📡 ${nomeCb(chi)} attacca ${nomeCb(b)} (${t.etichetta || t.espr}): ${t.totale} ${come}`);
+        return { nome: vistoDaPg(b), vero: nomeCb(b), colpito, come };
+      });
+      return { per: 'colpo', righe };
+    }
+    const q = Math.max(0, Math.round(t.totale));
+    inc.danniVivi = [...(inc.danniVivi || []), ...su.map((b) => ({ id: uid(), chi: nomeCb(chi), per: t.per, etichetta: t.etichetta || t.espr, q, su: b.id, colpito: t.per === 'danni' ? chi.colpiVivi?.[b.id] ?? null : null }))].slice(-30);
+    return { per: t.per, righe: su.map((b) => ({ nome: vistoDaPg(b), vero: nomeCb(b), colpito: null })) };
+  }
+  function boxDanniVivi(inc, attr) {
+    const l = inc.fase ? (inc.danniVivi || []).map((x) => [x, inc.combattenti.find((cb) => cb.id === x.su)]).filter(([, cb]) => cb) : [];
+    if (!l.length) return '';
+    return `<div class="inc-avvisi inc-danni-vivi">${l.map(([x, cb]) => {
+      const cura = x.per === 'cura', b = (modo, testo, titolo, cl) => `<button class="btn-piccolo ${cl}" data-azione="inc-vivo-danno" ${attr} data-vd="${esc(x.id)}" data-modo="${modo}" title="${titolo}">${testo}</button>`;
+      return `<div class="inc-avviso"><span>📡 <b>${esc(x.chi)}</b> → <b>${esc(nomeCb(cb))}</b> · ${esc(x.etichetta)}${x.colpito === false ? ' <small class="oltre">attacco mancato</small>' : x.colpito ? ' <small class="cm-piu">colpito</small>' : ''}</span>
+        ${b('si', cura ? `+${x.q} cura` : `−${x.q} danni`, cura ? 'Applica la cura' : 'Applica i danni', 'primario')}${cura ? '' : b('meta', `½ −${Math.floor(x.q / 2)}`, 'Metà danni (tiro salvezza riuscito, resistenza)', '')}
+        ${b('no', '×', 'Ignora', '')}</div>`;
+    }).join('')}</div>`;
+  }
   function lancioDalVivo(c, pgId, l) {
     const inc = c?.incontro;
     if (!inc?.fase || !l || typeof l !== 'object') return '';
@@ -1982,7 +2028,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <span>${a.conc ? '🧠' : a.tipo === 'scaduto' ? '⏰' : '⚠'} ${esc(a.testo)} <small class="muto">(round ${a.round || '—'})</small></span>
         ${a.conc && a.pg ? `<button class="btn-piccolo comb-tiro" data-azione="dnd-tira" data-id="${a.pg}" data-tiro="conc" title="Tiro salvezza su Costituzione (Maiusc = vantaggio, Ctrl = svantaggio)">🎲 TS</button>` : ''}${a.conc ? `<button class="btn-piccolo" data-azione="inc-effetto-x" ${attr} data-ef="${a.conc}" data-motivo="concentrazione persa" title="Tiro salvezza fallito: l'incantesimo finisce">Fallito</button><button class="btn-piccolo" data-azione="inc-avviso-x" ${attr} data-avv="${a.id}" title="Tiro salvezza superato: resta in concentrazione">Superato</button>` : ''}
         <button class="chip-x" data-azione="inc-avviso-x" ${attr} data-avv="${a.id}" title="Chiudi l'avviso">×</button></div>`).join('');
-    const boxAvvisi = `${avvisi ? `<div class="inc-avvisi">${avvisi}${(inc.avvisi || []).length > 1 ? `<button class="btn-piccolo" data-azione="inc-avviso-x" ${attr} data-avv="" title="Chiude tutti gli avvisi">Chiudi tutti</button>` : ''}</div>` : ''}`;
+    const boxAvvisi = `${boxDanniVivi(inc, attr)}${avvisi ? `<div class="inc-avvisi">${avvisi}${(inc.avvisi || []).length > 1 ? `<button class="btn-piccolo" data-azione="inc-avviso-x" ${attr} data-avv="" title="Chiude tutti gli avvisi">Chiudi tutti</button>` : ''}</div>` : ''}`;
     const boxEffetti = `<div class="inc-effetti-lista">${effetti || '<span class="muto">Nessun effetto a durata attivo.</span>'}</div>
         ${editorNumeri(c, inc)}<details class="inc-nuovo-effetto"><summary>✨ Aggiungi incantesimo o effetto a durata</summary>
           <form class="riga-form" data-form="inc-effetto" autocomplete="off">
@@ -2037,6 +2083,21 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const t = CMo.tiro(el.dataset.espr, e?.shiftKey ? 1 : e?.ctrlKey ? -1 : 0);
       const tiro = ctx.eseguiTiro(t.espr, el.dataset.etich.replace(/ \((?:s?vantaggio)\)$/, '') + (t.modo > 0 ? ' (vantaggio)' : t.modo < 0 ? ' (svantaggio)' : ''), el.dataset.critico ? { critico: Number(el.dataset.critico) } : {});
       esitoAttacco(el, tiro);
+    },
+    // Danni e cure tirati da un giocatore collegato: il master li applica al bersaglio scelto
+    'inc-vivo-danno'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp));
+      const x = (inc.danniVivi || []).find((y) => y.id === el.dataset.vd);
+      if (!x) return;
+      inc.danniVivi = inc.danniVivi.filter((y) => y !== x);
+      const cb = inc.combattenti.find((y) => y.id === x.su), q = el.dataset.modo === 'meta' ? Math.floor(x.q / 2) : x.q;
+      if (cb && el.dataset.modo !== 'no') {
+        const avvisi = dannoCura(inc, cb, x.per === 'cura' ? 1 : -1, q, { tipo: tipoDanno(x.etichetta) });
+        annota(inc, `📡 ${x.chi}: ${q} ${x.per === 'cura' ? 'PF curati a' : 'danni a'} ${nomeCb(cb)} (${x.etichetta}${el.dataset.modo === 'meta' ? ', dimezzati' : ''})`);
+        for (const [t, k] of avvisi) ctx.toast(t, k);
+      }
+      ctx.salva();
+      ctx.render();
     },
     // D&D: usi, ricariche, azioni leggendarie e rigenerazione del mostro (src/mostri-dnd.js)
     'inc-md'(el) {
@@ -2426,6 +2487,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       inc.statistiche = {}; // danni fatti e subiti, per il riepilogo di fine scontro
       inc.avviato = Date.now(); // distingue uno scontro dall'altro per la bozza del diario
       inc.avvisi = [];
+      delete inc.danniVivi;
       inc.effetti = inc.effetti || [];
       const consapevoli = inc.combattenti.filter((cb) => cb.consapevole !== false);
       const sorpresi = inc.combattenti.filter((cb) => cb.consapevole === false);
@@ -3095,7 +3157,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       scontriPreparati: (c) => scontri.preparati(c),
       // Sessione dal vivo (app.js): PF del personaggio come li vede il tracker, e una riga nel registro dello scontro in corso
       pfDalVivo: (pgId) => { try { const i = info({ pgId }); return { pf: i.pf, pfMax: i.pfMax, ps: i.ps, psMax: i.psMax, ferito: i.s?.ferito?.nome || '', pr: i.s?.prAtt }; } catch { return null; } },
-      effettoDalVivo, effettoInRound, lancioDalVivo, fineTurnoDalVivo,
+      effettoDalVivo, effettoInRound, tiroDalVivo, lancioDalVivo, fineTurnoDalVivo,
       // PF persi segnati dal giocatore sulla sua scheda: in D&D mettono a rischio la concentrazione
       dannoDalVivo: (c, pgId, danni, pfDopo) => { const inc = c.incontro; const cb = inc?.fase ? inc.combattenti.find((x) => x.pgId === pgId) : null; return cb ? dannoConcentrato(inc, cb, danni, pfDopo) : ''; },
       // Iniziativa tirata dal giocatore: 'messa' nel tracker, 'gia' se lo scontro è iniziato e ce l'ha già, '' se non partecipa

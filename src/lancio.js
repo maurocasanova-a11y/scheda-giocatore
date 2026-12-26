@@ -37,6 +37,36 @@
   }
   const testoDurata = (d) => (!d.round ? '' : d.valore === 1 ? `1 ${{ round: 'round', minuti: 'minuto', ore: 'ora', giorni: 'giorno', settimane: 'settimana' }[d.unita]}` : `${d.valore} ${d.unita}`);
 
+  // Combattenti divisi per parte: prima chi sta con i giocatori, poi nemici e sconosciuti (un master con una versione vecchia non dice la parte)
+  function gruppi(possibili, voce) {
+    const g = [['🛡 Alleati', possibili.filter((x) => x.parte === 'alleato')], [possibili.some((x) => x.parte) ? '👹 Nemici e sconosciuti' : 'Combattenti', possibili.filter((x) => x.parte !== 'alleato')]];
+    return g.filter(([, l]) => l.length).map(([titolo, l]) => `<h4 class="lb-gruppo">${titolo}</h4><div class="riv-griglia lb-griglia">${l.map(voce).join('')}</div>`).join('');
+  }
+  // Bersaglio di un attacco (uno solo: basta toccarlo) o di danni e cure (anche più d'uno). fatto(ids): [] = senza bersaglio
+  function scegli(ctx, { titolo, nota = '', possibili, mio = '', scelti = [], molti = false }, fatto) {
+    const { esc, norm } = ctx;
+    document.getElementById('st-overlay')?.remove();
+    const sono = (x) => norm(x.nome) === norm(mio);
+    const etichetta = (x) => `${esc(x.nome)}${sono(x) ? ' (me)' : ''}${x.giu ? ' <small class="muto">a terra</small>' : ''}`;
+    const voce = (x) => (molti ? `<label class="riv lb-voce"><input type="checkbox" name="lb-bersaglio" value="${esc(x.id)}" ${scelti.includes(x.id) ? 'checked' : ''}> ${etichetta(x)}</label>`
+      : `<button type="button" class="lb-uno${scelti.includes(x.id) ? ' acceso' : ''}" data-lb="${esc(x.id)}">${etichetta(x)}</button>`);
+    const ov = document.createElement('div');
+    ov.id = 'st-overlay';
+    ov.innerHTML = `<div class="info-box ia-box" role="dialog" aria-label="${esc(titolo)}">
+      <div class="info-testa"><h2>🎯 ${esc(titolo)}</h2><button class="btn-x" data-lb-fai="annulla" title="Annulla">×</button></div>
+      <div class="info-corpo">${nota ? `<p class="muto">${esc(nota)}</p>` : ''}${gruppi(possibili, voce)}
+        <div class="pf-piede">${molti ? '<button class="primario" data-lb-fai="ok">Conferma</button>' : ''}<button data-lb-fai="nessuno">Senza bersaglio</button></div></div></div>`;
+    ov.addEventListener('click', (e) => {
+      const uno = e.target.closest('[data-lb]')?.dataset.lb, fai = e.target === ov ? 'annulla' : e.target.closest('[data-lb-fai]')?.dataset.lbFai;
+      if (!uno && !fai) return;
+      e.stopPropagation();
+      const ids = uno ? [uno] : fai === 'ok' ? [...ov.querySelectorAll('input:checked')].map((x) => x.value) : [];
+      ov.remove();
+      if (fai !== 'annulla') fatto(ids);
+    });
+    document.body.appendChild(ov);
+  }
+
   // Finestra con i combattenti visibili: alla conferma si ripete l'azione della scheda con i bersagli scelti
   function apri(ctx, p, { nome, azione, dataset, possibili, raggio = '', durataTesto = '', io = false }) {
     const { esc, norm } = ctx;
@@ -49,7 +79,8 @@
       <div class="info-testa"><h2>✨ ${esc(nome)}</h2><button class="btn-x" data-azione="lancio-chiudi" title="Annulla">×</button></div>
       <div class="info-corpo">
         <p class="muto">Su chi lo lanci? Il master lo vede nel tracker e l'azione compare sullo schermo del tavolo.${raggio ? ` Gittata: ${esc(raggio)}.` : ''}${durataTesto ? ` Dura ${esc(durataTesto)}.` : ''}</p>
-        <div class="riv-griglia lb-griglia">${voce('io', `${p.nome || 'Me stesso'} (me)`, io)}${possibili.filter((x) => norm(x.nome) !== mio).map((x) => voce(x.id, x.nome, false)).join('')}</div>
+        <div class="riv-griglia lb-griglia">${voce('io', `${p.nome || 'Me stesso'} (me)`, io)}</div>
+        ${gruppi(possibili.filter((x) => norm(x.nome) !== mio), (x) => voce(x.id, x.nome, false))}
         <div class="pf-piede"><button class="primario" data-azione="lancio-ok">✨ Lancia</button>
           <button class="btn-piccolo" data-azione="lancio-tutti" title="Spunta tutti i combattenti">Tutti</button>
           <button class="btn-piccolo" data-azione="lancio-ok" data-nessuno="1" title="Per esempio su un punto o su un oggetto">Senza bersaglio</button>
@@ -58,6 +89,13 @@
     ov.lancio = { azione, dataset: { ...dataset } };
     document.body.appendChild(ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+    // «Me stesso» proposto dall'app lascia il posto al primo bersaglio scelto; se lo spunta il giocatore, resta
+    let proposto = io;
+    ov.addEventListener('change', (e) => {
+      const me = ov.querySelector('input[value="io"]');
+      if (proposto && e.target !== me && e.target.checked && me) me.checked = false;
+      proposto = false;
+    });
   }
   // Azioni della finestra; «tutte» è l'elenco delle azioni dell'app, «toast» il suo avviso
   const azioni = (tutte, toast) => ({
@@ -92,5 +130,5 @@
       ...(d.round ? { round: d.round, inRound: d.inRound } : {}), ...(d.libera ? { libera: true } : {}), ...(s.voce ? {} : { sconosciuto: true }), ...(s.conc ? { conc: true } : {}) };
     return { su: bersagli.length ? ` su ${ctx.esc(bersagli.map((b) => (b === 'io' ? 'sé' : possibili.find((x) => x.id === b)?.nome || '?')).join(', '))}` : '', dur, extra: { lancio } };
   }
-  window.Lancio = { durata, testoDurata, apri, azioni, prepara };
+  window.Lancio = { scegli, durata, testoDurata, apri, azioni, prepara };
 })();

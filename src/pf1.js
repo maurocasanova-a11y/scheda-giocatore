@@ -805,18 +805,11 @@ window.creaPF1 = function creaPF1(ctx) {
       <small class="muto">${nota} I bonus degli oggetti attivi sono già nei numeri: non ripeterli nei campi «+» delle caratteristiche.</small>
       ${datalistFisso('pf1-oggetti-magici', () => OGGETTI.map((o) => `<option value="${esc(o[0])}">${esc(`${o[2]} · ${o[3] === '-' ? o[1] : o[3]}`)}</option>`).join(''))}</div>`;
   }
-  // Specie del famiglio nel bestiario: attacchi, caratteristiche, taglia, velocità e armatura naturale (tra gli omonimi il più piccolo)
+  // Specie del famiglio nel bestiario: attacchi, caratteristiche, taglia, velocità e armatura naturale (src/pf1-famigli.js)
   const soloLettere = (t) => norm(String(t || '')).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
-  const specieFamiglio = new Map();
   function specieDelFamiglio(x) {
-    const k = soloLettere(x.specie);
-    if (!k) return null;
-    if (!specieFamiglio.has(k)) {
-      const passo = (m) => TAGLIE.findIndex((t) => t[0] === String(m[4] || '').replace(/o$/, 'a'));
-      const m = [...(window.PF1_MOSTRI || []), ...(window.PF1_MOSTRI_EXTRA || [])].filter((y) => soloLettere(y[0]) === k && passo(y) >= 0 && passo(y) <= 3).sort((a, b) => passo(a) - passo(b))[0];
-      specieFamiglio.set(k, m ? { att: String(m[16] || ''), car: Object.fromEntries(CARS.map((s, i) => [s, m[18]?.[i]])), taglia: TAGLIE[passo(m)][0], vel: m[15] || '', natArm: Math.max(0, n(m[8]) - n(m[9])) } : null);
-    }
-    return specieFamiglio.get(k);
+    const v = (window.PF1_FAMIGLI_SPECIE || {})[soloLettere(x.specie)];
+    return Array.isArray(v) ? { att: v[0], taglia: TAGLIE[v[1]][0], vel: v[2], natArm: v[3], car: Object.fromEntries(CARS.map((s, i) => [s, v[4][i]])) } : null;
   }
   function calcolaCompagno(d, c, x) {
     const L = livelloPadrone(d, x);
