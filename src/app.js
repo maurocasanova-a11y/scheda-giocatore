@@ -339,12 +339,31 @@
     if (!GIOCATORE && !SCHERMO) pf1.tiroSulloSchermo(S.campagne, tiro); // «tiri sullo schermo» del tracker
     if (GIOCATORE) dvGTiro(tiro); // dal vivo il risultato arriva al master
     salva();
-    toast(htmlTiro(tiro, true, true));
+    toast(htmlTiro(tiro, true, true) + (opz.suSchermo || !schermoPronto() ? '' : tastoDado(tiro)));
+    if (opz.suSchermo) mostraDado(tiro, true);
     const nat = window.Grafica?.naturale(r);
     if (nat === 20 || nat === 1) window.Grafica.lampo(nat === 1 ? 'uno' : 'venti');
     setTimeout(() => window.DadiGrafica?.anima(document), 0); // dopo il ridisegno della pagina (Tiradadi)
     setTimeout(() => window.Dadi3D?.lancia(tiro), 0); // dadi 3D che rotolano (src/dadi-3d.js): nel vassoio del Tiradadi o sopra la pagina
     return tiro;
+  }
+  // ---- Tiro sul secondo schermo, solo quando lo si chiede (src/dado-schermo.js) ----
+  // Con l'interruttore del Tiradadi acceso ci vanno tutti i tiri di quella pagina; altrimenti c'è il tasto 🖥 su ogni tiro
+  let schermoDi = ''; // campagna dello schermo aperto da questa finestra
+  let ultimaCampagna = ''; // ultima campagna visitata
+  const conSchermo = () => !GIOCATORE && !SCHERMO && !!window.DadoSchermo;
+  const dadiSuSchermo = () => { try { return conSchermo() && localStorage.getItem('dadi-schermo') === '1'; } catch { return false; } };
+  const campagnaDelloSchermo = () => [schermoDi, S.campagne.find((c) => c.incontro?.fase)?.id, ultimaCampagna, S.campagne[0]?.id].find((id) => id && campagna(id)) || '';
+  const tastoDado = (t) => (conSchermo() ? `<button class="btn-mini dado-su-schermo" data-azione="dado-schermo" data-tiro="${esc(t.id)}" title="Mostra questo tiro ai giocatori sul secondo schermo">🖥 Mostra</button>` : '');
+  // Nel browser la finestra la apre il master: se da qui non è ancora stata aperta, l'avviso lo ricorda
+  const schermoPronto = () => !!window.gdr?.apriSchermo || !!schermoDi;
+  function mostraDado(tiro, muto = false) {
+    if (!conSchermo()) return;
+    S.dadoSchermo = window.DadoSchermo.prepara(tiro, uid(), muto);
+    salva();
+    // Nell'app del PC la finestra si apre da sola se non c'è
+    const cid = campagnaDelloSchermo();
+    if (cid && window.gdr?.apriSchermo) { schermoDi = cid; window.gdr.apriSchermo(cid, true).catch((e) => toast(`Schermo non aperto: ${esc(e.message)}`, 'errore')); }
   }
   // Tiro disegnato: con pochi dadi (src/dadi-grafica.js) ogni dado ha la sua forma; «lancio» = appena tirato, con l'animazione
   function htmlTiro(t, compatto = false, lancio = false) {
@@ -1688,6 +1707,9 @@
         <button class="primario">Tira</button>
       </form>
       <div class="dadi-rapidi">${rapidi}<span class="separatore"></span>${preset}</div>
+      ${conSchermo() ? `<div class="dadi-schermo"><label class="in-linea" title="Acceso: i tiri fatti da questa pagina rotolano anche sul secondo schermo. Spento: li vedi solo tu, e scegli tu quali mostrare con 🖥"><input type="checkbox" data-dadi-schermo ${dadiSuSchermo() ? 'checked' : ''}> 🖥 Tira anche sul secondo schermo</label>
+        <button class="btn-piccolo" data-azione="dado-schermo-apri" title="Apre la finestra dei giocatori, da spostare sull'altro monitor">Apri lo schermo</button>
+        <button class="btn-piccolo" data-azione="dado-schermo-via" title="Toglie subito il tiro dallo schermo (sparisce comunque da solo dopo qualche secondo)">Togli il tiro</button></div>` : ''}
       ${window.Dadi3D ? `${window.Dadi3D.comandi()}${window.Dadi3D.vassoio()}` : ''}
       <form class="riga-form dadi-riserva" data-form="riserva" autocomplete="off" title="Riserva di d10 dello Storyteller System (Vampiri: Secoli Bui)">
         <b>Riserva</b>
@@ -1700,9 +1722,9 @@
       <details class="aiuto"><summary>Notazione</summary>
         <p><code>2d6+3</code> somma dadi e costanti · <code>d%</code> equivale a <code>d100</code> · <code>4d6kh3</code> tiene i 3 più alti (<code>kl</code> i più bassi) · <code>6d10>=6</code> conta i successi (riserve alla Vampiri) · <code>6d10s6</code> riserva Storyteller a difficoltà 6: ogni 1 annulla un successo, senza successi e con un 1 è un fallimento critico (<code>6d10s6x</code> con la specializzazione: i 10 valgono 2).</p>
       </details>
-      ${S.tiri[0] ? `<div class="dadi-tavolo">${htmlTiro(S.tiri[0], false, Date.now() - S.tiri[0].quando < 1500)}</div>` : ''}
+      ${S.tiri[0] ? `<div class="dadi-tavolo">${htmlTiro(S.tiri[0], false, Date.now() - S.tiri[0].quando < 1500)}${tastoDado(S.tiri[0])}</div>` : ''}
       <div class="pannello-testa"><h2>Cronologia</h2>${S.tiri.length ? '<button class="btn-piccolo" data-azione="svuota-tiri">Svuota</button>' : ''}</div>
-      <div class="cronologia">${S.tiri.slice(1).map((t) => htmlTiro(t)).join('') || (S.tiri.length ? '' : '<p class="muto">Nessun tiro ancora.</p>')}</div>`;
+      <div class="cronologia">${S.tiri.slice(1).map((t) => (conSchermo() ? `<div class="tiro-con-tasto">${htmlTiro(t)}${tastoDado(t)}</div>` : htmlTiro(t))).join('') || (S.tiri.length ? '' : '<p class="muto">Nessun tiro ancora.</p>')}</div>`;
   }
 
   function vistaCerca(q) {
@@ -1964,6 +1986,7 @@
     // Tema grafico della campagna aperta: sci-fi tecnologico per Starfinder, rovine di Thassilon per Pathfinder 1, grimorio arcano per D&D 5e, cremisi e oro per Pathfinder 2, fantasy per il resto
     const cid = p[0] === 'campagna' || p[0] === 'schermo' ? p[1] : p[0] === 'sessione' ? sessione(p[1])?.campagnaId : p[0] === 'personaggio' ? personaggio(p[1])?.campagnaId : p[0] === 'astronave' ? nave(p[1])?.campagnaId : null;
     const cTema = cid ? campagna(cid) : null;
+    if (cTema) ultimaCampagna = cid;
     const schedaTema = cTema ? regolamento(cTema.regolamentoId)?.scheda : p[0] === 'regolamento' ? regolamento(p[1])?.scheda : '';
     disegnaSfondo(SCHERMO || ['schermo', 'schermo-vivo', 'grimorio', 'breviario', 'olografico'].includes(p[0]) ? null : p[0] === 'personaggio' && immagineSfondo(personaggio(p[1])) ? personaggio(p[1]) : cTema);
     document.body.classList.toggle('tema-sf', schedaTema === 'sf' || p[0] === 'astronave' || p[0] === 'mappa');
@@ -2641,9 +2664,9 @@
     // Immagine dal wiki e PDF: solo nell'app (nel browser di sviluppo non ci sono)
     wikiImmagine: (percorso, sito) => (window.gdr?.wikiImmagine ? window.gdr.wikiImmagine(percorso, sito) : Promise.reject(new Error('disponibile solo nell\'app'))),
     // Apre lo schermo del tracker in una seconda finestra (nel browser di sviluppo: una nuova scheda)
-    apriSchermo: (cid) => (window.gdr?.apriSchermo ? window.gdr.apriSchermo(cid) : Promise.resolve(window.open(`index.html?schermo=1#/schermo/${cid}`, 'schermo-gdr'))),
+    apriSchermo: (cid) => ((schermoDi = cid), window.gdr?.apriSchermo ? window.gdr.apriSchermo(cid) : Promise.resolve(window.open(`index.html?schermo=1#/schermo/${cid}`, 'schermo-gdr'))),
     // Insieme alla Scena la finestra si apre da sola, se non c'è già (solo nell'app del PC: altrove c'è il tasto «Apri lo schermo»)
-    schermoSeManca: (cid) => (window.gdr?.apriSchermo ? window.gdr.apriSchermo(cid, true) : Promise.resolve(false)),
+    schermoSeManca: (cid) => ((schermoDi = cid), window.gdr?.apriSchermo ? window.gdr.apriSchermo(cid, true) : Promise.resolve(false)),
     // Libro degli incantesimi in una finestra a parte (nel browser di sviluppo: una nuova finestra)
     // Nel kit dei giocatori (file aperto dal disco) il libro si apre nella stessa pagina, con il ritorno alla scheda
     apriLibro: (pg, inc, tipo = 'grimorio') => {
@@ -2850,7 +2873,7 @@
       location.hash = `#/personaggio/${p.id}`;
     },
     tiro(d) {
-      if (eseguiTiro(d.get('espr'), d.get('etichetta').trim())) { render(); $('#espr-dado')?.select(); }
+      if (eseguiTiro(d.get('espr'), d.get('etichetta').trim(), { suSchermo: dadiSuSchermo() })) { render(); $('#espr-dado')?.select(); }
     },
     // Riserva dello Storyteller System dal Tiradadi: dadi, difficoltà, specializzazione, successo della Volontà
     riserva(d) {
@@ -2858,7 +2881,7 @@
       riservaTiradadi.diff = Math.max(2, Math.min(10, Number(d.get('diff')) || 6));
       riservaTiradadi.spec = !!d.get('spec');
       const espr = `${riservaTiradadi.dadi}d10s${riservaTiradadi.diff}${riservaTiradadi.spec ? 'x' : ''}${d.get('vol') ? '+1' : ''}`;
-      if (eseguiTiro(espr, `Riserva · diff. ${riservaTiradadi.diff}`)) render();
+      if (eseguiTiro(espr, `Riserva · diff. ${riservaTiradadi.diff}`, { suSchermo: dadiSuSchermo() })) render();
     },
   };
   Object.assign(moduli, mp.moduli, prima.moduli, mis.moduli, cale.moduli, rel.moduli);
@@ -3294,7 +3317,20 @@
     'tira-car'(el) { const p = personaggio(el.dataset.id); if (p) tiroCaratteristica(p, el.dataset.chiave); },
     'tira-iniziativa'(el) { const p = personaggio(el.dataset.id); if (p && eseguiTiro('1d20' + fmtMod(Number(p.iniziativa) || 0), ` · Iniziativa`)) render(); },
     'tira-abil'(el) { const p = personaggio(el.dataset.id); if (p) tiroAbilita(p, el.dataset.chiave); },
-    'tiro-rapido'(el) { if (eseguiTiro(el.dataset.espr)) render(); },
+    'tiro-rapido'(el) { if (eseguiTiro(el.dataset.espr, '', { suSchermo: dadiSuSchermo() })) render(); },
+    'dado-schermo'(el) {
+      const t = S.tiri.find((x) => x.id === el.dataset.tiro);
+      if (!t) return;
+      mostraDado(t);
+      toast(schermoPronto() ? '🖥 Tiro mostrato sul secondo schermo' : '🖥 Tiro mandato. Se lo schermo dei giocatori non è aperto, usa «Apri lo schermo» nel Tiradadi');
+    },
+    'dado-schermo-via'() { S.dadoSchermo = null; salva(); toast('Tiro tolto dal secondo schermo'); },
+    async 'dado-schermo-apri'() {
+      const cid = campagnaDelloSchermo();
+      if (!cid) { toast('Crea prima una campagna: lo schermo dei giocatori è il suo', 'errore'); return; }
+      schermoDi = cid;
+      try { await (window.gdr?.apriSchermo ? window.gdr.apriSchermo(cid) : window.open(`index.html?schermo=1#/schermo/${cid}`, 'schermo-gdr')); } catch (e) { toast(`Schermo non aperto: ${esc(e.message)}`, 'errore'); }
+    },
     'svuota-tiri'() { if (confirm('Svuotare la cronologia dei tiri?')) { S.tiri = []; salva(); render(); } },
     'nuovo-regolamento'() {
       const r = { id: uid(), nome: 'Nuovo regolamento', modalita: 'd20', dado: '1d20', descrizione: '', campi: ['Classe', 'Livello'], caratteristiche: [], abilita: [], risorse: [{ nome: 'Punti Ferita', max: '' }], note: '' };
@@ -4533,6 +4569,7 @@
   document.addEventListener('change', (e) => {
     const el = e.target;
     if (nv.change(el)) return;
+    if ('dadiSchermo' in el.dataset) { try { localStorage.setItem('dadi-schermo', el.checked ? '1' : '0'); } catch { /* solo per ora */ } return; }
     if (el.dataset.sfondoVelo) return;
     if (el.dataset.sfondoPosto) { const c = conSfondo(el, el.dataset.sfondoPosto); if (c) { c.sfondoPosto = el.value; disegnaSfondo(c); salva(); } return; }
     if (window.Forge.input(el, true)) return;
@@ -4728,11 +4765,13 @@
     if (SCHERMO) {
       // Schermo del tracker: niente barra laterale, e si ridisegna a ogni salvataggio della finestra principale
       document.body.classList.add('modo-schermo');
-      const aggiorna = (d) => { if (d) { S = normalizza(d); render(); } };
+      const dado = () => { if (location.hash.startsWith('#/schermo/')) window.DadoSchermo?.aggiorna(S.dadoSchermo, (t) => htmlTiro(t, false, true)); };
+      const aggiorna = (d) => { if (d) { S = normalizza(d); render(); dado(); } };
       if (window.gdr?.suAggiornamento) window.gdr.suAggiornamento(aggiorna);
       else if (window.ArchivioWeb) window.ArchivioWeb.suAggiornamento(aggiorna);
       else window.addEventListener('storage', (e) => { if (e.key === 'gestore-gdr' && e.newValue) aggiorna(JSON.parse(e.newValue)); });
       render();
+      dado();
       return;
     }
     if (window.gdr?.statoDati) {

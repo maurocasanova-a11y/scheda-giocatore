@@ -163,9 +163,9 @@
   const menoMoto = () => opz('grafica-effetti', '') !== 'sempre' && !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- Suono: un colpetto di legno ad ogni urto (filtrato, breve) ----------
-  let audio = null, ultimoSuono = 0;
+  let audio = null, ultimoSuono = 0, zitto = false; // zitto: lo stesso lancio suona già nell'altra finestra
   function colpo(forza) {
-    if (opz('dadi3d-suono', '1') !== '1' || forza < 0.12) return;
+    if (zitto || opz('dadi3d-suono', '1') !== '1' || forza < 0.12) return;
     const ora = performance.now();
     if (ora - ultimoSuono < 35) return;
     ultimoSuono = ora;
@@ -214,8 +214,9 @@
   }
 
   // Lancio dei dadi di un tiro (risultato di Dadi.tira): pochi dadi, i valori già decisi
-  function lancia(tiro) {
+  function lancia(tiro, { muto = false, grandi = false } = {}) {
     if (!doc || !acceso()) return false;
+    zitto = muto;
     const elenco = (globalThis.DadiGrafica?.dadiDi(tiro) || []).slice(0, 12);
     if (!elenco.length) return false;
     prepara();
@@ -233,7 +234,7 @@
     // d100 = due d10 (decine e unità); i d10 semplici mostrano 0 per il 10
     const pezzi = elenco.flatMap((x) => (x.facce === 100 ? [{ ...x, lati: 10, ruolo: 'decine' }, { ...x, lati: 10, ruolo: 'unita' }]
       : [{ ...x, lati: SOLIDI[x.facce] ? x.facce : 6, ruolo: x.facce === 10 ? 'd10' : '' }])).slice(0, 14);
-    const base = Math.max(22, Math.min(40, Math.sqrt((w * h) / (pezzi.length * 22))));
+    const base = Math.max(22, Math.min(grandi ? h / 4.5 : 40, Math.sqrt((w * h) / (pezzi.length * 22))));
     const daSinistra = Math.random() < 0.5;
     dadi = pezzi.map((x, i) => {
       const s = SOLIDI[x.lati];

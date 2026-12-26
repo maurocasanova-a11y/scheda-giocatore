@@ -633,6 +633,26 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 .mun-conta { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; } .mun-conta b { min-width: 34px; text-align: center; font-size: 18px; color: var(--oro); } .mun-conta .btn-piccolo { min-width: 34px; }
 .mun-nota { flex: 1 0 100%; padding-left: 22px; box-sizing: border-box; } .mun-nota:empty { display: none; }
 .mun-riga.finite .ogg-nome, .mun-riga.finite .mun-conta b { color: var(--muto); font-weight: 400; }
+/* Tiro di dadi a richiesta sul secondo schermo (src/dado-schermo.js) */
+.dadi-schermo { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 10px 0 0; }
+.dadi-tavolo > .dado-su-schermo { margin-top: 8px; }
+.tiro-con-tasto { position: relative; }
+.tiro-con-tasto > .dado-su-schermo { position: absolute; right: 8px; bottom: 8px; }
+.toast > .dado-su-schermo { margin-top: 8px; }
+#dado-schermo { position: fixed; inset: 0; z-index: 9500; display: flex; align-items: center; justify-content: center; padding: 3vmin; background: rgba(0, 0, 0, .72); animation: ds-entra .25s ease both; cursor: pointer; }
+#dado-schermo .ds-riquadro { width: min(1000px, 92vw); max-height: 94vh; overflow: hidden; display: flex; flex-direction: column; gap: 2vmin; text-align: center; }
+#dado-schermo .ds-titolo { font: 700 clamp(22px, 4.5vmin, 52px)/1.2 var(--titoli, serif); color: var(--oro); text-shadow: 0 2px 12px #000; }
+#dado-schermo .dadi3d-posto { height: min(46vh, 460px); margin: 0; flex: none; }
+#dado-schermo .ds-esito { min-height: 20vh; }
+#dado-schermo .tiro { background: transparent; border: 0; box-shadow: none; font-size: clamp(18px, 3vmin, 34px); }
+#dado-schermo .tiro-testa { display: none; }
+#dado-schermo .dado { --dado-dim: clamp(30px, 6vmin, 64px); }
+#dado-schermo .tiro-corpo { flex-direction: column; align-items: center; justify-content: center; gap: 1vmin; }
+#dado-schermo .tiro-totale { font-size: clamp(64px, 16vmin, 190px); line-height: 1; animation: ds-esito .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+#dado-schermo .tiro-piede { justify-content: center; font-size: clamp(20px, 4vmin, 44px); }
+@keyframes ds-entra { from { opacity: 0; } }
+@keyframes ds-esito { from { opacity: 0; transform: scale(.5); } }
+@media (prefers-reduced-motion: reduce) { #dado-schermo, #dado-schermo .tiro-totale { animation: none; } }
 /* Oggetti magici dell'eidolon */
 .eid-ogg-stato { flex: 1 0 100%; padding-left: 22px; box-sizing: border-box; }
 .eid-ogg.spento > summary .ogg-nome { color: var(--muto); font-weight: 400; }
