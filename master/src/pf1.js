@@ -512,6 +512,11 @@ window.creaPF1 = function creaPF1(ctx) {
   }
 
   // Livello che fa avanzare il compagno: dalle classi del padrone, salvo valore scritto a mano
+  // Talento Ottimo Compagno: livello +4, al massimo il livello del personaggio; vale per uno solo (il primo dell'elenco)
+  function ottimoCompagno(d, x, L) {
+    const primo = d.compagni.find((y) => ['compagno', 'famiglio'].includes(y.tipo));
+    return Math.min(20, L > 0 && haTalento(d, 'Ottimo Compagno') && (!primo || primo === x || primo.id === x.id) ? Math.max(L, Math.min(livelloPersonaggio(d), L + 4)) : L);
+  }
   function livelloPadrone(d, x) {
     if (x.livello !== '' && x.livello != null) return Math.max(0, Math.min(20, n(x.livello)));
     const L = (k) => livelloClasse(d, k);
@@ -521,14 +526,31 @@ window.creaPF1 = function creaPF1(ctx) {
     // Il cacciatore ferino non ha compagno (Solitario); il compagno di corte non somma i livelli di altre classi.
     if (x.tipo === 'compagno') {
       const cacc = archetipoCacciatore(d, 'Cacciatore Ferino') ? 0 : L('Cacciatore');
-      const somma = archetipoCacciatore(d, 'Cacciatore di Corte') ? cacc : L('Druido') + cacc + Math.max(0, L('Ranger') - 3);
+      // Altre fonti: domini Animale (−3) e Rettili (−2) dal 4°, rivelazione dell'oracolo, archetipi con compagno o cavalcatura
+      const dom = (nome, meno) => slotFede(d).filter((s) => s.scelta.dominio === nome && s.livello >= 4).reduce((a, s) => a + s.livello - meno, 0);
+      const delDominio = dom('Animale', 3) + dom('Rettili', 2);
+      const druidoDominio = ['Animale', 'Rettili'].includes(dominioDruido(d)); // ha scelto il dominio: il compagno viene solo da lì
+      const arch = (classe, nome, meno = 0, da = 1) => (haArchetipo(d, classe, nome) && L(classe) >= da ? L(classe) - meno : 0);
+      const altre = delDominio + arch('Inquisitore', 'Capocaccia Consacrato') + arch('Attaccabrighe', 'Figlio delle Terre Selvagge') + arch('Sacerdote Guerriero', 'Comandante Divino')
+        + arch('Vigilante', 'Furia Montata') + arch('Paladino', 'Rampollo di Talmandor', 0, 5) + arch('Barbaro', 'Furia in Sella', 4, 5) + arch('Iracondo di Stirpe', 'Cavalcatore di Stirpe', 4, 5)
+        + ((d.oracolo?.rivelazioni || []).includes('Legame con la Cavalcatura') ? L('Oracolo') : 0);
+      const somma = archetipoCacciatore(d, 'Cacciatore di Corte') ? cacc : (druidoDominio ? 0 : L('Druido')) + cacc + Math.max(0, L('Ranger') - 3) + altre;
       const base = Math.max(somma, L('Cavaliere'), L('Samurai'), cavalcatura, haSpirito(d, 'Natura', 2) || haSpirito(d, 'Mammut', 2) ? L('Sciamano') : 0);
       // Asavir (livello +2), Cavalca Mammut e Custode della Natura si sommano, fino al livello del personaggio
       const prest = sommaPrest(d, 'compagno');
-      return Math.min(20, prest ? Math.max(base, Math.min(livelloPersonaggio(d), base + prest)) : base);
+      return ottimoCompagno(d, x, Math.min(20, prest ? Math.max(base, Math.min(livelloPersonaggio(d), base + prest)) : base));
     }
     // Alchimista con la scoperta Famiglio Tumorale: il suo livello vale come livello da mago per il famiglio
-    if (x.tipo === 'famiglio') return Math.min(20, L('Mago') + L('Stregone') + L('Fattucchiere') + L('Arcanista') + (haScoperta(d, 'Famiglio Tumorale') ? L('Alchimista') : 0) + (haScelta(d, 'magus', 'Famiglio') ? L('Magus') : 0)
+    // Stirpe Serpentiforme: vipera dal 3°, livello −2. Ladro con la dote avanzata Famiglio: livello −4. Bucaniere dal 5°: metà livello
+    const stregone = d.stregone?.stirpe === 'Serpentiforme' ? (L('Stregone') >= 3 ? L('Stregone') - 2 : 0) : L('Stregone');
+    const con = (classe, nome, da = 1) => haArchetipo(d, classe, nome) && L(classe) >= da;
+    const altri = x.tipo !== 'famiglio' ? 0 : (dotiLadro(d).some((t) => divDote(t)[0] === 'Famiglio') ? Math.max(0, L('Ladro') - 4) : 0)
+      + (con('Vigilante', 'Cabalista') || con('Vigilante', 'Warlock') ? L('Vigilante') : 0) + (con('Bardo', 'Cantore dei Mari', 2) ? L('Bardo') : 0)
+      + (con('Chierico', 'Apostolo Demoniaco (Drow)') ? L('Chierico') : 0) + (con('Pistolero', 'Bucaniere (Umano)', 5) ? Math.floor(L('Pistolero') / 2) : 0)
+      + (con('Mesmerista', 'Osservatore Penetrante') ? L('Mesmerista') : 0);
+    // Ricettacolo Immondo dal 3°: vale il livello del personaggio
+    if (x.tipo === 'famiglio' && con('Chierico', 'Ricettacolo Immondo (Tiefling)', 3)) return Math.min(20, livelloPersonaggio(d));
+    if (x.tipo === 'famiglio') return ottimoCompagno(d, x, altri + L('Mago') + stregone + L('Fattucchiere') + L('Arcanista') + (haScoperta(d, 'Famiglio Tumorale') ? L('Alchimista') : 0) + (haScelta(d, 'magus', 'Famiglio') ? L('Magus') : 0)
       + (L('Sciamano') && !senzaPrivilegio(d, 'Sciamano', 'Animale Spirituale') ? L('Sciamano') : 0) + (NATURA.DOMINI_FAMIGLIO.includes(dominioDruido(d)) ? L('Druido') : 0));
     return Math.min(20, L(x.tipo === 'apparizione' ? 'Spiritista' : 'Convocatore'));
   }
@@ -642,23 +664,118 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   const effettiOggettoEidolon = (nome) => {
     const pugni = nome.match(/^Amuleto dei Pugni Potenti \+(\d)/);
-    return pugni ? { effetti: [E('colpire', +pugni[1], 'potenziamento'), E('danni', +pugni[1], 'potenziamento')], nota: '' } : effettiOggetto(nome);
+    if (pugni) return { effetti: [E('colpire', +pugni[1], 'potenziamento'), E('danni', +pugni[1], 'potenziamento')], nota: '' };
+    const bard = nome.match(/^Bardatura della Resistenza \+(\d)/);
+    if (bard) return { effetti: [E('ts', +bard[1], 'resistenza')], nota: 'il bonus vale anche per il cavaliere' };
+    if (/^Collare del Vero Compagno$/.test(nome)) return { effetti: [E('INT', 2, 'potenziamento')], nota: 'solo per un animale con INT meno di 3; dopo una settimana ha l\'effetto di Risveglio e il collare perde la magia' };
+    return effettiOggetto(nome);
   };
+  // ---- Oggetti magici di compagni animali e famigli: slot propri (non quelli del padrone), secondo la forma del corpo.
+  // Tabella «Magic Item Slots for Animals» del regolamento (d20pfsrd, «Magic Items»): il wiki italiano non ce l'ha. È una guida: il GM può permettere altro.
+  // sella = slot in cui va solo una sella; ferri = nei piedi solo i ferri di cavallo; mani = può afferrare un oggetto alla volta
+  const FORME_CORPO = {
+    quadrupede: { nome: 'Quadrupede', slot: ['armatura', 'cintura', 'torace', 'occhi', 'testa', 'fronte', 'collo', 'spalle', 'polsi'], sella: 'cintura',
+      specie: /cane|lupo|orso|felino|tasso/ },
+    zoccoli: { nome: 'Quadrupede con zoccoli', slot: ['armatura', 'cintura', 'torace', 'occhi', 'piedi', 'testa', 'fronte', 'collo', 'spalle'], sella: 'cintura', ferri: true,
+      specie: /\balce|antilope|\buro\b|bisonte|cinghiale|brontoterio|emboloterio|\bcervo\b|giraffa|cavallo|\blama\b|megalocero|\bpony|ariete|renna|stiracosauro|\btoro\b|\bcapra|maiale/ },
+    basso: { nome: 'Quadrupede con zampe corte', slot: ['armatura', 'occhi', 'testa', 'fronte', 'collo', 'spalle'],
+      specie: /coccodrillo|archeleone|dimetrodonte|elasmosauro|\brana\b|\brospo\b|camaleonte|\bgeco\b|salamandra|tartaruga|testuggine|gliptodonte|kaprosuchus|megalania|varano|caimano|lucertola|tuatara|\biguana\b/ },
+    volatile: { nome: 'Volatile', slot: ['armatura', 'cintura', 'torace', 'occhi', 'testa', 'fronte', 'collo', 'anello', 'polsi'], sella: 'torace', mani: true,
+      specie: /airone|uccell|aquila|avvoltoio|averla|corvo|cigno|dimorfodonte|pteranodonte|quetzalcoatlus|\broc\b|\bmoa\b|struzzo|roncaccia|pipistrello|falco|gufo|\bdodo\b|pinguino|pollo|tordo|archaeopteryx/ },
+    bipede: { nome: 'Bipede con artigli o zampe', slot: ['armatura', 'cintura', 'torace', 'occhi', 'testa', 'fronte', 'collo', 'anello', 'spalle', 'polsi'], mani: true,
+      specie: /allosauro|ceratosauro|calicoterio|deinonico|gigantosauro|iguanodonte|canguro|pachicefalosauro|parasaurolofo|spinosauro|terizinosauro|troodon|tirannosauro|compsognato/ },
+    mani: { nome: 'Bipede con le mani', slot: ['armatura', 'cintura', 'corpo', 'torace', 'occhi', 'piedi', 'testa', 'fronte', 'collo', 'anello', 'spalle', 'polsi', 'mani', 'scudo'], mani: true,
+      specie: /babbuino|gorilla|scimmia|scimpanz|megaprimate/ },
+    acquatico: { nome: 'Pesce o simile', slot: ['cintura', 'torace', 'occhi'], sella: 'torace',
+      specie: /squalo|delfino|balena|\borca\b|narvalo|luccio|\bmanta\b|pastinaca|dunkleosteus|plesiosauro|tilosauro|tricheco|\bfoca\b/ },
+    serpente: { nome: 'Serpentiforme', slot: ['cintura', 'occhi', 'fronte'], specie: /serpente|vipera|titanoboa|anguilla|murena|sanguisuga|lumaca|basilosauro/ },
+    insolito: { nome: 'Insolito (parassiti e vegetali)', slot: ['cintura', 'occhi'],
+      specie: /parassita|vegetale|scorpione|ragno|granchio|millepiedi|isopoda|trilobita|polpo|piovra|calamaro|camerocerato|petrifern/ },
+  };
+  // Forma scelta a mano o ricavata dalla specie (il serpente prima degli insoliti: lumaca e sanguisuga sono parassiti ma serpentiformi)
+  function formaCorpo(x) {
+    if (FORME_CORPO[x.corpo]) return x.corpo;
+    const s = norm(x.specie || '');
+    return ['serpente', 'insolito', 'acquatico', 'volatile', 'mani', 'bipede', 'basso', 'zoccoli'].find((k) => FORME_CORPO[k].specie.test(s)) || 'quadrupede';
+  }
+  const conOggetti = (x) => ['eidolon', 'compagno', 'famiglio'].includes(x.tipo);
+  // Bardatura: armatura del compagno. Fino alla taglia Minuscola il bonus base è dimezzato; mithral una categoria più leggera
+  const CLASSE_ARM = { 'Armature Leggere': 1, 'Armature Medie': 2, 'Armature Pesanti': 3 };
+  const armatureBardatura = () => EQUIP.armature.filter((a) => CLASSE_ARM[a[1]]);
+  function datiBardatura(d, x, out, o) {
+    const v = armatureBardatura().find((a) => a[0] === o.arm?.base);
+    if (!v) return null;
+    const mithral = o.arm.materiale === 'Mithral', pot = Math.max(0, n(o.arm.pot));
+    const perfetta = !!o.arm.perfetta || pot > 0 || mithral;
+    const piccola = TAGLIE.findIndex((t) => t[0] === out.taglia) <= 2;
+    const cat = Math.max(1, CLASSE_ARM[v[1]] - (mithral ? 1 : 0));
+    const base = piccola ? Math.floor(n(v[3]) / 2) : n(v[3]);
+    const des = /\d/.test(v[4]) ? n(v[4]) + (mithral ? 2 : 0) : null;
+    const pen = Math.min(0, -Math.abs(n(String(v[5]).replace('–', '-'))) + (mithral ? 3 : perfetta ? 1 : 0)) || 0;
+    // Competenza: talenti del compagno; la cavalcatura di cavaliere, samurai e simili ha gratis quella nelle leggere
+    const tal = (nome) => (out.talenti || []).some((t) => baseTalento(t) === norm(nome));
+    const cavalcatura = x.tipo === 'compagno' && (livelloClasse(d, 'Cavaliere') || livelloClasse(d, 'Samurai') || haArchetipo(d, 'Vigilante', 'Furia Montata') || haArchetipo(d, 'Sacerdote Guerriero', 'Comandante Divino'));
+    const nomeTal = `Competenza nelle Armature ${['Leggere', 'Medie', 'Pesanti'][cat - 1]}`;
+    const competente = !!o.arm.competente || (cat === 1 && !!cavalcatura) || tal(nomeTal);
+    // Prezzo e peso di un'armatura per creature non umanoidi (tabella «Armature per Creature Insolite»)
+    const [pr, pe] = { Piccola: [2, 0.5], Media: [2, 1], Grande: [4, 2], Enorme: [8, 5], Mastodontica: [16, 8], Colossale: [32, 12] }[out.taglia] || [1, 0.1];
+    const costo = (numeroDa(v[2]) || 0) * pr + (perfetta ? 150 : 0) + pot * pot * 1000;
+    const kg = Math.round((numeroDa(v[9]) || 0) * pe * (mithral ? 0.5 : 1) * 100) / 100;
+    return { nome: v[0], cat, bonus: base + pot, des, pen, piccola, competente, nomeTal, costo: mithral ? '' : `${costo.toLocaleString('it-IT')} mo`, kg: `${String(kg).replace('.', ',')} kg` };
+  }
+  // Velocità con una bardatura media o pesante (12→9, 15→10,5, 18→12 m); non può più volare
+  function velocitaBardata(vel, cat) {
+    if (cat < 2) return '';
+    const m = String(vel).match(/^(\d+(?:,\d+)?) m/);
+    const nuova = m && { 6: '4,5 m', 9: '6 m', 12: '9 m', 15: '10,5 m', 18: '12 m' }[m[1]];
+    return [nuova ? `velocità ${nuova}` : 'velocità ridotta', cat === 3 ? 'corre al triplo' : '', /volare/i.test(vel) ? 'non può volare' : ''].filter(Boolean).join(', ');
+  }
+  function statoOggettiCompagno(d, x, out) {
+    const k0 = formaCorpo(x), f = FORME_CORPO[k0];
+    const posti = (k) => (k === 'anello' ? 2 : 1);
+    const usati = {};
+    let bard = null;
+    const voci = oggettiEidolon(x).map((o) => {
+      const k = o.arm ? 'armatura' : slotEidolon(o, d);
+      const nome = String(o.nome || '');
+      const v = { o, slot: k, attivo: false, motivo: '', appendici: '', bard: o.arm ? datiBardatura(d, x, out, o) : null };
+      if (k && !f.slot.includes(k)) v.appendici = `un corpo da «${f.nome.toLowerCase()}» non ha lo slot ${nomeSlotEid(k)}`;
+      else if (k && f.sella === k && !/^(sella|finimenti|bardatura)\b/i.test(nome)) v.appendici = `con questo corpo nello slot ${nomeSlotEid(k)} va solo una sella`;
+      else if (k === 'piedi' && f.ferri && !/^ferr[io]\b/i.test(nome)) v.appendici = 'negli zoccoli vanno solo i ferri di cavallo';
+      if (o.tolto) return v;
+      if (v.appendici && !o.permesso) v.motivo = v.appendici;
+      else if (k && (usati[k]?.length || 0) >= posti(k)) v.motivo = `slot ${nomeSlotEid(k)} già usato da ${usati[k].join(', ')}`;
+      else { v.attivo = true; if (k) (usati[k] = usati[k] || []).push(nome || 'oggetto'); if (v.bard) bard = v.bard; }
+      return v;
+    });
+    const liberi = f.slot.map((k) => [k, posti(k) - (usati[k]?.length || 0)]).filter(([, q]) => q > 0)
+      .map(([k, q]) => (k === 'anello' ? (q > 1 ? 'due anelli' : 'un anello') : `${nomeSlotEid(k)}${f.sella === k ? ' (sella)' : k === 'piedi' && f.ferri ? ' (ferri)' : ''}`));
+    const effetti = voci.filter((v) => v.attivo).flatMap((v) => [...(v.bard ? [E('ca', v.bard.bonus, 'armatura')] : []), ...(v.o.effetti || [])].map((e) => ({ ...e, fonte: v.o.nome || 'oggetto' })));
+    return { voci, liberi, effetti, bard, forma: k0 };
+  }
+  const opzioniBardatura = () => [['', '— armatura —'], ...armatureBardatura().map((a) => [a[0], `${a[0]} (${a[3]}, ${['leggera', 'media', 'pesante'][CLASSE_ARM[a[1]] - 1]})`])];
   function oggettiEidolonHtml(x, s, d, id, { chk, sel, num, campo }) {
     const base = `compagni#${x.id}|oggetti#`;
     const vista = s.oggetti;
-    const righe = vista.voci.map(({ o, slot, attivo, motivo, appendici }) => {
+    const eid = x.tipo === 'eidolon';
+    const chi = eid ? 'dall\'eidolon' : x.tipo === 'famiglio' ? 'dal famiglio' : 'dal compagno animale';
+    const righe = vista.voci.map(({ o, slot, attivo, motivo, appendici, bard }) => {
       const w = oggettoDi(o.nome);
       const auto = slotEidolon({ ...o, slot: '' }, d);
       const daScegliere = !slot && !o.slot && w && !/^nessuno$/i.test(w[2]);
       const eff = (o.effetti || []).filter((e) => n(e.valore));
       return window.Luoghi.riga({ id: o.id, nome: o.nome, vuoto: 'Oggetto senza nome', forza: !o.nome, classe: `eid-ogg${attivo ? '' : ' spento'}`,
-        prima: chk(`${base}${o.id}|tolto`, !o.tolto, 'data-inverti data-ridisegna-pf1 title="Indossato dall\'eidolon"'),
+        prima: chk(`${base}${o.id}|tolto`, !o.tolto, `data-inverti data-ridisegna-pf1 title="Indossato ${chi.replace("'", '&#39;')}"`),
         testa: `${w ? `<button class="btn-mini" data-azione="pf1-info-oggetto" data-nome="${esc(w[0])}" title="Descrizione dal wiki">i</button>` : ''}<span class="ogg-slot">${slot ? esc(nomeSlotEid(slot)) : daScegliere ? '⚠ slot da scegliere' : 'senza slot'}</span>
-          <small class="eid-ogg-stato">${o.tolto ? '<span class="muto">non indossato</span>' : motivo ? `<span class="pf-avviso">⚠ inattivo: ${esc(motivo)}</span>` : eff.length ? `<b>${esc(riassuntoBonus({ effetti: eff }))}</b>` : '<span class="muto">attivo, nessun bonus nei numeri</span>'}</small>`,
+          <small class="eid-ogg-stato">${o.tolto ? '<span class="muto">non indossato</span>' : motivo ? `<span class="pf-avviso">⚠ inattivo: ${esc(motivo)}</span>` : bard ? `<b>CA +${bard.bonus}</b>${bard.des != null ? ` · DES max +${bard.des}` : ''}${bard.pen ? ` · penalità ${bard.pen}` : ''}${bard.competente ? '' : ` · <span class="pf-avviso">⚠ non competente${bard.pen ? `: ${bard.pen} anche a colpire` : ''}</span>`}${eff.length ? ` · <b>${esc(riassuntoBonus({ effetti: eff }))}</b>` : ''}` : eff.length ? `<b>${esc(riassuntoBonus({ effetti: eff }))}</b>` : '<span class="muto">attivo, nessun bonus nei numeri</span>'}</small>`,
         corpo: `<div class="pf-riga"><input class="pf-largo" data-pf1="${base}${o.id}|nome" data-id="${id}" value="${esc(o.nome || '')}" placeholder="Nome dell'oggetto" data-ridisegna-pf1>
-          <label>Slot ${sel(`${base}${o.id}|slot`, [['', auto ? `auto (${nomeSlotEid(auto)})` : '— nessuno —'], ['anello', 'Anello'], ...SLOT_CORPO.filter(([k]) => !/^anello/.test(k)).map(([k, nm]) => [k, nm]), ['nessuno', 'senza slot']], o.slot || '', 'data-ridisegna-pf1')}</label>
-          ${appendici ? `<label class="pf-chk" title="La regola chiede solo «le appendici adatte»: se per il GM ce l'ha, l'oggetto funziona">${chk(`${base}${o.id}|permesso`, o.permesso, 'data-ridisegna-pf1')} può usarlo (decide il GM)</label>` : ''}
+          ${o.arm ? `<label>Armatura ${sel(`${base}${o.id}|arm|base`, opzioniBardatura(), o.arm.base || '', 'data-ridisegna-pf1')}</label>
+          <label>Magica +${num(`${base}${o.id}|arm|pot`, o.arm.pot || '', 'min="0" max="5" class="pf-corto" data-ridisegna-pf1')}</label>
+          <label>Materiale ${sel(`${base}${o.id}|arm|materiale`, [['', 'normale'], ['Mithral', 'Mithral']], o.arm.materiale || '', 'data-ridisegna-pf1')}</label>
+          <label class="pf-chk">${chk(`${base}${o.id}|arm|perfetta`, o.arm.perfetta, 'data-ridisegna-pf1')} perfetta</label>
+          <label class="pf-chk" title="Di solito la dà il talento ${esc(bard?.nomeTal || 'Competenza nelle Armature')}">${chk(`${base}${o.id}|arm|competente`, o.arm.competente, 'data-ridisegna-pf1')} competente comunque</label>
+          ${bard ? `<small class="muto">${['Leggera', 'Media', 'Pesante'][bard.cat - 1]} · ${bard.costo ? `${bard.costo} · ` : ''}${bard.kg}${bard.piccola ? ' · bonus base dimezzato per la taglia' : ''}</small>` : ''}` : `<label>Slot ${sel(`${base}${o.id}|slot`, [['', auto ? `auto (${nomeSlotEid(auto)})` : '— nessuno —'], ['anello', 'Anello'], ...SLOT_CORPO.filter(([k]) => !/^anello/.test(k)).map(([k, nm]) => [k, nm]), ['nessuno', 'senza slot']], o.slot || '', 'data-ridisegna-pf1')}</label>`}
+          ${appendici ? `<label class="pf-chk" title="${eid ? 'La regola chiede solo «le appendici adatte»: se per il GM ce l\'ha, l\'oggetto funziona' : 'La tabella degli slot è una guida: se il GM è d\'accordo, l\'oggetto funziona'}">${chk(`${base}${o.id}|permesso`, o.permesso, 'data-ridisegna-pf1')} può usarlo (decide il GM)</label>` : ''}
           <button class="btn-x" data-azione="pf1-eid-ogg-togli" data-id="${id}" data-comp="${x.id}" data-ogg="${o.id}" title="Elimina l'oggetto">×</button></div>
           ${(o.effetti || []).map((e) => `<div class="pf-riga"><label>Bonus a ${sel(`${base}${o.id}|effetti#${e.id}|bersaglio`, [...BERSAGLI.filter(([k]) => !SPECIALI.has(k) && k !== 'proveCar'), ...tutteAbilita().map((a) => ['abil:' + a.nome, a.nome])], e.bersaglio, 'data-ridisegna-pf1')}</label>
             <label>di ${num(`${base}${o.id}|effetti#${e.id}|valore`, e.valore, 'class="pf-corto" data-ridisegna-pf1')}</label>
@@ -666,13 +783,20 @@ window.creaPF1 = function creaPF1(ctx) {
             <button class="btn-x" data-azione="pf1-eid-ogg-togli" data-id="${id}" data-comp="${x.id}" data-ogg="${o.id}" data-eff="${e.id}" title="Togli il bonus">×</button></div>`).join('')}
           <div class="pf-riga"><button class="btn-piccolo" data-azione="pf1-eid-ogg-bonus" data-id="${id}" data-comp="${x.id}" data-ogg="${o.id}">+ Bonus</button>${campo(`${base}${o.id}|note`, o.note || '', 'placeholder="note" class="pf-largo"')}</div>` });
     }).join('');
-    return `<div class="comp-talenti eid-oggetti"><span class="muto">Oggetti magici · gli slot sono in comune con il convocatore · liberi per l'eidolon: ${vista.liberi.length ? `<b>${esc(vista.liberi.join(', '))}</b>` : '<b class="pf-avviso">nessuno</b>'}</span>
+    const testa = eid ? 'gli slot sono in comune con il convocatore · liberi per l\'eidolon' : `corpo ${sel(`compagni#${x.id}|corpo`, [['', `auto (${FORME_CORPO[formaCorpo({ ...x, corpo: '' })].nome})`], ...Object.entries(FORME_CORPO).map(([k, f]) => [k, f.nome])], x.corpo || '', 'data-ridisegna-pf1 title="Dalla forma del corpo dipendono gli slot"')} · slot liberi`;
+    const nota = eid ? 'Se lo slot è già usato dal convocatore vale il suo oggetto e quello dell\'eidolon resta inattivo; gli anelli sono due in tutto. Niente armature.'
+      : `Ha i suoi slot, separati da quelli del padrone. Il GM può permettere un oggetto fuori dalla tabella: apri l'oggetto e spunta «può usarlo».${FORME_CORPO[vista.forma].mani ? ' Può afferrare e portare un oggetto alla volta.' : ''}${x.tipo === 'famiglio' && livelloClasse(d, 'Fattucchiere') ? ' Il famiglio del fattucchiere non può usare oggetti ad attivazione o completamento di incantesimo.' : ''}`;
+    const vb = vista.bard && velocitaBardata(s.vel, vista.bard.cat);
+    return `<div class="comp-talenti eid-oggetti"><span class="muto">Oggetti magici · ${testa}: ${vista.liberi.length ? `<b>${esc(vista.liberi.join(', '))}</b>` : '<b class="pf-avviso">nessuno</b>'}</span>
       ${righe || '<span class="muto">Nessun oggetto.</span>'}
+      ${vb ? `<small class="pf-avviso">Con questa bardatura: ${esc(vb)}.</small>` : ''}
       <div class="pf-riga"><input id="pf1-eid-ogg-${x.id}" list="pf1-oggetti-magici" placeholder="oggetto magico dal wiki" class="pf-largo">
         <button class="btn-piccolo" data-azione="pf1-eid-ogg-wiki" data-id="${id}" data-comp="${x.id}">Aggiungi</button>
         <button class="btn-mini" data-azione="pf1-info-oggetto" data-campo="pf1-eid-ogg-${x.id}" title="Descrizione dal wiki dell'oggetto scritto">i</button>
         <button class="btn-piccolo" data-azione="pf1-eid-ogg-nuovo" data-id="${id}" data-comp="${x.id}">+ Oggetto a mano</button></div>
-      <small class="muto">Se lo slot è già usato dal convocatore vale il suo oggetto e quello dell'eidolon resta inattivo; gli anelli sono due in tutto. Niente armature. I bonus degli oggetti attivi sono già nei numeri: non ripeterli nei campi «+» delle caratteristiche.</small>
+      ${!eid && FORME_CORPO[vista.forma].slot.includes('armatura') ? `<div class="pf-riga"><select id="pf1-comp-arm-${x.id}">${opzioniBardatura().map(([v, e]) => `<option value="${esc(v)}">${esc(e)}</option>`).join('')}</select>
+        <button class="btn-piccolo" data-azione="pf1-comp-armatura" data-id="${id}" data-comp="${x.id}">+ Bardatura</button></div>` : ''}
+      <small class="muto">${nota} I bonus degli oggetti attivi sono già nei numeri: non ripeterli nei campi «+» delle caratteristiche.</small>
       ${datalistFisso('pf1-oggetti-magici', () => OGGETTI.map((o) => `<option value="${esc(o[0])}">${esc(`${o[2]} · ${o[3] === '-' ? o[1] : o[3]}`)}</option>`).join(''))}</div>`;
   }
   function calcolaCompagno(d, c, x) {
@@ -768,8 +892,9 @@ window.creaPF1 = function creaPF1(ctx) {
     out.talenti = x.tipo === 'compagno' ? talentiCompagno(x, n(COMP.compagno[L - 1][6])) : x.tipo === 'eidolon' ? talentiCompagno(x, n(COMP.eidolon[L - 1][5])) : x.tipo === 'apparizione' ? talentiCompagno(x, OCC.APPARIZIONE[L - 1][5]) : [];
     const conta = (nome) => [...out.talenti, ...(out.bonusTal || [])].filter((y) => baseTalento(y) === norm(nome)).length;
     out.natArm += conta('Armatura Naturale Migliorata');
-    // Oggetti magici dell'eidolon: contano solo quelli attivi, con le regole di cumulo dei tipi di bonus
-    if (x.tipo === 'eidolon') out.oggetti = statoOggettiEidolon(d, x);
+    // Oggetti magici: contano solo quelli attivi, con le regole di cumulo dei tipi di bonus
+    if (conOggetti(x)) out.oggetti = x.tipo === 'eidolon' ? statoOggettiEidolon(d, x) : statoOggettiCompagno(d, x, out);
+    const bard = out.oggetti?.bard || null;
     const dagliOggetti = (filtro) => cumula((out.oggetti?.effetti || []).filter(filtro));
     const ogg = (...b) => dagliOggetti((e) => b.includes(e.bersaglio));
     const intSenza = out.car.INT; // i gradi di abilità non cambiano con l'INT data dagli oggetti
@@ -786,13 +911,14 @@ window.creaPF1 = function creaPF1(ctx) {
     const dev = n(out.deviazione), schivaPiu = schiva + n(out.schivare); // apparizione incorporea
     const DI_ARMATURA = ['armatura', 'armatura naturale', 'potenziamento arm. naturale', 'scudo'];
     const caOgg = (si) => dagliOggetti((e) => e.bersaglio === 'ca' && si(e.tipo || 'senza tipo'));
-    out.ca = 10 + m.DES + out.natArm + t[1] + schivaPiu + dev + caOgg(() => true);
-    out.contatto = 10 + m.DES + t[1] + schivaPiu + dev + caOgg((k) => !DI_ARMATURA.includes(k));
+    const desCA = bard?.des != null ? Math.min(m.DES, bard.des) : m.DES; // la bardatura limita la DES alla CA
+    out.ca = 10 + desCA + out.natArm + t[1] + schivaPiu + dev + caOgg(() => true);
+    out.contatto = 10 + desCA + t[1] + schivaPiu + dev + caOgg((k) => !DI_ARMATURA.includes(k));
     out.sorpresa = 10 + out.natArm + t[1] + dev + caOgg((k) => k !== 'schivare');
     out.ts = { tempra: out.tsBase.tempra + m.COS + (conta('Tempra Possente') ? 2 : 0), riflessi: out.tsBase.riflessi + m.DES + (conta('Riflessi Fulminei') ? 2 : 0),
       volonta: out.tsBase.volonta + m.SAG + (conta('Volontà di Ferro') ? 2 : 0) };
     for (const k of ['tempra', 'riflessi', 'volonta']) out.ts[k] += ogg('ts', k);
-    out.colpire = out.bab + (conta('Arma Accurata') ? Math.max(m.FOR, m.DES) : m.FOR) + t[1] + ogg('colpire');
+    out.colpire = out.bab + (conta('Arma Accurata') ? Math.max(m.FOR, m.DES) : m.FOR) + t[1] + ogg('colpire') + (bard && !bard.competente ? bard.pen : 0);
     out.danniOgg = ogg('danni');
     out.bmc = out.bab + m.FOR + t[2] + ogg('bmc');
     out.dmc = 10 + out.bab + m.FOR + m.DES + t[2] + ogg('dmc') + caOgg((k) => TIPI_DMC.has(k));
@@ -819,7 +945,7 @@ window.creaPF1 = function creaPF1(ctx) {
         const g = auto.includes(a.nome) ? out.dv : Math.max(0, n(gradi[a.nome]));
         const tal = Object.entries(TALENTI_ABIL_COMP).filter(([k, l]) => l.includes(a.nome) && conta(k)).length * (g >= 10 ? 4 : 2);
         const taglia = a.nome === 'Furtività' ? 4 * passi : a.nome === 'Volare' ? 2 * passi : 0;
-        return { ...a, gradi: g, auto: auto.includes(a.nome), oltre: g > out.dv, tot: g + m[a.car] + (a.classe && g > 0 ? 3 : 0) + tal + taglia + (addestrato.includes(norm(a.nome)) ? 8 : 0) + ogg('abilita', 'abil:' + a.nome) };
+        return { ...a, gradi: g, auto: auto.includes(a.nome), oltre: g > out.dv, tot: g + m[a.car] + (a.classe && g > 0 ? 3 : 0) + tal + taglia + (addestrato.includes(norm(a.nome)) ? 8 : 0) + ogg('abilita', 'abil:' + a.nome) + (bard && ['FOR', 'DES'].includes(a.car) ? bard.pen : 0) };
       });
       out.gradiUsati = out.abilita.reduce((a, y) => a + (y.auto ? 0 : y.gradi), 0);
     }
@@ -935,7 +1061,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const fam = x.tipo === 'famiglio' ? COMP.famigli.find((f) => norm(f[0]) === norm(x.specie || '')) : null;
       const carRighe = CARS.map((k) => `<div class="comp-car"><span class="muto">${k}</span><b>${s.car[k] == null ? '—' : s.car[k]}</b><small>${s.car[k] == null ? '' : segno(s.m[k])}</small>
           ${x.tipo === 'famiglio' ? `<label title="Punteggio base della specie">base ${num(`compagni#${x.id}|carBase|${k}`, x.carBase?.[k] ?? '', 'data-ridisegna-pf1 class="pf-corto"')}</label>` : ''}
-          <label title="${x.tipo === 'eidolon' ? 'Aumenti di caratteristica e altro (gli oggetti magici hanno il loro elenco)' : 'Aumenti di caratteristica, oggetti, altro'}">+ ${num(`compagni#${x.id}|carExtra|${k}`, x.carExtra?.[k] ?? '', 'data-ridisegna-pf1 class="pf-corto"')}</label></div>`).join('');
+          <label title="${conOggetti(x) ? 'Aumenti di caratteristica e altro (gli oggetti magici hanno il loro elenco)' : 'Aumenti di caratteristica, oggetti, altro'}">+ ${num(`compagni#${x.id}|carExtra|${k}`, x.carExtra?.[k] ?? '', 'data-ridisegna-pf1 class="pf-corto"')}</label></div>`).join('');
       // Quante volte la tabella concede "Aumento di Caratteristica" fino al livello attuale
       const nAumenti = x.tipo === 'famiglio' ? 0 : x.tipo === 'apparizione' ? OCC.APPARIZIONE.slice(0, s.L).filter((rr) => /Aumento di Caratteristica/i.test(rr[9])).length : (x.tipo === 'compagno' ? COMP.compagno : COMP.eidolon).slice(0, s.L).filter((rr) => /Aumento di Caratteristica/i.test(rr[10])).length;
       return `<div class="comp-scheda">
@@ -967,7 +1093,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${fam ? `<p class="pf-aiuto"><span class="muto">Al padrone:</span> ${esc(fam[1])}${x.bonusId ? ' <small class="muto">(già tra i bonus attivi)</small>' : ''}</p>` : ''}
         <div class="priv-classe"><span class="muto">Capacità:</span> ${s.speciali.map((z) => esc(z)).join(', ') || '—'}</div>
         ${x.tipo === 'eidolon' && s.evo ? evoluzioniHtml(x, s, id) : ''}
-        ${x.tipo === 'eidolon' && s.oggetti ? oggettiEidolonHtml(x, s, d, id, aiut) : ''}
+        ${s.oggetti ? oggettiEidolonHtml(x, s, d, id, aiut) : ''}
         ${x.tipo === 'apparizione' ? focusApparizioneHtml(x, s) : ''}
         ${(x.tipo === 'compagno' || liberoComp(x)) && s.talenti.length ? talentiCompagnoHtml(x, s, id) : ''}
         ${(x.tipo === 'compagno' || liberoComp(x)) && s.abilita ? abilitaCompagnoHtml(x, s, id) : ''}`}
@@ -976,7 +1102,7 @@ window.creaPF1 = function creaPF1(ctx) {
     }).join('');
     return `${schede || '<p class="muto">Nessun compagno.</p>'}
       <div class="pf-piede">${TIPI_COMPAGNO.map(([k2, nome]) => `<button class="btn-piccolo" data-azione="pf1-aggiungi-compagno" data-id="${id}" data-tipo="${k2}">+ ${nome}</button>`).join(' ')}
-        <span class="muto">Il livello si calcola dalle classi: Druido, Cacciatore, Cavaliere, Samurai, Ranger −3 (compagno); Mago, Stregone, Fattucchiere, Arcanista, Sciamano (famiglio); Convocatore (eidolon); Spiritista (apparizione).</span></div>
+        <span class="muto">Il livello si calcola dalle classi: Druido, Cacciatore, Cavaliere, Samurai, Paladino, Ranger −3, domini Animale e Rettili, archetipi con compagno o cavalcatura (compagno); Mago, Stregone, Fattucchiere, Arcanista, Sciamano, Magus, Alchimista, Ladro −4 e archetipi con famiglio (famiglio); Convocatore (eidolon); Spiritista (apparizione).</span></div>
       ${datalistFisso('pf1-specie-compagno', () => Object.keys(COMP.specie).map((s) => `<option value="${esc(s)}">`).join(''))}
       ${datalistFisso('pf1-specie-famiglio', () => COMP.famigli.map((f) => `<option value="${esc(f[0])}">${esc(f[1])}</option>`).join(''))}`;
   }
@@ -10856,11 +10982,21 @@ window.creaPF1 = function creaPF1(ctx) {
       const eff = effettiOggettoEidolon(w[0]);
       const o = { id: uid(), nome: w[0], slot: '', effetti: (eff?.effetti || []).map((e) => ({ id: uid(), ...e })), note: [w[3] === '-' ? '' : w[3], eff?.nota].filter(Boolean).join(' · ') };
       oggettiEidolon(x).push(o);
-      const v = statoOggettiEidolon(dati(p), x).voci.find((y) => y.o === o);
+      const v = calcolaCompagno(dati(p), calcola(p, ctx.regDi(p)), x).oggetti?.voci.find((y) => y.o === o) || { attivo: true };
       ctx.salva();
       ctx.render();
-      if (v.attivo) ctx.toast(`✨ <b>${esc(o.nome)}</b> all'eidolon${o.effetti.length ? ` · ${esc(riassuntoBonus(o))}` : ''}`);
+      if (v.attivo) ctx.toast(`✨ <b>${esc(o.nome)}</b> ${x.tipo === 'eidolon' ? 'all\'eidolon' : x.tipo === 'famiglio' ? 'al famiglio' : 'al compagno animale'}${o.effetti.length ? ` · ${esc(riassuntoBonus(o))}` : ''}`);
       else ctx.toast(`⚠ <b>${esc(o.nome)}</b> aggiunto ma inattivo: ${esc(v.motivo)}`, 'errore');
+    },
+    // Bardatura: un'armatura della tabella adattata al compagno
+    'pf1-comp-armatura'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const x = p && dati(p).compagni.find((y) => y.id === el.dataset.comp);
+      const base = document.getElementById(`pf1-comp-arm-${el.dataset.comp}`)?.value;
+      if (!x || !base) { ctx.toast('Scegli prima l\'armatura', 'errore'); return; }
+      oggettiEidolon(x).push({ id: uid(), nome: `Bardatura: ${base}`, slot: '', effetti: [], note: '', arm: { base, pot: '', materiale: '', perfetta: false, competente: false } });
+      ctx.salva();
+      ctx.render();
     },
     'pf1-eid-ogg-nuovo'(el) {
       const p = ctx.personaggio(el.dataset.id);

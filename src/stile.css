@@ -654,6 +654,11 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 @keyframes ds-esito { from { opacity: 0; transform: scale(.5); } }
 @media (prefers-reduced-motion: reduce) { #dado-schermo, #dado-schermo .tiro-totale { animation: none; } }
 /* Oggetti magici dell'eidolon */
+.comp-talenti.eid-oggetti { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+.eid-oggetti .pf-riga > label:not(.pf-chk) { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.eid-oggetti .pf-riga > label > select { min-width: 0; flex: 0 1 auto; }
+.eid-oggetti .pf-riga > input { max-width: 100%; box-sizing: border-box; }
+.eid-oggetti .pf-riga > select { flex: 1 1 160px; min-width: 0; }
 .eid-ogg-stato { flex: 1 0 100%; padding-left: 22px; box-sizing: border-box; }
 .eid-ogg.spento > summary .ogg-nome { color: var(--muto); font-weight: 400; }
 /* Vendita di un oggetto dell'inventario */
