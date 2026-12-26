@@ -46,7 +46,7 @@
             accesso = { uid: d.user_id, idToken: d.id_token, refreshToken: d.refresh_token, scade: Date.now() + Number(d.expires_in || 3600) * 1000 };
             ricorda();
             return accesso.idToken;
-          } catch (e) { if (e.stato && e.stato < 500) accesso = null; else throw e; }
+          } catch (e) { if (e.stato && e.stato < 500 && e.stato !== 429) accesso = null; else throw e; }
         }
         const d = await richiestaJson(`${URL_ACCESSO}?key=${encodeURIComponent(CFG.apiKey)}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }),
@@ -83,7 +83,10 @@
     let fonte = null, fermo = false, attesa = null, copia = null;
     const applica = (path, data, unisci) => {
       const parti = String(path).split('/').filter(Boolean);
-      if (!parti.length) { copia = unisci && copia && data && typeof copia === 'object' ? Object.assign(copia, data) : data; return; }
+      if (!parti.length) {
+        if (unisci && copia && data && typeof copia === 'object') { for (const [k, v] of Object.entries(data)) { if (v === null) delete copia[k]; else copia[k] = v; } } else copia = data;
+        return;
+      }
       if (!copia || typeof copia !== 'object') copia = {};
       let o = copia;
       for (const k of parti.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }

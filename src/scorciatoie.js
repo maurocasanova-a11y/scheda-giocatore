@@ -2,7 +2,8 @@
 // Scorciatoie da tastiera dell'app, in un posto solo: le legge il riquadro «?» del tracker (src/tracker.js) e la pagina Help (src/app.js).
 // Ogni gruppo: id, dove valgono e l'elenco [tasto, cosa fa]. Cambiando un tasto nel codice, va cambiato anche qui.
 window.SCORCIATOIE = [
-  { id: 'pagine', dove: 'Tutte le pagine', nota: 'Come il tasto «← Indietro» nella barra laterale. Valgono anche i tasti laterali del mouse.', tasti: [
+  { id: 'pagine', dove: 'Tutte le pagine', nota: 'Alt e le frecce sono come il tasto «← Indietro» nella barra laterale; valgono anche i tasti laterali del mouse.', tasti: [
+    ['Ctrl+K', 'Ricerca veloce: scrivi un nome e salta a un personaggio, un mostro, un incantesimo o una sessione'],
     ['Alt+←', 'Torna alla pagina di prima, nel punto in cui eri'],
     ['Alt+→', 'Va alla pagina da cui sei tornato indietro'],
   ] },

@@ -2533,3 +2533,30 @@ button.pf-cr-num:hover { background: rgba(212, 166, 74, .16); }
 .pp-car { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 4px; }
 .pp-tiro, .pp-tiro:hover { display: inline; width: auto; min-width: 0; min-height: 0; padding: 0 3px; margin: 0; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; background: none; box-shadow: none; color: var(--oro); font: inherit; font-weight: 700; text-transform: none; letter-spacing: normal; }
 @media (max-width: 760px) { .pp-apri, .pp-apri:hover { grid-template-columns: repeat(3, auto); justify-content: start; gap: 2px 14px; } .pp-nome, .pp-chi { grid-column: 1 / -1; } }
+/* Ricerca veloce (Ctrl+K, src/ricerca-veloce.js) */
+#apri-veloce { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: 6px; padding: 5px 10px; font-size: 13px; background: none; border: 1px solid var(--bordo); color: var(--muto, inherit); }
+#apri-veloce kbd { font-size: 11px; opacity: .8; }
+#ricerca-veloce { position: fixed; inset: 0; z-index: 95; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-start; justify-content: center; padding: 10vh 16px 16px; }
+.rv-box { background: var(--barra); border: 1px solid var(--oro-scuro); border-radius: var(--raggio); width: min(680px, 100%); max-height: 76vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0, 0, 0, .6); overflow: hidden; }
+.rv-box input { width: 100%; box-sizing: border-box; font-size: 18px; padding: 14px 16px; border: 0; border-bottom: 1px solid var(--oro-scuro); border-radius: 0; }
+.rv-elenco { overflow-y: auto; padding: 6px; }
+button.rv-voce { display: grid; grid-template-columns: 108px minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: 10px; width: 100%; padding: 7px 10px; background: none; border: 0; border-left: 3px solid transparent; text-align: left; box-shadow: none; }
+button.rv-voce.scelta, button.rv-voce:hover { background: rgba(201, 162, 75, .16); border-left-color: var(--oro); }
+.rv-voce :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-tipo { font-size: 12px; opacity: .75; }
+.rv-vuoto { padding: 8px 10px; }
+.rv-piede { padding: 8px 14px; font-size: 12px; border-top: 1px solid var(--bordo); }
+@media (max-width: 600px) { button.rv-voce { grid-template-columns: 84px minmax(0, 1fr); } .rv-voce small { grid-column: 2; } .rv-piede { display: none; } #ricerca-veloce { padding-top: 16px; } }
+/* Attacchi del compagno, una riga per attacco */
+.comp-attacchi { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; }
+.comp-att { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.comp-att > b { min-width: 130px; }
+.comp-att > b::first-letter { text-transform: uppercase; }
+.comp-numeri .btn-dado { margin-left: 4px; }
+.comp-att > span { white-space: nowrap; font-weight: 600; }
+.comp-abil-griglia:has(.comp-abil-fam) { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+.comp-abil-fam > span { flex: 1; min-width: 0; }
+.comp-abil-fam > span small { display: block; }
+.comp-abil-fam label { font-size: 13px; white-space: nowrap; }
+.comp-abil-fam input { width: 52px; margin-left: 2px; }
+.comp-abil-fam > b { min-width: 28px; text-align: right; }

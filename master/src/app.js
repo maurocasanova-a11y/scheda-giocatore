@@ -1553,12 +1553,12 @@
       if (v.pregi.length || v.difetti.length) o.sezioni.push({ k: 'capacita', titolo: 'Pregi e difetti', html: `${v.pregi.length ? `<div class="tav-cap"><b>Pregi:</b> ${esc(v.pregi.join(', '))}</div>` : ''}${v.difetti.length ? `<div class="tav-cap"><b>Difetti:</b> ${esc(v.difetti.join(', '))}</div>` : ''}` });
     } else {
       // Scheda generica: campi, caratteristiche, abilità e risorse del regolamento
-      const campi = (r.campi || []).filter((k) => p.campi?.[k]).map((k) => [k, esc(p.campi[k])]);
+      const campi = (r.campi || []).filter((k) => p.campi?.[k]).map((k) => [esc(k), esc(p.campi[k])]);
       if (campi.length) o.box.push({ titolo: 'Dati', righe: campi });
       o.car = (r.caratteristiche || []).map((k) => [k.sigla || k.nome, p.caratteristiche?.[k.sigla] ?? k.predefinito ?? '', '']);
       o.abil = (r.abilita || []).filter((a) => p.abilita?.[a.nome] !== undefined && p.abilita[a.nome] !== '').map((a) => [a.nome, esc(String(p.abilita[a.nome])), true, false]);
       const ris = (r.risorse || []).map((x) => [x.nome, p.risorse?.[x.nome]]).filter(([, v]) => v !== undefined && v !== '');
-      if (ris.length) o.box.push({ titolo: 'Risorse', righe: ris.map(([k, v]) => [k, esc(typeof v === 'object' ? `${v.att ?? ''} / ${v.max ?? ''}` : String(v))]) });
+      if (ris.length) o.box.push({ titolo: 'Risorse', righe: ris.map(([k, v]) => [esc(k), esc(typeof v === 'object' ? `${v.att ?? ''} / ${v.max ?? ''}` : String(v))]) });
       if (p.note) o.sezioni.push({ k: 'capacita', titolo: 'Note', html: `<div class="tav-cap">${esc(p.note)}</div>` });
     }
     return o;
@@ -1602,8 +1602,10 @@
           <div class="pf-piede"><button class="primario" type="submit">${md ? '📝' : '🖨'} Continua</button><button type="button" data-annulla>Annulla</button></div></form>`;
       const chiudi = (v) => { ov.remove(); ok(v); };
       ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-annulla]')) chiudi(null); });
+      ov.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); chiudi(null); } });
       ov.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); chiudi(Object.fromEntries([...ov.querySelectorAll('input[type=checkbox]')].map((x) => [x.name, x.checked]))); });
       document.body.appendChild(ov);
+      ov.querySelector('input')?.focus();
     });
   }
   // Biblioteca: i wiki come scaffali di libri, con indice laterale e ricerca; poi credits, licenze e regolamenti
@@ -2098,6 +2100,7 @@
     } catch (e) {
       co.errore = /401|403|Permission|permesso/i.test(String(e.message || e)) ? 'il database rifiuta la scrittura: vanno aggiornate le regole di Firebase (vedi sotto)' : String(e.message || e);
       registra(`copia online non riuscita: ${co.errore}`);
+      if (!/regole di Firebase/.test(co.errore)) { clearTimeout(co.timer); co.timer = setTimeout(caricaCopiaOnline, 5 * 60000); } // rete assente: si riprova
     } finally {
       co.inCorso = false;
       if (co.daRifare) { co.daRifare = false; programmaCopiaOnline(); }
@@ -2602,6 +2605,8 @@
           try { d = JSON.parse(testo); } catch { ko(new Error('Il file non è una scheda leggibile')); return; }
           if (d?.formato === FORMATO_NAVE && d.nave?.id) { ok(d); return; }
           if (d?.formato !== FORMATO_SCHEDA || !d.personaggio?.nome) { ko(new Error('Il file non è una scheda di Cronache del Master (forse è un backup completo?)')); return; }
+          window.Backup.sistemaScheda(d.personaggio);
+          if (!d.personaggio.id) d.personaggio.id = uid();
           ok(d);
         }, ko);
       });
@@ -3388,6 +3393,7 @@
           if (restano) nota = `<br>${restano === 1 ? 'Un allegato è troppo grande per questo dispositivo: resta' : `${restano} allegati sono troppo grandi per questo dispositivo: restano`} sul PC`;
         }
         normalizza(d);
+        if (come === 'sostituisci' && S.copiaOnline) d.copiaOnline = S.copiaOnline; // il codice della copia online resta quello di questo dispositivo
         S = come === 'unisci' ? window.Backup.unisci(S, d) : d;
         delete S.parziale;
         salva();
@@ -3598,8 +3604,11 @@
         const stesso = S.personaggi.find((x) => x.campagnaId === c.id && (x.id === nuovo.id || norm(x.nome) === norm(nuovo.nome)));
         if (stesso && confirm(`In questa campagna c'è già «${stesso.nome}». Sostituire la sua scheda con quella del file?\n\nOK = sostituisci · Annulla = aggiungi come personaggio nuovo`)) {
           const id = stesso.id, suoi = soloLocali(stesso);
+          // I documenti del master non sono nel file del giocatore: restano, insieme a quelli che arrivano
+          const documenti = [...(stesso.documenti || []), ...(Array.isArray(nuovo.documenti) ? nuovo.documenti : []).filter((x) => !(stesso.documenti || []).some((y) => y.id === x.id))];
           for (const k of Object.keys(stesso)) delete stesso[k];
           Object.assign(stesso, suoi, nuovo, { id, campagnaId: c.id });
+          if (documenti.length) stesso.documenti = documenti;
           salva();
           location.hash = `#/personaggio/${id}`;
           toast(`📥 Scheda di <b>${esc(stesso.nome)}</b> aggiornata dal file`);
@@ -4425,6 +4434,15 @@
   Object.assign(azioni, sf.azioni);
   Object.assign(azioni, nv.azioni);
   Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni, gal.azioni, ppronti.azioni, window.Forge.azioni, window.Fasce.azioni);
+  // Ricerca veloce con Ctrl+K (src/ricerca-veloce.js): solo per il master
+  const campagnaQui = () => {
+    const [a, id] = (location.hash.slice(1) || '').split('?')[0].split('/').filter(Boolean);
+    return a === 'campagna' ? id : a === 'sessione' ? sessione(id)?.campagnaId || '' : personaggio(id)?.campagnaId || '';
+  };
+  const veloce = GIOCATORE || SCHERMO ? null : window.RicercaVeloce.crea({ S: () => S, esc, norm, campagna, fmtData, titoloSessione, sistemaDi: (c) => pf1.sistemaDi(c), qui: campagnaQui, azioni,
+    schedeCampagna: (c) => schedeCampagna(c).filter(([k]) => !schedaNascosta(c, k)), ...pf1.perRicerca });
+  azioni['ricerca-veloce'] = () => veloce?.apri();
+  if (veloce) document.addEventListener('keydown', veloce.tasto, true);
   // Uno scontro preparato eliminato (src/scontri.js) passa dal cestino, se non era vuoto
   const scElimina = azioni['sc-elimina'];
   if (scElimina) azioni['sc-elimina'] = (el, ...x) => {

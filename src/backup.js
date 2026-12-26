@@ -65,13 +65,36 @@
   function unisci(S, d) {
     const ids = new Set(d.campagne.map((c) => c.id));
     const mette = (k) => { const nuovi = (d[k] || []).filter((x) => ids.has(x.campagnaId)), n = new Set(nuovi.map((x) => x.id)); return [...(S[k] || []).filter((x) => !ids.has(x.campagnaId) && !n.has(x.id)), ...nuovi]; };
-    return { ...S, campagne: [...S.campagne.map((c) => d.campagne.find((x) => x.id === c.id) || c), ...d.campagne.filter((x) => !S.campagne.some((c) => c.id === x.id))],
+    return { ...S, campagne: [...S.campagne.map((c) => { const x = d.campagne.find((y) => y.id === c.id); return !x ? c : c.dalVivo ? { ...x, dalVivo: c.dalVivo } : x; }), ...d.campagne.filter((x) => !S.campagne.some((c) => c.id === x.id))],
       regolamenti: [...S.regolamenti, ...d.regolamenti.filter((r) => !S.regolamenti.some((x) => x.id === r.id))], personaggi: mette('personaggi'), sessioni: mette('sessioni'), astronavi: mette('astronavi') };
   }
   // Se un file importato ha dovuto cambiare nome, si aggiorna chi lo usa
   function rinomina(d, nomi) {
     for (const x of allegatiDi(d)) if (nomi.allegati?.[x.file]) x.file = nomi.allegati[x.file];
     for (const b of brani(d)) if (nomi.musica?.[b.file]) b.file = nomi.musica[b.file];
+  }
+
+  // Scheda arrivata da un file, forse rovinato o ritoccato a mano: i campi della forma sbagliata si tolgono (la scheda li rifà vuoti),
+  // altrimenti un solo personaggio impedirebbe di aprire la pagina della campagna
+  const ELENCHI = { pf1: ['classi', 'tsCond', 'compagni', 'armi', 'armature', 'oggetti', 'capacita', 'incantatori', 'bonus', 'creazioni', 'avanzamento', 'tratti', 'lingue'],
+    sf: ['classi', 'armi', 'armature', 'capacita', 'bonus', 'oggetti', 'incantesimi', 'luoghiExtra'],
+    dnd: ['classi', 'armi', 'armature', 'capacita', 'oggetti', 'incantesimi', 'condizioni', 'effetti', 'stili', 'portento', 'bgAbil'],
+    vsb: ['prioAttr', 'prioAbil', 'discExtra', 'pregi', 'difetti', 'salute', 'registroPx'] };
+  const GRUPPI = ['razza', 'pf', 'ps', 'pr', 'ca', 'ts', 'iniz', 'bmc', 'dmc', 'abil', 'monete', 'mitico', 'fede', 'crea', 'liberi', 'px', 'spec'];
+  const eOggetto = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  function sistemaScheda(p) {
+    p.nome = String(p.nome).slice(0, 200);
+    p.id = String(p.id || '').replace(/[^\w-]/g, '');
+    for (const k of ['alias', 'ruolo', 'giocatore', 'note']) if (p[k] !== undefined && typeof p[k] !== 'string') p[k] = typeof p[k] === 'number' ? String(p[k]) : '';
+    for (const k of ['campi', 'caratteristiche', 'abilita', 'risorse']) if (!eOggetto(p[k])) p[k] = {};
+    for (const k of ['documenti', 'immagini', 'ordineBlocchi']) if (p[k] !== undefined && !Array.isArray(p[k])) delete p[k];
+    for (const [s, elenchi] of Object.entries(ELENCHI)) {
+      if (p[s] === undefined) continue;
+      if (!eOggetto(p[s])) { delete p[s]; continue; }
+      for (const k of elenchi) if (p[s][k] !== undefined) { if (Array.isArray(p[s][k])) p[s][k] = p[s][k].filter((x) => x != null); else delete p[s][k]; }
+      for (const k of GRUPPI) if (p[s][k] !== undefined && !eOggetto(p[s][k]) && !(s === 'vsb' && k === 'razza')) delete p[s][k];
+    }
+    return p;
   }
 
   // ---- Finestre ----
@@ -108,5 +131,5 @@
     return r.k;
   }
 
-  globalThis.Backup = { crc32, apriZip, leggi, daBlob, allegatiDi, fileUsati, soloCampagne, unisci, rinomina, chiediCampagne, chiediImporta };
+  globalThis.Backup = { crc32, apriZip, leggi, daBlob, allegatiDi, fileUsati, soloCampagne, unisci, rinomina, sistemaScheda, chiediCampagne, chiediImporta };
 })();

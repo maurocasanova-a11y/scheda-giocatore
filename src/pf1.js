@@ -564,6 +564,8 @@ window.creaPF1 = function creaPF1(ctx) {
   // Abilità del compagno animale (stessa pagina): queste, con l'asterisco = di classe (+3 con almeno un grado); con INT 3+ qualsiasi abilità
   const ABIL_COMPAGNO = [['Acrobazia', 'DES', true], ['Artista della Fuga', 'DES', false], ['Furtività', 'DES', true], ['Intimidire', 'CAR', false], ['Nuotare', 'FOR', true],
     ['Percezione', 'SAG', true], ['Scalare', 'FOR', true], ['Sopravvivenza', 'SAG', false], ['Volare', 'DES', true]];
+  // Abilità di classe del famiglio (pagina «Famiglio»)
+  const ABIL_FAMIGLIO = ['Acrobazia', 'Furtività', 'Nuotare', 'Percezione', 'Scalare', 'Volare'];
   // Abilità di classe dell'eidolon (pagina «Eidolon»)
   const ABIL_EIDOLON = ['Artigianato', 'Conoscenze (piani)', 'Furtività', 'Intuizione', 'Percezione', 'Raggirare'];
   // Eidolon e apparizione: qualsiasi talento e abilità; quante abilità di classe in più sceglie il padrone
@@ -776,6 +778,7 @@ window.creaPF1 = function creaPF1(ctx) {
           <label class="pf-chk" title="Di solito la dà il talento ${esc(bard?.nomeTal || 'Competenza nelle Armature')}">${chk(`${base}${o.id}|arm|competente`, o.arm.competente, 'data-ridisegna-pf1')} competente comunque</label>
           ${bard ? `<small class="muto">${['Leggera', 'Media', 'Pesante'][bard.cat - 1]} · ${bard.costo ? `${bard.costo} · ` : ''}${bard.kg}${bard.piccola ? ' · bonus base dimezzato per la taglia' : ''}</small>` : ''}` : `<label>Slot ${sel(`${base}${o.id}|slot`, [['', auto ? `auto (${nomeSlotEid(auto)})` : '— nessuno —'], ['anello', 'Anello'], ...SLOT_CORPO.filter(([k]) => !/^anello/.test(k)).map(([k, nm]) => [k, nm]), ['nessuno', 'senza slot']], o.slot || '', 'data-ridisegna-pf1')}</label>`}
           ${appendici ? `<label class="pf-chk" title="${eid ? 'La regola chiede solo «le appendici adatte»: se per il GM ce l\'ha, l\'oggetto funziona' : 'La tabella degli slot è una guida: se il GM è d\'accordo, l\'oggetto funziona'}">${chk(`${base}${o.id}|permesso`, o.permesso, 'data-ridisegna-pf1')} può usarlo (decide il GM)</label>` : ''}
+          ${o.nome ? `<button class="btn-piccolo" data-azione="pf1-ogg-rendi" data-id="${id}" data-comp="${x.id}" data-ogg="${o.id}" title="L'oggetto torna nello zaino del padrone">↩ Al padrone</button>` : ''}
           <button class="btn-x" data-azione="pf1-eid-ogg-togli" data-id="${id}" data-comp="${x.id}" data-ogg="${o.id}" title="Elimina l'oggetto">×</button></div>
           ${(o.effetti || []).map((e) => `<div class="pf-riga"><label>Bonus a ${sel(`${base}${o.id}|effetti#${e.id}|bersaglio`, [...BERSAGLI.filter(([k]) => !SPECIALI.has(k) && k !== 'proveCar'), ...tutteAbilita().map((a) => ['abil:' + a.nome, a.nome])], e.bersaglio, 'data-ridisegna-pf1')}</label>
             <label>di ${num(`${base}${o.id}|effetti#${e.id}|valore`, e.valore, 'class="pf-corto" data-ridisegna-pf1')}</label>
@@ -786,6 +789,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const testa = eid ? 'gli slot sono in comune con il convocatore · liberi per l\'eidolon' : `corpo ${sel(`compagni#${x.id}|corpo`, [['', `auto (${FORME_CORPO[formaCorpo({ ...x, corpo: '' })].nome})`], ...Object.entries(FORME_CORPO).map(([k, f]) => [k, f.nome])], x.corpo || '', 'data-ridisegna-pf1 title="Dalla forma del corpo dipendono gli slot"')} · slot liberi`;
     const nota = eid ? 'Se lo slot è già usato dal convocatore vale il suo oggetto e quello dell\'eidolon resta inattivo; gli anelli sono due in tutto. Niente armature.'
       : `Ha i suoi slot, separati da quelli del padrone. Il GM può permettere un oggetto fuori dalla tabella: apri l'oggetto e spunta «può usarlo».${FORME_CORPO[vista.forma].mani ? ' Può afferrare e portare un oggetto alla volta.' : ''}${x.tipo === 'famiglio' && livelloClasse(d, 'Fattucchiere') ? ' Il famiglio del fattucchiere non può usare oggetti ad attivazione o completamento di incantesimo.' : ''}`;
+    const dalloZaino = d.oggetti.filter((o) => o.nome && !munizione(o));
     const vb = vista.bard && velocitaBardata(s.vel, vista.bard.cat);
     return `<div class="comp-talenti eid-oggetti"><span class="muto">Oggetti magici · ${testa}: ${vista.liberi.length ? `<b>${esc(vista.liberi.join(', '))}</b>` : '<b class="pf-avviso">nessuno</b>'}</span>
       ${righe || '<span class="muto">Nessun oggetto.</span>'}
@@ -794,6 +798,8 @@ window.creaPF1 = function creaPF1(ctx) {
         <button class="btn-piccolo" data-azione="pf1-eid-ogg-wiki" data-id="${id}" data-comp="${x.id}">Aggiungi</button>
         <button class="btn-mini" data-azione="pf1-info-oggetto" data-campo="pf1-eid-ogg-${x.id}" title="Descrizione dal wiki dell'oggetto scritto">i</button>
         <button class="btn-piccolo" data-azione="pf1-eid-ogg-nuovo" data-id="${id}" data-comp="${x.id}">+ Oggetto a mano</button></div>
+      ${dalloZaino.length ? `<div class="pf-riga"><select id="pf1-comp-zaino-${x.id}"><option value="">— dall'equipaggiamento del padrone —</option>${dalloZaino.map((o) => `<option value="${o.id}">${esc(o.nome)}${n(o.qta) > 1 ? ` (${n(o.qta)})` : ''}</option>`).join('')}</select>
+        <button class="btn-piccolo" data-azione="pf1-ogg-dai" data-id="${id}" data-comp="${x.id}">🐾 Passa</button></div>` : ''}
       ${!eid && FORME_CORPO[vista.forma].slot.includes('armatura') ? `<div class="pf-riga"><select id="pf1-comp-arm-${x.id}">${opzioniBardatura().map(([v, e]) => `<option value="${esc(v)}">${esc(e)}</option>`).join('')}</select>
         <button class="btn-piccolo" data-azione="pf1-comp-armatura" data-id="${id}" data-comp="${x.id}">+ Bardatura</button></div>` : ''}
       <small class="muto">${nota} I bonus degli oggetti attivi sono già nei numeri: non ripeterli nei campi «+» delle caratteristiche.</small>
@@ -879,8 +885,11 @@ window.creaPF1 = function creaPF1(ctx) {
         out.taglia = enorme ? 'Enorme' : 'Grande';
       }
       const col = out.taglia === 'Enorme' ? 3 : out.taglia === 'Grande' ? 2 : 1;
-      const attEvo = evo.filter((v) => ATT_EVO[evoluzione(v.nome)?.nome]).map((v) => { const a = ATT_EVO[evoluzione(v.nome).nome]; return `${a[0] > 1 ? `${a[0]} ` : ''}${evoluzione(v.nome).nome.toLowerCase()} ${a[col]} (${a[4] ? 'primario' : 'secondario'})`; });
-      if (attEvo.length) out.att = [out.att, ...attEvo].filter(Boolean).join(', ');
+      // Attacchi: quelli gratuiti della forma e quelli scelti, con i danni della taglia; un secondo Morso non è un altro attacco ma FOR ×1,5
+      const nomiAtt = [...evoForma(COMP.forme[x.forma]), ...evo.map((v) => evoluzione(v.nome)?.nome)].filter((y) => ATT_EVO[y]);
+      const morsi = nomiAtt.filter((y) => y === 'Morso').length;
+      const attEvo = nomiAtt.filter((y, k) => y !== 'Morso' || nomiAtt.indexOf('Morso') === k).map((y) => { const a = ATT_EVO[y]; return `${a[0] > 1 ? `${a[0]} ` : ''}${y.toLowerCase()} (${a[col]}${y === 'Morso' && morsi > 1 ? ' + 1-1/2 For' : ''}) (${a[4] ? 'primario' : 'secondario'})`; });
+      if (attEvo.length) out.att = attEvo.join(', ');
       out.bonus = bonusEidolon(d);
       out.natArm += out.bonus.natArm;
       out.righe[2] = ['Punti evoluzione', n(row[8]) + out.bonus.evo];
@@ -914,12 +923,21 @@ window.creaPF1 = function creaPF1(ctx) {
     const desCA = bard?.des != null ? Math.min(m.DES, bard.des) : m.DES; // la bardatura limita la DES alla CA
     out.ca = 10 + desCA + out.natArm + t[1] + schivaPiu + dev + caOgg(() => true);
     out.contatto = 10 + desCA + t[1] + schivaPiu + dev + caOgg((k) => !DI_ARMATURA.includes(k));
-    out.sorpresa = 10 + out.natArm + t[1] + dev + caOgg((k) => k !== 'schivare');
+    out.sorpresa = 10 + Math.min(desCA, 0) + out.natArm + t[1] + dev + caOgg((k) => k !== 'schivare');
     out.ts = { tempra: out.tsBase.tempra + m.COS + (conta('Tempra Possente') ? 2 : 0), riflessi: out.tsBase.riflessi + m.DES + (conta('Riflessi Fulminei') ? 2 : 0),
       volonta: out.tsBase.volonta + m.SAG + (conta('Volontà di Ferro') ? 2 : 0) };
     for (const k of ['tempra', 'riflessi', 'volonta']) out.ts[k] += ogg('ts', k);
-    out.colpire = out.bab + (conta('Arma Accurata') ? Math.max(m.FOR, m.DES) : m.FOR) + t[1] + ogg('colpire') + (bard && !bard.competente ? bard.pen : 0);
+    // Il famiglio colpisce con la migliore tra FOR e DES (pagina «Famiglio»)
+    out.colpire = out.bab + (conta('Arma Accurata') || x.tipo === 'famiglio' ? Math.max(m.FOR, m.DES) : m.FOR) + t[1] + ogg('colpire') + (bard && !bard.competente ? bard.pen : 0);
     out.danniOgg = ogg('danni');
+    // Una riga per attacco naturale, con colpire e danni pronti (src/attacchi-compagno.js)
+    const sceltaPer = (nome, k) => { const t = [...out.talenti, ...(out.bonusTal || [])].find((y) => baseTalento(y) === norm(nome)); return t ? sceltaTalento(t) || x.attScelte?.[k] || '' : undefined; };
+    out.attScelte = { foc: sceltaPer('Arma Focalizzata', 'foc'), mig: sceltaPer('Attacco Naturale Migliorato', 'mig') };
+    out.haPoderoso = conta('Attacco Poderoso') > 0;
+    out.attacchi = window.AttacchiCompagno ? window.AttacchiCompagno.calcola({
+      testo: out.att, colpire: out.colpire, distanza: out.bab + m.DES + t[1] + ogg('colpire') + (bard && !bard.competente ? bard.pen : 0), FOR: m.FOR, danni: out.danniOgg, bab: out.bab,
+      multi: conta('Multiattacco') > 0, speciale: out.speciali.includes('Multiattacco'), tabella: x.tipo === 'eidolon' || x.tipo === 'famiglio',
+      poderoso: out.haPoderoso && !!x.poderoso, focalizzata: out.attScelte.foc, migliorato: out.attScelte.mig }) : [];
     out.bmc = out.bab + m.FOR + t[2] + ogg('bmc');
     out.dmc = 10 + out.bab + m.FOR + m.DES + t[2] + ogg('dmc') + caOgg((k) => TIPI_DMC.has(k));
     out.iniz = m.DES + (conta('Iniziativa Migliorata') ? 4 : 0) + ogg('iniz');
@@ -948,6 +966,20 @@ window.creaPF1 = function creaPF1(ctx) {
         return { ...a, gradi: g, auto: auto.includes(a.nome), oltre: g > out.dv, tot: g + m[a.car] + (a.classe && g > 0 ? 3 : 0) + tal + taglia + (addestrato.includes(norm(a.nome)) ? 8 : 0) + ogg('abilita', 'abil:' + a.nome) + (bard && ['FOR', 'DES'].includes(a.car) ? bard.pen : 0) };
       });
       out.gradiUsati = out.abilita.reduce((a, y) => a + (y.auto ? 0 : y.gradi), 0);
+    }
+    // Abilità del famiglio: in ognuna i gradi migliori tra i suoi e quelli del padrone, con le sue caratteristiche; sei sono di classe
+    if (x.tipo === 'famiglio') {
+      const passi = 4 - Math.max(0, TAGLIE.indexOf(t));
+      const suoi = x.gradi || {}, altro = x.abilAltro || {};
+      const nomi = new Map(tutteAbilita().map((a) => [a.nome, a.car]));
+      for (const [nome, v] of Object.entries(d.abil || {})) if (!nomi.has(nome) && n(v?.gradi)) nomi.set(nome, v.car || tutteAbilita().find((a) => nome.startsWith(a.nome.split(' (')[0]))?.car || 'INT');
+      out.abilita = [...nomi].map(([nome, car]) => {
+        const delPadrone = Math.max(0, n(d.abil?.[nome]?.gradi)), propri = Math.max(0, n(suoi[nome]));
+        const g = Math.max(delPadrone, propri), classe = ABIL_FAMIGLIO.includes(nome);
+        const taglia = nome === 'Furtività' ? 4 * passi : nome === 'Volare' ? 2 * passi : 0;
+        return { nome, car, classe, propri, delPadrone, gradi: g, altro: n(altro[nome]),
+          tot: g + (m[car] || 0) + (classe && g > 0 ? 3 : 0) + taglia + n(altro[nome]) + ogg('abilita', 'abil:' + nome) + (bard && ['FOR', 'DES'].includes(car) ? bard.pen : 0) };
+      });
     }
     return out;
   }
@@ -987,7 +1019,7 @@ window.creaPF1 = function creaPF1(ctx) {
     return window.Luoghi.riga({ id: `comp-tal-${x.id}`, nome: `Talenti ${presi.length}/${s.talenti.length}`, classe: 'comp-blocco',
       testa: `<span class="comp-elenco">${presi.map(esc).join(', ') || '<span class="muto">nessuno scelto</span>'}</span>${/pf-avviso/.test(righe) ? '<span class="pf-avviso">⚠ da controllare</span>' : ''}`,
       corpo: `<div class="comp-talenti"><span class="muto">${s.talenti.length} dal livello${eid ? ' · qualsiasi talento per cui è qualificato (con le appendici adatte)' : libero ? ' · INT 3+: qualsiasi talento che può usare' : ''}:</span>${righe}
-      <small class="muto">${eid ? 'I talenti restano fissi una volta scelti.' : 'Lista del compagno animale da Golarion Insider; Abilità Focalizzata e Arma Focalizzata: scrivi la scelta tra parentesi nelle note. Il GM può ampliare la lista.'}</small></div>
+      <small class="muto">${eid ? 'I talenti restano fissi una volta scelti.' : 'Lista del compagno animale da Golarion Insider; Arma Focalizzata e Attacco Naturale Migliorato sono già negli attacchi; per Abilità Focalizzata scrivi la scelta nelle note. Il GM può ampliare la lista.'}</small></div>
       ${libero ? datalistFisso('pf1-talenti-compagno-tutti', () => TALENTI.voci.map((t) => `<option value="${esc(t.nome)}">`).join('')) : ''}` });
   }
   // Gradi nelle abilità del compagno animale: con INT sotto 3 solo le sue nove, con INT 3+ tutte (le altre in un elenco a parte)
@@ -1002,12 +1034,61 @@ window.creaPF1 = function creaPF1(ctx) {
     const resto = s.gradiMax - s.gradiUsati;
     const con = s.abilita.filter((a) => a.gradi);
     return window.Luoghi.riga({ id: `comp-abil-${x.id}`, nome: `Abilità ${s.gradiUsati}/${s.gradiMax}`, classe: 'comp-blocco',
-      testa: `<span class="comp-elenco">${con.map((a) => `<span${a.oltre || a.fuori ? ' class="pf-avviso"' : ''}>${esc(a.nome)} <b>${segno(a.tot)}</b></span>`).join(' · ') || '<span class="muto">nessun grado</span>'}</span>${resto ? `<span class="${resto < 0 ? 'pf-avviso' : 'oltre'}">${resto > 0 ? `restano ${resto} gradi` : `⚠ ${-resto} gradi di troppo`}</span>` : ''}`,
+      testa: `<span class="comp-elenco">${con.map((a) => `<span${a.oltre || a.fuori ? ' class="pf-avviso"' : ''}>${esc(a.nome)} <b>${segno(a.tot)}</b>${dadoComp(id, x, `abil:${a.nome}`, a.nome)}</span>`).join(' · ') || '<span class="muto">nessun grado</span>'}</span>${resto ? `<span class="${resto < 0 ? 'pf-avviso' : 'oltre'}">${resto > 0 ? `restano ${resto} gradi` : `⚠ ${-resto} gradi di troppo`}</span>` : ''}`,
       corpo: `<div class="comp-talenti"><span class="muto">Abilità · gradi <b class="${resto < 0 ? 'pf-avviso' : ''}">${s.gradiUsati}/${s.gradiMax}</b>${resto > 0 ? ` (ne restano ${resto})` : resto < 0 ? ` (${-resto} di troppo)` : ''} · massimo ${s.dv} per abilità · * di classe</span>
       ${eid ? `<div class="pf-riga"><small class="muto">${x.tipo === 'apparizione' ? 'Abilità di classe in più scelta dallo spiritista' : '4 abilità di classe in più scelte dal convocatore'}:</small> ${scelteClasse}</div>` : ''}
       <div class="comp-abil-griglia">${sue.map(riga).join('')}</div>
       ${altre.length ? `<details><summary class="muto">${eid ? 'Altre abilità' : 'Altre abilità (INT 3+)'}</summary><div class="comp-abil-griglia">${altre.map(riga).join('')}</div></details>` : ''}
       <small class="muto">Totali con caratteristica, +3 di classe, taglia (Furtività, Volare) e i talenti Acrobatico, Atletico e Furtivo; i bonus razziali della specie (es. fiuto) restano nelle note.</small></div>` });
+  }
+  const dadoComp = (id, x, che, titolo, testo = '🎲') => `<button class="btn-dado" data-azione="pf1-tira" data-id="${id}" data-tiro="comp:${x.id}|${esc(che)}" title="Tira: ${esc(titolo)}">${testo}</button>`;
+  // Attacchi del compagno: colpire e danni già sommati, con i dadi
+  function attacchiCompagnoHtml(x, s, id, { chk, sel }) {
+    const righe = s.attacchi.map((a, i) => `${i && a.gruppo !== s.attacchi[i - 1].gruppo ? '<small class="muto comp-oppure">oppure</small>' : ''}<div class="comp-att">
+        <b>${a.quanti > 1 ? `${a.quanti} ` : ''}${esc(a.nome)}</b>${a.secondo ? '<small class="muto">secondo colpo</small>' : a.secondario ? '<small class="muto">secondario</small>' : ''}
+        <span>${segno(a.colpo)} ${dadoComp(id, x, `colpo:${i}`, `colpire con ${a.nome}`)}</span>
+        ${a.danni ? `<span>${esc(a.danni)} ${dadoComp(id, x, `danni:${i}`, `danni ${a.nome}`, '🔥')}</span>` : ''}
+        ${a.critico || a.nota ? `<small class="muto">${esc([a.critico && `critico ${a.critico}`, a.nota].filter(Boolean).join(' · '))}</small>` : ''}</div>`).join('');
+    const nomi = [...new Set(s.attacchi.map((a) => a.nome))];
+    const scegli = (k, talento) => (s.attScelte?.[k] !== undefined && nomi.length > 1 ? `<label>${talento}: ${sel(`compagni#${x.id}|attScelte|${k}`, [['', '— quale attacco? —'], ...nomi.map((y) => [y, y])], x.attScelte?.[k] || '', 'data-ridisegna-pf1')}</label>` : '');
+    const pp = 1 + Math.floor(Math.max(0, s.bab) / 4);
+    const opzioni = [scegli('foc', 'Arma Focalizzata'), scegli('mig', 'Attacco Naturale Migliorato'),
+      s.haPoderoso ? `<label class="pf-chk" title="Penalità a colpire e bonus ai danni secondo il BAB; già nei numeri">${chk(`compagni#${x.id}|poderoso`, x.poderoso, 'data-ridisegna-pf1')} Attacco Poderoso (−${pp} a colpire)</label>` : ''].filter(Boolean).join(' ');
+    return `<div class="comp-attacchi"><span class="muto">Attacchi</span>${righe || `<small class="muto">${x.tipo === 'famiglio' ? 'scrivili in «⚙ Nome, tipo e livello» (es. 2 artigli (1d2), morso (1d3)): l\'app aggiunge colpire e FOR' : '—'}</small>`}${opzioni ? `<div class="pf-riga">${opzioni}</div>` : ''}</div>`;
+  }
+  // Compagni nella scheda da tavolo, in stampa e nel file .md
+  function compagniTavolo(d, c, id) {
+    return d.compagni.map((x) => {
+      const s = calcolaCompagno(d, c, x);
+      if (!s?.L) return '';
+      const tipo = TIPI_COMPAGNO.find((t) => t[0] === x.tipo)?.[1] || 'Compagno';
+      const pf = x.pfAttuali === '' || x.pfAttuali == null ? s.pf : n(x.pfAttuali);
+      const oggetti = (s.oggetti?.voci || []).filter((v) => !v.motivo && !v.o.tolto && v.o.nome).map((v) => v.o.nome);
+      const abil = (s.abilita || []).filter((a) => a.gradi || a.altro).map((a) => `${a.nome} ${segno(a.tot)}`);
+      return `<h2>${esc(nomeCompagno(x))} <small class="muto">${esc([tipo, nomeCompagno(x) !== x.specie && x.specie, s.taglia].filter(Boolean).join(' · '))}</small></h2>
+        <div class="tav-cap"><b>PF:</b> ${pf} / ${s.pf} · <b>CA:</b> ${s.ca} (contatto ${s.contatto}, impreparato ${s.sorpresa}) · <b>Tiri salvezza:</b> Tempra ${segno(s.ts.tempra)}, Riflessi ${segno(s.ts.riflessi)}, Volontà ${segno(s.ts.volonta)}</div>
+        <div class="tav-cap"><b>Iniziativa:</b> ${segno(s.iniz)} · <b>BAB:</b> ${segno(s.bab)} · <b>BMC:</b> ${segno(s.bmc)} · <b>DMC:</b> ${s.dmc}${s.vel ? ` · <b>Velocità:</b> ${esc(s.vel)}` : ''}</div>
+        <div class="tav-cap"><b>Caratteristiche:</b> ${CARS.map((k) => `${k} ${s.car[k] ?? '—'}${s.car[k] == null ? '' : ` (${segno(s.m[k])})`}`).join(', ')}</div>
+        ${s.attacchi.length ? `<table class="tav-tabella"><thead><tr><th>Attacco</th><th>Colpire</th><th>Danni</th></tr></thead><tbody>${s.attacchi.map((a, i) => `<tr><td>${i && a.gruppo !== s.attacchi[i - 1].gruppo ? 'oppure ' : ''}${a.quanti > 1 ? `${a.quanti} ` : ''}${esc(a.nome)}${a.secondo ? ' (secondo colpo)' : ''}</td><td><b>${segno(a.colpo)}</b> ${dadoComp(id, x, `colpo:${i}`, a.nome)}</td><td>${esc([a.danni, a.critico && `(${a.critico})`, a.nota].filter(Boolean).join(' '))} ${a.danni ? dadoComp(id, x, `danni:${i}`, `danni ${a.nome}`, '🔥') : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${abil.length ? `<div class="tav-cap"><b>Abilità:</b> ${esc(abil.join(', '))}</div>` : ''}
+        ${(s.talenti || []).length ? `<div class="tav-cap"><b>Talenti:</b> ${esc(s.talenti.join(', '))}</div>` : ''}
+        ${oggetti.length ? `<div class="tav-cap"><b>Oggetti:</b> ${esc(oggetti.join(', '))}</div>` : ''}`;
+    }).join('');
+  }
+  // Abilità del famiglio: i gradi del padrone valgono anche per lui
+  function abilitaFamiglioHtml(x, s, id) {
+    const con = s.abilita.filter((a) => a.gradi || a.altro).sort((a, b) => b.tot - a.tot);
+    const riga = (a) => `<div class="comp-abil comp-abil-fam" title="${esc(`${a.car} ${segno(s.m[a.car] || 0)} · gradi del padrone ${a.delPadrone}, suoi ${a.propri}${a.classe ? ' · di classe (+3 con almeno un grado)' : ''}`)}">
+        <span>${esc(a.nome)}${a.classe ? '*' : ''} <small class="muto">gradi ${a.gradi}${a.delPadrone > a.propri ? ' del padrone' : ''}</small></span>
+        <label>suoi <input type="number" min="0" class="pf-corto" data-pf1="compagni#${x.id}|gradi|${esc(a.nome)}" data-id="${id}" data-tipo="numero" value="${a.propri || ''}" data-ridisegna-pf1 placeholder="0"></label>
+        <label title="Bonus razziali della specie e altro">altro <input type="number" class="pf-corto" data-pf1="compagni#${x.id}|abilAltro|${esc(a.nome)}" data-id="${id}" data-tipo="numero" value="${a.altro || ''}" data-ridisegna-pf1 placeholder="0"></label>
+        <b>${segno(a.tot)}</b> ${dadoComp(id, x, `abil:${a.nome}`, a.nome)}</div>`;
+    const prime = s.abilita.filter((a) => a.classe || a.gradi || a.altro), altre = s.abilita.filter((a) => !prime.includes(a));
+    return window.Luoghi.riga({ id: `comp-abil-${x.id}`, nome: 'Abilità', classe: 'comp-blocco',
+      testa: `<span class="comp-elenco">${con.map((a) => `<span>${esc(a.nome)} <b>${segno(a.tot)}</b></span>`).join(' · ') || '<span class="muto">nessun grado, né suo né del padrone</span>'}</span>`,
+      corpo: `<div class="comp-talenti"><div class="comp-abil-griglia">${prime.map(riga).join('')}</div>
+      ${altre.length ? `<details><summary class="muto">Altre abilità</summary><div class="comp-abil-griglia">${altre.map(riga).join('')}</div></details>` : ''}
+      <small class="muto">Valgono i gradi migliori tra i suoi e quelli del padrone, con le caratteristiche del famiglio, +3 se di classe (*) e la taglia (Furtività, Volare). I bonus della specie vanno in «altro». Alcune abilità può non riuscire a usarle.</small></div>` });
   }
   // Evoluzioni scelte (con scelta e punti in più), punti spesi e menu per aggiungerne
   function evoluzioniHtml(x, s, id) {
@@ -1078,11 +1159,11 @@ window.creaPF1 = function creaPF1(ctx) {
         <div class="comp-griglia">
           <div class="comp-numeri"><div><span class="muto">PF</span> <span>${num(`compagni#${x.id}|pfAttuali`, x.pfAttuali ?? '', `placeholder="${s.pf}" class="pf-corto"`)} / <b>${s.pf}</b></span></div>
           <div><span class="muto">CA</span> <b>${s.ca}</b> <small class="muto">(contatto ${s.contatto}, impreparato ${s.sorpresa}; ${s.inco ? `deviazione +${s.deviazione}, schivare +2` : `armatura naturale +${s.natArm}`})</small></div>
-          <div><span class="muto">Tiri salvezza</span> <span>Tem <b>${segno(s.ts.tempra)}</b></span> <span>Rif <b>${segno(s.ts.riflessi)}</b></span> <span>Vol <b>${segno(s.ts.volonta)}</b></span></div>
+          <div><span class="muto">Tiri salvezza</span> <span>Tem <b>${segno(s.ts.tempra)}</b>${dadoComp(id, x, 'ts:tempra', 'Tempra')}</span> <span>Rif <b>${segno(s.ts.riflessi)}</b>${dadoComp(id, x, 'ts:riflessi', 'Riflessi')}</span> <span>Vol <b>${segno(s.ts.volonta)}</b>${dadoComp(id, x, 'ts:volonta', 'Volontà')}</span></div>
           <div><span class="muto">Colpire in mischia</span> <b>${segno(s.colpire)}</b> <small class="muto">(BAB ${segno(s.bab)})</small></div>
-          <div><span class="muto">Manovre</span> <span>BMC <b>${segno(s.bmc)}</b></span> <span>DMC <b>${s.dmc}</b></span></div>
-          <div><span class="muto">Iniziativa</span> <b>${segno(s.iniz)}</b></div></div>
-          ${s.att || x.tipo === 'famiglio' ? `<div><span class="muto">Attacchi</span> ${x.tipo === 'famiglio' ? esc(x.att || '—') : esc(s.att)} <small class="muto">(+${Math.max(0, s.m.FOR)} danni da FOR${s.danniOgg ? `, ${segno(s.danniOgg)} dagli oggetti` : ''})</small></div>` : ''}
+          <div><span class="muto">Manovre</span> <span>BMC <b>${segno(s.bmc)}</b>${dadoComp(id, x, 'bmc', 'manovra')}</span> <span>DMC <b>${s.dmc}</b></span></div>
+          <div><span class="muto">Iniziativa</span> <span><b>${segno(s.iniz)}</b>${dadoComp(id, x, 'iniz', 'iniziativa')}</span></div></div>
+          ${attacchiCompagnoHtml(x, s, id, aiut)}
           ${s.qs ? `<div><span class="muto">Qualità</span> ${esc(s.qs)}</div>` : ''}
           <div>${s.righe.map(([k2, v]) => `<span class="comp-voce"><span class="muto">${esc(k2)}</span> <b>${esc(v)}</b></span>`).join(' ')}</div>
         </div>
@@ -1096,7 +1177,8 @@ window.creaPF1 = function creaPF1(ctx) {
         ${s.oggetti ? oggettiEidolonHtml(x, s, d, id, aiut) : ''}
         ${x.tipo === 'apparizione' ? focusApparizioneHtml(x, s) : ''}
         ${(x.tipo === 'compagno' || liberoComp(x)) && s.talenti.length ? talentiCompagnoHtml(x, s, id) : ''}
-        ${(x.tipo === 'compagno' || liberoComp(x)) && s.abilita ? abilitaCompagnoHtml(x, s, id) : ''}`}
+        ${(x.tipo === 'compagno' || liberoComp(x)) && s.abilita ? abilitaCompagnoHtml(x, s, id) : ''}
+        ${x.tipo === 'famiglio' && s.abilita ? abilitaFamiglioHtml(x, s, id) : ''}`}
         ${campo(`compagni#${x.id}|note`, x.note || '', 'placeholder="note (talenti, trucchi, evoluzioni, oggetti…)" class="pf-largo comp-note"')}
       </div>`;
     }).join('');
@@ -1826,7 +1908,7 @@ window.creaPF1 = function creaPF1(ctx) {
   const siStampa = (k) => !opzStampa || opzStampa[k] !== false;
   const SEZIONI_STAMPA = [['attacchi', 'Attacchi'], ['incantesimi', 'Incantesimi (con quanti al giorno)'], ['abilita', 'Abilità'],
     ['poteri', 'Scuola, poteri, divinità e domini'], ['talenti', 'Talenti, tratti, capacità e lingue'], ['resistenze', 'Resistenze'],
-    ['indossati', 'Oggetti magici indossati'], ['equipaggiamento', 'Equipaggiamento, monete e peso']];
+    ['indossati', 'Oggetti magici indossati'], ['equipaggiamento', 'Equipaggiamento, monete e peso'], ['compagni', 'Compagno animale, famiglio, eidolon']];
   // Finestra con le caselle: restituisce le scelte, o null se si annulla
   const TITOLO_MD = 'Esporta .md';
   function chiediStampa(p, titolo) {
@@ -7382,6 +7464,14 @@ window.creaPF1 = function creaPF1(ctx) {
       x.collegato = '';
     };
     const lista = x.categoria === 'arma' ? 'armi' : ['armatura', 'scudo'].includes(x.categoria) ? 'armature' : 'oggetti';
+    // Oggetto passato a un compagno: si aggiorna lì, senza rifarne un altro nello zaino
+    for (const y of d.compagni) {
+      const dato = (Array.isArray(y.oggetti) ? y.oggetti : []).find((o) => o.origine?.creazioneId === x.id);
+      if (!dato) continue;
+      dato.nome = nome;
+      dato.effetti = (x.effetti || []).filter((e) => e.bersaglio && n(e.valore)).map((e) => ({ id: e.id || uid(), bersaglio: e.bersaglio, valore: n(e.valore), tipo: e.tipo || 'senza tipo' }));
+      return;
+    }
     let voce = x.collegato ? d[lista].find((y) => y.id === x.collegato) : null;
     if (x.collegato && !voce) togliCollegato(); // ha cambiato categoria: si ricrea nella lista giusta
     if (!voce) {
@@ -7422,6 +7512,43 @@ window.creaPF1 = function creaPF1(ctx) {
         b.effetti = eff.map((e) => ({ id: e.id || uid(), bersaglio: e.bersaglio, valore: n(e.valore), tipo: e.tipo || 'senza tipo', ...(e.livMin ? { livMin: e.livMin } : {}) }));
       } else if (b) { d.bonus = d.bonus.filter((y) => y.id !== b.id); voce.bonusId = ''; }
     }
+  }
+
+  // ---- Oggetti che passano tra il padrone e il compagno ----
+  // Dal padrone: un pezzo alla volta; il bonus collegato lascia la scheda del padrone e segue l'oggetto
+  function daiAlCompagno(d, o, x) {
+    const b = o.bonusId ? d.bonus.find((y) => y.id === o.bonusId) : null;
+    const ultimo = (o.qta === '' || o.qta == null ? 1 : n(o.qta)) <= 1;
+    const { id: _id, bonusId: _b, qta: _q, dove: _d, arm, ...origine } = o;
+    const effetti = b?.permanente ? [] : (b ? b.effetti : effettiOggettoEidolon(o.nome || '')?.effetti || []).map(({ bersaglio, valore, tipo }) => ({ id: uid(), bersaglio, valore, tipo }));
+    const nuovo = { id: uid(), nome: o.nome || '', slot: o.slot || '', effetti, note: o.note || '', origine: JSON.parse(JSON.stringify(origine)), ...(arm ? { arm } : {}) };
+    oggettiEidolon(x).push(nuovo);
+    if (ultimo) {
+      d.oggetti = d.oggetti.filter((y) => y !== o);
+      if (b && !b.permanente) d.bonus = d.bonus.filter((y) => y !== b);
+      const cr = o.creazioneId && (d.creazioni || []).find((y) => y.id === o.creazioneId);
+      if (cr) cr.collegato = '';
+    } else {
+      o.qta = n(o.qta) - 1;
+      delete nuovo.origine.creazioneId; // l'oggetto dell'officina resta collegato ai pezzi del padrone
+    }
+    return nuovo;
+  }
+  // Al padrone: torna nello zaino, con il bonus spento finché non lo indossa
+  function rendiAlPadrone(d, x, o) {
+    x.oggetti = x.oggetti.filter((y) => y !== o);
+    const voce = { ...NUOVI.oggetti(), ...(o.origine || {}), id: uid(), qta: 1, dove: 'zaino', nome: o.nome || '', note: o.note || '', slot: o.arm ? 'nessuno' : o.slot || '', ...(o.arm ? { arm: o.arm } : {}) };
+    if (!o.origine) voce.peso = numeroDa(oggettoDi(o.nome || '')?.[4]);
+    const effetti = (o.effetti || []).filter((e) => n(e.valore));
+    if (effetti.length) {
+      const b = { id: uid(), nome: voce.nome, attivo: false, effetti: effetti.map(({ bersaglio, valore, tipo }) => ({ id: uid(), bersaglio, valore, tipo })) };
+      d.bonus.push(b);
+      voce.bonusId = b.id;
+    }
+    d.oggetti.push(voce);
+    const cr = voce.creazioneId && (d.creazioni || []).find((y) => y.id === voce.creazioneId);
+    if (cr) cr.collegato = voce.id;
+    return voce;
   }
 
   let officinaAperta = null; // id dell'oggetto creato aperto nell'editor
@@ -9546,6 +9673,7 @@ window.creaPF1 = function creaPF1(ctx) {
           return `<label class="pf-slot" title="Slot del corpo occupato dall'oggetto indossato">slot <select data-pf1="oggetti#${o.id}|slot" data-id="${id}" data-ridisegna-pf1>
             ${opz([['', nomeAuto ? `auto (${nomeAuto})` : '— nessuno —'], ['anello', 'Anello'], ...SLOT_CORPO.filter(([k]) => !/^anello/.test(k)).map(([k, nm]) => [k, nm]), ['nessuno', 'senza slot']], o.slot || '')}</select></label>`;
         })() : ''}
+        ${o.nome && !munizione(o) ? d.compagni.filter(conOggetti).map((y) => `<button class="btn-piccolo" data-azione="pf1-ogg-dai" data-id="${id}" data-ogg="${o.id}" data-comp="${y.id}" title="Passa ${n(o.qta) > 1 ? 'un pezzo' : 'l’oggetto'} a ${esc(nomeCompagno(y))}: lascia il tuo equipaggiamento e i bonus vanno a lui">🐾 Dai a ${esc(nomeCompagno(y))}</button>`).join(' ') : ''}
         ${togli('oggetti', o.id)}
       </div>`;
       if (!L) return corpo;
@@ -9895,6 +10023,7 @@ window.creaPF1 = function creaPF1(ctx) {
               ${portati.length ? `<div class="tav-equip">${portati.map((o) => `<span>${esc(o.nome)}${n(o.qta) > 1 ? ` <small>×${n(o.qta)}</small>` : ''}</span>`).join('')}</div>` : ''}
               <div class="tav-cap">${mon ? `<b>Monete:</b> ${mon} · ` : ''}<b>Peso portato:</b> ${k('peso')} · carico ${k('carico')}</div>` : ''}`;
         })()}
+        ${siStampa('compagni') ? compagniTavolo(d, c, id) : ''}
         ${libroInStampa ? libroPerStampa(d) : ''}
         <div class="tav-piede solo-stampa">Cronache del Master · ${esc(p.nome)} · ${new Date().toLocaleDateString('it-IT')}</div>
       </div>`;
@@ -9929,6 +10058,21 @@ window.creaPF1 = function creaPF1(ctx) {
       const [i, cosa] = arg.split('|');
       const x = attacchiForma(dati(p), c)[Number(i)];
       return x ? (cosa === 'colpo' ? tiro(x.colpo, x.nome) : ctx.eseguiTiro(x.danni, `${p.nome} · danni ${x.nome}`)) : null;
+    }
+    if (tipo === 'comp') { // tiri del compagno: «id|colpo:0», «id|danni:0», «id|ts:tempra», «id|abil:Percezione», «id|iniz», «id|bmc»
+      const [cid, che] = arg.split(/\|(.*)/s);
+      const x = dati(p).compagni.find((y) => y.id === cid);
+      const s = x && calcolaCompagno(dati(p), c, x);
+      if (!s?.L) return null;
+      const [cosa, k] = che.split(/:(.*)/s);
+      const et = `${nomeCompagno(x)} (${p.nome})`;
+      const d20 = (b, testo) => ctx.eseguiTiro('1d20' + fmtMod(b), `${et} · ${testo}`);
+      const a = s.attacchi[Number(k)];
+      if (cosa === 'colpo') return a ? d20(a.colpo, `${a.nome}${a.secondo ? ' (secondo colpo)' : ''}${a.critico ? ` (critico ${a.critico})` : ''}`) : null;
+      if (cosa === 'danni') return a?.danni ? ctx.eseguiTiro(a.danni, `${et} · danni ${a.nome}${a.nota ? ` (${a.nota})` : ''}`) : null;
+      if (cosa === 'ts') return s.ts[k] === undefined ? null : d20(s.ts[k], TS.find((y) => y[0] === k)[1]);
+      if (cosa === 'abil') { const b = s.abilita?.find((y) => y.nome === k); return b ? d20(b.tot, b.nome) : null; }
+      return cosa === 'bmc' ? d20(s.bmc, 'Manovra (BMC)') : cosa === 'iniz' ? d20(s.iniz, 'Iniziativa') : null;
     }
     if (tipo === 'occ') { const [formula, testo] = arg.split('|'); return ctx.eseguiTiro(formula, `${p.nome} · ${testo}`); }
     if (tipo === 'ondata') { const x = attacchiCineta(dati(p), c)[Number(arg)]; return x ? tiro(x.colpo, x.nome) : null; }
@@ -10987,6 +11131,31 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.render();
       if (v.attivo) ctx.toast(`✨ <b>${esc(o.nome)}</b> ${x.tipo === 'eidolon' ? 'all\'eidolon' : x.tipo === 'famiglio' ? 'al famiglio' : 'al compagno animale'}${o.effetti.length ? ` · ${esc(riassuntoBonus(o))}` : ''}`);
       else ctx.toast(`⚠ <b>${esc(o.nome)}</b> aggiunto ma inattivo: ${esc(v.motivo)}`, 'errore');
+    },
+    // Un oggetto passa dal padrone al compagno (dalla riga dell'equipaggiamento o dal menu del compagno) e ritorno
+    'pf1-ogg-dai'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = p && dati(p);
+      const x = d?.compagni.find((y) => y.id === el.dataset.comp);
+      const oid = el.dataset.ogg || document.getElementById(`pf1-comp-zaino-${el.dataset.comp}`)?.value;
+      const o = d?.oggetti.find((y) => y.id === oid);
+      if (!x || !o) { ctx.toast('Scegli prima un oggetto del padrone', 'errore'); return; }
+      const nuovo = daiAlCompagno(d, o, x);
+      const v = calcolaCompagno(d, calcola(p, ctx.regDi(p)), x).oggetti?.voci.find((y) => y.o === nuovo);
+      ctx.salva();
+      ctx.render();
+      ctx.toast(`🐾 <b>${esc(nuovo.nome)}</b> a ${esc(nomeCompagno(x))}${v?.motivo ? ` · ⚠ inattivo: ${esc(v.motivo)}` : ''}`, v?.motivo ? 'errore' : undefined);
+    },
+    'pf1-ogg-rendi'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      const d = p && dati(p);
+      const x = d?.compagni.find((y) => y.id === el.dataset.comp);
+      const o = x && oggettiEidolon(x).find((y) => y.id === el.dataset.ogg);
+      if (!o) return;
+      const voce = rendiAlPadrone(d, x, o);
+      ctx.salva();
+      ctx.render();
+      ctx.toast(`↩ <b>${esc(voce.nome)}</b> nello zaino di ${esc(p.nome)}${voce.bonusId ? ' · il bonus si accende quando lo indossa' : ''}`);
     },
     // Bardatura: un'armatura della tabella adattata al compagno
     'pf1-comp-armatura'(el) {
@@ -12466,6 +12635,7 @@ window.creaPF1 = function creaPF1(ctx) {
     calcola: (p) => calcola(p, ctx.regDi(p)),
     // Voce del catalogo degli incantesimi e dati dell'investigatore (usati dalle prove)
     incantesimoDi,
+    perRicerca: { apriInfo, fatto, blocchiTesto, incantesimiPf1: INCANTESIMI }, // per la ricerca veloce (src/ricerca-veloce.js)
     investigatoreDi: (p) => investigatoreDi(dati(p), calcola(p, ctx.regDi(p))),
     ladroDi: (p) => ladroDi(dati(p), calcola(p, ctx.regDi(p))),
     attaccabrigheDi: (p) => attaccabrigheDi(dati(p), calcola(p, ctx.regDi(p)).m),

@@ -67,10 +67,12 @@
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, returnSecureToken: true }),
     });
     acc = { uid: d.localId, email: d.email || email, idToken: d.idToken, refreshToken: d.refreshToken, scade: Date.now() + Number(d.expiresIn || 3600) * 1000 };
+    uscito = false;
     ricorda();
     return utente();
   }
   const utente = () => (acc ? { uid: acc.uid, email: acc.email, nome: nomeDa(acc.email) } : null);
+  let uscito = false; // uscita voluta (non un accesso scaduto)
   let inCorso = null;
   async function gettone() {
     if (!acc) throw new Error('non sei entrato con un account');
@@ -86,7 +88,7 @@
         ricorda();
         return acc.idToken;
       } catch (e) {
-        if (e.stato && e.stato < 500) { acc = null; ricorda(); e.message = 'l\'accesso è scaduto: entra di nuovo'; }
+        if (e.stato && e.stato < 500 && e.stato !== 429) { acc = null; ricorda(); e.message = 'l\'accesso è scaduto: entra di nuovo'; }
         throw e;
       } finally { inCorso = null; }
     })();
@@ -140,6 +142,7 @@
   // chiediSubito: la schermata di accesso all'apertura (app dal browser); nell'app del PC si entra dalle Impostazioni
   function avvolgi(archivio, { chiediSubito = true } = {}) {
     let timer = null, ultimi = null, coda = Promise.resolve();
+    let daZero = false; // senza account su un dispositivo che ha i dati di un account: si comincia da zero
     const invia = () => {
       if (!acc || !ultimi) return coda;
       const d = ultimi;
@@ -156,7 +159,13 @@
       return coda;
     };
     const programma = (d) => {
-      if (!acc) return;
+      if (!acc) {
+        // Dal primo salvataggio i dati di questo dispositivo non sono più dell'account: alla riapertura si ritrovano, entrando si chiede quali tenere
+        if (daZero) { daZero = false; for (const k of [PROPRIETARIO, SOSPESO, VISTO]) ls.set(k, null); }
+        // Accesso scaduto mentre si lavora: le modifiche restano segnate e partono quando si rientra (senza, vincerebbero i dati online)
+        else if (!uscito && ls.get(PROPRIETARIO)) ls.set(SOSPESO, '1');
+        return;
+      }
       ultimi = d;
       ls.set(SOSPESO, '1');
       clearTimeout(timer);
@@ -169,8 +178,16 @@
       async carica() {
         const locale = await archivio.carica();
         if (!acc && chiediSubito && configurato() && !ls.get('accesso-utente-mai')) await mostraAccesso();
-        if (!acc) return ls.get(PROPRIETARIO) && chiediSubito ? null : locale; // senza account (dal browser): i dati di un account restano nel suo account
+        // Modifiche mai andate online che qui stanno per essere sostituite: prima se ne salva un backup
+        const salvaSospesi = async () => { if (locale && ls.get(SOSPESO)) { try { await archivio.esporta?.(locale); } catch { /* niente */ } ls.set(SOSPESO, null); } };
+        if (!acc) { // senza account (dal browser): i dati di un account restano nel suo account
+          if (!ls.get(PROPRIETARIO) || !chiediSubito) return locale;
+          await salvaSospesi();
+          daZero = true;
+          return null;
+        }
         const mio = ls.get(PROPRIETARIO) === acc.uid;
+        if (!mio && ls.get(PROPRIETARIO)) await salvaSospesi(); // erano di un altro account
         try {
           if (mio && ls.get(SOSPESO) && locale) { ultimi = locale; await invia(); return locale; } // modifiche rimaste in sospeso qui
           const online = await leggiOnline();
@@ -250,6 +267,7 @@
       await archivioAvvolto.invia();
       if (archivioAvvolto.inSospeso()) throw new Error(`le ultime modifiche non sono ancora online (${stato.errore || 'rete assente'}): riprova quando c'è la rete`);
     }
+    uscito = true;
     acc = null; ricorda(); ls.set('accesso-utente-mai', null);
   }
   const entraDiNuovo = () => { ls.set('accesso-utente-mai', null); };
