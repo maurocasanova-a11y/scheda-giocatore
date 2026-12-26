@@ -1948,6 +1948,7 @@
 
   // ================= Navigazione e disegno =================
   function render() {
+    if (!S) return; // dati ancora in lettura: la pagina si disegna appena arrivano
     chiudiSuggerimenti();
     // Sessione dal vivo rimasta aperta (app riavviata): si torna ad ascoltarla
     if (!GIOCATORE && !SCHERMO && !dvM.codice && dvAttivo()) { const cv = S.campagne.find((x) => x.dalVivo?.codice); if (cv) dvMAscolta(cv); }

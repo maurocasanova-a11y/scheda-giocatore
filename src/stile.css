@@ -1388,6 +1388,8 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
 .pf-titolo-prep { margin-top: 12px; }
 .pf-speciale.presa { color: var(--oro); font-weight: 600; }
 .pf-voce-inc.non-ancora, .pf-speciale.non-ancora { opacity: .55; }
+/* Un menu con voci lunghe non esce mai dal suo blocco */
+:where(.layout-scheda) select { max-width: 100%; }
 .pf-dal-wiki { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: 10px; max-width: calc(100% - 10px); box-sizing: border-box; }
 .pf-dal-wiki select { max-width: min(260px, 100%); }
 .arc-scelto { margin: 6px 0 10px; }

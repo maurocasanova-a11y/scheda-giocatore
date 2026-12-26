@@ -1391,8 +1391,10 @@ window.creaDND = function creaDND(ctx) {
 
   // ---- Salita di livello ----
   function anteprimaSalita(p, d, c) {
-    const esistente = d.classi.find((x) => x.id === salita.classe);
-    const k = classeDi(esistente ? esistente.nome : salita.classe);
+    let esistente = d.classi.find((x) => x.id === salita.classe);
+    let k = classeDi(esistente ? esistente.nome : salita.classe);
+    // Classe tolta dalla scheda col pannello aperto, o ancora senza nome: si passa alla prima riconosciuta
+    if (!k) { esistente = d.classi.find((x) => classeDi(x.nome)); salita.classe = esistente?.id || 'Guerriero'; k = classeDi(esistente?.nome || 'Guerriero'); }
     const prima = esistente ? n(esistente.livello) : 0;
     const dopo = prima + 1;
     const livTot = c.liv + 1;
@@ -1464,7 +1466,7 @@ window.creaDND = function creaDND(ctx) {
   function sezioneSalita(p, d, c) {
     const a = anteprimaSalita(p, d, c);
     const id = p.id;
-    const opzClassi = [...d.classi.map((x) => [x.id, `${x.nome} ${x.livello} → ${n(x.livello) + 1}`]), ...Object.keys(BASE).filter((x) => !d.classi.some((y) => classeDi(y.nome)?.nome === x))
+    const opzClassi = [...d.classi.filter((x) => classeDi(x.nome)).map((x) => [x.id, `${x.nome} ${x.livello} → ${n(x.livello) + 1}`]), ...Object.keys(BASE).filter((x) => !d.classi.some((y) => classeDi(y.nome)?.nome === x))
       .map((x) => [x, `${x} (nuova, 1°)${d.classi.length && multiclasseVietato(d, c.punteggio, x).length ? ' — prerequisiti mancanti' : ''}`])];
     const sc = salita.car || [];
     return `<div class="pannello salita"><div class="pf-riga"><h3>⬆ Sali al livello ${a.livTot}</h3>
@@ -2184,7 +2186,9 @@ window.creaDND = function creaDND(ctx) {
       const d = dati(ctx.personaggio(el.dataset.id));
       if (d.forma) { ctx.toast('Prima torna alla tua forma: sei in Forma Selvatica', 'errore'); return; }
       if (GIOCATORE) { const manca = mancaPerSalire(ctx.personaggio(el.dataset.id), d); if (manca.length) { ctx.toast(`Completa prima il livello attuale: ${esc(manca.join('; '))}`, 'errore'); return; } }
-      salita = { pgId: el.dataset.id, classe: d.classi[0]?.id || 'Guerriero', car: [], talento: false };
+      const classe = d.classi.find((x) => classeDi(x.nome));
+      if (d.classi.length && !classe) { ctx.toast('Scegli prima il nome della classe nella scheda', 'errore'); return; }
+      salita = { pgId: el.dataset.id, classe: classe?.id || 'Guerriero', car: [], talento: false };
       ctx.render();
     },
     'dnd-livello-chiudi'() { salita = null; ctx.render(); },
