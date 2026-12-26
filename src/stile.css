@@ -633,6 +633,9 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 .mun-conta { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; } .mun-conta b { min-width: 34px; text-align: center; font-size: 18px; color: var(--oro); } .mun-conta .btn-piccolo { min-width: 34px; }
 .mun-nota { flex: 1 0 100%; padding-left: 22px; box-sizing: border-box; } .mun-nota:empty { display: none; }
 .mun-riga.finite .ogg-nome, .mun-riga.finite .mun-conta b { color: var(--muto); font-weight: 400; }
+/* Oggetti magici dell'eidolon */
+.eid-ogg-stato { flex: 1 0 100%; padding-left: 22px; box-sizing: border-box; }
+.eid-ogg.spento > summary .ogg-nome { color: var(--muto); font-weight: 400; }
 /* Vendita di un oggetto dell'inventario */
 .luogo-vendi { white-space: nowrap; }
 .vendita { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 10px; margin: 2px 0 4px;
