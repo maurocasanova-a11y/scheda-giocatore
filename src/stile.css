@@ -1089,6 +1089,13 @@ body.modo-schermo #contenuto { max-width: none; padding: 18px 24px; height: 100v
 .tav-titolo { display: flex; align-items: center; }
 .intest-ritratto { display: flex; align-items: center; gap: 18px; }
 .ritratto-box { position: relative; }
+/* Compagno animale, famiglio, eidolon: ritratto piccolo accanto a quello del personaggio */
+.intest-compagni { display: flex; flex-wrap: wrap; gap: 8px; align-self: flex-end; max-width: 150px; margin-left: -8px; }
+.intest-comp { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 66px; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; cursor: pointer; }
+.intest-comp .ritratto { width: 52px; height: 52px; font-size: 22px; }
+.intest-comp:hover .ritratto, .intest-comp:focus-visible .ritratto { filter: brightness(1.2); }
+.intest-comp small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--muto); }
+.ritratto-tav-comp { width: 40px; height: 40px; margin: 0 14px 0 -8px; align-self: flex-end; }
 /* Finestra "Adatta l'immagine" del ritratto */
 .rit-fondo { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 4, 8, .72); backdrop-filter: blur(3px); }
 .rit-finestra { width: min(360px, 100%); padding: 18px 20px; border: 1px solid var(--oro-scuro); border-radius: var(--raggio); background: var(--pannello); box-shadow: 0 18px 50px rgba(0, 0, 0, .6); display: flex; flex-direction: column; align-items: center; gap: 12px; }

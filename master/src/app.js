@@ -1355,6 +1355,7 @@
           <button class="ritratto ritratto-grande" data-azione="ritratto-carica" data-id="${p.id}" title="${p.immagine ? 'Cambia immagine' : 'Aggiungi un\'immagine del personaggio'}">${ritratto(p)}</button>
           ${p.immagine ? `<button class="btn-mini ritratto-togli" data-azione="ritratto-togli" data-id="${p.id}" title="Togli l'immagine">×</button>` : ''}
         </div>
+        ${r.scheda === 'pf1' ? pf1.ritrattiCompagni(p) : ''}
         <div class="intest-nome"><h1><span data-titolo="personaggio:${p.id}">${esc(p.nome)}</span> <span class="badge ${p.tipo === 'PG' ? 'badge-pg' : ''}">${esc(p.tipo)}</span> <button class="btn-cestino" data-azione="campagna-sfondo-apri" data-di="personaggio" data-id="${p.id}" title="Immagine di sfondo della scheda" aria-label="Immagine di sfondo della scheda">🌄</button> <button class="btn-cestino" data-azione="pg-esporta" data-id="${p.id}" title="Salva il file della scheda (da mandare al giocatore o da importare altrove)">📤</button> <button class="btn-cestino" data-azione="elimina-personaggio" data-id="${p.id}" title="Elimina il personaggio">🗑</button></h1>
         ${identita(p, r) ? `<div class="intest-identita">${esc(identita(p, r))}</div>` : ''}
         ${(() => {

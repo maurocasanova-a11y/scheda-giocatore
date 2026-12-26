@@ -907,6 +907,18 @@ window.creaPF1 = function creaPF1(ctx) {
         <label class="muto" title="Punti evoluzione presi dal convocatore con Aspetto (10°) o Aspetto Superiore (18°)">Aspetto ${`<input type="number" class="pf-corto" min="0" max="6" data-pf1="compagni#${x.id}|aspetto" data-id="${id}" value="${esc(x.aspetto ?? '')}" data-ridisegna-pf1>`}</label></div>
       <small class="muto">Armatura naturale, aumenti di caratteristica, taglia Grande o Enorme e attacchi naturali sono già nei numeri. Il testo completo con «i».</small></div>`;
   }
+  // Ritratti piccoli dei compagni accanto a quello del personaggio: un clic porta alla sezione Compagni
+  const nomeCompagno = (x) => x.nome || x.specie || TIPI_COMPAGNO.find((t) => t[0] === x.tipo)?.[1] || 'Compagno';
+  function ritrattiCompagni(p) {
+    const l = dati(p).compagni;
+    if (!l.length) return '';
+    return `<div class="intest-compagni">${l.map((x) => {
+      const tipo = TIPI_COMPAGNO.find((t) => t[0] === x.tipo)?.[1] || 'Compagno';
+      const nome = nomeCompagno(x);
+      return `<button class="intest-comp" data-azione="pf1-vai" data-sez="compagni" title="${esc(nome === tipo ? tipo : `${nome} · ${tipo}`)}: apri la sezione Compagni">
+        <span class="ritratto">${immagineOk(x.immagine) ? `<img src="${x.immagine}" alt="">` : '🐾'}</span><small>${esc(nome)}</small></button>`;
+    }).join('')}</div>`;
+  }
   function sezioneCompagni(p, d, c, r, aiut) {
     const { chk, sel, num, campo, togli } = aiut;
     const id = p.id;
@@ -9701,7 +9713,7 @@ window.creaPF1 = function creaPF1(ctx) {
       <div class="tavolo" data-pf1-scheda="${id}">
         ${opzStampa?.frontespizio && window.Grafica?.frontespizio ? window.Grafica.frontespizio({ nome: p.nome, sotto, ritratto: p.immagine && ctx.ritratto ? ctx.ritratto(p) : '', tema: 'pf1' }) : ''}
         <header class="tav-testa">
-          <div class="tav-titolo">${p.immagine && ctx.ritratto ? `<span class="ritratto ritratto-tavolo">${ctx.ritratto(p)}</span>` : ''}
+          <div class="tav-titolo">${p.immagine && ctx.ritratto ? `<span class="ritratto ritratto-tavolo">${ctx.ritratto(p)}</span>` : ''}${d.compagni.filter((x) => immagineOk(x.immagine)).map((x) => `<span class="ritratto ritratto-tav-comp" title="${esc(nomeCompagno(x))}"><img src="${x.immagine}" alt=""></span>`).join('')}
             <div><h1>${esc(p.nome)}</h1><div class="muto">${sotto}</div></div></div>
           <div class="no-stampa tav-azioni">
             <button data-azione="pf1-riposo" data-id="${id}">🌙 Riposo</button>
@@ -12365,7 +12377,7 @@ window.creaPF1 = function creaPF1(ctx) {
     statoTalento: (nome, p) => { const t = TALENTI.talento(nome); return t ? statoTalento(t, p, dati(p), calcola(p, ctx.regDi(p))) : null; },
     requisitiPrestigio: (nome, p) => requisitiPrestigio(nome, p, dati(p), calcola(p, ctx.regDi(p))),
     vistaScheda,
-    vistaTavolo,
+    vistaTavolo, ritrattiCompagni,
     vistaGrimorio,
     vistaBreviario,
     migraRegolamento,
