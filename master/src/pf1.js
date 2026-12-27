@@ -1513,8 +1513,36 @@ window.creaPF1 = function creaPF1(ctx) {
     if (d.classi.filter((cl) => n(cl.livello) > 0).some((cl) => comp(cl).includes(lettera))) return true;
     return classi.length && classi.every((k) => k in COMPETENZE_CLASSE) ? false : null;
   }
+  // Requisito «Incanalare Energia» (anche con dadi e tipo di energia): vale per chiunque incanali, non solo per il chierico —
+  // oracolo e sciamano della Vita, paladino dal 4°, medium… undefined se il requisito parla d'altro
+  function requisitoIncanala(testo, d, c) {
+    const t = norm(testo).replace(/^(?:capacita di |privilegio di classe )/, '');
+    if (t === 'incanalare energia o imposizione delle mani') return requisitoIncanala('incanalare energia', d, c) || haPrivilegio('Imposizione delle Mani', d);
+    if (t === 'privilegi di classe incanalare energia e raffica di colpi') {
+      const due = [requisitoIncanala('incanalare energia', d, c), haPrivilegio('Raffica di Colpi', d)];
+      return due.includes(false) ? false : due.includes(null) ? null : true;
+    }
+    const m = t.match(/^incanalare energia(?: (positiva|negativa))?(?: (\d+)d6)?(?: \(energia (positiva|negativa)\))?$/);
+    if (!m) return undefined;
+    const tipo = m[1] || m[3], dadi = n(m[2]);
+    // Con un archetipo che sostituisce Incanalare Energia, la classe non lo dà più
+    const voci = privilegiAutomatici(d).filter((x) => /^incanalare energia/.test(norm(x.nome)));
+    const tolto = voci.length > 0 && voci.every((x) => x.sostituito);
+    const miei = risorseDivine(d, c).filter((r) => !(tolto && ['incanalare', 'mani', 'corruzione', 'fervore'].includes(r.chiave)))
+      .map((r) => (r.incanala ? r.dadi : r.incanalaDa?.dadi || 0)).filter(Boolean);
+    // Scritto a mano tra le capacità: c'è, ma dadi e tipo non si conoscono
+    if (!miei.length) return haPrivilegio('Incanalare Energia', d) ? (tipo || dadi ? null : true) : false;
+    if (Math.max(...miei) < dadi) return false;
+    if (!tipo || tipoEnergia(d) === tipo) return true;
+    // Chierico e simili: il tipo dipende da divinità e allineamento, finché non è scelto resta da verificare
+    return !d.energia.tipo && ['Chierico', 'Sacerdote Guerriero', 'Cavaliere Benedetto di Aroden'].some((k) => livelloClasse(d, k)) ? null : false;
+  }
   // Un singolo requisito: true soddisfatto, false mancante, null da verificare a mano
   function verificaAtomo(a, p, d, c) {
+    if (a.k === 'priv' || a.k === 'testo') {
+      const inc = requisitoIncanala(a.k === 'priv' ? a.nome : a.testo, d, c);
+      if (inc !== undefined) return inc;
+    }
     switch (a.k) {
       case 'car': return (c.punteggio[a.c] ?? 10) >= a.v;
       case 'bab': return c.bab >= a.v;
