@@ -186,7 +186,7 @@ window.creaPF1 = function creaPF1(ctx) {
     infermo: '−2 ai tiri per colpire e ai danni delle armi, ai tiri salvezza, alle prove di abilità e di caratteristica',
     intralciato: 'velocità dimezzata, niente corsa né carica; −2 ai tiri per colpire e −4 alla DES; per lanciare incantesimi serve una prova di concentrazione',
     invisibile: '+2 al tiro per colpire contro avversari che vedono; nega loro il bonus di DES alla CA',
-    'livelli negativi': 'per ogni livello: −1 a prove, tiri per colpire, tiri salvezza, BMC e DMC; −5 PF; un livello effettivo in meno',
+    'livelli negativi': 'per ogni livello: −1 a prove (iniziativa compresa), tiri per colpire, tiri salvezza, BMC e DMC; −5 PF, attuali e massimi; un livello dell\'incantatore in meno; con tanti livelli negativi quanti i dadi vita si muore',
     morente: 'privo di sensi e non può agire; ogni turno prova di COS CD 10 per stabilizzarsi, altrimenti perde 1 PF',
     nauseato: 'non può attaccare, lanciare incantesimi né concentrarsi; solo un\'azione di movimento per turno',
     paralizzato: 'FOR e DES effettive 0; indifeso; solo azioni mentali; in volo precipita',
@@ -848,7 +848,7 @@ window.creaPF1 = function creaPF1(ctx) {
         natArm: n(row[1]) + (n(x.natBase) || n(sp?.natArm)), taglia: x.taglia || sp?.taglia || 'Minuscola', vel: x.vel || sp?.vel || '', att: x.att || sp?.att || '',
         speciali: speciali(COMP.famiglio.map((r) => r[3]), Math.ceil(L / 2)), righe: [['Intelligenza minima', row[2]], ['Armatura naturale (bonus)', '+' + row[1]]],
         // metà dei PF del padrone; con «PF massimi» metà dei suoi PF con tutti i dadi al massimo
-        pf: Math.floor((x.pfMetodo === 'massimo' ? c.pfMaxMassimo ?? c.pfMax : c.pfMax) / 2),
+        pf: Math.floor((x.pfMetodo === 'massimo' ? c.pfMaxMassimo ?? c.pfMax : c.pfPieno ?? c.pfMax) / 2),
       });
     } else if (x.tipo === 'apparizione') {
       const row = OCC.APPARIZIONE[L - 1];
@@ -1520,7 +1520,7 @@ window.creaPF1 = function creaPF1(ctx) {
       case 'bab': return c.bab >= a.v;
       case 'liv': return c.liv >= a.v;
       case 'mitico': return n(d.mitico.grado) >= a.v;
-      case 'li': return c.incantatori.some((x) => x.cl >= a.v);
+      case 'li': return c.incantatori.some((x) => (x.clPieno ?? x.cl) >= a.v);
       case 'classe': { const k = nomeClasse(a.nome); return k ? livelloAccesso(d, k) >= a.v : null; } // con il Maestro del Sapere Mod per il Mago
       // La razza del personaggio, oppure una a cui corrisponde (es. gli Umani Azlanti contano come Umani)
       case 'razza': return d.razza.nome ? d.razza.nome === a.nome || (razzaDi(d)?.contaCome || []).includes(a.nome) : null;
@@ -2572,10 +2572,12 @@ window.creaPF1 = function creaPF1(ctx) {
   const pngVeloce = (p, d) => !!p.tipo && p.tipo !== 'PG' && !(d.classi || []).length;
   function calcola(p, r) {
     const d = dati(p);
+    const livNeg = Math.max(0, n(d.livelliNegativi)); // ognuno: −1 a prove e tiri, −5 PF, −1 livello dell'incantatore
     // Ogni effetto ricorda da dove viene: serve alla regola "stessa fonte" e a mostrare cosa conta
     const eff = [
       ...effettiRazza(d).map((e) => ({ ...e, fonte: `${e.tratto} (razza)` })),
       ...d.bonus.filter((b) => b.attivo).flatMap((b) => (b.effetti || []).filter((e) => !e.livMin || e.livMin <= livelloPersonaggio(d)).map((e) => ({ ...e, fonte: b.nome || 'bonus', fonteId: b.id }))),
+      ...(livNeg ? ['colpire', 'ts', 'abilita', 'proveCar', 'iniz', 'bmc', 'dmc'].map((k) => ({ ...E(k, -livNeg), fonte: 'Livelli negativi' })) : []),
       ...effettiMaestro(d, abilitaScheda(r, d)),
       ...effettiMitici(d),
       ...effettiChimico(d, abilitaScheda(r, d)),
@@ -2875,10 +2877,11 @@ window.creaPF1 = function creaPF1(ctx) {
     const pfVar = n(pc.varie) + pfMorfico(d) * liv; // Morfico, forma minore del Ghiottone: +1 per dado vita
     const pfAuto = Math.max(liv, dadi + pfCos + pfPref + pfRob + pfMit + pfVar);
     // PNG o mostro senza classi (PNG veloce): niente dadi vita da cui calcolare, il massimo si scrive a mano
-    const pfMax = pc.auto && !pngVeloce(p, d) ? pfAuto : n(d.pf.max);
-    const pfMaxMassimo = pc.auto && !pngVeloce(p, d) ? Math.max(liv, dadiMassimi + pfCos + pfPref + pfRob + pfMit + pfVar) : pfMax;
+    const pfPieno = pc.auto && !pngVeloce(p, d) ? pfAuto : n(d.pf.max);
+    const pfMax = livNeg && pfPieno > 0 ? Math.max(1, pfPieno - 5 * livNeg) : pfPieno;
+    const pfMaxMassimo = pc.auto && !pngVeloce(p, d) ? Math.max(liv, dadiMassimi + pfCos + pfPref + pfRob + pfMit + pfVar) : pfPieno;
     const pfDett = [`dadi vita ${dadi}`, `COS ${segno(pfCos)}`, pfPref ? `classe preferita +${pfPref}` : '', pfRob ? `Robustezza +${pfRob}` : '',
-      pfMit ? `mitico +${pfMit}` : '', pfVar ? `varie ${segno(pfVar)}` : ''].filter(Boolean).join(' · ');
+      pfMit ? `mitico +${pfMit}` : '', pfVar ? `varie ${segno(pfVar)}` : '', livNeg ? `livelli negativi −${5 * livNeg}` : ''].filter(Boolean).join(' · ');
     const pfAtt = d.pf.attuali === '' || d.pf.attuali == null ? pfMax : n(d.pf.attuali);
 
     const incantatori = d.incantatori.map((inc) => {
@@ -2912,13 +2915,14 @@ window.creaPF1 = function creaPF1(ctx) {
         livelli.push({ L, base: b, bonus, dominio, scuola, troppoAlto, conosciuti, noti: noti[L] || 0,
           tot: disponibile && !troppoAlto ? n(b) + bonus + dominio + scuola : 0, cd: 10 + L + mm, usati: n(inc.slot?.[L]?.usati) });
       }
-      return { id: inc.id, mod: mm, auto, cl, conc: cl + mm, livelli, livPrestigio };
+      return { id: inc.id, mod: mm, auto, cl: Math.max(0, cl - livNeg), clPieno: cl, conc: Math.max(0, cl - livNeg) + mm, livelli, livPrestigio };
     });
 
     return {
       base, punteggio, m, cosSenzaIra, liv, bab, ca, contatto, sorpresa, dettagli, desMax, penalita, fallimento, ts, init, bmc, dmc,
       abil, diClasse, daClasse, gradiSpesi, gradiDisp, armi, peso, leggero, medio, pesante, livelloCarico, valoreMonete,
-      mitico, pfMax, pfMaxMassimo, pfAtt, pfDett, incantatori, cumuli, bonusColpire, bonusDanni, bonusAttivi: d.bonus.filter((b) => b.attivo).map((b) => b.nome),
+      livNeg, pfPieno,
+      mitico, pfMax, pfMaxMassimo, pfAtt, pfDett, incantatori, cumuli, bonusColpire, bonusDanni, bonusAttivi: [...d.bonus.filter((b) => b.attivo).map((b) => b.nome), ...(livNeg ? [`Livelli negativi ${livNeg}`] : [])],
       // Armature e scudi indossati, con il bonus effettivo (per la riga «Bonus attivi» in cima alla scheda)
       difeseIndossate: indossate.map((a) => `${a.nome || (a.tipo === 'scudo' ? 'Scudo' : 'Armatura')} (${a.tipo === 'scudo' ? 'scudo' : 'armatura'} ${segno(n(a.bonus))})`),
       proveCar: cumula(per('proveCar')), // bonus alle prove di caratteristica (es. Forza per sfondare una porta)
@@ -8279,6 +8283,16 @@ window.creaPF1 = function creaPF1(ctx) {
     const diff = calcola(p, ctx.regDi(p)).pfMax - prima;
     if (d.pf.attuali !== '' && d.pf.attuali != null) d.pf.attuali = n(d.pf.attuali) + diff;
   }
+  // Livelli negativi: i 5 PF per livello si tolgono anche dagli attuali, e tornano quando il livello se ne va
+  function impostaLivNeg(p, quanti) {
+    const d = dati(p), prima = Math.max(0, n(d.livelliNegativi)), ora = Math.min(99, Math.max(0, Math.floor(n(quanti))));
+    if (ora === prima) return;
+    d.livelliNegativi = ora;
+    if (d.pf.attuali === '' || d.pf.attuali == null) return; // al massimo: segue il massimo
+    d.pf.attuali = n(d.pf.attuali) - 5 * (ora - prima);
+    const max = calcola(p, ctx.regDi(p)).pfMax;
+    if (ora < prima && max > 0) d.pf.attuali = Math.min(max, d.pf.attuali);
+  }
   function modificaPf(p, delta) {
     const d = dati(p);
     const c = calcola(p, ctx.regDi(p));
@@ -9307,6 +9321,7 @@ window.creaPF1 = function creaPF1(ctx) {
           <div class="pf-pf">${num('pf|attuali', d.pf.attuali, `class="pf-grande" placeholder="${esc(c.pfMax)}" title="Vuoto = al massimo"`)} <span class="muto">/</span>
             ${pc.auto && !pngVeloce(p, d) ? `<b class="pf-max">${k('pfmax')}</b>` : num('pf|max', d.pf.max, `data-ridisegna-pf1 placeholder="max" title="PF massimi${pngVeloce(p, d) ? ' del PNG (senza classi si scrivono a mano)' : ''}"`)}</div>
           <div class="pf-mini"><label>Temporanei ${num('pf|temp', d.pf.temp)}</label><label>Non letali ${num('pf|nonLetali', d.pf.nonLetali)}</label></div>
+          <div class="pf-mini pf-liv-neg" title="${esc(EFFETTI_CONDIZIONI['livelli negativi'])}">Livelli negativi <button class="btn-mini" data-azione="pf1-liv-neg" data-id="${id}" data-d="-1" ${c.livNeg ? '' : 'disabled'} aria-label="Togli un livello negativo">−</button> <b>${c.livNeg}</b> <button class="btn-mini" data-azione="pf1-liv-neg" data-id="${id}" data-d="1" aria-label="Aggiungi un livello negativo">+</button>${c.livNeg ? ` <small class="oltre">−${c.livNeg} a prove, tiri per colpire e tiri salvezza, −${5 * c.livNeg} PF${c.liv > 0 && c.livNeg >= c.liv ? ' · ☠ pari ai dadi vita: muore' : ''}</small>` : ''}</div>
           ${pngVeloce(p, d) ? '<p class="muto pf-mini">Senza classi i PF si scrivono qui (massimo a destra, attuali a sinistra: vuoto = al massimo). Con una classe si calcolano da soli.</p>' : `<label class="pf-chk pf-mini">${chk('pfCalc|auto', pc.auto, 'data-ridisegna-pf1')} Calcola il massimo da solo</label>`}
           ${pc.auto && !pngVeloce(p, d) ? `<div class="pf-mini">
               <label>Dopo il 1° liv. ${sel('pfCalc|metodo', [['media', 'media (dado/2+1)'], ['massimo', 'massimo']], pc.metodo)}</label>
@@ -10253,6 +10268,13 @@ window.creaPF1 = function creaPF1(ctx) {
       el.closest('.pf-cruscotto')?.classList.toggle('pf-cr-libero', libero);
       el.textContent = crTasto(libero).testo;
       el.title = crTasto(libero).titolo;
+    },
+    'pf1-liv-neg'(el) {
+      const p = ctx.personaggio(el.dataset.id);
+      if (!p) return;
+      impostaLivNeg(p, n(dati(p).livelliNegativi) + Number(el.dataset.d));
+      ctx.salva();
+      ctx.render();
     },
     'pf1-pf-cr'(el) {
       const p = ctx.personaggio(el.dataset.id);
@@ -12632,7 +12654,7 @@ window.creaPF1 = function creaPF1(ctx) {
 
   // ---- Tracker di combattimento (src/tracker.js): riceve da qui ciò che gli serve della scheda di Pathfinder 1 ----
   const tracker = window.creaTracker(ctx, {
-    calcola, dati, TS, PRESET_BONUS, E, modificaPf, listaDi, calcolaCompagno, TIPI_COMPAGNO, CONDIZIONI, EFFETTI_CONDIZIONI,
+    calcola, dati, TS, PRESET_BONUS, E, modificaPf, impostaLivNeg, listaDi, calcolaCompagno, TIPI_COMPAGNO, CONDIZIONI, EFFETTI_CONDIZIONI,
     incantesimoDi, INCANTESIMI, mostroPersonalizzato, NUOVO_MOSTRO, CM, apriInfo, fatto, blocchiTesto, estraiIncantesimo, paginaWiki, paginaCondizione,
     n, segno, fmtMod, opz, trova, valoreDa, azioni, moduli,
   });

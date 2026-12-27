@@ -137,7 +137,7 @@
         else if (k === 'assordato') agg('iniz', -4, nome);
         else if (k === 'affascinato') agg('perc', -4, nome);
         else if (k === 'invisibile') agg(COLPIRE, 2, nome);
-        else if (k === 'livelli negativi') { agg([...COLPIRE, 'bmc', 'dmc', ...TS, 'perc'], -v, nome); note.add(`${nome}: −${5 * v} PF, da togliere a mano`); }
+        else if (k === 'livelli negativi') { agg([...COLPIRE, 'bmc', 'dmc', ...TS, 'perc', 'iniz'], -v, 'Livelli Negativi'); note.add(`Livelli Negativi: anche −${v} a tutte le prove e al livello dell'incantatore; i ${5 * v} PF in meno sono già tolti`); }
       }
       // Forza e Destrezza: le penalità al punteggio diventano variazioni dei valori che ne dipendono
       const FOR = num(car[0]), DES = num(car[1]);

@@ -6,7 +6,7 @@
 window.creaTracker = function creaTracker(ctx, scheda) {
   const { esc, uid, norm } = ctx;
   // Calcoli e dati della scheda di Pathfinder 1
-  const { calcola, dati, TS, PRESET_BONUS, E, modificaPf, listaDi, calcolaCompagno, TIPI_COMPAGNO, CONDIZIONI, EFFETTI_CONDIZIONI } = scheda;
+  const { calcola, dati, TS, PRESET_BONUS, E, modificaPf, impostaLivNeg, listaDi, calcolaCompagno, TIPI_COMPAGNO, CONDIZIONI, EFFETTI_CONDIZIONI } = scheda;
   // Incantesimi e mostri
   const { incantesimoDi, INCANTESIMI, mostroPersonalizzato, NUOVO_MOSTRO, CM } = scheda;
   // Finestre con le descrizioni dal wiki
@@ -293,6 +293,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     .map((k) => ` gr-c-${k}`).join('');
   function datiSchermo(c, { immagini = true } = {}) {
     const inc = incontroDi(c);
+    allineaLivNeg(inc);
     const mappa = scena_.perSchermo(c, { immagini }); // la scena del master prende il posto delle immagini di scena
     const sceneViste = mappa ? [] : sceneSchermo(inc);
     const visibile = (cb) => cb && !cb.nascosto;
@@ -802,8 +803,52 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     intralciato: () => [E('colpire', -2), E('DES', -4)], prono: () => [E('colpire', -4)],
     accecato: () => [E('ca', -2)], stordito: () => [E('ca', -2)], 'in lotta': () => [E('colpire', -2), E('DES', -4)],
     abbagliato: () => [E('colpire', -1)], assordato: () => [E('iniz', -4)], accovacciato: () => [E('ca', -2)], immobilizzato: () => [E('ca', -4)],
-    'livelli negativi': () => [E('colpire', -1), E('ts', -1), E('abilita', -1), E('bmc', -1), E('dmc', -1)],
   };
+  // ---- Livelli negativi (Pathfinder 1): «Livelli Negativi 3» ----
+  // Per chi ha la scheda il numero sta lì e resta anche a scontro finito; per gli altri nella condizione, con i PF tolti dalla riga
+  const RE_LIVNEG = /^livell[oi] negativ[oi](?:\s+(\d+))?$/;
+  const eLivNeg = (x) => RE_LIVNEG.test(norm(String(x?.nome || '').trim()));
+  const quantiLivNeg = (x) => n(norm(String(x.nome).trim()).match(RE_LIVNEG)[1]) || 1;
+  // La riga del tracker segue la scheda (il giocatore può cambiarli da lì, o entrare nello scontro avendone già)
+  function allineaLivNeg(inc) {
+    for (const cb of inc.combattenti) {
+      const i = cb.pgId ? info(cb) : null;
+      if (i?.scheda !== 'pf1') continue;
+      const l = (cb.condizioni || []).filter(eLivNeg);
+      const vecchia = l.find((x) => x.bonusId); // messa con una versione precedente: era un bonus della scheda
+      if (vecchia) { togliBonus(i.p, vecchia.bonusId); delete vecchia.bonusId; impostaLivNeg(i.p, quantiLivNeg(vecchia)); }
+      const q = Math.max(0, n(dati(i.p).livelliNegativi));
+      if (!q) { if (l.length) cb.condizioni = cb.condizioni.filter((x) => !eLivNeg(x)); continue; }
+      if (l.length) l[0].nome = `Livelli Negativi ${q}`;
+      else cb.condizioni = [...(cb.condizioni || []), { id: uid(), nome: `Livelli Negativi ${q}`, durata: '' }];
+    }
+  }
+  const livNegDi = (cb) => { const i = info(cb), x = (cb.condizioni || []).find(eLivNeg); return i.scheda === 'pf1' ? n(dati(i.p).livelliNegativi) : x ? quantiLivNeg(x) : 0; };
+  function mettiLivNeg(inc, cb, quanti) {
+    const q = Math.min(99, Math.max(0, quanti)), i = info(cb);
+    let dv;
+    if (i.scheda === 'pf1') { impostaLivNeg(i.p, q); allineaLivNeg(inc); dv = i.c.liv; } else {
+      const x = (cb.condizioni || []).find(eLivNeg) || { id: uid(), durata: '' };
+      const prima = n(x.livNeg), pieno = n(cb.pfMax) + n(x.pfTolti);
+      if (n(cb.pfMax) > 0) { x.pfTolti = Math.min(5 * q, pieno - 1); cb.pfMax = pieno - x.pfTolti; }
+      if (cb.pf !== '' && cb.pf != null) { cb.pf = n(cb.pf) - 5 * (q - prima); if (q < prima && n(cb.pfMax) > 0) cb.pf = Math.min(n(cb.pfMax), cb.pf); }
+      Object.assign(x, { nome: `Livelli Negativi ${q}`, livNeg: q });
+      cb.condizioni = (cb.condizioni || []).filter((y) => y !== x && !eLivNeg(y));
+      if (q) cb.condizioni.push(x);
+      dv = [...String(statDi(cb)?.[12] || '').matchAll(/(\d+)d\d+/g)].reduce((a, y) => a + Number(y[1]), 0);
+    }
+    if (inc.fase) annota(inc, `${nomeCb(cb)}: ${q ? `livelli negativi ${q} (−${q} a prove e tiri, −${5 * q} PF)` : 'niente più livelli negativi'}`);
+    ctx.toast(`<b>${esc(nomeCb(cb))}</b>: ${q ? `livelli negativi ${q}<br>−${q} a prove, tiri per colpire e tiri salvezza, −${5 * q} PF` : 'niente più livelli negativi'}${q && dv > 0 && q >= dv ? `<br>☠ Sono pari ai suoi ${dv} dadi vita: muore` : ''}`, q && dv > 0 && q >= dv ? 'errore' : undefined);
+  }
+  // Scelti dall'elenco, il campo accanto chiede quanti
+  globalThis.document?.addEventListener?.('change', (e) => {
+    if (!e.target?.matches?.('.inc-cond-sel')) return;
+    const campo = e.target.closest('.comb-cond')?.querySelector('.inc-cond-nome');
+    if (!campo) return;
+    const quanti = eLivNeg({ nome: e.target.value });
+    campo.placeholder = quanti ? 'quanti? (1)' : 'o scrivi';
+    if (quanti) campo.focus();
+  });
   function collegaCondizione(cb, cond) {
     const p = cb.pgId ? ctx.personaggio(cb.pgId) : null;
     // D&D: la condizione si spunta sulla scheda (le sue regole le applica il master)
@@ -931,6 +976,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   const scenaPrincipale = (c) => scena_.perTelefoni(c) ?? (sceneSchermo(incontroDi(c))[0]?.img || '');
   function vistaIncontro(c) {
     collegaSchede(c, incontroDi(c));
+    allineaLivNeg(incontroDi(c));
     const sfondo = sfondoDi(incontroDi(c));
     const html = `<div class="inc-tracker${incontroDi(c).grande ? ' inc-grande' : ''}">${corpoIncontro(c)}</div>`;
     return sfondo ? `<div class="con-sfondo inc-con-sfondo" style="--sfondo:url('${sfondo}')">${html}</div>` : html;
@@ -975,7 +1021,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const perc = i.pfMax > 0 ? Math.max(0, Math.min(100, (i.pf / i.pfMax) * 100)) : 0;
       const stato = statoPf(i, cb, inc);
       const effettiCond = (nome) => cosaComporta(inc.sistema, nome);
-      const condizioni = (cb.condizioni || []).map((x) => `<span class="chip chip-cond" title="${esc(effettiCond(x.nome))}">${esc(x.nome)}${inc.sistema === 'sf' && dannoCond(x.nome) ? `<button class="btn-mini" data-azione="inc-cond-danno" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Tira e applica i danni di questo turno">🎲 ${esc(dannoCond(x.nome))}</button>` : ''}${inc.sistema === 'pf1' || (inc.sistema === 'sf' && condSf(x.nome)) ? `<button class="btn-mini" data-azione="inc-cond-info" data-nome="${esc(x.nome)}" data-sistema="${esc(inc.sistema || 'pf1')}" title="Cosa comporta (dal wiki)">i</button>` : ''}${x.durata !== '' && x.durata != null ? ` <small>${x.durata} r</small>` : ''}<button class="chip-x" data-azione="inc-cond-x" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Rimuovi">×</button></span>`).join('');
+      const condizioni = (cb.condizioni || []).map((x) => `<span class="chip chip-cond" title="${esc(effettiCond(x.nome))}">${inc.sistema === 'pf1' && eLivNeg(x) ? `<button class="btn-mini" data-azione="inc-liv-neg" ${attr} data-cb="${cb.id}" data-d="-1" title="Un livello negativo in meno">−</button> ${esc(x.nome)} <button class="btn-mini" data-azione="inc-liv-neg" ${attr} data-cb="${cb.id}" data-d="1" title="Un livello negativo in più">+</button>` : esc(x.nome)}${inc.sistema === 'sf' && dannoCond(x.nome) ? `<button class="btn-mini" data-azione="inc-cond-danno" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Tira e applica i danni di questo turno">🎲 ${esc(dannoCond(x.nome))}</button>` : ''}${inc.sistema === 'pf1' || (inc.sistema === 'sf' && condSf(x.nome)) ? `<button class="btn-mini" data-azione="inc-cond-info" data-nome="${esc(x.nome)}" data-sistema="${esc(inc.sistema || 'pf1')}" title="Cosa comporta (dal wiki)">i</button>` : ''}${x.durata !== '' && x.durata != null ? ` <small>${x.durata} r</small>` : ''}<button class="chip-x" data-azione="inc-cond-x" ${attr} data-cb="${cb.id}" data-cond="${x.id}" title="Rimuovi">×</button></span>`).join('');
       const modificabile = !i.scheda;
       // Impreparato finché non agisce; sorpreso se non è consapevole durante il round di sorpresa
       const impr = impreparato(inc, cb);
@@ -1691,7 +1737,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     cb.condizioni = (cb.condizioni || []).filter((x) => {
       if (x.durata === '' || x.durata == null) return true;
       x.durata = n(x.durata) - 1;
-      if (x.durata <= 0) { finite.push(x.nome); scollegaCondizione(cb, x); annota(inc, `${nomeCb(cb)}: finisce ${x.nome}`); return false; }
+      if (x.durata <= 0) { finite.push(x.nome); if (inc.sistema === 'pf1' && eLivNeg(x)) mettiLivNeg(inc, cb, 0); else scollegaCondizione(cb, x); annota(inc, `${nomeCb(cb)}: finisce ${x.nome}`); return false; }
       return true;
     });
     // Le durate degli incantesimi si contano sul turno di chi li ha lanciati.
@@ -2718,6 +2764,15 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         if (gia && norm(nome) === 'affaticato') { scollegaCondizione(cb, gia); cb.condizioni = cb.condizioni.filter((x) => x !== gia); nome = 'Esausto'; }
       }
       const durata = riga.querySelector('.inc-cond-durata').value;
+      // Livelli negativi: si sommano a quelli che ha già
+      if (cbDa(el).inc.sistema === 'pf1' && eLivNeg({ nome })) {
+        mettiLivNeg(cbDa(el).inc, cb, livNegDi(cb) + quantiLivNeg({ nome }));
+        const messa = cb.condizioni.find(eLivNeg);
+        if (messa && durata !== '') messa.durata = Math.max(1, n(durata));
+        ctx.salva();
+        ctx.render();
+        return;
+      }
       cb.condizioni = cb.condizioni || [];
       const cond = { id: uid(), nome, durata: durata === '' ? '' : Math.max(1, n(durata)) };
       const collegata = collegaCondizione(cb, cond);
@@ -2729,6 +2784,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ctx.salva();
       ctx.render();
       if (collegata) ctx.toast(`<b>${esc(nome)}</b>: penalità applicate alla scheda di ${esc(info(cb).nome)}`);
+    },
+    'inc-liv-neg'(el) {
+      const { inc, cb } = cbDa(el);
+      if (!cb) return;
+      mettiLivNeg(inc, cb, livNegDi(cb) + Number(el.dataset.d));
+      ctx.salva();
+      ctx.render();
     },
     'inc-volo'(el) {
       const { inc, cb } = cbDa(el);
@@ -2874,9 +2936,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ctx.render();
     },
     'inc-cond-x'(el) {
-      const { cb } = cbDa(el);
+      const { inc, cb } = cbDa(el);
       if (!cb) return;
       for (const x of (cb.condizioni || []).filter((y) => y.id === el.dataset.cond)) {
+        if (inc.sistema === 'pf1' && eLivNeg(x)) { mettiLivNeg(inc, cb, 0); continue; }
         scollegaCondizione(cb, x);
         // Tolto a mano: i livelli di indebolimento dati qui lasciano la scheda
         const d = x.dndIndeb && cb.pgId ? ctx.personaggio(cb.pgId)?.dnd : null;
