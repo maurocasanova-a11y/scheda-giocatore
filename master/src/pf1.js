@@ -1460,7 +1460,130 @@ window.creaPF1 = function creaPF1(ctx) {
     if (d.capacita.some((c) => conParola(norm(c.nome), x))) return true;
     if (privilegiAutomatici(d).some((p) => !p.sostituito && conParola(norm(p.nome), x))) return true;
     const base = vociPrivilegi(nome)[0]?.base || x;
-    return privilegioNoto(base) ? false : null;
+    // Una classe scritta a mano può dare qualunque privilegio: non si può dire che manca
+    return privilegioNoto(base) && !classeIgnota(d) ? false : null;
+  }
+  // Una classe che non è tra quelle dell'elenco (inventata dal master o scritta a mano)
+  const classeIgnota = (d) => d.classi.some((cl) => n(cl.livello) > 0 && !(window.PF1_PROGRESSIONE || {})[nomeClasse(cl.nome)]);
+  // Categorie delle armi e competenza: true, oppure null se non si sa (molte classi e razze hanno singole armi in più)
+  function competenzaArma(d, nome) {
+    const v = EQUIP.armi.find((x) => norm(x[0]) === norm(nome));
+    if (!v || v[1] === 'Attacchi Naturali') return true;
+    if (d.capacita.some((x) => /^competenza nelle armi/.test(baseTalento(x.nome || '')) && (norm(sceltaTalento(x.nome)) === norm(nome) || (v[1] === 'Armi da Fuoco' && /da fuoco/i.test(sceltaTalento(x.nome)))))) return true;
+    if (v[1] === 'Armi da Fuoco') return livelloClasse(d, 'Pistolero') ? true : null;
+    const lettera = { 'Armi Semplici': 's', 'Armi da Guerra': 'g' }[v[1]];
+    if (!lettera) return null;
+    return competenzaDaClasse(d, lettera) === true || (lettera === 's' && haTalento(d, 'Competenza nelle Armi Semplici')) ? true : null;
+  }
+  // Requisiti scritti a parole che la scheda conosce: compagni, attacco furtivo, prescelti, domini, sensi, competenze…
+  // true, false, null (da verificare), undefined se la frase parla d'altro
+  function requisitoNoto(testo, p, d, c) {
+    let t = norm(testo).replace(/^(?:essere in grado di |capacita di )?(?:utilizzare |usare )?(?:il |un |una |i )?(?:privileng?i[oi] di classe |capacita di classe |capacita di acquisire (?:un nuovo |un |una )?)/, '')
+      .replace(/ come privilegio di classe$/, '').replace(/^(?:capacita (?:di )?|un |una )(?=esibizione|forma selvatica|scacciare|canto|eidolon|famiglio|compagno)/, '');
+    const no = classeIgnota(d) ? null : false;
+    const L = (k) => livelloClasse(d, k);
+    const comp = (tipo) => d.compagni.some((x) => x.tipo === tipo);
+    let m;
+    // Due cose insieme: «Incanalare Energia e Raffica di Colpi»
+    if ((m = t.match(/^(.+?) e ([a-z].+)$/)) && /^(?:incanalare energia|combattimento studiato|compagno animale|occhiata audace|potere dello spirito)/.test(m[1])) {
+      const due = [m[1], m[2]].map((x) => { const r = requisitoNoto(x, p, d, c); return r === undefined ? haPrivilegio(x, d) : r; });
+      return due.includes(false) ? false : due.includes(null) ? null : true;
+    }
+    if (/^incanalare energia/.test(t)) return requisitoIncanala(t, d, c);
+    if ((m = t.match(/^attacco furtivo(?: \+?(\d+)d6)?$/))) {
+      const mio = Math.max(attaccoFurtivoDadi(d), ...d.capacita.map((x) => Number((norm(x.nome).match(/attacco furtivo \+?(\d+)d6/) || [])[1] || 0)));
+      return mio >= (n(m[1]) || 1) ? true : haPrivilegio('Attacco Furtivo', d) && !mio ? null : no;
+    }
+    if ((m = t.match(/^colpo studiato \+?(\d+)d6$/))) return L('Investigatore') >= 4 && Math.floor(L('Investigatore') / 2) - 1 >= +m[1] ? true : no;
+    if (/^attacco nascosto/.test(t)) return L('Vigilante') ? null : no;
+    if ((m = t.match(/^audacia \+(\d+)$/))) return L('Guerriero') ? haPrivilegio('Audacia', d) && Math.floor((L('Guerriero') + 2) / 4) >= +m[1] : no;
+    if (/^compagno animale/.test(t)) {
+      if (comp('compagno') || L('Cacciatore')) return true;
+      return L('Druido') || L('Ranger') >= 4 || L('Cavaliere') || L('Samurai') || L('Paladino') >= 5 || slotFede(d).some((s) => s.scelta.dominio === 'Animale') ? null : no;
+    }
+    if (/^famiglio(?: tumorale)?$/.test(t)) return comp('famiglio') || L('Fattucchiere') || L('Sciamano') ? true : L('Mago') || L('Stregone') || L('Arcanista') || L('Alchimista') || L('Magus') || L('Iracondo di Stirpe') ? null : no;
+    if (/^eidolon$/.test(t)) return comp('eidolon') || L('Convocatore') ? true : no;
+    if (/^cavalcatura(?: speciale)?(?: \(.*\))?$/.test(t)) return L('Cavaliere') || L('Samurai') ? true : L('Paladino') >= 5 || comp('compagno') ? null : no;
+    if (/^legame divino/.test(t)) return L('Paladino') >= 5 ? null : no;
+    if (/^legame del cacciatore/.test(t)) return L('Ranger') >= 4 ? (comp('compagno') ? true : null) : no;
+    if (/^domini[oi]?$/.test(t)) return L('Chierico') || L('Inquisitore') || L('Cavaliere Benedetto di Aroden') || dominioDruido(d) ? true : no;
+    if ((m = t.match(/^domini[oi] (?:dell[ao] |del |della )?(.+)$/)) && L('Chierico') + L('Inquisitore') + L('Druido') + L('Cavaliere Benedetto di Aroden') + L('Sacerdote Guerriero')) {
+      const miei = slotFede(d).map((s) => s.scelta);
+      return miei.some((s) => norm(s.dominio) === m[1] || norm(s.sotto || '') === m[1]) ? true : miei.some((s) => !s.dominio) ? null : false;
+    }
+    if (/^bomb[ae]$/.test(t)) return haPrivilegio('Bombe', d) || L('Alchimista') > 0 || no;
+    if (/^giudizio$/.test(t)) return L('Inquisitore') > 0 || no;
+    if (/^magia dello spirito$/.test(t)) return L('Sciamano') > 0 || no;
+    if (/^punire il male$/.test(t)) return haPrivilegio('Punire il Male', d) || no;
+    // Il canto furioso dello scaldo vale come esibizione bardica per i talenti
+    if (/^esibizione(?: bardica)?$/.test(t)) return L('Bardo') || L('Scaldo') ? true : haPrivilegio('Esibizione Bardica', d);
+    if (/^potere dello spirito/.test(t)) return L('Medium') > 0 || no;
+    if ((m = t.match(/^nemico prescelto(?: \((.+)\))?$/)) || (m = /^almeno un nemico prescelto$/.test(t) && [0])) {
+      const l = rangerDi(d).nemici.filter((x) => x.nome);
+      if (!m[1]) return l.length > 0 || L('Ranger') > 0 || no;
+      return l.some((x) => norm(x.nome).includes(m[1].slice(0, 5))) ? true : L('Ranger') && !l.length ? null : no;
+    }
+    if ((m = t.match(/^ambiente prescelto(?: \((.+)\))?$/))) {
+      const l = rangerDi(d).ambienti.filter((x) => x.nome);
+      if (!m[1]) return l.length > 0 || L('Ranger') >= 3 || no;
+      return l.some((x) => norm(x.nome).includes(m[1].slice(0, 5))) ? true : L('Ranger') >= 3 && !l.length ? null : no;
+    }
+    if (/^percepire trappole/.test(t)) return haPrivilegio('Percepire Trappole', d);
+    if (/^accesso ad un potere maggiore di benedizione$/.test(t)) return L('Sacerdote Guerriero') >= 10 || no;
+    if (/^exploit dell'arcanista$/.test(t)) return L('Arcanista') > 0 || no;
+    if (/^incantatore divino$/.test(t)) return d.incantatori.some((x) => CLASSI_DIVINE.has(nomeClasse(x.classe))) ? true : no;
+    // Dote, scoperta, segreto o gesta con il suo nome: si cerca tra le scelte fatte sulla scheda
+    if ((m = t.match(/^(?:dote (?:da ladro|sociale|avanzata da predatore)|scoperta|segreto del magus|trucco (?:ninja|magistrale ninja)|gesta) (.+)$/))) {
+      if (JSON.stringify([d.capacita.map((x) => x.nome), d.ladro, d.alchimista, d.magus, d.ninja, d.predatore, d.vigilante, d.scoperte]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(m[1])) return true;
+      return null;
+    }
+    // Sensi e tratti della razza
+    if ((m = t.match(/^(scurovisione|visione crepuscolare|visione tenebrosa|fiuto|ferocia|stabilita|scalatore|afferrare|attacco (?:morso|naturale)|armi naturali|velocita di volare)(?: (\d+) m(?:etri)?)?$/))) {
+      const r = razzaDi(d);
+      const cose = norm([...(r ? r.tratti.filter((x) => !sostituitiDa(d).has(chiaveTratto(x))) : []), ...alternativiScelti(d).map((x) => x.nome), ...d.capacita.map((x) => `${x.nome} ${x.descrizione || ''}`)].join(' | '));
+      if (cose.includes(m[1])) return true;
+      if (/attacco|armi naturali/.test(m[1])) return d.armi.some((a) => EQUIP.armi.some((v) => v[1] === 'Attacchi Naturali' && norm(v[0]) === norm(tipoArma(a))) || new RegExp(m[1].includes('morso') ? '^morso' : '^(morso|artigli|corna|incornata|coda|zoccol|schianto|ali)').test(norm(a.nome || ''))) || null;
+      if (m[1] === 'velocita di volare') return r?.volo ? true : null;
+      return null;
+    }
+    // Talento preso su un'arma: «Arma Focalizzata con l'arma selezionata»
+    if ((m = t.match(/^(arma (?:focalizzata|specializzata)|abilita focalizzata) (?:con|nell)/))) return !haTalento(d, m[1]) ? false : /selezionat/.test(t) ? true : null;
+    // Competenze: una singola arma, una categoria, o «l'arma scelta» (che si controlla scegliendola)
+    if (/^compet(?:enza|ente)/.test(t)) {
+      if (/tutte le armi da guerra|con le armi da guerra/.test(t)) return competenzaDaClasse(d, 'g');
+      if (/arma (?:scelta|selezionata)|nell'arma$|con l'arma$/.test(t)) return true;
+      if (/armature o negli scudi|nelle armature$/.test(t)) return ['L', 'M', 'P', 'S'].map((x) => competenzaDaClasse(d, x)).reduce((a, x) => (a === true || x === true ? true : a === null || x === null ? null : false));
+      if (/arm[ai] da fuoco$/.test(t)) return L('Pistolero') || haTalento(d, 'Pistolero Amatoriale') || d.capacita.some((x) => /competenza nelle armi esotiche/i.test(x.nome) && /fuoco/i.test(x.nome)) ? true : null;
+      m = t.match(/(?:nel martello|nell'uso del martello|nelle scimitarre|nella fionda|nella frusta)/);
+      if (m) return competenzaArma(d, { martello: 'Martello Leggero', scimitarre: 'Scimitarra', fionda: 'Fionda', frusta: 'Frusta' }[m[0].split(' ').pop()]);
+      return null;
+    }
+    if (/^nessuna divinita patrona$/.test(t)) return !d.fede?.divinita;
+    if (/^non si deve essere mitici$/.test(t)) return !(n(d.mitico.grado) > 0);
+    if (/^(?:fedele di iomedae|lamashtu come divinita patrona|urxehl come divinita patrona)$/.test(t)) return norm(d.fede?.divinita || '') ? t.includes(norm(d.fede.divinita)) : null;
+    if ((m = t.match(/^stirpe (aberrante|draconica)$/))) return norm(stirpeDi(d)?.nome || '').includes(m[1]) || (L('Stregone') && !stirpeDi(d) ? null : L('Iracondo di Stirpe') ? null : no);
+    if (/^100 anni o piu$/.test(t)) { const e = parseInt(p.campi?.['Età'] ?? p.campi?.Eta, 10); return e ? e >= 100 : null; }
+    // Creature che non sono razze da personaggio: con una razza dell'elenco il requisito manca di sicuro
+    if (/^(?:sottotipo gigante|gigante delle .*|naga|uomo serpente|creatura dotata .*|cumulo strisciante|innominato|nabasu|babau|drago|tipo drago|troll|mummia|derro|ogre|mezzogre|demone.*|creatura non morta .*|occorre appartenere .*|cavallo|vegetale|taglie enorme .*|sottotipo mutaforma|esterno malvagio con .*)$/.test(t)) return razzaDi(d) ? false : null;
+    return undefined;
+  }
+  // «Capacità di lanciare X»: l'incantesimo è tra i suoi, o la sua classe lo ha in lista a un livello che lancia
+  function saLanciare(nome, d, c) {
+    const vera = [nome, `${nome} I`].map(incantesimoDi).find(Boolean);
+    if (d.capacita.some((x) => conParola(norm(x.nome || ''), norm(nome)))) return true;
+    let forse = false;
+    for (const inc of d.incantatori) {
+      const miei = [...(inc.incantesimi || []), ...(inc.libro || [])].map((s) => norm(s.nome));
+      if (miei.some((x) => x === norm(nome) || x.startsWith(norm(nome) + ' '))) return true;
+      const lista = listaDi(inc), ci = c.incantatori.find((x) => x.id === inc.id);
+      const L = vera?.livelli[lista];
+      if (!lista || !vera) { forse = true; continue; }
+      if (L === undefined || !(ci?.livelli || []).some((l) => l.L >= L && l.base !== '' && !l.troppoAlto)) continue;
+      // Chierici, druidi e simili preparano da tutta la lista; chi ha un libro o incantesimi conosciuti deve averlo
+      if (inc.tipo === 'preparati' && !libroDi(inc)) return true;
+    }
+    // Una capacità magica della razza potrebbe valere: non si esclude
+    return forse || classeIgnota(d) || (razzaDi(d)?.tratti || []).some((x) => /magi|incant/i.test(x)) ? null : false;
   }
 
   // ---- Talenti (dati in src/pf1-talenti-dati.js, lettura dei prerequisiti in src/pf1-talenti.js) ----
@@ -1540,10 +1663,21 @@ window.creaPF1 = function creaPF1(ctx) {
   // Un singolo requisito: true soddisfatto, false mancante, null da verificare a mano
   function verificaAtomo(a, p, d, c) {
     if (a.k === 'priv' || a.k === 'testo') {
-      const inc = requisitoIncanala(a.k === 'priv' ? a.nome : a.testo, d, c);
+      const testo = a.k === 'priv' ? a.nome : a.testo;
+      const inc = requisitoIncanala(testo, d, c);
       if (inc !== undefined) return inc;
+      const noto = requisitoNoto(testo, p, d, c);
+      if (noto !== undefined) return noto;
     }
     switch (a.k) {
+      case 'ts': return c.ts[a.ts].base >= a.v;
+      // Non avere livelli in una classe con quel privilegio
+      case 'nonpriv': { const x = { grinta: ['Pistolero'], eleganza: ['Intrepido'], ispirazione: ['Investigatore'], 'animale focalizzato': ['Cacciatore'] }[norm(a.nome)]; return x ? !x.some((k) => livelloClasse(d, k)) : null; }
+      // Un certo numero di talenti di un tipo («almeno tre Talenti di Metamagia»)
+      case 'ntal': return d.capacita.filter((x) => (TALENTI.talento(x.nome) || TALENTI.talento(String(x.nome).replace(/\s*\([^)]*\)\s*$/, '')))?.tipi.includes(a.tipo)).length >= a.v;
+      case 'gradiuno': return a.abil.some((x) => Object.entries(d.abil).some(([k, v]) => norm(k) === norm(x) && n(v?.gradi) >= a.v));
+      case 'incda': return a.classi.some((k) => d.incantatori.some((i) => nomeClasse(i.classe) === k) || livelloClasse(d, k) >= 4);
+      case 'lancia': return saLanciare(a.nome, d, c);
       case 'car': return (c.punteggio[a.c] ?? 10) >= a.v;
       case 'bab': return c.bab >= a.v;
       case 'liv': return c.liv >= a.v;
@@ -1591,7 +1725,8 @@ window.creaPF1 = function creaPF1(ctx) {
         if (!r) return null;
         const via = sostituitiDa(d);
         const tratti = [...r.tratti.filter((t) => !via.has(chiaveTratto(t))), ...alternativiScelti(d).map((x) => x.nome)].map(chiaveTratto);
-        return tratti.some((t) => t === chiaveTratto(a.nome) || t.startsWith(chiaveTratto(a.nome))) ? true : false;
+        const ha = (x) => tratti.some((t) => t === chiaveTratto(x) || t.startsWith(chiaveTratto(x)));
+        return ha(a.nome) || (/ e /.test(a.nome) && a.nome.split(/ e /).every(ha)); // «Sangue Drow e Magia Drow»: servono tutti e due
       }
       case 'allin': {
         const al = allineamentoDi(p);
@@ -1617,7 +1752,37 @@ window.creaPF1 = function creaPF1(ctx) {
     }
   }
   // Stato dei prerequisiti di un talento: 'ok', 'forse' (qualcosa da verificare a mano), 'no' (manca qualcosa)
-  function statoTalento(t, p, d, c0) {
+  // Talenti bonus che la classe concede anche senza i prerequisiti: elenco per livello (pagine Ranger e Monaco)
+  const BONUS_SENZA_PRE = {
+    Ranger: { voce: 'stile di combattimento del Ranger', quanti: (L) => (L >= 2 ? 1 + Math.floor((L - 2) / 4) : 0), elenco: {
+      2: 'Assalto Respingente|Attacco Poderoso|Incalzare|Scudo di Fendenti|Attacco con lo Scudo Migliorato|Botta di Scudo|Combattere con Due Armi|Scudo Focalizzato|Artigli Squartanti|Arma Focalizzata|Aspetto della Bestia|Attacco Naturale Migliorato|Estrazione Rapida|Tiro a Distanza|Tiro Lontano|Tiro Preciso|Mira Letale|Ricarica Rapida|Tiro Concentrato|Doppio Taglio|Attacco in Sella|Combattere in Sella|Cavallerizzo|Tirare in Sella|Fintare Disimpegnante|Fintare Migliorato|Fintare a Distanza|Fintare con Due Armi|Assalto Cruento|Maestria Intimorente|Prodezza Intimidatrice|Sgherro|Maestria in Combattimento|Rubare Migliorato|Schivare|Sporco Trucco Migliorato|Tiro Rapido|Tiro Ravvicinato',
+      6: 'Furia Focalizzata|Incalzare Potenziato|Maestria negli Scudi|Proteggere Alleato|Artigli Arcani|Colpo Vitale|Colpo Ravvicinato|Falsa Apertura|Padronanza delle Balestre|Tiro Preciso Migliorato|Combattere con Due Armi Migliorato|Difendere con Due Armi|Carica Devastante|Scudo in Sella|Fintare Superiore|Tattiche di Depistaggio|Dominanza Marziale|Spezzare le Difese|Rubare Superiore|Sporco Trucco Superiore|Colpo di Addio|Tiro Multiplo|Maestro Ravvicinato',
+      10: 'Massacro Terrificante|Spezzare Migliorato|Chiusura con Scudo|Scudo Focalizzato Superiore|Colpo Vitale Migliorato|Multiattacco|Mira Inesorabile|Tirare in Movimento|Attacco Lacerante a Due Armi|Combattere con Due Armi Superiore|Cavallerizzo da Guerra|Disarcionare|Colpo Disimpegnante|Passaggio Truccato|Critico Migliorato|Rubare Rapido|Sporco Trucco Rapido' } },
+    Monaco: { voce: 'talento bonus del Monaco', quanti: (L) => (L >= 1 ? 1 + Math.floor((L + 2) / 4) : 0), elenco: {
+      1: 'Cogliere di Sorpresa|Deviare Frecce|Lanciare Oggetti|Lottare Migliorato|Riflessi in Combattimento|Schivare|Stile dello Scorpione',
+      6: 'Disarmare Migliorato|Fintare Migliorato|Mobilità|Pugno della Gorgone|Sbilanciare Migliorato|Spingere Migliorato',
+      10: 'Afferrare Frecce|Attacco Rapido|Critico Migliorato|Collera della Medusa|Lancio Ki', 14: 'Lancio Ki Migliorato|Lancio Opprimente' } },
+  };
+  // Classe che può dare questo talento senza prerequisiti (se le restano talenti bonus), oppure null
+  function bonusSenzaPre(nome, p, d, c) {
+    const k = norm(nome);
+    for (const [classe, b] of Object.entries(BONUS_SENZA_PRE)) {
+      const L = livelloClasse(d, classe);
+      const elenco = new Set(Object.entries(b.elenco).filter(([l]) => n(l) <= L).flatMap(([, x]) => x.split('|').map(norm)));
+      if (!elenco.has(k) || (k === 'maestro ravvicinato' && !haTalento(d, 'Arma Focalizzata'))) continue;
+      const usati = d.capacita.filter((x) => x.tipo === 'Talento' && elenco.has(baseTalento(x.nome || '')))
+        .filter((x) => { const t = TALENTI.talento(x.nome) || TALENTI.talento(String(x.nome).replace(/\s*\([^)]*\)\s*$/, '')); return t && statoPrerequisiti(t, p, { ...d, capacita: d.capacita.filter((y) => y !== x) }, c).stato === 'no'; }).length;
+      if (usati < b.quanti(L)) return b.voce;
+    }
+    return null;
+  }
+  function statoTalento(t, p, d, c) {
+    const s = statoPrerequisiti(t, p, d, c);
+    const voce = s.stato === 'no' && bonusSenzaPre(t.nome, p, d, c);
+    if (!voce) return s;
+    return { stato: 'forse', req: s.req.map((r) => (r.esito === false ? { testo: `${r.testo} (non serve come ${voce})`, esito: null } : r)) };
+  }
+  function statoPrerequisiti(t, p, d, c0) {
     // Astuzia dell'Attaccabrighe: per i talenti di combattimento l'Intelligenza conta almeno 13
     const astuzia = livelloClasse(d, 'Attaccabrighe') && (t.tipi || []).some((x) => /combattimento/i.test(x)) && (c0.punteggio?.INT ?? 10) < 13;
     // Accuratezza dell'Intrepido: per i talenti di combattimento il Carisma vale al posto dell'Intelligenza
@@ -2433,6 +2598,7 @@ window.creaPF1 = function creaPF1(ctx) {
     // Tratti razziali alternativi che rendono di classe un'abilità (es. Ladresco: Rapidità di Mano)
     for (const t of alternativiScelti(d)) for (const a of t.abil || []) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push(t.nome); }
     // Tratti dei personaggi che rendono di classe un'abilità
+    for (const x of d.capacita) for (const a of TAL_BONUS.diClasse.get(baseTalento(x.nome || '')) || []) { if (!mappa.has(a)) mappa.set(a, []); if (!mappa.get(a).includes(x.nome)) mappa.get(a).push(x.nome); }
     for (const t of trattiScelti(d)) for (const e of t.effetti) if (e[0] === 'classe') { if (!mappa.has(e[1])) mappa.set(e[1], []); mappa.get(e[1]).push(`tratto ${t.nome}`); }
     // Il mistero dell'oracolo aggiunge abilità di classe
     const mis = FEDE.misteri?.[d.oracolo?.mistero];
@@ -2686,7 +2852,10 @@ window.creaPF1 = function creaPF1(ctx) {
     // Aumento dell'armatura naturale (Discepolo dei Draghi): si somma alla più alta che ha già
     const natPiu = per('ca').filter((e) => e.tipo === 'armatura naturale+');
     if (natPiu.length) contributi.push({ tipo: 'armatura naturale', valore: Math.max(0, ...contributi.filter((x) => x.tipo === 'armatura naturale').map((x) => n(x.valore))) + natPiu.reduce((a, e) => a + n(e.valore), 0), fonte: `Armatura naturale (${natPiu[0].fonte})` });
-    if (speciale('maestria')) contributi.push({ tipo: 'schivare', valore: pen, fonte: 'Maestria in Combattimento' });
+    // Combattere con Due Armi attivo: Difendere con Due Armi dà +1 di scudo (mitico: più il potenziamento migliore delle due armi)
+    const secArma = secondaArma(d);
+    if (secArma && haTalento(d, 'Difendere con Due Armi')) contributi.push({ tipo: 'scudo', valore: 1 + (haTalento(d, 'Difendere con Due Armi (Mitico)') ? Math.max(0, ...d.armi.map((a) => n(armaEffettiva(a).danni))) : 0), fonte: 'Difendere con Due Armi' });
+    if (speciale('maestria')) contributi.push({ tipo: 'schivare', valore: pen + (haTalento(d, 'Maestria in Combattimento (Mitico)') ? 2 : 0), fonte: 'Maestria in Combattimento' });
     // Pistolero: Leggiadria (schivare, senza armatura o con armatura leggera)
     const pist = livelloClasse(d, 'Pistolero') ? pistoleroDi(d, m) : null;
     if (pist?.leggiadria) contributi.push({ tipo: 'schivare', valore: pist.leggiadria, fonte: 'Leggiadria (Pistolero)' });
@@ -2717,7 +2886,8 @@ window.creaPF1 = function creaPF1(ctx) {
     const occCA = Math.max(0, caOcculte(d, m) - monCA - pugnoCA - morCA);
     if (occCA) contributi.push({ tipo: 'senza tipo', valore: occCA, fonte: livelloClasse(d, 'Cineta') ? 'Bonus alla CA (Asceta Elementale)' : 'Autoperfezionamento (Parapsichico)' });
     const ca = 10 + desCA + t[1] + cumula(contributi);
-    const contatto = 10 + desCA + t[1] + cumula(contributi.filter((x) => !['armatura', 'scudo', 'armatura naturale', 'potenziamento arm. naturale'].includes(x.tipo)));
+    const nonContatto = ['armatura', 'armatura naturale', 'potenziamento arm. naturale', ...(haTalento(d, 'Scudo Focalizzato (Mitico)') ? [] : ['scudo'])]; // mitico: lo scudo conta anche di contatto
+    const contatto = 10 + desCA + t[1] + cumula(contributi.filter((x) => !nonContatto.includes(x.tipo)));
     const sorpresa = 10 + Math.min(desCA, 0) + t[1] + cumula(contributi.filter((x) => x.tipo !== 'schivare'));
 
     // Da dove viene un valore (cruscotto della scheda): le parti fisse e i bonus che contano davvero, poi «altro» se manca qualcosa
@@ -2738,24 +2908,31 @@ window.creaPF1 = function creaPF1(ctx) {
       const fisso = b + m[car] + n(d.ts[k]?.varie) + grazia + ego;
       const bonus = cumula(lista);
       // Bonus situazionali: si cumulano con quelli attivi secondo le stesse regole (es. un +2 morale non si somma a un altro morale)
-      const cond = [...condRazza(d), ...condInvestigatore(d), ...condTreClassi(d), ...condCombattimento(d), ...condNatura(d), ...condOcculte(d), ...condPrestigio(d, m), ...(d.tsCond || [])].filter((x) => x.ts === 'tutti' || x.ts === k).map((x) => {
+      const cond = [...condRazza(d), ...condTalenti(d), ...condInvestigatore(d), ...condTreClassi(d), ...condCombattimento(d), ...condNatura(d), ...condOcculte(d), ...condPrestigio(d, m), ...(d.tsCond || [])].filter((x) => x.ts === 'tutti' || x.ts === k).map((x) => {
         const tot = fisso + cumula([...lista, { valore: x.valore, tipo: x.tipo, fonte: x.tratto || x.testo || 'situazionale' }]);
         return { id: x.id, testo: x.testo, valore: n(x.valore), tipo: x.tipo, tratto: x.tratto || '', tot, guadagno: tot - (fisso + bonus) };
       });
       ts[k] = { base: b, car: m[car], bonus, varie: n(d.ts[k]?.varie), tot: fisso + bonus, cond };
       ts[k].dett = parti(fisso + bonus, [['base', b], [car, m[car]], ['varie', d.ts[k]?.varie], ['Grazia Divina', grazia], ['Ego Torreggiante', ego]], lista);
     }
-    const init = m.DES + n(d.iniz.varie) + cumula(per('iniz')) + Math.max(pist?.iniziativa || 0, intr?.iniziativa || 0) // Iniziativa del Pistolero (grinta ≥ 1) o dell'Intrepido (eleganza ≥ 1)
+    // Nobile Rampollo (di Guerra): CAR al posto della DES all'iniziativa
+    const guerraCar = m.CAR > m.DES && sceltePer(d, 'Nobile Rampollo').some((s) => norm(s) === 'di guerra');
+    const init = m.DES + n(d.iniz.varie) + cumula(per('iniz')) + (guerraCar ? m.CAR - m.DES : 0) + Math.max(pist?.iniziativa || 0, intr?.iniziativa || 0) // Iniziativa del Pistolero (grinta ≥ 1) o dell'Intrepido (eleganza ≥ 1)
       + inizInquisitore(d, m.SAG); // Iniziativa Astuta dell'inquisitore
     const babMan = mon?.manovre ? mon.bab : 0; // Addestramento alle Manovre (Monaco)
-    const bmc = bab + babMan + m.FOR + t[2] + n(d.bmc.varie) + cumula(per('bmc')) - apPen; // Attacco Poderoso: la penalità vale anche per le manovre
+    // Manovre Agili: DES al posto della FOR alla BMC; Addestramento nel Combattimento Difensivo: dadi vita al posto del BAB alla DMC
+    const manAgili = m.DES > m.FOR && haTalento(d, 'Manovre Agili');
+    const bmc = bab + babMan + (manAgili ? m.DES : m.FOR) + t[2] + n(d.bmc.varie) + cumula(per('bmc')) - apPen; // Attacco Poderoso: la penalità vale anche per le manovre
     const dettagli = {
       ca: parti(ca, [['base', 10], ['DES', desCA], ['taglia', t[1]]], contributi),
-      contatto: parti(contatto, [['base', 10], ['DES', desCA], ['taglia', t[1]]], contributi.filter((x) => !['armatura', 'scudo', 'armatura naturale', 'potenziamento arm. naturale'].includes(x.tipo))),
-      init: parti(init, [['DES', m.DES], ['varie', d.iniz.varie]], per('iniz')),
-      bmc: parti(bmc, [['BAB', bab], ['Addestramento alle Manovre', babMan], ['FOR', m.FOR], ['taglia', t[2]], ['varie', d.bmc.varie], ['Attacco Poderoso', -apPen]], per('bmc')),
+      contatto: parti(contatto, [['base', 10], ['DES', desCA], ['taglia', t[1]]], contributi.filter((x) => !nonContatto.includes(x.tipo))),
+      init: parti(init, [guerraCar ? ['CAR', m.CAR] : ['DES', m.DES], ['varie', d.iniz.varie]], per('iniz')),
+      bmc: parti(bmc, [['BAB', bab], ['Addestramento alle Manovre', babMan], manAgili ? ['DES (Manovre Agili)', m.DES] : ['FOR', m.FOR], ['taglia', t[2]], ['varie', d.bmc.varie], ['Attacco Poderoso', -apPen]], per('bmc')),
     };
-    const dmc = 10 + bab + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc')) + pugnoCA + monCA + morCA + occCA;
+    const babDmc = haTalento(d, 'Addestramento nel Combattimento Difensivo') ? Math.max(bab, liv) + (haTalento(d, 'Addestramento nel Combattimento Difensivo (Mitico)') ? Math.floor(n(d.mitico.grado) / 2) : 0) : bab;
+    // Scudo Specializzato: alla DMC il bonus base dello scudo imbracciato (con Scudo Focalizzato, senza potenziamento)
+    const scudoDmc = haTalento(d, 'Scudo Specializzato') ? d.armature.filter((a) => a.indossata && a.tipo === 'scudo').reduce((a, x) => Math.max(a, n(x.bonus) + focusScudo), 0) : 0;
+    const dmc = 10 + babDmc + scudoDmc + m.FOR + m.DES + t[2] + cumula(contributi.filter((x) => TIPI_DMC.has(x.tipo))) + n(d.dmc.varie) + cumula(per('dmc')) + pugnoCA + monCA + morCA + occCA;
 
     const daClasse = abilDiClasse(d);
     // Dilettante Magistrale (Mistificatore): bonus di competenza pari alla categoria alle abilità senza gradi
@@ -2775,6 +2952,7 @@ window.creaPF1 = function creaPF1(ctx) {
       diClasse[a.nome] = eclettico || !!s.classe || daClasse.has(a.nome) || (!!a.padre && (daClasse.has(a.padre) || !!d.abil[a.padre]?.classe));
       abil[a.nome] = gr + (m[carSost[a.nome]?.car || a.car] || 0) + (diClasse[a.nome] && gr > 0 ? 3 : 0) + n(s.varie)
         - (a.car === 'FOR' || a.car === 'DES' ? penalita : 0) + cumula([...per('abilita', 'abil:' + a.nome), ...(gr ? [] : dilettante)])
+        + (a.nome === 'Acrobazia' && haTalento(d, 'Stile della Scimmia') ? Math.max(0, m.SAG) : 0)
         + (a.nome === 'Intimidire' && haTalento(d, 'Prodezza Intimidatrice') ? m.FOR : 0); // Prodezza Intimidatrice: anche la Forza
     }
     // Umani (tratto Esperti, se non sostituito): +1 grado di abilità per livello
@@ -2806,7 +2984,12 @@ window.creaPF1 = function creaPF1(ctx) {
       const mischia = a.tipo !== 'distanza';
       // Accuratezza dell'Intrepido: Arma Accurata con le armi da mischia perforanti leggere o a una mano
       const daIntrepido = !!intr && armaIntrepido(a);
-      const usaDes = !mischia || a.accurata || daIntrepido;
+      const accurataTal = mischia && !a.accurata && !daIntrepido && ((haTalento(d, 'Arma Accurata') && armaDaDes(a)) || (danniDaDes(d, a) && eArma(a, 'Scimitarra')));
+      const usaDes = !mischia || a.accurata || daIntrepido || (accurataTal && m.DES > m.FOR);
+      const secondaria = secArma && secArma.id === a.id;
+      // Due armi: −4/−4 con il talento, −2/−2 se la secondaria è leggera (le armi a due mani e naturali restano fuori)
+      const dueArmi = secArma && !aDueMani(a) && !eNaturale(a) ? (eLeggera(secArma) ? -2 : -4) : 0;
+      const ravv = !mischia && d.entro9 && haTalento(d, 'Tiro Ravvicinato') ? (haTalento(d, 'Tiro Ravvicinato (Mitico)') ? 2 : 1) : 0;
       // Arma magica (+N a colpire e danni) o perfetta (+1 a colpire): bonus di potenziamento, che non si somma
       // con altri potenziamenti ai tiri per colpire (es. un incantesimo)
       const me0 = armaEffettiva(a);
@@ -2820,20 +3003,22 @@ window.creaPF1 = function creaPF1(ctx) {
       const ta = talentiArma(d, a); // Arma Focalizzata / Specializzata sull'arma
       const ag = bonusAddestramentoArma(gu, a); // Addestramento nelle Armi (guerriero): colpo e danni
       const agi = daIntrepido ? intr.armi : 0; // Addestramento nelle Armi dell'Intrepido
-      let colpo = bab + (usaDes ? m.DES : m.FOR) + t[1] + n(a.bonus) + colpire + ta.colpo + ag + agi;
-      const bonusFor = a.carDanni === 'FOR15' ? (m.FOR > 0 ? Math.floor(m.FOR * 1.5) : m.FOR)
+      let colpo = bab + (usaDes ? m.DES : m.FOR) + t[1] + n(a.bonus) + colpire + ta.colpo + ag + agi + dueArmi + ravv;
+      const bonusFor = m.DES > m.FOR && danniDaDes(d, a) ? m.DES
+        : secondaria && a.carDanni !== 'nessuno' && m.FOR > 0 ? (haTalento(d, 'Doppio Taglio') ? m.FOR : Math.floor(m.FOR / 2))
+        : a.carDanni === 'FOR15' ? (m.FOR > 0 ? Math.floor(m.FOR * 1.5) : m.FOR)
         : a.carDanni === 'FOR05' ? (m.FOR > 0 ? Math.floor(m.FOR / 2) : m.FOR)
           : a.carDanni === 'nessuno' ? 0 : m.FOR;
       // Addestramento nelle Armi da Fuoco (Pistolero): +DES ai danni con i tipi scelti
       const addestrata = pist && armaAddestrata(d.pistolero, a) ? m.DES : 0;
-      let danniBonus = bonusFor + n(a.bonusDanni) + danni + me.malus + ta.danni + addestrata + ag + agi + (daIntrepido ? intr.colpoPreciso : 0);
+      let danniBonus = bonusFor + n(a.bonusDanni) + danni + me.malus + ta.danni + addestrata + ag + agi + (daIntrepido ? intr.colpoPreciso : 0) + ravv;
       // Combattimento Studiato (investigatore): + ½ livello cognitivo al colpo in mischia e ai danni (di precisione) contro il bersaglio studiato
       if (mischia && invStudio) { colpo += invStudio; danniBonus += invStudio; }
       colpo += comb.colpo(mischia); // Punire il Bene, Incantesimi in Combattimento
       danniBonus += comb.danni(mischia); // sfida del cavaliere, Punire il Bene
       if (prest) { colpo += prest.colpo(a); danniBonus += prest.danni(a); }
-      if (mischia && apPen) { colpo -= apPen; danniBonus += apMoltiplicatore(a) * apPen; }
-      if (!mischia && mlPen) { colpo -= mlPen; danniBonus += 2 * mlPen; }
+      if (mischia && apPen) { colpo -= apPen; danniBonus += Math.floor((secondaria ? 1 : apMoltiplicatore(a)) * (apMitico(d) ? 1.5 : 1) * apPen); }
+      if (!mischia && mlPen) { colpo -= mlPen; danniBonus += (mlMitica(d) ? 3 : 2) * mlPen; }
       if (mischia && speciale('maestria')) colpo -= pen;
       // Raffica dell'Attaccabrighe: −2 a tutti gli attacchi e attacchi in più (come Combattere con Due Armi, Migliorato all'8°, Superiore al 15°)
       const raffica = !!(att?.rafficaAttiva && mischia && att.armaRaffica(a));
@@ -2848,6 +3033,8 @@ window.creaPF1 = function creaPF1(ctx) {
       const artigli = comb.artigli(a);
       const iter = artigli && !(artigli.furia && artigli.mo.furia) ? [colpo, colpo]
         : Array.from({ length: artigli ? artigli.furia : nAtt }, (_, i) => colpo - i * 5 + (i === 0 ? furia : 0));
+      // Mano secondaria: un attacco solo, due con la versione Migliorata, tre con la Superiore
+      if (secondaria && !raffica && !raffMon) iter.splice(0, iter.length, colpo, ...(haTalento(d, 'Combattere con Due Armi Migliorato') ? [colpo - 5] : []), ...(haTalento(d, 'Combattere con Due Armi Superiore') ? [colpo - 10] : []));
       if (raffica) iter.push(...Array.from({ length: att.extraRaffica }, (_, i) => colpo - i * 5));
       if (raffMon) iter.push(...Array.from({ length: mon.extraRaffica }, (_, i) => colpo - i * 5));
       const sequenza = iter.sort((x, y) => y - x).map(segno).join('/');
@@ -2863,7 +3050,8 @@ window.creaPF1 = function creaPF1(ctx) {
       const dadoPrest = prest ? prest.dado(a) : ''; // Artista Marziale (Studente della Perfezione)
       if (dadoPrest && mediaDadoSacro(dadoPrest) > mediaDadoSacro(dadoArma)) dadoArma = dadoPrest;
       if (artigli) dadoArma = artigli.dado;
-      return { id: a.id, colpo, sequenza, raffica: raffica || raffMon, danni: `${dadoArma}${fmtMod(danniBonus)}`, consacrata: !!(sgd && sgd.consacrata(a)), critico: artigli?.L >= 17 ? artigli.critico : critIntrepido(ta.criticoMigliorato || (daIntrepido && intr.armi > 0) ? critRaddoppiato(a.critico || '20/×2') : a.critico || '20/×2', daIntrepido && intr.L >= 20) };
+      if (mischia && sceltePer(d, 'Attacco Naturale Migliorato').some((s) => eArma(a, s))) dadoArma = passoSu(dadoArma);
+      return { id: a.id, colpo, sequenza, raffica: raffica || raffMon, accurataTal: !!(accurataTal && usaDes), secondaria: !!secondaria, danni: `${dadoArma}${fmtMod(danniBonus)}`, consacrata: !!(sgd && sgd.consacrata(a)), critico: artigli?.L >= 17 ? artigli.critico : critMitico(ta.criticoMitico, critIntrepido(ta.criticoMigliorato || (daIntrepido && intr.armi > 0) ? critRaddoppiato(a.critico || '20/×2') : a.critico || '20/×2', daIntrepido && intr.L >= 20)) };
     });
 
     const pesoMonete = (n(d.monete.mp) + n(d.monete.mo) + n(d.monete.ma) + n(d.monete.mr)) / 100;
@@ -2900,7 +3088,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const pfCos = m.COS * liv;
     const pfPref = n(pc.preferita);
     // Robustezza: spuntata a mano o data dal segreto Salute segreta del Maestro del Sapere
-    const pfRob = pc.robustezza || haSegreto(d, 'robustezza') || haTalento(d, 'Robustezza') ? Math.max(3, liv) : 0;
+    const pfRob = pc.robustezza || haSegreto(d, 'robustezza') || haTalento(d, 'Robustezza') ? Math.max(3, liv) * (haTalento(d, 'Robustezza (Mitico)') ? 2 : 1) : 0;
     const pfMit = g * (PF_MITICI[d.mitico.percorso] || 0);
     const pfVar = n(pc.varie) + pfMorfico(d) * liv; // Morfico, forma minore del Ghiottone: +1 per dado vita
     const pfAuto = Math.max(liv, dadi + pfCos + pfPref + pfRob + pfMit + pfVar);
@@ -2943,7 +3131,7 @@ window.creaPF1 = function creaPF1(ctx) {
         livelli.push({ L, base: b, bonus, dominio, scuola, troppoAlto, conosciuti, noti: noti[L] || 0,
           tot: disponibile && !troppoAlto ? n(b) + bonus + dominio + scuola : 0, cd: 10 + L + mm, usati: n(inc.slot?.[L]?.usati) });
       }
-      return { id: inc.id, mod: mm, auto, cl: Math.max(0, cl - livNeg), clPieno: cl, conc: Math.max(0, cl - livNeg) + mm, livelli, livPrestigio };
+      return { id: inc.id, mod: mm, auto, cl: Math.max(0, cl - livNeg), clPieno: cl, conc: Math.max(0, cl - livNeg) + mm + concTalenti(d), dif: difensivaTalenti(d), ri: Math.max(0, cl - livNeg) + controRI(d), livelli, livPrestigio };
     });
 
     return {
@@ -2953,6 +3141,8 @@ window.creaPF1 = function creaPF1(ctx) {
       mitico, pfMax, pfMaxMassimo, pfAtt, pfDett, incantatori, cumuli, bonusColpire, bonusDanni, bonusAttivi: [...d.bonus.filter((b) => b.attivo).map((b) => b.nome), ...(livNeg ? [`Livelli negativi ${livNeg}`] : [])],
       // Armature e scudi indossati, con il bonus effettivo (per la riga «Bonus attivi» in cima alla scheda)
       difeseIndossate: indossate.map((a) => `${a.nome || (a.tipo === 'scudo' ? 'Scudo' : 'Armatura')} (${a.tipo === 'scudo' ? 'scudo' : 'armatura'} ${segno(n(a.bonus))})`),
+      manovre: manovreTalenti(d).map((x) => ({ nome: x.nome, bmc: bmc + x.bmc, dmc: dmc + x.dmc })),
+      mobilita: haTalento(d, 'Mobilità') ? (haTalento(d, 'Mobilità (Mitico)') ? 6 : 4) : 0,
       proveCar: cumula(per('proveCar')), // bonus alle prove di caratteristica (es. Forza per sfondare una porta)
     };
   }
@@ -2984,9 +3174,12 @@ window.creaPF1 = function creaPF1(ctx) {
       for (const x of t.cond) o[`tsc:${k}:${x.id}`] = segno(x.tot);
     }
     for (const [k, v] of Object.entries(c.abil)) o['abil:' + k] = segno(v);
+    for (const x of c.manovre) Object.assign(o, { [`man:${x.nome}`]: segno(x.bmc), [`mand:${x.nome}`]: String(x.dmc) });
     for (const a of c.armi) { o[`arma:${a.id}:colpo`] = a.sequenza; o[`arma:${a.id}:danni`] = `${a.danni} (${a.critico})`; }
     for (const inc of c.incantatori) {
       o[`inc:${inc.id}:conc`] = segno(inc.conc);
+      o[`inc:${inc.id}:dif`] = segno(inc.conc + inc.dif);
+      o[`inc:${inc.id}:ri`] = segno(inc.ri);
       o[`inc:${inc.id}:cl`] = String(inc.cl);
       for (const l of inc.livelli) {
         o[`inc:${inc.id}:bonus:${l.L}`] = (l.bonus ? '+' + l.bonus : '—') + (l.dominio ? ' +1D' : '') + (l.scuola ? ' +1S' : '');
@@ -4127,7 +4320,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${o.maledizione ? `<button class="btn-piccolo" data-azione="pf1-info-maledizione" data-nome="${esc(o.maledizione)}">📖 Effetti</button>` : ''}
       </div>`;
     if (!mis) return testa + '<p class="muto pf-aiuto">Scegli il mistero: aggiunge abilità di classe, incantesimi bonus e l\'elenco delle rivelazioni.</p>';
-    const disponibili = LIVELLI_RIVELAZIONE.filter((x) => x <= liv).length + n(o.extra);
+    const disponibili = LIVELLI_RIVELAZIONE.filter((x) => x <= liv).length + n(o.extra) + quanteVolte(d, 'Rivelazione Extra');
     const scelte = o.rivelazioni || [];
     const caster = d.incantatori.find((x) => nomeClasse(x.classe) === 'Oracolo');
     const incantesimi = mis.incantesimi.map((s) => {
@@ -4146,7 +4339,7 @@ window.creaPF1 = function creaPF1(ctx) {
       <div class="fede-righe"><div><span class="muto">Abilità di classe aggiunte</span> ${esc(mis.abil.join(', '))}</div></div>
       <h4>Rivelazioni <small class="${scelte.length > disponibili ? 'oltre' : 'muto'}">${scelte.length} / ${disponibili}</small></h4>
       <div class="riv-griglia">${rivelazioni}</div>
-      <div class="pf-piede"><label title="Talento Rivelazione Extra, ecc.">Rivelazioni extra ${`<input type="number" data-pf1="oracolo|extra" data-id="${id}" data-tipo="numero" value="${esc(o.extra)}" min="0">`}</label></div>
+      <div class="pf-piede"><label title="Il talento Rivelazione Extra si conta da solo: qui altre fonti">Rivelazioni extra ${`<input type="number" data-pf1="oracolo|extra" data-id="${id}" data-tipo="numero" value="${esc(o.extra)}" min="0">`}</label></div>
       <h4>Incantesimi bonus del mistero</h4>
       <div class="fede-inc-lista">${incantesimi}</div>`;
   }
@@ -4425,47 +4618,132 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   const totaleEffettoPref = (d, tipo) => prefPrese(d).filter((p) => p.x.e?.tipo === tipo).reduce((a, p) => a + p.tot, 0);
   // ---- Talenti con un bonus fisso, applicato da solo quando il talento è tra i talenti del personaggio ----
-  const EFFETTI_TALENTI = {
-    'iniziativa migliorata': [E('iniz', 4)], // +4 alle prove di iniziativa
-    'tempra possente': [E('tempra', 2)],
-    'riflessi fulminei': [E('riflessi', 2)],
-    'volonta di ferro': [E('volonta', 2)],
-    'schivare': [E('ca', 1, 'schivare')],
-  };
-  // Talenti che danno +2 a due abilità (+4 a quella in cui si hanno almeno 10 gradi)
-  const TALENTI_ABILITA = {
-    allerta: ['Percezione', 'Intuizione'], atletico: ['Nuotare', 'Scalare'], acrobatico: ['Acrobazia', 'Volare'],
-    ingannevole: ['Raggirare', 'Camuffare'], 'affinita animale': ['Addestrare Animali', 'Cavalcare'], manolesta: ['Disattivare Congegni', 'Rapidità di Mano'],
-    autosufficiente: ['Guarire', 'Sopravvivenza'], furtivo: ['Artista della Fuga', 'Furtività'], persuasivo: ['Diplomazia', 'Intimidire'],
-    'vocazione magica': ['Sapienza Magica', 'Utilizzare Congegni Magici'],
-  };
+  // Tabella in src/pf1-talenti-bonus.js: { fissi, opzioni, diClasse, ts }, per nome normalizzato
+  const TAL_BONUS = window.PF1_TALENTI_BONUS || { fissi: new Map(), opzioni: new Map(), diClasse: new Map(), ts: new Map() };
   const haTalento = (d, nome) => d.capacita.some((x) => baseTalento(x.nome || '') === norm(nome)) || talentiConcessi(d).some((t) => baseTalento(t.nome) === norm(nome) || norm(t.nome) === norm(nome));
   // Scelta tra parentesi di un talento (es. "Arma Focalizzata (spada lunga)" -> "spada lunga")
   const sceltaTalento = (nome) => (String(nome).match(/\(([^()]*(?:\([^()]*\))?[^()]*)\)\s*$/) || [])[1] || '';
+  // Tutti i talenti che il personaggio ha, da qualunque fonte (scelti, da oggetti, concessi da classe o dominio)
+  const tuttiITalenti = (d) => [...d.capacita, ...talentiOggetti(d), ...talentiConcessi(d)];
+  // Effetti [bersaglio, valore, tipo] di un talento, compresi quelli della voce scelta tra parentesi
+  function effettiDiTalento(nome) {
+    const k = baseTalento(nome);
+    const opz = TAL_BONUS.opzioni.get(k);
+    const scelta = norm(sceltaTalento(nome));
+    const voce = opz && scelta && Object.keys(opz).find((o) => norm(o) === scelta);
+    return [...(TAL_BONUS.fissi.get(k) || []), ...(voce ? opz[voce] : [])];
+  }
+  // Le due abilità di «Studioso (arcane + storia)» o «Prodigio (Artigianato: alchimia + Intrattenere: danza)»
+  const abilitaCoppia = (nome) => sceltaTalento(nome).split(/\s+\+\s+/).map((x) => x.trim()).filter(Boolean)
+    .map((x) => (x.includes(':') ? x.replace(/\s*:\s*(.+)$/, ' ($1)') : baseTalento(nome) === 'studioso' && !/\(/.test(x) ? `Conoscenze (${x})` : x));
   function effettiTalenti(d, abilita) {
     const out = [];
     const visti = new Set();
     const gradi = (a) => n(d.abil[a]?.gradi);
-    for (const x of [...d.capacita, ...talentiOggetti(d)]) {
+    const scala = (a) => (gradi(a) >= 10 ? 4 : 2);
+    for (const x of tuttiITalenti(d)) {
       const k = baseTalento(x.nome || '');
       const chiave = norm(x.nome || '');
       if (visti.has(chiave)) continue; // lo stesso talento preso due volte non si somma
       visti.add(chiave);
-      if (EFFETTI_TALENTI[k]) out.push(...EFFETTI_TALENTI[k].map((e) => ({ ...e, fonte: x.nome })));
-      if (TALENTI_ABILITA[k]) for (const a of TALENTI_ABILITA[k]) out.push({ ...E('abil:' + a, gradi(a) >= 10 ? 4 : 2), fonte: x.nome });
-      // Grande Esperienza: +2 a tutte le prove di Conoscenze e Professione (si possono fare anche senza addestramento)
-      if (k === 'grande esperienza') {
-        for (const a of abilita.filter((y) => /^(conoscenze|professione)\b/.test(norm(y.nome)))) out.push({ ...E('abil:' + a.nome, 2), fonte: x.nome });
+      const metti = (bers, v, tipo) => out.push({ ...E(bers, v, tipo || 'senza tipo'), fonte: x.nome });
+      for (const [bers, v, tipo] of effettiDiTalento(x.nome || '')) {
+        if (tipo === 's') metti(bers, scala(bers.slice(5)));
+        else if (bers.startsWith('car:')) {
+          for (const a of abilita.filter((y) => y.car === bers.slice(4))) metti('abil:' + a.nome, v);
+        } else if (bers.startsWith('fam:')) {
+          const fam = norm(bers.slice(4));
+          for (const a of abilita.filter((y) => norm(y.nome).split(' ')[0] === fam)) metti('abil:' + a.nome, v);
+        } else metti(bers, v, tipo);
       }
+      // Armatura Naturale Migliorata: +1 ogni volta che è stata presa
+      if (k === 'armatura naturale migliorata') metti('ca', Math.max(1, quanteVolte(d, x.nome)), 'armatura naturale+');
+      // Iniziativa Migliorata e Prete Combattente mitici: categoria o metà categoria
+      if (k === 'iniziativa migliorata (mitico)') metti('iniz', n(d.mitico?.grado));
+      if (k === 'prete combattente (mitico)') metti('iniz', Math.floor(n(d.mitico?.grado) / 2));
       // Abilità Focalizzata (abilità): +3, +6 con almeno 10 gradi
       if (k === 'abilita focalizzata') {
         const s = norm(sceltaTalento(x.nome));
         const a = abilita.find((y) => norm(y.nome) === s);
-        if (a) out.push({ ...E('abil:' + a.nome, gradi(a.nome) >= 10 ? 6 : 3), fonte: x.nome });
+        if (a) metti('abil:' + a.nome, gradi(a.nome) >= 10 ? 6 : 3);
+      }
+      if (k === 'mastro artigiano') { const a = abilita.find((y) => norm(y.nome) === norm(sceltaTalento(x.nome))); if (a) metti('abil:' + a.nome, 2); }
+      if (k === 'studioso' || k === 'prodigio') {
+        for (const s of abilitaCoppia(x.nome)) { const a = abilita.find((y) => norm(y.nome) === norm(s)); if (a) metti('abil:' + a.nome, scala(a.nome)); }
+      }
+      // Dilettante: +2 alle Conoscenze con 1-5 gradi, se non c'è già Abilità Focalizzata
+      if (k === 'dilettante') {
+        const foc = new Set(sceltePer(d, 'Abilità Focalizzata').map(norm));
+        for (const a of abilita.filter((y) => /^conoscenze\b/.test(norm(y.nome)) && gradi(y.nome) >= 1 && gradi(y.nome) <= 5 && !foc.has(norm(y.nome)))) metti('abil:' + a.nome, 2);
+      }
+      // Improvvisazione (e Migliorata, che la porta a +4): abilità senza gradi
+      if (k === 'improvvisazione') {
+        const v = haTalento(d, 'Improvvisazione Migliorata') ? 4 : 2;
+        for (const a of abilita.filter((y) => !gradi(y.nome))) metti('abil:' + a.nome, v);
       }
     }
     return out;
   }
+  // Bonus dei talenti ai tiri salvezza che valgono solo in certe situazioni (righe sotto il tiro salvezza)
+  function condTalenti(d) {
+    const visti = new Set();
+    return tuttiITalenti(d).flatMap((x) => {
+      const k = baseTalento(x.nome || '');
+      const t = TAL_BONUS.ts.get(k);
+      if (!t || visti.has(norm(x.nome))) return [];
+      visti.add(norm(x.nome));
+      const scelta = k === 'resistenza ampliata' ? sceltaTalento(x.nome) : '';
+      return [{ id: `tal-${norm(x.nome).replace(/[^a-z0-9]+/g, '-')}`, ts: t[0], valore: t[1], tipo: t[2], testo: scelta ? `contro ${scelta}` : t[3], tratto: x.nome }];
+    });
+  }
+  // Metri di velocità dai talenti (Agile…): si perdono con armatura media o pesante o carico oltre il leggero
+  function velocitaTalenti(d, carico) {
+    const ingombro = (carico && carico !== 'leggero') || (d.armature || []).some((a) => a.indossata && a.tipo !== 'scudo' && /Medie|Pesanti/.test(categoriaArmatura(a)));
+    return tuttiITalenti(d).reduce((tot, x) => tot + effettiDiTalento(x.nome || '').filter(([b]) => b === 'vel')
+      .reduce((a, [, v]) => a + (ingombro && baseTalento(x.nome) === 'agile' ? 0 : v), 0), 0);
+  }
+  // Manovre in combattimento con un bonus proprio: «Migliorato» +2 a BMC e DMC, «Superiore» +2 alla BMC, mitico ½ categoria
+  function manovreTalenti(d) {
+    const meta = Math.floor(n(d.mitico?.grado) / 2);
+    return MANOVRE_ATT.map((nome) => {
+      const mig = haTalento(d, `${nome} Migliorato`) ? 2 : 0;
+      const mit = haTalento(d, `${nome} Migliorato (Mitico)`) ? meta : 0;
+      const alt = tuttiITalenti(d).flatMap((x) => effettiDiTalento(x.nome || '')).filter(([b]) => b === 'man:' + nome).reduce((a, [, v]) => a + v, 0);
+      return { nome, bmc: mig + mit + alt + (haTalento(d, `${nome} Superiore`) ? 2 : 0), dmc: mig + mit };
+    }).filter((x) => x.bmc || x.dmc);
+  }
+  // Concentrazione: a tutte le prove, e in più sulla difensiva o in lotta
+  const concTalenti = (d) => (haTalento(d, 'Concentrazione Prodigiosa') ? 2 : 0);
+  const difensivaTalenti = (d) => (haTalento(d, 'Incantare in Combattimento') ? 4 : 0) + (haTalento(d, 'Prete Combattente') ? 2 : 0)
+    + (haTalento(d, 'Prete Combattente (Mitico)') ? Math.floor(n(d.mitico?.grado) / 2) : 0);
+  // Prove per superare la resistenza agli incantesimi
+  function controRI(d) {
+    const sup = haTalento(d, 'Incantesimi Inarrestabili Superiore');
+    const grado = n(d.mitico?.grado);
+    const r = razzaDi(d);
+    const magiaElfi = haTalento(d, 'Spirito Elfico') || (!!r && r.tratti.some((t) => chiaveTratto(t) === norm('Magia degli Elfi')) && !sostituitiDa(d).has(norm('Magia degli Elfi')));
+    return (haTalento(d, 'Incantesimi Inarrestabili') ? 2 : 0) + (sup ? 2 : 0) + (haTalento(d, 'Incantesimi Inarrestabili (Mitico)') ? (sup ? grado : Math.floor(grado / 2)) : 0) + (magiaElfi ? 2 : 0);
+  }
+  // Scelte potenziate dalla versione mitica di un talento (es. la scuola di Incantesimi Focalizzati): le prime, una per ogni volta che è stato preso
+  const scelteMitiche = (d, nome) => { const s = sceltePer(d, `${nome} (Mitico)`).filter((x) => norm(x) !== 'mitico'); return s.length ? s : sceltePer(d, nome).slice(0, quanteVolte(d, `${nome} (Mitico)`)); };
+  // Voce dell'elenco delle armi a cui corrisponde un'arma della scheda
+  const voceArma = (a) => { const nome = norm(tipoArma(a)); return EQUIP.armi.find((v) => norm(v[0]) === nome) || EQUIP.armi.find((v) => armaCombacia(nome, v[0])); };
+  const eArma = (a, ...nomi) => nomi.some((x) => armaCombacia(norm(tipoArma(a)), x));
+  const eNaturale = (a) => voceArma(a)?.[1] === 'Attacchi Naturali';
+  const eLeggera = (a) => eSenzArmi(a) || /Leggere/i.test(voceArma(a)?.[2] || '');
+  // Arma Accurata: armi leggere, naturali, colpo senz'armi, stocco, frusta, catena chiodata, sciabola elfica
+  const armaDaDes = (a) => eLeggera(a) || eNaturale(a) || eArma(a, 'Stocco', 'Frusta', 'Catena Chiodata', 'Sciabola Elfica');
+  // DES al posto della FOR ai danni: arma a una mano, nessuno scudo (tranne il buckler) e nessuna seconda arma
+  function danniDaDes(d, a) {
+    if (a.tipo === 'distanza' || (a.carDanni && a.carDanni !== 'FOR') || (d.dueArmi && secondaArma(d)) || d.armature.some((x) => x.indossata && x.tipo === 'scudo' && !/buckler|brocchiere/i.test(x.nome || ''))) return false;
+    return (haTalento(d, 'Grazia della Scherma') && eArma(a, 'Stocco')) || (haTalento(d, 'Grazia Stellare') && eArma(a, 'Astrum'))
+      || (haTalento(d, 'Danza del Derviscio') && eArma(a, 'Scimitarra')) || sceltePer(d, 'Grazia Tagliente').some((s) => eArma(a, s));
+  }
+  // Combattere con Due Armi: l'arma impugnata nella mano secondaria (d.dueArmi = id) e le penalità alle due mani
+  const secondaArma = (d) => (haTalento(d, 'Combattere con Due Armi') && d.dueArmi && d.armi.find((a) => a.id === d.dueArmi)) || null;
+  // Attacco Naturale Migliorato: il dado sale di un passo
+  const PASSI_DADO = [['1d2', '1d3', '1d4', '1d6', '1d8', '2d6', '3d6', '4d6', '6d6', '8d6', '12d6'], ['1d10', '2d8', '3d8', '4d8', '6d8', '8d8', '12d8']];
+  const passoSu = (dado) => { for (const s of PASSI_DADO) { const i = s.indexOf(String(dado).trim()); if (i >= 0 && i < s.length - 1) return s[i + 1]; } return dado; };
   // Arma Focalizzata / Specializzata (normale e Superiore) sull'arma scelta: bonus al colpo e ai danni di quell'arma.
   // L'arma si riconosce se il suo nome contiene la scelta del talento (es. talento "(spada lunga)", arma "Spada lunga +1").
   // Critico Migliorato: intervallo di minaccia raddoppiato («19-20/×2» → «17-20/×2», «20/×3» → «19-20/×3»)
@@ -4879,7 +5157,7 @@ window.creaPF1 = function creaPF1(ctx) {
       studio: L >= 4 && !tolto('Combattimento Studiato') ? Math.floor(L / 2) : 0, // Combattimento Studiato
       durata: Math.max(1, INT),
       colpo: L >= 4 && !tolto('Colpo Studiato') ? Math.min(9, 1 + Math.floor((L - 4) / 2)) : 0, // Colpo Studiato: 1d6 al 4°, +1d6 ogni 2 livelli, 9d6 al 20°
-      nDoti: L >= 3 ? Math.floor((L - 1) / 2) : 0, // 3°, 5°, 7°…
+      nDoti: L >= 3 ? Math.floor((L - 1) / 2) + quanteVolte(d, 'Dote da Investigatore Extra') : 0, // 3°, 5°, 7°…
     };
   }
   // Scoprire Trappole: + ½ livello (minimo +1) a Disattivare Congegni (a Percezione solo per trovare trappole: nota nella sezione)
@@ -4920,7 +5198,7 @@ window.creaPF1 = function creaPF1(ctx) {
       [2, 'Individuazione dell\'Allineamento', 'bene, caos, legge o male a volontà, uno alla volta'],
       [2, 'Seguire Tracce', `+${Math.floor(L / 2)} a Sopravvivenza per seguire o identificare tracce`],
       [3, 'Talenti di Squadra', `${Math.floor(L / 3)} talenti bonus di squadra (si aggiungono tra i talenti); Tattiche Solitarie: gli alleati contano come se li avessero`],
-      [5, 'Anatema', `${L} round al giorno, azione veloce: l'arma diventa anatema contro un tipo di creatura${L >= 12 ? ' (+4d6, Anatema Maggiore)' : ' (+2d6)'}`],
+      [5, 'Anatema', `${L + 3 * quanteVolte(d, 'Anatema Extra')} round al giorno, azione veloce: l'arma diventa anatema contro un tipo di creatura${L >= 12 ? ' (+4d6, Anatema Maggiore)' : ' (+2d6)'}`],
       [5, 'Rivela Bugie', `${L} round al giorno, azione immediata`],
       [11, 'Prestante', 'TS di Tempra e Volontà superati contro effetti parziali: nessun effetto (armatura leggera, media o nessuna)'],
       [14, 'Sfruttare Debolezze', 'i critici ignorano la RD e sospendono la rigenerazione'],
@@ -5054,10 +5332,13 @@ window.creaPF1 = function creaPF1(ctx) {
   function talentiArma(d, a) {
     const nomeArma = norm(tipoArma(a));
     const eQuella = (scelta) => armaCombacia(nomeArma, scelta);
+    const mitico = (talento) => haTalento(d, `${talento} (Mitico)`) && scelteMitiche(d, talento).some(eQuella);
     const per = (talento) => d.capacita.some((x) => baseTalento(x.nome || '') === norm(talento) && eQuella(sceltaTalento(x.nome)));
     return {
-      colpo: (per('Arma Focalizzata') ? 1 : 0) + (per('Arma Focalizzata Superiore') ? 1 : 0),
-      danni: (per('Arma Specializzata') ? 2 : 0) + (per('Arma Specializzata Superiore') ? 2 : 0),
+      colpo: (((per('Arma Focalizzata') ? 1 : 0) + (per('Arma Focalizzata Superiore') ? 1 : 0)) * (mitico('Arma Focalizzata') ? 2 : 1))
+        + (haTalento(d, 'Arma Focalizzata Gnomesca') && /gnomesc/.test(nomeArma) ? 1 : 0),
+      danni: (per('Arma Specializzata') ? 2 : 0) + (per('Arma Specializzata Superiore') ? 2 : 0) + (mitico('Arma Specializzata') ? Math.floor(n(d.mitico?.grado) / 2) : 0),
+      criticoMitico: mitico('Critico Migliorato'),
       criticoMigliorato: per('Critico Migliorato'),
     };
   }
@@ -5232,7 +5513,7 @@ window.creaPF1 = function creaPF1(ctx) {
   function pistoleroDi(d, m) {
     const L = livelloClasse(d, 'Pistolero');
     const ps = d.pistolero = d.pistolero || { grinta: null, armi: [] };
-    const max = Math.max(1, m.SAG) + n(ps.extra); // grinta massima (talenti come Grinta Extra: «extra»)
+    const max = Math.max(1, m.SAG) + n(ps.extra) + 2 * quanteVolte(d, 'Grinta Extra'); // grinta massima («extra»: oggetti e altre fonti)
     const grinta = ps.grinta === null || ps.grinta === undefined || ps.grinta === '' ? max : Math.max(0, n(ps.grinta));
     const armature = d.armature.filter((a) => a.indossata && a.tipo !== 'scudo');
     const pesante = armature.some((a) => /Medie|Pesanti/.test(categoriaArmatura(a)));
@@ -5270,7 +5551,7 @@ window.creaPF1 = function creaPF1(ctx) {
       // nell'ordine di scelta: la prima ha il bonus più alto
       manovre: ab.manovre.slice(0, nManovre).map((x, i) => [x, nManovre - i]).filter(([x]) => x), nManovre,
       ca: L >= 4 && !pesante ? (L >= 18 ? 4 : L >= 13 ? 3 : L >= 9 ? 2 : 1) : 0,
-      fless: Math.max(4, 3 + Math.floor(L / 2)), flessTalenti: L >= 20 ? 'quanti vuole' : L >= 10 ? 3 : L >= 6 ? 2 : 1,
+      fless: Math.max(4, 3 + Math.floor(L / 2)) + 3 * quanteVolte(d, 'Flessibilità Marziale Extra'), flessTalenti: L >= 20 ? 'quanti vuole' : L >= 10 ? 3 : L >= 6 ? 2 : 1,
       ko: L >= 16 ? 3 : L >= 10 ? 2 : L >= 4 ? 1 : 0, koCD: 10 + Math.floor(L / 2) + Math.max(m.FOR, m.DES),
       talentiBonus: L >= 2 ? 1 + Math.floor((L - 2) / 3) : 0,
       raffica: L >= 2, rafficaAttiva: L >= 2 && !!ab.raffica, extraRaffica: L >= 15 ? 3 : L >= 8 ? 2 : 1,
@@ -5910,7 +6191,8 @@ window.creaPF1 = function creaPF1(ctx) {
     const a = magusDi(d, c.m);
     const { L, mg, m } = a;
     const inc = d.incantatori.find((x) => nomeClasse(x.classe) === 'Magus');
-    const conc = c.incantatori.find((x) => x.id === inc?.id)?.conc;
+    const ciMg = c.incantatori.find((x) => x.id === inc?.id);
+    const conc = ciMg && ciMg.conc + ciMg.dif;
     const altri = [[2, 'Colpo Incantato', 'lancia un incantesimo a contatto e lo scarica con un attacco dell’arma: danni dell’arma più incantesimo; critico con l’intervallo dell’arma, ma l’incantesimo fa solo ×2'],
       [4, 'Ricordare Incantesimi', `azione veloce: recupera un incantesimo già lanciato con tanti punti quanto ${L >= 11 && !a.senza('Ricordare Incantesimi Migliorato') ? 'metà del' : 'il'} suo livello (minimo 1)`],
       [7, 'Riserva di Conoscenza', `preparando gli incantesimi, fino a ${Math.max(0, m.INT)} punti: per ognuno prepara un incantesimo da magus che non ha nel libro`],
@@ -6412,7 +6694,7 @@ window.creaPF1 = function creaPF1(ctx) {
       dolorosa: senza('Occhiata Dolorosa') ? 0 : Math.max(1, Math.floor(L / 2)), dadi: Math.floor(L / 3),
       usi: Math.max(0, Math.max(1, Math.floor(L / 2)) + n(m.CAR) + 2 * quanteVolte(d, 'Trucco del Mesmerista Extra')), noti: 1 + Math.floor(L / 2) - sceltePerse(d, 'Mesmerista', /^trucc/, 1, L),
       audaci: senza('Occhiata Audace') ? 0 : passiDa(L, 3, 4) - sceltePerse(d, 'Mesmerista', /occhiata audace/, 1, L),
-      insieme: L >= 5 && !senza('Trucchi Multipli') ? 2 + Math.floor((L - 5) / 4) : 1, tocco: L >= 3 && !senza('Tocco Terapeutico') ? Math.max(0, 3 + n(m.CAR)) : 0,
+      insieme: L >= 5 && !senza('Trucchi Multipli') ? 2 + Math.floor((L - 5) / 4) : 1, tocco: L >= 3 && !senza('Tocco Terapeutico') ? Math.max(0, 3 + n(m.CAR)) + 2 * quanteVolte(d, 'Tocco Terapeutico Extra') : 0,
       potenza: senza('Potenza Mentale') ? 0 : Math.min(4, Math.floor(L / 5)),
     };
   }
@@ -6805,7 +7087,7 @@ window.creaPF1 = function creaPF1(ctx) {
     return `<div class="fede-righe">
         <div><span class="muto">Grinta</span> <b>${pi.grinta}</b> / ${pi.max}
           <button class="btn-mini" data-azione="pf1-grinta" data-id="${id}" data-d="-1" title="Spendi 1 punto">−1</button><button class="btn-mini" data-azione="pf1-grinta" data-id="${id}" data-d="1" title="Riguadagna 1 punto (critico o colpo mortale con un'arma da fuoco)">+1</button>
-          <label class="muto" title="Punti in più da talenti (es. Grinta Extra +2) o oggetti">extra ${aiutanti(p, c).num("pistolero|extra", pi.ps.extra ?? "", "class=\"pf-corto\" min=\"0\" data-ridisegna-pf1")}</label>
+          <label class="muto" title="Punti in più da oggetti o altro (il talento Grinta Extra si conta da solo)">extra ${aiutanti(p, c).num("pistolero|extra", pi.ps.extra ?? "", "class=\"pf-corto\" min=\"0\" data-ridisegna-pf1")}</label>
           <small class="muto">ogni giorno torna a SAG (minimo 1); si riguadagna con un critico confermato o un colpo mortale con un'arma da fuoco</small></div>
         ${pi.L >= 2 ? `<div><span class="muto">Leggiadria</span> ${pi.leggiadriaPersa ? '<span class="oltre">persa con l\'armatura media o pesante</span>' : `<b>+${pi.leggiadria}</b> schivare alla CA <small class="muto">(già nella CA; senza armatura o con armatura leggera)</small>`}</div>` : ''}
         ${pi.L >= 3 ? `<div><span class="muto">Iniziativa del Pistolero</span> ${pi.iniziativa ? '<b>+2</b> <small class="muto">(già nell\'Iniziativa)</small>' : '<span class="muto">serve almeno 1 punto grinta</span>'}</div>` : ''}
@@ -6820,6 +7102,10 @@ window.creaPF1 = function creaPF1(ctx) {
         <ul class="pf-poteri">${ARDIMENTI.map(([nome, eff]) => `<li><b>${esc(nome)}</b> — ${esc(eff)}</li>`).join('')}</ul></details>`;
   }
   // Padronanza delle Armi dell'Intrepido: moltiplicatore del critico +1
+  // Critico Migliorato mitico: moltiplicatore +1, fino a ×6
+  const critMitico = (si, crit) => (si ? String(crit).replace(/[×x](\d+)/, (_, k) => `×${Math.min(6, Number(k) + 1)}`) : crit);
+  const apMitico = (d) => haTalento(d, 'Attacco Poderoso (Mitico)');
+  const mlMitica = (d) => haTalento(d, 'Mira Letale (Mitico)');
   const critIntrepido = (crit, padronanza) => (padronanza ? String(crit).replace(/[×x](\d+)/, (_, k) => `×${Number(k) + 1}`) : crit);
   // ---- Intrepido: Eleganza, Gesta, Accuratezza, Vita Affascinante, Leggiadria, Addestramento nelle Armi (pagina «Intrepido») ----
   // Gesta: [nome, livello, costo in eleganza, effetto in breve]
@@ -6853,7 +7139,7 @@ window.creaPF1 = function creaPF1(ctx) {
   function intrepidoDi(d, m) {
     const L = livelloClasse(d, 'Intrepido');
     const it = d.intrepido = d.intrepido || { eleganza: null, vitaUsati: 0, extra: '' };
-    const max = Math.max(1, m.CAR) + n(it.extra);
+    const max = Math.max(1, m.CAR) + n(it.extra) + 2 * quanteVolte(d, 'Eleganza Extra');
     const eleganza = it.eleganza === null || it.eleganza === undefined || it.eleganza === '' ? max : Math.max(0, n(it.eleganza));
     const pesante = d.armature.some((a) => a.indossata && a.tipo !== 'scudo' && /Medie|Pesanti/.test(categoriaArmatura(a)));
     return {
@@ -6876,7 +7162,7 @@ window.creaPF1 = function creaPF1(ctx) {
     return `<div class="fede-righe">
         <div><span class="muto">Eleganza</span> <b>${it.eleganza}</b> / ${it.max}
           <button class="btn-mini" data-azione="pf1-eleganza" data-id="${id}" data-d="-1" title="Spendi 1 punto">−1</button><button class="btn-mini" data-azione="pf1-eleganza" data-id="${id}" data-d="1" title="Riguadagna 1 punto (critico confermato o colpo mortale con un'arma perforante leggera o a una mano)">+1</button>
-          <label class="muto" title="Punti in più da talenti (es. Eleganza Extra) o oggetti">extra ${aiutanti(p, c).num('intrepido|extra', it.it.extra ?? '', 'class="pf-corto" min="0" data-ridisegna-pf1')}</label>
+          <label class="muto" title="Punti in più da oggetti o altro (il talento Eleganza Extra si conta da solo)">extra ${aiutanti(p, c).num('intrepido|extra', it.it.extra ?? '', 'class="pf-corto" min="0" data-ridisegna-pf1')}</label>
           <small class="muto">ogni giorno torna a CAR (minimo 1); si riguadagna con un critico confermato o un colpo mortale in mischia con un'arma perforante leggera o a una mano (non contro indifesi, ignari o con meno della metà dei suoi DV)${livelloClasse(d, 'Pistolero') ? '; con il Pistolero eleganza e grinta sono una riserva sola' : ''}</small></div>
         <div><span class="muto">Accuratezza dell'Intrepido</span> <small class="muto">Arma Accurata con le armi da mischia perforanti leggere o a una mano (DES a colpire, già negli attacchi: ${adatte.length ? esc(adatte.join(', ')) : 'nessuna arma adatta negli Attacchi'}); conta come avere Arma Accurata; CAR al posto di INT nei prerequisiti dei talenti di combattimento</small></div>
         ${it.vita ? `<div><span class="muto">Vita Affascinante</span> <span class="pf-pallini">${pallini(it.vita, Math.min(it.vita, n(it.it.vitaUsati)), `data-azione="pf1-vita-affascinante" data-id="${id}"`)}</span>
@@ -6910,7 +7196,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const L = livelloClasse(d, 'Convocatore');
     const cv = d.convocatore = d.convocatore || { evocaUsati: 0, richiamoUsati: 0, scudo: false };
     return {
-      L, cv, evoca: Math.max(0, 3 + m.CAR), evocaLiv: Math.min(9, Math.ceil(L / 2)),
+      L, cv, evoca: Math.max(0, 3 + m.CAR) + quanteVolte(d, 'Evocazioni Extra'), evocaLiv: Math.min(9, Math.ceil(L / 2)),
       richiamo: L >= 6 ? 1 + Math.floor((L - 6) / 4) : 0,
       scudo: L >= 4 && cv.scudo ? (L >= 12 ? 4 : 2) + bonusEidolon(d).scudo : 0,
     };
@@ -6957,7 +7243,7 @@ window.creaPF1 = function creaPF1(ctx) {
     return {
       L, pa,
       punire: Math.min(7, 1 + Math.floor((L - 1) / 3)), // 1°, 4°, 7°… fino a 7 al giorno al 19°
-      nIndulgenze: Math.floor(L / 3), // 3°, 6°, 9°…
+      nIndulgenze: Math.floor(L / 3) + quanteVolte(d, 'Indulgenza Extra'), // 3°, 6°, 9°…
       legameUsi: L >= 5 ? Math.min(4, 1 + Math.floor((L - 5) / 4)) : 0, // 5°, 9°, 13°, 17°
       legameArma: L >= 5 ? Math.min(6, 1 + Math.floor((L - 5) / 3)) : 0, // +1 al 5°, poi ogni 3 livelli, +6 al 20°
       car: Math.max(0, c.m.CAR),
@@ -6995,13 +7281,14 @@ window.creaPF1 = function creaPF1(ctx) {
   function arcanistaDi(d, c) {
     const L = livelloClasse(d, 'Arcanista');
     const a = d.arcanista = d.arcanista || { punti: null, consumati: 0, exploit: [] };
-    const max = 3 + L;
-    const giornaliera = Math.min(max, 3 + Math.floor(L / 2));
+    const scorta = 3 * quanteVolte(d, 'Scorta Extra');
+    const max = 3 + L + scorta;
+    const giornaliera = Math.min(max, 3 + Math.floor(L / 2) + scorta);
     const punti = a.punti === null || a.punti === undefined || a.punti === '' ? giornaliera : Math.max(0, Math.min(max, n(a.punti)));
     return {
       L, a, max, giornaliera, punti,
       consumare: Math.max(1, c.m.CAR), // usi al giorno di Consumare Incantesimi
-      nExploit: L >= 1 ? 1 + Math.floor((L - 1) / 2) : 0, // 1°, 3°, 5°… 19°
+      nExploit: L >= 1 ? 1 + Math.floor((L - 1) / 2) + quanteVolte(d, 'Exploit dell\'Arcanista Extra') : 0, // 1°, 3°, 5°… 19°
       cd: 10 + Math.floor(L / 2) + c.m.CAR,
     };
   }
@@ -8507,14 +8794,24 @@ window.creaPF1 = function creaPF1(ctx) {
   const capInModifica = new Set();
   const effettoTalento = (nome, c) => window.PF1_TALENTI_EFFETTI?.effetto(nome, { bab: c?.bab, dv: c?.liv }) || '';
   // Il bonus di questo talento è già sommato nei numeri della scheda?
-  const SEMPRE_CONTATI = new Set(['robustezza', 'bombe extra', 'incanalare extra', 'evoluzione extra']);
+  const SEMPRE_CONTATI = new Set(['Robustezza', 'Robustezza (Mitico)', 'Manovre Agili', 'Addestramento nel Combattimento Difensivo', 'Addestramento nel Combattimento Difensivo (Mitico)', 'Scudo Specializzato',
+    'Scudo Focalizzato', 'Scudo Focalizzato Superiore', 'Scudo Focalizzato (Mitico)', 'Arma Accurata', 'Grazia della Scherma', 'Grazia Stellare', 'Danza del Derviscio', 'Arma Focalizzata Gnomesca', 'Prodezza Intimidatrice',
+    'Stile della Scimmia', 'Mobilità', 'Mobilità (Mitico)', 'Incantare in Combattimento', 'Prete Combattente (Mitico)', 'Concentrazione Prodigiosa', 'Incantesimi Inarrestabili', 'Incantesimi Inarrestabili Superiore',
+    'Incantesimi Inarrestabili (Mitico)', 'Attacco Poderoso', 'Attacco Poderoso (Mitico)', 'Mira Letale', 'Mira Letale (Mitico)', 'Furia Focalizzata', 'Tiro Ravvicinato', 'Tiro Ravvicinato (Mitico)', 'Combattere con Due Armi',
+    'Combattere con Due Armi Migliorato', 'Combattere con Due Armi Superiore', 'Difendere con Due Armi', 'Difendere con Due Armi (Mitico)', 'Doppio Taglio', 'Arma Focalizzata (Mitico)', 'Arma Specializzata (Mitico)',
+    'Critico Migliorato (Mitico)', 'Incantesimi Focalizzati (Mitico)', 'Elemento Focalizzato (Mitico)', 'Spirito Elfico', 'Improvvisazione', 'Improvvisazione Migliorata', 'Dilettante',
+    ...['Bombe', 'Incanalare', 'Evoluzione', 'Rivelazione', 'Grinta', 'Eleganza', 'Indulgenza', 'Scorta', 'Exploit dell\'Arcanista', 'Dote da Investigatore', 'Dote da Ladro', 'Dote da Predatore', 'Dote Istintiva', 'Anatema',
+      'Flessibilità Marziale', 'Tocco Terapeutico', 'Evocazioni', 'Ira', 'Potere d\'Ira', 'Esibizione Bardica', 'Ki', 'Riserva Arcana', 'Segreto', 'Trucco del Mesmerista', 'Focus Mentale', 'Potere di Focus', 'Amplificazione',
+      'Ispirazione', 'Scoperta', 'Fattura', 'Imposizione delle Mani'].map((x) => `${x} Extra`), 'Riserva Frenica Ampliata', 'Incanalare Migliorato'].map(norm));
   function talentoNeiNumeri(x, d, c) {
     if ((x.tipo || '') !== 'Talento') return false;
     const k = baseTalento(x.nome || '');
     if (SEMPRE_CONTATI.has(k)) return true;
     const scelta = norm(sceltaTalento(x.nome || ''));
-    if (/^(arma focalizzata|arma specializzata|critico migliorato)/.test(k)) return !!scelta && !/\(mitico\)/i.test(x.nome) && (d.armi || []).some((a) => norm(a.nome || '').includes(scelta));
-    if (/^incantesimi focalizzati/.test(k)) return !!scelta;
+    if (/^(arma focalizzata|arma specializzata|critico migliorato)/.test(k)) return !!scelta && !/\(mitico\)/i.test(x.nome) && (d.armi || []).some((a) => armaCombacia(norm(tipoArma(a)), scelta));
+    if (/^(incantesimi|elemento) focalizzat|^grazia tagliente|^attacco naturale migliorato|^mastro artigiano|^studioso|^prodigio/.test(k)) return !!scelta;
+    if (/ (migliorato|superiore)( \(mitico\))?$/.test(k) && MANOVRE_ATT.some((x) => k.startsWith(norm(x) + ' '))) return true;
+    if (TAL_BONUS.ts.has(k) || effettiDiTalento(x.nome || '').length) return true;
     return effettiTalenti({ ...d, capacita: [x] }, Object.keys(c?.abil || {}).map((nome) => ({ nome }))).some((e) => e.fonte === x.nome);
   }
 
@@ -8582,17 +8879,38 @@ window.creaPF1 = function creaPF1(ctx) {
     'critico migliorato': { tipo: 'arma', testo: 'raddoppia l\'intervallo di minaccia dell\'arma scelta (es. 19-20 diventa 17-20)' },
     'competenza nelle armi esotiche': { tipo: 'arma', testo: 'nessuna penalità di −4 con l\'arma esotica scelta', soloEsotiche: true },
     'incantesimi focalizzati': { tipo: 'scuola', testo: '+1 alla CD dei tiri salvezza contro gli incantesimi della scuola scelta' },
+    'elemento focalizzato': { tipo: 'energia', testo: '+1 alla CD degli incantesimi dell\'energia scelta' },
+    'elemento focalizzato superiore': { tipo: 'energia', testo: 'un altro +1 alla CD degli incantesimi dell\'energia scelta', richiede: ['Elemento Focalizzato'] },
+    'resistenza ampliata': { tipo: 'scuola', testo: '+2 razziale ai tiri salvezza contro la scuola scelta' },
+    'attacco naturale migliorato': { tipo: 'naturale', testo: 'il dado del danno dell\'attacco scelto sale di un passo da solo: nella riga dell\'arma lascia il dado normale' },
+    'grazia tagliente': { tipo: 'arma', testo: 'DES al posto della FOR ai danni con l\'arma scelta, a una mano', richiede: ['Arma Focalizzata'] },
+    'mastro artigiano': { tipo: 'abilita', testo: '+2 a un\'abilità di Artigianato o Professione', solo: /^(artigianato|professione)\b/ },
+    studioso: { tipo: 'coppia', testo: '+2 a due abilità di Conoscenze (+4 con almeno 10 gradi)', solo: /^conoscenze\b/ },
+    prodigio: { tipo: 'coppia', testo: '+2 a due abilità di Artigianato, Intrattenere o Professione (+4 con almeno 10 gradi)', solo: /^(artigianato|intrattenere|professione)\b/ },
+    ...Object.fromEntries([...TAL_BONUS.opzioni].map(([k]) => [k, { tipo: 'opzione', testo: 'una delle voci del talento: la scheda ne somma i bonus fissi' }])),
     'incantesimi focalizzati superiore': { tipo: 'scuola', testo: 'un altro +1 alla CD degli incantesimi della scuola scelta', richiede: ['Incantesimi Focalizzati'] },
   };
   // Testi della finestra per tipo di scelta
   const PAROLE_SCELTA = {
+    energia: { domanda: 'Quale energia?', voce: 'l\'energia', una: 'un\'energia', richiesti: 'Energie con i talenti richiesti' },
+    naturale: { domanda: 'Quale attacco naturale?', voce: 'l\'attacco', una: 'un attacco', richiesti: 'Attacchi naturali' },
+    coppia: { domanda: 'Su quali abilità?', voce: 'le due abilità', una: 'una coppia', richiesti: 'Abilità' },
+    opzione: { domanda: 'Quale voce?', voce: 'la voce', una: 'una voce', richiesti: 'Voci' },
     abilita: { domanda: 'Su quale abilità?', voce: 'l\'abilità', una: 'un\'abilità', richiesti: 'Abilità con i talenti richiesti' },
     arma: { domanda: 'Con quale arma?', voce: 'l\'arma', una: 'un\'arma', richiesti: 'Armi con i talenti richiesti' },
     scuola: { domanda: 'Su quale scuola di magia?', voce: 'la scuola', una: 'una scuola', richiesti: 'Scuole con i talenti richiesti' },
   };
   // Incantesimi Focalizzati (e Superiore) sulla scuola di un incantesimo: +1 alla CD per ciascuno
-  const focusScuola = (d, scuola) => ['Incantesimi Focalizzati', 'Incantesimi Focalizzati Superiore']
-    .filter((t) => scuola && sceltePer(d, t).some((x) => norm(String(scuola)).startsWith(norm(x)))).length;
+  const focusScuola = (d, scuola) => {
+    if (!scuola) return 0;
+    const s = norm(String(scuola));
+    const quella = (x) => s.startsWith(norm(x));
+    const energia = (x) => new RegExp(`\\[[^\\]]*\\b${norm(x)}\\b`).test(s); // descrittore: «Invocazione [fuoco]»
+    const conta = (lista, vale) => lista.filter((t) => sceltePer(d, t).some(vale)).length;
+    const mitico = (t, vale) => (scelteMitiche(d, t).some(vale) ? 1 : 0);
+    return conta(['Incantesimi Focalizzati', 'Incantesimi Focalizzati Superiore'], quella) + mitico('Incantesimi Focalizzati', quella)
+      + conta(['Elemento Focalizzato', 'Elemento Focalizzato Superiore'], energia) + mitico('Elemento Focalizzato', energia);
+  };
   const talentoConScelta = (nome) => TALENTI_CON_SCELTA[norm(nome)] || null;
   // Scelte già fatte per un talento (es. le armi di «Arma Focalizzata (…)»)
   const sceltePer = (d, nomeTalento) => d.capacita.filter((x) => baseTalento(x.nome || '') === norm(nomeTalento)).map((x) => sceltaTalento(x.nome)).filter(Boolean);
@@ -8637,7 +8955,17 @@ window.creaPF1 = function creaPF1(ctx) {
       const ok = sceltePer(d, spec.richiede[0]).filter((x) => spec.richiede.every((r) => sceltePer(d, r).some((y) => norm(y) === norm(x))));
       return [[PAROLE_SCELTA[spec.tipo].richiesti, [...new Set(ok)].filter(libera)]].filter(([, l]) => l.length);
     }
-    if (spec.tipo === 'abilita') return [['Abilità', abilitaPerTalento(p).filter(libera)]].filter(([, l]) => l.length);
+    if (spec.tipo === 'abilita') return [['Abilità', abilitaPerTalento(p).filter((x) => libera(x) && (!spec.solo || spec.solo.test(norm(x))))]].filter(([, l]) => l.length);
+    if (spec.tipo === 'coppia') {
+      const prese = new Set(d.capacita.filter((x) => baseTalento(x.nome || '') === norm(t.nome)).flatMap((x) => abilitaCoppia(x.nome)).map(norm));
+      return [['Abilità', abilitaPerTalento(p).filter((x) => spec.solo.test(norm(x)) && !prese.has(norm(x)))]].filter(([, l]) => l.length > 1);
+    }
+    if (spec.tipo === 'opzione') return [['Voci', Object.keys(TAL_BONUS.opzioni.get(norm(t.nome)) || {}).filter(libera)]].filter(([, l]) => l.length);
+    if (spec.tipo === 'energia') return [['Energie', ['Acido', 'Elettricità', 'Freddo', 'Fuoco'].filter(libera)]].filter(([, l]) => l.length);
+    if (spec.tipo === 'naturale') {
+      const suoi = [...new Set(d.armi.filter(eNaturale).map((a) => tipoArma(a)))];
+      return [['Gli attacchi del personaggio', suoi.filter(libera)], ['Altri attacchi naturali', EQUIP.armi.filter((v) => v[1] === 'Attacchi Naturali' && !suoi.some((x) => norm(x) === norm(v[0]))).map((v) => v[0]).filter(libera)]].filter(([, l]) => l.length);
+    }
     if (spec.tipo === 'scuola') return [['Scuole', SCUOLE_INC.filter((x) => x !== 'Universale').filter(libera)]].filter(([, l]) => l.length);
     const esotica = (x) => EQUIP.armi.some((v) => v[1] === 'Armi Esotiche' && norm(v[0]) === norm(x));
     const mie = [...new Set(d.armi.map((a) => tipoArma(a)).filter(Boolean))].filter((x) => !spec.soloEsotiche || esotica(x));
@@ -8646,6 +8974,11 @@ window.creaPF1 = function creaPF1(ctx) {
       gruppi.push([cat, EQUIP.armi.filter((v) => v[1] === cat && !mie.some((m) => norm(m) === norm(v[0]))).map((v) => v[0]).filter(libera)]);
     }
     return gruppi.filter(([, l]) => l.length);
+  }
+  // Prerequisiti che la scheda non può leggere (eventi, affiliazioni…): si chiede conferma prima di aggiungere il talento
+  function confermaPrerequisiti(t, s) {
+    const dubbi = s.req.filter((r) => r.esito !== true && r.esito !== false).map((r) => `• ${r.testo}`);
+    return s.stato !== 'forse' || !dubbi.length || confirm(`${t.nome}: la scheda non può controllare da sola questi prerequisiti:\n\n${dubbi.join('\n')}\n\nLi soddisfi?`);
   }
   // Scelta in corso: talento già in scheda da completare (sostituisci: id della riga) o dati in più per la riga nuova (extra)
   let sceltaInCorso = null;
@@ -8662,7 +8995,8 @@ window.creaPF1 = function creaPF1(ctx) {
       return;
     }
     const gradi = (a) => n(d.abil[a]?.gradi);
-    const opzione = (x) => `<option value="${esc(x)}">${esc(x)}${spec.tipo === 'abilita' && gradi(x) ? ` (${gradi(x)} gradi)` : ''}</option>`;
+    // Arma: se la competenza non viene dalla classe o da un talento si avvisa (può venire dalla razza o da un archetipo)
+    const opzione = (x) => `<option value="${esc(x)}">${esc(x)}${spec.tipo === 'abilita' && gradi(x) ? ` (${gradi(x)} gradi)` : ''}${spec.tipo === 'arma' && !spec.soloEsotiche && competenzaArma(d, x) !== true ? ' — competenza da verificare' : ''}</option>`;
     const ov = document.createElement('div');
     ov.id = 'st-overlay';
     ov.innerHTML = `<div class="info-box ia-box" role="dialog" aria-label="${esc(t.nome)}">
@@ -8670,7 +9004,8 @@ window.creaPF1 = function creaPF1(ctx) {
       <div class="info-corpo">
         <p class="muto">${esc(spec.testo[0].toUpperCase() + spec.testo.slice(1))}. Puoi prenderlo più volte, ogni volta su ${P.una} diversa${gia.length ? ` (già preso su: ${esc(gia.join(', '))})` : ''}.</p>
         <div class="pf-riga"><label class="pf-largo">${P.domanda} <select id="st-abilita"><option value="">— scegli ${P.voce} —</option>
-          ${gruppi.length === 1 ? gruppi[0][1].map(opzione).join('') : gruppi.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(opzione).join('')}</optgroup>`).join('')}</select></label></div>
+          ${gruppi.length === 1 ? gruppi[0][1].map(opzione).join('') : gruppi.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(opzione).join('')}</optgroup>`).join('')}</select></label>
+          ${spec.tipo === 'coppia' ? `<label class="pf-largo">e <select id="st-abilita2"><option value="">— la seconda —</option>${gruppi[0][1].map(opzione).join('')}</select></label>` : ''}</div>
         <div class="pf-piede"><button class="primario" data-azione="pf1-scelta-talento-ok" data-id="${p.id}" data-nome="${esc(t.nome)}">${opz.sostituisci ? 'Conferma la scelta' : 'Prendi il talento'}</button><button data-azione="pf1-scelta-talento-annulla">Annulla</button></div>
       </div></div>`;
     document.body.appendChild(ov);
@@ -8688,7 +9023,7 @@ window.creaPF1 = function creaPF1(ctx) {
     ctx.render();
     const spec = talentoConScelta(t.nome);
     const bonus = n(d.abil[scelta]?.gradi) >= 10 ? 6 : 3;
-    ctx.toast(`🎖 <b>${esc(nome)}</b> aggiunto ai talenti · ${spec.tipo === 'abilita' ? `${esc(scelta)} +${bonus}${bonus === 3 ? ' (+6 con 10 gradi)' : ''}` : esc(spec.testo)}`);
+    ctx.toast(`🎖 <b>${esc(nome)}</b> aggiunto ai talenti · ${spec.tipo === 'abilita' ? `${esc(scelta)} +${spec.solo ? 2 : bonus}${!spec.solo && bonus === 3 ? ' (+6 con 10 gradi)' : ''}` : esc(spec.testo)}`);
     return true;
   }
   function apriIncAggiuntivi(p) {
@@ -9212,7 +9547,8 @@ window.creaPF1 = function creaPF1(ctx) {
     const voce = (etich, chiave, tiro, dett, extra = '') => `<div class="pf-cr-voce">
         ${tiro ? `<button class="pf-cr-num" data-azione="pf1-tira" data-id="${id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(etich)}">${k(chiave)}</button>` : `<b class="pf-cr-num">${k(chiave)}</b>`}
         <span class="pf-cr-etich">${etich}${extra}</span>${dett ? `<span class="pf-cr-dett" role="tooltip">${k(dett)}</span>` : ''}</div>`;
-    const velPiu = velocitaClasse(d); // Movimento Veloce di Barbaro e Monaco
+    const velTal = velocitaTalenti(d, c.livelloCarico);
+    const velPiu = velocitaClasse(d) + velTal; // Movimento Veloce di Barbaro e Monaco, talenti come Agile
     const vel = velocitaRazza(d) ? velocitaRazza(d) + velPiu : 0;
     return `<div class="pf-cruscotto${crLibero() ? ' pf-cr-libero' : ''}" aria-label="Valori principali">
       <div class="pf-cr-pf" title="${esc(c.pfDett || '')}">
@@ -9228,7 +9564,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${voce('Iniziativa', 'init', 'init', 'dett:init')}
       ${voce('BAB', 'bab', '', '')}
       ${voce('BMC', 'bmc', 'bmc', 'dett:bmc', ` <small>DMC ${k('dmc')}</small>`)}
-      ${vel ? `<div class="pf-cr-voce"><b class="pf-cr-num">${esc(metri(vel))}</b><span class="pf-cr-etich">Velocità</span>${velPiu ? `<span class="pf-cr-dett" role="tooltip">razza ${esc(metri(velocitaRazza(d)))} · Movimento Veloce +${esc(metri(velPiu))}</span>` : ''}</div>` : ''}
+      ${vel ? `<div class="pf-cr-voce"><b class="pf-cr-num">${esc(metri(vel))}</b><span class="pf-cr-etich">Velocità</span>${velPiu ? `<span class="pf-cr-dett" role="tooltip">razza ${esc(metri(velocitaRazza(d)))} ${velPiu - velTal ? ` · classe +${esc(metri(velPiu - velTal))}` : ''}${velTal ? ` · talenti +${esc(metri(velTal))}` : ''}</span>` : ''}</div>` : ''}
       <button class="btn-mini pf-cr-fissa" data-azione="pf1-cr-fissa" title="${crTasto(crLibero()).titolo}">${crTasto(crLibero()).testo}</button>
     </div>`;
   }
@@ -9376,6 +9712,7 @@ window.creaPF1 = function creaPF1(ctx) {
           <div class="pf-valore">${k('ca')}</div>
           <div class="muto">Contatto <b>${k('contatto')}</b> · Impreparato <b>${k('sorpresa')}</b></div>
           <div class="pf-mini"><label>Naturale ${num('ca|naturale', d.ca.naturale)}</label><label>Deviazione ${num('ca|deviazione', d.ca.deviazione)}</label><label>Schivare ${num('ca|schivare', d.ca.schivare)}</label><label>Varie ${num('ca|varie', d.ca.varie)}</label></div>
+          ${c.mobilita ? `<div class="muto">Mobilità: CA <b>${c.ca + c.mobilita}</b> contro gli attacchi di opportunità causati dal suo movimento</div>` : ''}
           <div class="pf-nota">${k('caNota')}</div>
         </div>
         <div class="pf-box">
@@ -9384,6 +9721,7 @@ window.creaPF1 = function creaPF1(ctx) {
           <div class="pf-mini"><label>Varie ${num('iniz|varie', d.iniz.varie)}</label></div>
           <div class="pf-etich pf-spazio">Manovre ${dado('bmc', 'BMC')}</div>
           <div>BMC <b>${k('bmc')}</b> · DMC <b>${k('dmc')}</b></div>
+          ${c.manovre.map((x) => `<div class="muto pf-manovra">${esc(x.nome)} <b>${k(`man:${x.nome}`)}</b> ${dado(`bmc:${x.nome}`, x.nome)} · DMC <b>${k(`mand:${x.nome}`)}</b></div>`).join('')}
           <div class="pf-mini"><label>BMC varie ${num('bmc|varie', d.bmc.varie)}</label><label>DMC varie ${num('dmc|varie', d.dmc.varie)}</label></div>
         </div>
       </div>`;
@@ -9397,7 +9735,7 @@ window.creaPF1 = function creaPF1(ctx) {
           <input class="pf-largo" data-pf1="armi#${a.id}|nome" data-id="${id}" value="${esc(a.nome)}" placeholder="Arma">
           <label title="Che arma è (per Arma Focalizzata, Arma Specializzata, Addestramento nelle Armi…): serve se il nome è un nome proprio, es. «Spada Anatema»">Arma base ${sel(`armi#${a.id}|base`, opzioniArmaBase(), a.base || '', 'data-ridisegna-pf1')}</label>
           <label>${sel(`armi#${a.id}|tipo`, [['mischia', 'Mischia'], ['distanza', 'Distanza']], a.tipo, 'data-ridisegna-pf1')}</label>
-          ${a.tipo === 'mischia' ? `<label class="pf-chk" title="Usa DES per colpire (Arma Accurata)">${chk(`armi#${a.id}|accurata`, a.accurata)} Accurata</label>` : ''}
+          ${a.tipo === 'mischia' ? `<label class="pf-chk" title="Usa DES per colpire (Arma Accurata). Con il talento le armi adatte la usano da sole">${chk(`armi#${a.id}|accurata`, a.accurata)} Accurata</label>${c.armi.find((y) => y.id === a.id)?.accurataTal ? '<small class="muto">✓ DES dal talento</small>' : ''}` : ''}
           <label>Bonus colpire ${num(`armi#${a.id}|bonus`, a.bonus)}</label>
           ${window.ScambioOggetti?.tasto(id, 'armi', a.id) || ''}${togli('armi', a.id)}
         </div>
@@ -9415,13 +9753,21 @@ window.creaPF1 = function creaPF1(ctx) {
     const apDueMani = d.armi.some((a) => a.tipo !== 'distanza' && aDueMani(a));
     const mira = haTalento(d, 'Mira Letale') ? `<div class="pf-riga pf-poderoso">
         <label title="Penalità ai tiri per colpire a distanza in cambio di danni a distanza (scelta prima di attaccare, dura fino al turno dopo)">🏹 Mira Letale
-          ${sel('miraLetale', [['0', 'non usata'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${2 * (i + 1)} danni`])], String(Math.min(apMax, n(d.miraLetale))), 'data-ridisegna-pf1')}</label>
+          ${sel('miraLetale', [['0', 'non usata'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${(mlMitica(d) ? 3 : 2) * (i + 1)} danni`])], String(Math.min(apMax, n(d.miraLetale))), 'data-ridisegna-pf1')}</label>
         <small class="muto">massimo −${apMax} con BAB ${segno(c.bab)} · vale per le armi a distanza, già nei totali · il bonus ai danni non vale per gli attacchi a contatto né per gli effetti che non tolgono PF</small>
       </div>` : '';
+    // Tiro Ravvicinato (bersaglio entro 9 m) e Combattere con Due Armi: si accendono quando servono
+    const ravvicinato = haTalento(d, 'Tiro Ravvicinato') ? `<div class="pf-riga pf-poderoso"><label class="pf-chk">${chk('entro9', d.entro9, 'data-ridisegna-pf1')} 🎯 Tiro Ravvicinato: bersaglio entro 9 m</label>
+        <small class="muto">+${haTalento(d, 'Tiro Ravvicinato (Mitico)') ? 2 : 1} a colpire e ai danni con le armi a distanza, già nei totali quando è acceso</small></div>` : '';
+    const armiSec = d.armi.filter((a) => a.nome && !aDueMani(a) && !eNaturale(a));
+    const dueArmi = haTalento(d, 'Combattere con Due Armi') && d.armi.length > 1 ? `<div class="pf-riga pf-poderoso"><label>⚔⚔ Due armi, nella mano secondaria
+          ${sel('dueArmi', [['', '— una sola arma —'], ...armiSec.map((a) => [a.id, a.nome])], d.dueArmi || '', 'data-ridisegna-pf1')}</label>
+        <small class="muto">−2 a tutti gli attacchi se la secondaria è leggera, altrimenti −4 · la secondaria attacca ${haTalento(d, 'Combattere con Due Armi Superiore') ? 'tre volte' : haTalento(d, 'Combattere con Due Armi Migliorato') ? 'due volte' : 'una volta'} e ha ${haTalento(d, 'Doppio Taglio') ? 'tutta la FOR (Doppio Taglio)' : 'metà FOR'} ai danni${haTalento(d, 'Difendere con Due Armi') ? ' · Difendere con Due Armi: +1 di scudo alla CA' : ''} · già nei totali</small></div>` : '';
+    const criticoFoc = haTalento(d, 'Critico Focalizzato') ? '<p class="muto pf-aiuto">Critico Focalizzato: +4 ai tiri per confermare i critici.</p>' : '';
     const poderoso = haTalento(d, 'Attacco Poderoso') ? `<div class="pf-riga pf-poderoso">
         <label title="Penalità ai tiri per colpire in mischia e alle manovre, in cambio di danni in mischia (scelta prima di attaccare, dura fino al turno dopo)">⚔ Attacco Poderoso
-          ${sel('attaccoPoderoso', [['0', 'non usato'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${2 * (i + 1)} danni${apDueMani ? ` (+${3 * (i + 1)} a due mani)` : ''}`])], String(Math.min(apMax, n(d.attaccoPoderoso))), 'data-ridisegna-pf1')}</label>
-        <small class="muto">massimo −${apMax} con BAB ${segno(c.bab)} · a due mani +3 danni per punto invece di +2 (+${3 * apMax} al massimo), con la mano secondaria la metà · vale per le armi da mischia e la BMC, già nei totali${haTalento(d, 'Furia Focalizzata') ? ' · <b>Furia Focalizzata</b>: con le armi a due mani il primo attacco del turno è senza penalità (già nella sequenza; gli altri attacchi e quelli di opportunità la subiscono)' : ''}</small>
+          ${sel('attaccoPoderoso', [['0', 'non usato'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${(apMitico(d) ? 3 : 2) * (i + 1)} danni${apDueMani ? ` (+${Math.floor((apMitico(d) ? 4.5 : 3) * (i + 1))} a due mani)` : ''}`])], String(Math.min(apMax, n(d.attaccoPoderoso))), 'data-ridisegna-pf1')}</label>
+        <small class="muto">massimo −${apMax} con BAB ${segno(c.bab)} · ${apMitico(d) ? 'mitico: +3 danni per punto, a due mani una volta e mezza' : `a due mani +3 danni per punto invece di +2 (+${3 * apMax} al massimo)`}, con la mano secondaria la metà · vale per le armi da mischia e la BMC, già nei totali${haTalento(d, 'Furia Focalizzata') ? ' · <b>Furia Focalizzata</b>: con le armi a due mani il primo attacco del turno è senza penalità (già nella sequenza; gli altri attacchi e quelli di opportunità la subiscono)' : ''}</small>
       </div>` : '';
 
     // Abilità
@@ -9488,7 +9834,12 @@ window.creaPF1 = function creaPF1(ctx) {
         const nota = String(x.descrizione || '').trim();
         const testo = [breve ? `<span class="cap-breve">${esc(breve)}</span>` : '', nota ? `<span class="cap-nota">${esc(nota)}</span>` : ''].filter(Boolean).join(' ')
           || (t?.prerequisiti ? `<span class="muto">richiede ${esc(t.prerequisiti)}</span>` : '');
-        const etichette = [talentoNeiNumeri(x, d, c) ? '<span class="cap-tag conta" title="La scheda lo somma già da sola">✓ nei numeri</span>' : '',
+        const kTal = baseTalento(x.nome || '');
+        const acceso = (k2) => d.bonus.some((b) => b.attivo && (b.effetti || []).some((e) => e.bersaglio === k2)); // acceso dalla sezione Bonus
+        const spento = (/^tiro ravvicinato/.test(kTal) && !d.entro9) || (/^attacco poderoso/.test(kTal) && !n(d.attaccoPoderoso) && !acceso('attaccoPoderoso')) || (/^mira letale/.test(kTal) && !n(d.miraLetale) && !acceso('tiroMortale'))
+          || (/^(combattere|difendere) con due armi|^doppio taglio/.test(kTal) && !secondaArma(d));
+        const etichette = [!talentoNeiNumeri(x, d, c) ? '' : spento ? '<span class="cap-tag" title="Si accende nella sezione Attacchi: poi la scheda lo somma da sola">si accende negli Attacchi</span>'
+          : '<span class="cap-tag conta" title="La scheda lo somma già da sola">✓ nei numeri</span>',
           t && tipo === 'Talento' ? `<span class="cap-tag">${esc(t.tipi.join(', '))}</span>` : ''].join('');
         const inModifica = capInModifica.has(x.id);
         return `<details class="pf-cap cap-riga" data-cap="${x.id}" ${capAperte.has(x.id) || inModifica ? 'open' : ''}>
@@ -9561,7 +9912,7 @@ window.creaPF1 = function creaPF1(ctx) {
             ${s.nome && incMitici(d).has(norm(s.nome)) ? SEGNO_MITICO : ''}
             ${nomeLibro && s.nome && !nelLibro(inc, s.nome) ? `<small class="oltre" title="Non è scritto nel ${esc(nomeLibro.toLowerCase())}: non si può preparare">non nel ${nomeLibro === 'Famiglio' ? 'famiglio' : nomeLibro === 'Formulario' ? 'formulario' : 'libro'}</small>` : ''}
             <small class="ogg-nota inc-nota" data-mostra="note">${esc(String(s.note || '').trim())}</small>
-            ${f && cdL ? `<small class="pf-cd-foc" title="CD dei tiri salvezza con Incantesimi Focalizzati${f > 1 ? ' e Superiore' : ''} (+${f})">CD ${cdL + f}</small>` : ''}
+            ${f && cdL ? `<small class="pf-cd-foc" title="CD dei tiri salvezza con i talenti Focalizzati (+${f})">CD ${cdL + f}</small>` : ''}
             ${v ? `<small class="inc-scuola muto" title="${esc(v.scuola)}">${esc(v.base)}${s.opposta ? ' · opposta' : ''}</small>` : ''}
             <button class="btn-piccolo inc-lancia" data-azione="pf1-lancia" data-id="${id}" data-inc="${inc.id}" data-inc-sp="${s.id}">Lancia</button></summary>
           <div class="ogg-corpo"><div class="pf-riga pf-incantesimo">
@@ -9656,6 +10007,8 @@ window.creaPF1 = function creaPF1(ctx) {
         <div class="inc-testa"><b class="inc-classe">${esc(inc.classe || 'Nuova classe da incantatore')}</b>
           <span>${esc(inc.car)} <b>${segno(ci.mod)}</b></span><span>Liv. incantatore <b>${k(`inc:${inc.id}:cl`)}</b></span>
           <span>Concentrazione <b>${k(`inc:${inc.id}:conc`)}</b> ${dado('conc:' + inc.id, 'Concentrazione')}</span>
+          ${ci.dif ? `<span title="Lanciando sulla difensiva o in lotta, con i talenti">sulla difensiva <b>${k(`inc:${inc.id}:dif`)}</b> ${dado('concdif:' + inc.id, 'Concentrazione sulla difensiva')}</span>` : ''}
+          <span title="Prova di livello dell'incantatore per superare la resistenza agli incantesimi, con talenti e razza">contro RI <b>${k(`inc:${inc.id}:ri`)}</b> ${dado('ri:' + inc.id, 'Contro la resistenza agli incantesimi')}</span>
         </div>
         <details class="inc-impostazioni" data-ogg-riga="inc-${esc(inc.id)}"${aperta(`inc-${inc.id}`, daImpostare)}><summary>⚙ Impostazioni e tabella degli incantesimi al giorno</summary>
         <div class="pf-riga">
@@ -9885,7 +10238,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${sezione('difese', 'Difese', difese)}
       ${(() => { const R = resistenzeDi(d); const att = [...ENERGIE.filter(([k]) => R.energia[k].immune || R.energia[k].valore).map(([k, nome]) => `${nome.toLowerCase()} ${testoRes(R.energia[k])}`), R.ri.valore ? `RI ${R.ri.valore}` : '', R.fort.valore ? `fortificazione ${R.fort.valore}%` : ''].filter(Boolean);
         return sezione('resistenze', 'Resistenze e fortificazione', sezioneResistenze(p, d, c), att.length ? `<small class="muto">${esc(att.join(' · '))}</small>` : ''); })()}
-      ${sezione('attacchi', 'Attacchi', `${poderoso}${mira}${armi || '<p class="muto">Nessuna arma.</p>'}<div class="pf-piede">${aggiungi('armi', 'Arma')}${sceltaEquip(p, 'armi')}</div>`)}
+      ${sezione('attacchi', 'Attacchi', `${poderoso}${mira}${ravvicinato}${dueArmi}${criticoFoc}${armi || '<p class="muto">Nessuna arma.</p>'}<div class="pf-piede">${aggiungi('armi', 'Arma')}${sceltaEquip(p, 'armi')}</div>`)}
       ${sezione('abilita', 'Abilità', corpoAbil, testaAbil)}
       ${sezione('tratti', 'Tratti', sezioneTratti(p, d))}
       ${sezione('capacita', 'Talenti e capacità', corpoCap)}
@@ -10062,6 +10415,7 @@ window.creaPF1 = function creaPF1(ctx) {
             <div class="tav-riga"><span>BAB</span><b>${k('bab')}</b></div>
             <div class="tav-riga"><span>BMC</span><b>${k('bmc')}</b>${dado('bmc', 'BMC')}</div>
             <div class="tav-riga"><span>DMC</span><b>${k('dmc')}</b></div>
+            ${c.manovre.map((x) => `<div class="tav-riga"><span>${esc(x.nome)}</span><b>${k(`man:${x.nome}`)} / ${k(`mand:${x.nome}`)}</b>${dado(`bmc:${x.nome}`, x.nome)}</div>`).join('')}
             ${p.campi?.['Velocità'] ? `<div class="tav-riga"><span>Velocità</span><b>${esc(p.campi['Velocità'])}</b></div>` : ''}
           </div>
           <div class="tav-box"><div class="pf-etich">Caratteristiche</div>
@@ -10116,9 +10470,11 @@ window.creaPF1 = function creaPF1(ctx) {
       if (x) return tiro(x.tot, `${TS.find((y) => y[0] === k)[1]} ${x.testo || '(situazionale)'}`);
     }
     if (tipo === 'init') return tiro(c.init, 'Iniziativa');
-    if (tipo === 'bmc') return tiro(c.bmc, 'Manovra (BMC)');
+    if (tipo === 'bmc') { const x = arg && c.manovre.find((y) => y.nome === arg); return x ? tiro(x.bmc, `${x.nome} (BMC)`) : tiro(c.bmc, 'Manovra (BMC)'); }
     if (tipo === 'abil') return tiro(c.abil[arg] ?? 0, arg);
     if (tipo === 'conc') { const inc = c.incantatori.find((x) => x.id === arg); return tiro(inc?.conc ?? 0, 'Concentrazione'); }
+    if (tipo === 'concdif') { const inc = c.incantatori.find((x) => x.id === arg); return tiro((inc?.conc ?? 0) + (inc?.dif ?? 0), 'Concentrazione sulla difensiva'); }
+    if (tipo === 'ri') { const inc = c.incantatori.find((x) => x.id === arg); return tiro(inc?.ri ?? 0, 'Contro la resistenza agli incantesimi'); }
     if (tipo === 'impeto') return ctx.eseguiTiro(c.mitico.impeto, `${p.nome} · Impulso mitico`);
     if (tipo === 'empatia') { const L = livelloClasse(dati(p), 'Cacciatore') + livelloClasse(dati(p), 'Druido') + livelloClasse(dati(p), 'Ranger'); return tiro(L + c.m.CAR, 'Empatia selvatica'); }
     if (tipo === 'ispirazione') { const iv = investigatoreDi(dati(p)); return iv.L ? ctx.eseguiTiro(iv.dado, `${p.nome} · Ispirazione`) : null; }
@@ -12256,6 +12612,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (!t) { ctx.toast('Scrivi il nome di un talento dell\'elenco', 'errore'); return; }
       const s = statoTalento(t, p, d, calcola(p, ctx.regDi(p)));
       if (s.stato === 'no') { ctx.toast(`Non puoi prendere <b>${esc(t.nome)}</b>: manca ${esc(s.req.filter((r) => r.esito === false).map((r) => r.testo).join(', '))}`, 'errore'); return; }
+      if (!confermaPrerequisiti(t, s)) return;
       const extra = { descrizione: `Talento bonus (segreto Conoscenza pratica, ${MS})`, segretoMS: 'talento' };
       if (talentoConScelta(t.nome)) { apriSceltaTalento(p, t, { extra }); return; }
       d.capacita.push({ id: uid(), nome: t.nome, tipo: 'Talento', ...extra });
@@ -12303,6 +12660,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const d = dati(p);
       const s = statoTalento(t, p, d, calcola(p, ctx.regDi(p)));
       if (s.stato === 'no') { ctx.toast(`Non puoi prendere <b>${esc(t.nome)}</b>: manca ${esc(s.req.filter((r) => r.esito === false).map((r) => r.testo).join(', '))}`, 'errore'); return; }
+      if (!confermaPrerequisiti(t, s)) return;
       const rip = puoRiprendere(d, t.nome);
       if (!rip.ok) { ctx.toast(rip.max ? `<b>${esc(t.nome)}</b> è già preso ${rip.volte} volte: è il massimo` : `<b>${esc(t.nome)}</b> è già tra i talenti e non si può prendere più di una volta`, 'errore'); return; }
       // Incantesimi Aggiuntivi: prima si sceglie cosa si aggiunge (classe, livello, incantesimi)
@@ -12318,13 +12676,18 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.render();
       if (rip.volte) { ctx.toast(`🎖 <b>${esc(t.nome)}</b> preso di nuovo: ora ${rip.volte + 1} volte`); return; }
       const scelta = /\((?:arma|abilit|scuola|scelt)/i.test(t.prerequisiti) || (/Focalizzat|Specializzazione|Critico Migliorato|Competenza nelle Armi (?:da Guerra|Esotiche)/i.test(t.nome) && !/^Scudo Focalizzato/i.test(t.nome));
-      ctx.toast(`🎖 <b>${esc(t.nome)}</b> aggiunto ai talenti${s.stato === 'forse' ? ' · controlla i prerequisiti in giallo' : ''}${scelta ? ' · scrivi la scelta tra parentesi, es. (spada lunga)' : ''}${/^doppio percorso/.test(norm(t.nome)) ? ' · scegli il secondo percorso nella sezione Mitico' : ''}`);
+      ctx.toast(`🎖 <b>${esc(t.nome)}</b> aggiunto ai talenti${scelta ? ' · scrivi la scelta tra parentesi, es. (spada lunga)' : ''}${/^doppio percorso/.test(norm(t.nome)) ? ' · scegli il secondo percorso nella sezione Mitico' : ''}`);
     },
     'pf1-scelta-talento-ok'(el) {
       const p = ctx.personaggio(el.dataset.id);
       const t = TALENTI.talento(el.dataset.nome);
-      const abil = document.getElementById('st-abilita')?.value;
+      let abil = document.getElementById('st-abilita')?.value;
       if (!p || !t) return;
+      if (talentoConScelta(t.nome)?.tipo === 'coppia') {
+        const due = document.getElementById('st-abilita2')?.value;
+        if (abil && due && abil === due) { ctx.toast('Scegli due abilità diverse', 'errore'); return; }
+        abil = abil && due ? [abil, due].map((x) => x.replace(/\s*\((.+)\)$/, ': $1')).join(' + ') : '';
+      }
       if (!abil) { ctx.toast(`Scegli prima ${PAROLE_SCELTA[talentoConScelta(t.nome)?.tipo]?.voce || 'la voce'}`, 'errore'); return; }
       const opz = sceltaInCorso?.pg === p.id ? sceltaInCorso : {};
       if (prendiTalentoConScelta(p, t, abil, opz)) { document.getElementById('st-overlay')?.remove(); sceltaInCorso = null; }
@@ -12434,6 +12797,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (t) {
         const s = statoTalento(t, p, dati(p), calcola(p, ctx.regDi(p)));
         if (s.stato === 'no') { ctx.toast(`Non puoi prendere <b>${esc(t.nome)}</b>: manca ${esc(s.req.filter((r) => r.esito === false).map((r) => r.testo).join(', '))}`, 'errore'); return; }
+        if (!confermaPrerequisiti(t, s)) return;
         if (norm(t.nome) === norm(NOME_INC_AGGIUNTIVI)) { apriIncAggiuntivi(p); return; }
         // Talento con una scelta (arma, abilità, scuola): se è scritta tra parentesi si controlla, altrimenti si chiede
         const spec = talentoConScelta(t.nome);
@@ -12731,7 +13095,7 @@ window.creaPF1 = function creaPF1(ctx) {
     attacchiCineta: (p) => attacchiCineta(dati(p), calcola(p, ctx.regDi(p))), bruciaCineta,
     attacchiDruido: (p) => attacchiDruido(dati(p), calcola(p, ctx.regDi(p))), formeDruido, attacchiMostro,
     attacchiForma: (p) => attacchiForma(dati(p), calcola(p, ctx.regDi(p))), scelteCombattimento: () => SCELTE,
-    velocitaClasse: (p) => velocitaClasse(dati(p)),
+    velocitaClasse: (p) => velocitaClasse(dati(p)) + velocitaTalenti(dati(p)),
     rangerDi: (p) => rangerDi(dati(p)),
     convocatoreDi: (p) => convocatoreDi(dati(p), calcola(p, ctx.regDi(p)).m),
     sezioneConvocatore: (p) => sezioneConvocatore(p, dati(p), calcola(p, ctx.regDi(p))),
