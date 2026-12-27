@@ -8259,7 +8259,10 @@ window.creaPF1 = function creaPF1(ctx) {
     // Medium con lo spirito del Gerofante o dell'Eretico (Fonte di Energia, dal 6°)
     const med = livelloClasse(d, 'Medium') ? mediumDi(d, c.m) : null;
     if (med?.sp?.incanala && med.ha(1)) out.push({ chiave: 'incanalareMedium', nome: `${med.sp.poteri[1][0]} (${d.medium.spirito})`, usi: 1 + c.m.CAR + incExtra, dadi: Math.ceil(med.L / 2), cd: 10 + Math.floor(med.L / 2) + c.m.CAR, incanala: true, pagina: 'Medium/Spiriti' });
-    return out.map((r) => ({ ...r, usi: Math.max(0, r.usi), usati: n(d.energia.usati[r.chiave]) }));
+    // Incanalare Migliorato: +2 alla CD di ogni energia incanalata
+    const piuCd = quanteVolte(d, 'Incanalare Migliorato') ? 2 : 0;
+    return out.map((r) => ({ ...r, usi: Math.max(0, r.usi), usati: n(d.energia.usati[r.chiave]), ...(r.incanala ? { cd: r.cd + piuCd } : {}),
+      ...(r.incanalaDa ? { incanalaDa: { ...r.incanalaDa, cd: r.incanalaDa.cd + piuCd } } : {}) }));
   }
   // Energia positiva o negativa: dalla scelta del giocatore, altrimenti dall'allineamento della divinità
   function tipoEnergia(d) {
