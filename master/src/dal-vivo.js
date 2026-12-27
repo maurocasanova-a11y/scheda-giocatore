@@ -59,18 +59,25 @@
     return inCorso;
   }
   async function mioUid() { await gettone(); return accesso.uid; }
+  // Identità del master per le campagne online: viaggia con i suoi dati, così ogni suo PC può scrivere nelle stesse stanze
+  const identita = async () => { await gettone(); return { uid: accesso.uid, refreshToken: accesso.refreshToken }; };
+  function usaIdentita(x) {
+    if (!x?.uid || !x.refreshToken || accesso?.uid === x.uid) return;
+    accesso = { uid: x.uid, refreshToken: x.refreshToken, idToken: '', scade: 0 };
+    ricorda();
+  }
 
   // ---------- Database ----------
   const percorso = (p) => String(p).split('/').filter(Boolean).map(encodeURIComponent).join('/');
-  async function db(metodo, p, valore) {
+  async function db(metodo, p, valore, domanda = '') {
     const t = await gettone();
-    return richiestaJson(`${base()}/${percorso(p)}.json?auth=${encodeURIComponent(t)}`, {
+    return richiestaJson(`${base()}/${percorso(p)}.json?auth=${encodeURIComponent(t)}${domanda ? `&${domanda}` : ''}`, {
       method: metodo,
       headers: valore === undefined ? {} : { 'Content-Type': 'application/json' },
       body: valore === undefined ? undefined : JSON.stringify(valore),
     });
   }
-  const leggi = (p) => db('GET', p);
+  const leggi = (p, domanda) => db('GET', p, undefined, domanda); // domanda: es. «shallow=true», solo i nomi delle voci
   const scrivi = (p, v) => db('PUT', p, v);
   const aggiorna = (p, v) => db('PATCH', p, v);
   const aggiungi = (p, v) => db('POST', p, v);
@@ -150,5 +157,5 @@
   }
   const normCodice = (s) => String(s || '').toUpperCase().replace(/\s+/g, '').replace(/^([A-Z]+)(\d{4})$/, '$1-$2');
 
-  window.DalVivo = { configurato, mioUid, leggi, scrivi, aggiorna, aggiungi, cancella, ascolta, codiceNuovo, normCodice, ORA };
+  window.DalVivo = { configurato, mioUid, identita, usaIdentita, leggi, scrivi, aggiorna, aggiungi, cancella, ascolta, codiceNuovo, normCodice, ORA };
 })();
