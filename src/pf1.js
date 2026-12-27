@@ -8191,6 +8191,7 @@ window.creaPF1 = function creaPF1(ctx) {
   // ---- Energia divina e capacità a usi giornalieri ----
   // Quante volte è stato preso un talento (quelli «Extra» si possono prendere più volte)
   const quanteVolte = (d, nome) => d.capacita.filter((x) => baseTalento(x.nome || '') === norm(nome)).length;
+  const oracoloVita = (d) => livelloClasse(d, 'Oracolo') > 0 && d.oracolo?.mistero === 'Vita';
   function risorseDivine(d, c) {
     const out = [];
     const incExtra = 2 * quanteVolte(d, 'Incanalare Extra');
@@ -8217,7 +8218,7 @@ window.creaPF1 = function creaPF1(ctx) {
       out.push({ chiave: 'fervore', nome: 'Fervore', usi: Math.floor(sg / 2) + c.m.SAG, dadi, pagina: 'Sacerdote_Guerriero',
         incanalaDa: sg >= 4 ? { dadi: 1 + Math.floor((sgInc - 2) / 3), cd: 10 + Math.floor(sgInc / 2) + c.m.SAG, nome: 'Incanalare Energia' } : null });
     }
-    const orVita = livelloClasse(d, 'Oracolo') > 0 && d.oracolo.mistero === 'Vita' && (d.oracolo.rivelazioni || []).includes('Incanalare');
+    const orVita = oracoloVita(d) && (d.oracolo.rivelazioni || []).includes('Incanalare');
     if (orVita) {
       const or = conPiu(livelloClasse(d, 'Oracolo'));
       out.push({ chiave: 'incanalareOracolo', nome: 'Incanalare (Mistero della Vita)', usi: 1 + c.m.CAR + incExtra, dadi: Math.ceil(or / 2), cd: 10 + Math.floor(or / 2) + c.m.CAR, incanala: true, pagina: 'Mistero_della_Vita' });
@@ -8236,6 +8237,8 @@ window.creaPF1 = function creaPF1(ctx) {
   function tipoEnergia(d) {
     if (d.energia.tipo) return d.energia.tipo;
     if (livelloClasse(d, 'Antipaladino') && !['Chierico', 'Paladino', 'Oracolo', 'Sacerdote Guerriero'].some((k) => livelloClasse(d, k))) return 'negativa';
+    // Oracolo della Vita (e sciamano con lo stesso spirito): sempre positiva, se non è un'altra classe a incanalare
+    if ((oracoloVita(d) || haSpirito(d, 'Vita')) && !['Chierico', 'Antipaladino', 'Sacerdote Guerriero'].some((k) => livelloClasse(d, k))) return 'positiva';
     const al = divinitaDi(d)?.allineamento || '';
     return al.endsWith('M') ? 'negativa' : 'positiva';
   }
@@ -8255,7 +8258,8 @@ window.creaPF1 = function creaPF1(ctx) {
       </div>`).join('');
     return `<div class="pf-riga"><label>Energia incanalata <select data-pf1="energia|tipo" data-id="${id}" data-ridisegna-pf1>
         ${opz([['', `automatica (${tipo})`], ['positiva', 'positiva — cura i vivi, ferisce i non morti'], ['negativa', 'negativa — ferisce i vivi, cura i non morti']], d.energia.tipo)}</select></label></div>
-      ${righe}`;
+      ${righe}${oracoloVita(d) && !(d.oracolo.rivelazioni || []).includes('Incanalare') ? `<div class="pf-riga"><span class="muto">Il Mistero della Vita permette di incanalare con la rivelazione «Incanalare», non ancora scelta.</span>
+        <button class="btn-piccolo" data-azione="pf1-rivelazione" data-id="${id}" data-nome="Incanalare">+ Prendi Incanalare</button></div>` : ''}`;
   }
   function usaEnergia(p, chiave, modo) {
     const d = dati(p);
@@ -8392,6 +8396,11 @@ window.creaPF1 = function creaPF1(ctx) {
       if (x) sincronizzaCreazione(d, x);
     }
     // Cambiando scuola arcana, sottoscuola e scuole opposte vanno riscelte
+    // Mistero della Vita: la rivelazione Incanalare si prende subito (si può togliere); con un altro mistero non c'è
+    if (el.dataset.pf1 === 'oracolo|mistero') {
+      const altre = (t[0].rivelazioni || []).filter((x) => x !== 'Incanalare');
+      t[0].rivelazioni = el.value === 'Vita' ? ['Incanalare', ...altre] : altre;
+    }
     if (el.dataset.pf1 === 'mago|scuola') { t[0].sotto = ''; t[0].opposte = ['', '']; }
     // Togliendo la tabella automatica, gli slot partono dai valori della tabella (poi si modificano a mano)
     if (/^incantatori#[^|]+\|auto$/.test(el.dataset.pf1) && !t[0].auto) {
@@ -9838,7 +9847,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${livelloClasse(d, 'Arcanista') ? sezione('arcanista', 'Arcanista: Scorta Arcana ed exploit', sezioneArcanista(p, d, c)) : ''}
       ${livelloClasse(d, 'Stregone') || sommaPrest(d, 'stirpe') ? sezione('stirpe', 'Stirpe dello stregone', sezioneStirpe(p, d, c), stirpeDi(d) ? `<small class="muto">${esc(stirpeDi(d).nome)}${d.stregone.tipo ? ` (${esc(d.stregone.tipo)})` : ''}</small>` : '<small class="oltre">da scegliere</small>') : ''}
       ${livelloClasse(d, 'Iracondo di Stirpe') ? sezione('stirpe-ira', 'Stirpe dell\'Iracondo di Stirpe', sezioneStirpeIra(p, d, c), stirpeIraDi(d) ? `<small class="muto">${esc(stirpeIraDi(d).nome)}${d.iracondo.tipo ? ` (${esc(d.iracondo.tipo)})` : ''}</small>` : '<small class="oltre">da scegliere</small>') : ''}
-      ${risorseDivine(d, c).length ? sezione('energia', 'Poteri divini', sezioneEnergia(p, d, c)) : ''}
+      ${risorseDivine(d, c).length || oracoloVita(d) ? sezione('energia', 'Poteri divini', sezioneEnergia(p, d, c)) : ''}
       ${sezione('bonus', 'Bonus e condizioni', corpoBonus + corpoBonusPiede + tabellaCumulo)}
       ${sezione('caratteristiche', 'Caratteristiche', `<div class="griglia-car">${car}</div>`)}
       ${sezione('ts', 'Tiri salvezza', corpoTs, `<span class="ts-sommario">${TS.map(([k2, nome]) => `${nome.slice(0, 3)} <b>${k('ts:' + k2)}</b>`).join(' · ')}</span>`)}
