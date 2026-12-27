@@ -534,10 +534,20 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const li = pl?.pf1 ? Math.max(0, ...calcola(pl, ctx.regDi(pl)).incantatori.map((x) => n(x.cl))) : 0;
     return ES.voci(inc.sistema, ef.nome, { preset: PRESET_BONUS, avverso: !!a && !!b && a !== b, li });
   }
+  // Mostri uguali: stesso nome del bestiario (o della scheda della campagna) e stesso modificatore, anche se aggiunti in momenti diversi
+  function specieDi(cb) {
+    if (cb.pgId || cb.compagnoId) return '';
+    const senzaNumero = (t) => norm(String(t || '').trim().replace(/\s+\d+$/, ''));
+    return senzaNumero((cb.schedaMostro && ctx.personaggio?.(cb.schedaMostro)?.nome) || cb.mostro || cb.nome);
+  }
+  // «stessa iniziativa» tolta a mano quando si aggiungono: ognuno tira per sé
+  const inizDaSolo = (cb) => cb.inizGruppo === false || (!!cb.gruppo && !cb.inizGruppo);
+  const stessaIniz = (a, b) => !inizDaSolo(a) && !inizDaSolo(b)
+    && ((!!a.gruppo && a.gruppo === b.gruppo) || (!!specieDi(a) && specieDi(a) === specieDi(b) && info(a).modIniz === info(b).modIniz));
   // Iniziativa: modificatore e, in D&D, vantaggio o svantaggio
   function tiraIniz(inc, cb, i) {
-    // Gruppo di mostri con la stessa iniziativa: se un compagno l'ha già, è la sua
-    const compagno = cb.gruppo && cb.inizGruppo ? inc.combattenti.find((x) => x !== cb && x.gruppo === cb.gruppo && x.iniz !== '' && x.iniz != null) : null;
+    // Mostri uguali, un tiro solo: se uno l'ha già, è la sua
+    const compagno = inc.combattenti.find((x) => x !== cb && x.iniz !== '' && x.iniz != null && stessaIniz(cb, x));
     if (compagno) return n(compagno.iniz);
     const v = i.scheda ? null : variazioni(inc, cb);
     if (i.scheda === 'vsb' || inc.dadoIniz) return Dadi.tira(inc.dadoIniz || '1d10').totale + i.modIniz + (v?.iniz || 0);
@@ -1193,7 +1203,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <label title="Per i mostri del bestiario si riempiono da soli: lascia vuoto">CA <input name="ca" type="number" placeholder="auto"></label>
         <label title="Vuoto = PF medi del bestiario; un'espressione (es. 2d8+4) si tira">PF <input name="pf" placeholder="medi o 2d8+4"></label>
         <label class="pf-chk" title="Tira i dadi vita del bestiario per ogni mostro invece dei PF medi"><input type="checkbox" name="tira"> tira i PF</label>
-        <label class="pf-chk" title="Se ne aggiungi più di uno: un solo tiro d'iniziativa per tutto il gruppo, che agisce di fila (e nella vista a pannello sta in una riga sola)"><input type="checkbox" name="inizGruppo" checked> stessa iniziativa</label>
+        <label class="pf-chk" title="Un solo tiro d'iniziativa per tutti i mostri uguali, anche quelli aggiunti dopo: agiscono di fila (e nella vista a pannello sta in una riga sola)"><input type="checkbox" name="inizGruppo" checked> stessa iniziativa</label>
         <label title="Un nome per ogni mostro, separati da virgola (es. Capo, Arciere, Sentinella). Vuoto = numerati: Goblin 1, Goblin 2…">Nomi <input name="nomi" placeholder="facoltativi, separati da virgola"></label>
         <button>Aggiungi</button>
       </form>
@@ -3024,7 +3034,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       return {
         id: uid(), nome: quanti > 1 || da ? `${base} ${da + i + 1}` : base, mostro: m ? nomeRiga(m) : '', sistema: m ? sistema : '', iniz: '',
         modIniz: vuoto(modIniz) ? (m ? n(m[6]) : 0) : n(modIniz),
-        ca: vuoto(ca) ? (m ? m[8] : '') : n(ca), pfMax: pf, pf, condizioni: [], ...(schedaMostro ? { schedaMostro } : {}), ...(gruppo ? { gruppo, inizGruppo: !!inizGruppo } : {}),
+        ca: vuoto(ca) ? (m ? m[8] : '') : n(ca), pfMax: pf, pf, condizioni: [], ...(schedaMostro ? { schedaMostro } : {}), ...(gruppo ? { gruppo } : {}), ...(gruppo || !inizGruppo ? { inizGruppo: !!inizGruppo } : {}),
       };
     });
   }
