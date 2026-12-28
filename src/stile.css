@@ -2218,6 +2218,8 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .vsb-p { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--oro-scuro, #8a6d3b); background: transparent; padding: 0; display: inline-block; }
 .vsb-pallini.attivi .vsb-p { cursor: pointer; }
 .vsb-pallini.attivi .vsb-p:hover { border-color: var(--oro-chiaro, #e8cf96); }
+.vsb-pallini.attivi .vsb-p.caro { opacity: .4; }
+.vsb-limite { margin: 0 0 8px; font-size: 13.5px; }
 .vsb-p.pieno { background: var(--oro, #c9a35a); }
 .vsb-p.pieno.liberi { background: var(--rosso, #e0605a); }
 .vsb-p.pieno.px { background: var(--viola, #b48ad8); }

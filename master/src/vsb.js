@@ -385,6 +385,11 @@ window.creaVSB = function creaVSB(ctx) {
     // Pallini: pieni fino al valore; quelli dei PE e dei punti liberi hanno un colore diverso
     // Attributi, Abilità e Discipline arrivano al massimo della generazione (oltre 5 dall'8ª in giù); Background e Virtù a 5
     const maxDi = (sez, k) => (sez === 'disc' ? (c.ghoul && !discClan(d).includes(k) ? c.maxDisc : c.maxTratto) : sez === 'attr' || sez === 'abil' ? c.maxTratto : 5);
+    // PE per portare un tratto da v ad a, e la frase che compare passando sopra il pallino
+    const peFino = (sez, k, v, a) => { let tot = 0; for (let x = v; x < a; x++) tot += costoPx(d, sez, k, x); return tot; };
+    const costoFino = (sez, k, v, a) => { const q = peFino(sez, k, v, a); return `Da ${v} a ${a}: ${q} PE${q > c.pxResto ? ` (te ne restano ${c.pxResto}, ne mancano ${q - Math.max(0, c.pxResto)})` : ` (ne restano ${c.pxResto})`}`; };
+    // Riga in cima ad Attributi, Abilità e Vantaggi: fin dove si arriva e i PE da spendere
+    const rigaLimite = (cosa) => `<p class="vsb-limite">${cosa}: massimo <b>${c.maxTratto}</b>${ghoul ? '' : ` alla ${c.gen}ª generazione`}${d.passo >= 6 && !d.libero ? ` · PE rimasti <b class="${c.pxResto < 0 ? 'vsb-troppo' : ''}">${c.pxResto}</b> <span class="muto">· passa sopra un pallino per il costo; quelli sbiaditi costano più dei PE rimasti</span>` : ''}</p>`;
     const pallini = (sez, k, max = maxDi(sez, k)) => {
       const v = val(d, sez, k);
       const b = baseDi(d, sez, k);
@@ -392,9 +397,10 @@ window.creaVSB = function creaVSB(ctx) {
       const li = cr + n(d.liberi[sez][k]);
       const on = modificabile(sez);
       const tot = Math.max(max, v);
+      const inGioco = stratoAttivo(d, sez) === 'px';
       return `<span class="vsb-pallini${on ? ' attivi' : ''}" role="group" aria-label="${esc(k)}: ${v}">${Array.from({ length: tot }, (_, i) => {
-        const cls = i < v ? (i < cr ? 'pieno' : i < li ? 'pieno liberi' : 'pieno px') : '';
-        return on ? `<button class="vsb-p ${cls}" data-azione="vsb-pallino" data-id="${id}" data-sez="${sez}" data-k="${esc(k)}" data-v="${i + 1}" title="${i + 1}"></button>` : `<span class="vsb-p ${cls}"></span>`;
+        const cls = i < v ? (i < cr ? 'pieno' : i < li ? 'pieno liberi' : 'pieno px') : inGioco && peFino(sez, k, v, i + 1) > c.pxResto ? 'caro' : '';
+        return on ? `<button class="vsb-p ${cls}" data-azione="vsb-pallino" data-id="${id}" data-sez="${sez}" data-k="${esc(k)}" data-v="${i + 1}" title="${inGioco && i >= v ? costoFino(sez, k, v, i + 1) : i + 1}"></button>` : `<span class="vsb-p ${cls}"></span>`;
       }).join('')}</span>`;
     };
     const spec = (k, v) => (v >= 4 ? `<input class="vsb-spec" data-vsb="spec|${esc(k)}" data-id="${id}" value="${esc(d.spec[k] || '')}" placeholder="specializzazione">` : '');
@@ -459,12 +465,12 @@ window.creaVSB = function creaVSB(ctx) {
       ${sent ? `<p class="vsb-clan"><b>${esc(d.via || d.sentiero)}</b>: Virtù ${esc(c.virtuNomi.v1)} e ${esc(c.virtuNomi.v2)}${sent.aura ? ` · aura «${esc(sent.aura)}»` : ''} <small class="muto">(manuale p. ${sent.pag})</small></p>` : ''}`);
 
     // Attributi
-    const attributi = sezione('attributi', 'Attributi', `<div class="vsb-colonne">${CAT_ATTR.filter((cat) => d.razza !== 'animale' || cat !== 'Sociali').map((cat) => `<div><h4>${esc(cat)}${d.passo <= 5 ? ` <small class="muto">${esc(PRIORITA[d.prioAttr.indexOf(cat)] || '')}</small>` : ''}</h4>
+    const attributi = sezione('attributi', 'Attributi', `${rigaLimite('Attributi')}<div class="vsb-colonne">${CAT_ATTR.filter((cat) => d.razza !== 'animale' || cat !== 'Sociali').map((cat) => `<div><h4>${esc(cat)}${d.passo <= 5 ? ` <small class="muto">${esc(PRIORITA[d.prioAttr.indexOf(cat)] || '')}</small>` : ''}</h4>
         ${ATTR.filter((a) => a.cat === cat).map((a) => { const v = val(d, 'attr', a.sigla); return `<div class="vsb-riga${t.attr === a.sigla ? ' scelto' : ''}">
           <button class="vsb-nome" data-azione="vsb-tira" data-id="${id}" data-tiro="attr:${a.sigla}" title="Usa ${esc(a.nome)} nel prossimo tiro">${esc(a.nome)}</button>${pallini('attr', a.sigla)}${spec(a.nome, v)}</div>`; }).join('')}</div>`).join('')}</div>`);
 
     // Abilità
-    const abilita = sezione('abilita', 'Abilità', `<div class="vsb-colonne">${CAT_ABIL.map((cat) => `<div><h4>${esc(cat)}${d.passo <= 5 ? ` <small class="muto">${esc(PRIORITA[d.prioAbil.indexOf(cat)] || '')}</small>` : ''}</h4>
+    const abilita = sezione('abilita', 'Abilità', `${rigaLimite('Abilità')}<div class="vsb-colonne">${CAT_ABIL.map((cat) => `<div><h4>${esc(cat)}${d.passo <= 5 ? ` <small class="muto">${esc(PRIORITA[d.prioAbil.indexOf(cat)] || '')}</small>` : ''}</h4>
         ${ABIL.filter((a) => a.cat === cat).map((a) => { const v = val(d, 'abil', a.nome); return `<div class="vsb-riga${t.abil === a.nome ? ' scelto' : ''}">
           <span class="vsb-nome">${esc(a.nome)}</span>${pallini('abil', a.nome)}${dado(`abil:${a.nome}`, `${nomeAttr(t.attr)} + ${a.nome}`)}${spec(a.nome, v)}</div>`; }).join('')}</div>`).join('')}</div>`);
 
@@ -473,7 +479,7 @@ window.creaVSB = function creaVSB(ctx) {
     const permesse = discPermesse(d);
     const altreDisc = D.DISCIPLINE.filter((x) => !discElenco.includes(x) && (!permesse || permesse.includes(x)));
     const bgElenco = ghoul ? D.BACKGROUND.filter((k) => k !== 'Generazione') : D.BACKGROUND;
-    const vantaggi = sezione('vantaggi', 'Vantaggi', `<div class="vsb-colonne">
+    const vantaggi = sezione('vantaggi', 'Vantaggi', `${rigaLimite(ghoul && c.maxDisc !== c.maxTratto ? `Background e Virtù massimo <b>5</b> · Discipline fuori famiglia massimo <b>${c.maxDisc}</b> · altre Discipline` : 'Background e Virtù massimo <b>5</b> · Discipline')}<div class="vsb-colonne">
         <div><h4>Discipline</h4>${discElenco.map((k) => `<div class="vsb-riga"><span class="vsb-nome">${esc(k)}${discClan(d).includes(k) ? ` <small class="muto">${ghoul ? 'famiglia' : 'clan'}</small>` : ''}</span>${pallini('disc', k)}${!discClan(d).includes(k) && !val(d, 'disc', k) ? `<button class="btn-x" data-azione="vsb-togli-disc" data-id="${id}" data-k="${esc(k)}" title="Togli">×</button>` : ''}</div>`).join('') || `<p class="muto">${ghoul ? 'Nessuna Disciplina.' : 'Scegli il clan.'}</p>`}
           <select data-azione-sel="vsb-aggiungi-disc" data-vsb-disc data-id="${id}"><option value="">+ altra Disciplina…</option>${opz(altreDisc.map((k) => [k, k]), '')}</select></div>
         <div><h4>Background</h4>${bgElenco.map((k) => `<div class="vsb-riga"><span class="vsb-nome">${esc(k)}</span>${pallini('bg', k)}</div>`).join('')}</div>
@@ -481,7 +487,7 @@ window.creaVSB = function creaVSB(ctx) {
       </div>`);
 
     // Sentiero, Volontà, Sangue, Salute
-    const piuMeno = (cosa) => (d.passo >= 5 && !d.libero ? `<button class="btn-mini" data-azione="vsb-piu" data-id="${id}" data-cosa="${cosa}" data-d="-1" title="Togli un pallino">−</button><button class="btn-mini" data-azione="vsb-piu" data-id="${id}" data-cosa="${cosa}" data-d="1" title="Aggiungi un pallino (${d.passo === 5 ? 'punti liberi' : 'esperienza'})">+</button>` : '');
+    const piuMeno = (cosa) => (d.passo >= 5 && !d.libero ? `<button class="btn-mini" data-azione="vsb-piu" data-id="${id}" data-cosa="${cosa}" data-d="-1" title="Togli un pallino">−</button><button class="btn-mini" data-azione="vsb-piu" data-id="${id}" data-cosa="${cosa}" data-d="1" title="Aggiungi un pallino (${d.passo === 5 ? 'punti liberi' : costoFino(cosa, '', c[cosa], c[cosa] + 1)})">+</button>` : '');
     const barra = (v, max = 10) => `<span class="vsb-pallini">${Array.from({ length: max }, (_, i) => `<span class="vsb-p ${i < v ? 'pieno' : ''}"></span>`).join('')}</span>`;
     const peccati = via?.peccati || [];
     const sentiero = sezione('sentiero', `${esc(d.via || d.sentiero || 'Sentiero')} <span class="vsb-val" data-vsbcalc="sentiero">${c.sentiero}</span>`, `
