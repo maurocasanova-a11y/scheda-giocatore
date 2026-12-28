@@ -350,6 +350,11 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 
 /* ---------- Notifiche ---------- */
 #toast { position: fixed; right: 20px; bottom: 20px; z-index: 60; opacity: 0; transform: translateY(10px); transition: opacity .2s, transform .2s; pointer-events: none; max-width: 420px; }
+/* Notifica al master: scheda collegata con l'ID (src/avvisi-collegamento.js) */
+#avviso-collegati { position: fixed; right: 20px; top: 56px; z-index: 59; display: grid; gap: 8px; width: min(320px, calc(100vw - 40px)); max-height: 60vh; overflow: auto; }
+.collegati-camp { background: var(--barra); border: 1px solid var(--oro); border-radius: var(--raggio); padding: 12px 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.collegati-camp h3 { margin: 0 0 6px; font-size: 1rem; }
+.collegati-camp ul { margin: 0 0 10px; padding: 0; list-style: none; }
 #toast.visibile { opacity: 1; transform: none; pointer-events: auto; }
 .toast { background: var(--barra); border: 1px solid var(--oro-scuro); border-radius: var(--raggio); padding: 12px 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
 .toast.errore { border-color: var(--rosso); }
@@ -1632,7 +1637,7 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
   html, body { height: auto; overflow: visible; background: #fff !important; }
   body { display: block; font: 11.5px/1.4 var(--stampa-corpo); color: var(--testo); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .pf-elenco-inc, .pf-alternativi, .pf-sez[data-sez="talenti"] { display: none; }
-  #barra, #toast, #suggerimenti, #avviso-grave, #salti-scheda, .no-stampa, .btn-dado, .tav-pf-azioni, .briciole { display: none !important; }
+  #barra, #toast, #avviso-collegati, #suggerimenti, #avviso-grave, #salti-scheda, .no-stampa, .btn-dado, .tav-pf-azioni, .briciole { display: none !important; }
   #contenuto { overflow: visible; padding: 0 !important; }
   .solo-stampa { display: block; }
   .chip-bonus:not(.attivo) { display: none; }

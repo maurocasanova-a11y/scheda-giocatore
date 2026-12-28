@@ -1993,7 +1993,7 @@
     if (!S) return; // dati ancora in lettura: la pagina si disegna appena arrivano
     chiudiSuggerimenti();
     // Sessione dal vivo rimasta aperta (app riavviata): si torna ad ascoltarla
-    if (!GIOCATORE && !SCHERMO && dvAttivo()) dvMScegli();
+    if (!GIOCATORE && !SCHERMO && dvAttivo()) { dvMScegli(); avvisaCollegati(); }
     const hash = location.hash.slice(1) || '/campagne';
     const [percorso, qs = ''] = hash.split('?');
     const q = new URLSearchParams(qs);
@@ -3783,6 +3783,7 @@
       const testo = el.dataset.k === 'link' ? CN.link(window.DAL_VIVO_CONFIG.sitoGiocatori, id) : id;
       try { await navigator.clipboard.writeText(testo); toast(el.dataset.k === 'link' ? '🔗 Link copiato: mandalo ai giocatori' : '📋 ID copiato'); } catch { toast(`Copia non riuscita, eccolo: <b>${esc(testo)}</b>`, 'errore'); }
     },
+    'cm-letto'(el) { const v = campagna(el.dataset.camp)?.dalVivo; if (v) delete v.novita; salva(); avvisaCollegati(); },
     'cm-riammetti'(el) { const v = campagna(el.dataset.camp)?.dalVivo; if (!v) return; delete v.legati?.[el.dataset.k]; dvM.visti = {}; salva(); toast('Riammesso: la scheda torna nella campagna'); if (dvM.copia) dvMElabora(dvM.copia); render(); },
     async 'cm-spegni'(el) {
       const c = campagna(el.dataset.camp), id = c?.dalVivo?.codice;
@@ -4724,6 +4725,15 @@
     } catch (e) { toast(`Sessione non aperta: ${esc(e.message)}`, 'errore'); }
     render();
   }
+  // Riquadro «Scheda collegata»: resta su ogni pagina finché il master non lo chiude
+  function avvisaCollegati() {
+    if (GIOCATORE || SCHERMO) return;
+    const html = window.AvvisiCollegamento.riquadro(S.campagne, { esc, esiste: (id) => !!personaggio(id) });
+    let el = document.getElementById('avviso-collegati');
+    if (!html) { el?.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'avviso-collegati'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    if (el._html !== html) { el._html = html; el.innerHTML = html; }
+  }
   function dvMAscolta(c) {
     dvM.stop?.();
     sg.chiusa();
@@ -4754,7 +4764,7 @@
     if (!c || !copia) return;
     dvM.copia = copia;
     const v = dvMStato(), validi = v ? CN.ultimi(copia.pg) : null;
-    let cambiato = false;
+    let cambiato = !!v && window.AvvisiCollegamento.pulisci(v, copia.pg);
     const pgCambiati = new Set();
     for (const [u, g] of Object.entries(copia.pg || {})) {
       if (!g || typeof g.pers !== 'string') continue;
@@ -4768,6 +4778,7 @@
       const tra = S.personaggi.filter((x) => x.campagnaId === c.id);
       let loc = tra.find((x) => x.idGiocatore && x.idGiocatore === pers.id) || tra.find((x) => x.id === pers.id)
         || tra.find((x) => x.tipo === 'PG' && !x.idGiocatore && norm(x.nome) === norm(pers.nome));
+      const nuova = !loc;
       // Correzioni del master non ancora arrivate al giocatore: si rimettono sopra la sua scheda
       const ack = String(g.ultimoComando || '');
       if (v) {
@@ -4811,8 +4822,9 @@
       } else {
         loc = { ...pers, id: uid(), idGiocatore: pers.id, campagnaId: c.id, tipo: 'PG', importato: Date.now() };
         S.personaggi.push(loc);
-        toast(`📡 <b>${esc(loc.nome)}</b> si è collegato ed è stato aggiunto ai personaggi della campagna`);
+        if (!v) toast(`📡 <b>${esc(loc.nome)}</b> si è collegato ed è stato aggiunto ai personaggi della campagna`);
       }
+      if (v && window.AvvisiCollegamento.segna(v, u, { pg: loc.id, nome: loc.nome, t: g.aggiornato, nuova })) { window.AvvisiCollegamento.richiama(loc.nome, c.nome); avvisaCollegati(); }
       if (v) { v.legati[pers.id] = { pg: loc.id, nome: loc.nome }; v.uid[loc.id] = u; v.basi[loc.id] = CN.snella(schedaPerGiocatore(loc)); }
       if (!dvM.giocatori[u]) { if (!v || Date.now() - g.aggiornato < 600000) pf1.annotaDalVivo(c, `📡 ${loc.nome} è collegato dal vivo`); delete dvM.statoInviato[u]; }
       dvM.giocatori[u] = { nome: loc.nome, pgId: loc.id, aggiornato: g.aggiornato };
