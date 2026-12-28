@@ -4878,6 +4878,18 @@
   // Pannello nel tracker di combattimento
   // Tiro di un giocatore: avviso, elenco degli ultimi nel tracker, schermo del tavolo (se i tiri sono pubblici) e iniziativa.
   // true se va ridisegnata la pagina (iniziativa nel tracker); altrimenti si aggiorna solo l'elenco, senza disturbare il master
+  // Tiri dei giocatori collegati: cartelli grandi uno sotto l'altro (se tirano tutti insieme si leggono tutti); i clic passano sotto
+  function cartelloTiro(chi, t, note) {
+    let pila = document.getElementById('tiri-arrivati');
+    if (!pila) { pila = document.createElement('div'); pila.id = 'tiri-arrivati'; pila.setAttribute('role', 'status'); document.body.appendChild(pila); }
+    const el = document.createElement('div');
+    el.className = `tiro-arrivato${t.nat === 20 ? ' nat20' : t.nat === 1 ? ' nat1' : ''}`;
+    el.innerHTML = `<div class="ta-testo"><b class="ta-chi">${esc(chi)}</b><span class="ta-cosa">${esc(t.etichetta || t.espr)}${t.nat === 20 ? ' · ⭐ 20 naturale' : t.nat === 1 ? ' · 💥 1 naturale' : ''}</span>${note.filter(Boolean).map((x) => `<span class="ta-nota">${esc(x)}</span>`).join('')}</div><b class="ta-totale">${esc(t.totale)}</b>`;
+    pila.prepend(el);
+    while (pila.children.length > 6) pila.lastElementChild.remove();
+    postoAvviso();
+    setTimeout(() => { el.classList.add('via'); setTimeout(() => el.remove(), 400); }, 10000);
+  }
   function dvTiroArrivato(c, chi, pgId, t) {
     dvM.tiri = [{ chi, ...t, quando: Date.now() }, ...dvM.tiri].slice(0, 12);
     const messa = t.iniziativa && pgId ? pf1.iniziativaDalVivo(c, pgId, t.totale) : '';
@@ -4885,7 +4897,8 @@
     if (mira?.per === 'colpo') dvM.esiti[pgId] = { n: uid(), righe: mira.righe.map((r) => ({ nome: String(r.nome).slice(0, 80), colpito: r.colpito })) };
     pf1.tiroSulloSchermo([c], { etichetta: `${chi} · ${t.etichetta || t.espr}`, espr: t.espr, totale: t.totale });
     // Danni e cure da applicare: con il tracker davanti basta la riga con i tasti, l'avviso la coprirebbe
-    if (!(mira && mira.per !== 'colpo' && $('.inc-testata'))) toast(`🎲 <b>${esc(chi)}</b> · ${esc(t.etichetta || t.espr)}: <b>${esc(t.totale)}</b>${t.nat === 20 ? ' ⭐ 20 naturale' : t.nat === 1 ? ' 💥 1 naturale' : ''}${messa === 'messa' ? '<br>Iniziativa nel tracker' : messa === 'gia' ? '<br>L\'iniziativa nel tracker resta quella di prima' : ''}${mira ? mira.righe.map((r) => `<br>🎯 ${esc(r.vero)}: ${mira.per === 'colpo' ? esc(r.come) : 'applica dal tracker'}`).join('') : ''}`);
+    if (!(mira && mira.per !== 'colpo' && $('.inc-testata'))) cartelloTiro(chi, t, [messa === 'messa' ? 'Iniziativa nel tracker' : messa === 'gia' ? 'L\'iniziativa nel tracker resta quella di prima' : '',
+      ...(mira ? mira.righe.map((r) => `🎯 ${r.vero}: ${mira.per === 'colpo' ? r.come : 'applica dal tracker'}`) : [])]);
     if (messa === 'messa' || mira) return true;
     salva();
     const box = document.getElementById('dv-tiri-box');
@@ -4918,9 +4931,9 @@
   // Nel tracker l'avviso sta subito sotto la barra fissa, così i suoi tasti restano liberi (anche scorrendo o aprendo un menu)
   function postoAvviso() {
     const sotto = $('.inc-testata')?.getBoundingClientRect?.().bottom;
-    $('#toast')?.style?.setProperty?.('--avviso-alto', `${sotto > 0 && sotto < innerHeight * .6 ? Math.round(sotto) + 6 : 10}px`);
+    for (const el of [$('#toast'), $('#tiri-arrivati')]) el?.style?.setProperty?.('--avviso-alto', `${sotto > 0 && sotto < innerHeight * .6 ? Math.round(sotto) + 6 : 10}px`);
   }
-  $('#contenuto')?.addEventListener?.('scroll', () => { if ($('#toast')?.classList.contains('visibile')) postoAvviso(); }, { passive: true });
+  $('#contenuto')?.addEventListener?.('scroll', () => { if ($('#toast')?.classList.contains('visibile') || $('#tiri-arrivati')?.children.length) postoAvviso(); }, { passive: true });
   function toast(html, tipo = '', extra = {}) {
     // Scheda collegata dal vivo: gli incantesimi lanciati e i riposi arrivano anche al master (nel registro dello scontro)
     if (dvG.codice && tipo !== 'errore' && inGioco() && dvAttivo()

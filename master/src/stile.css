@@ -350,6 +350,25 @@ body.tema-sf .dado-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--or
 
 /* ---------- Notifiche ---------- */
 #toast { position: fixed; right: 20px; bottom: 20px; z-index: 60; opacity: 0; transform: translateY(10px); transition: opacity .2s, transform .2s; pointer-events: none; max-width: 420px; }
+/* Tiri arrivati dai giocatori collegati: grandi, uno sotto l'altro, al centro in alto (cartelloTiro in src/app.js) */
+#tiri-arrivati { position: fixed; top: var(--avviso-alto, 10px); left: 50%; transform: translateX(-50%); z-index: 61; display: grid; gap: 8px; width: min(440px, calc(100vw - 24px)); pointer-events: none; }
+.tiro-arrivato { display: flex; align-items: center; gap: 16px; padding: 10px 18px; background: var(--barra); color: var(--testo); border: 2px solid var(--oro); border-radius: var(--raggio); box-shadow: 0 10px 34px rgba(0, 0, 0, .75); animation: ta-entra .3s ease-out; transition: opacity .4s; }
+.tiro-arrivato.via { opacity: 0; }
+.ta-testo { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.ta-chi { font-size: 19px; line-height: 1.2; }
+.ta-cosa { font-size: 17px; overflow-wrap: anywhere; }
+.ta-nota { font-size: 14px; color: var(--muto); }
+.ta-totale { font-size: 44px; line-height: 1; color: var(--oro); font-variant-numeric: tabular-nums; }
+.tiro-arrivato.nat20 { box-shadow: 0 0 22px #ffb02e, 0 10px 34px rgba(0, 0, 0, .75); }
+.tiro-arrivato.nat1 { border-color: var(--rosso); }
+.tiro-arrivato.nat1 .ta-totale { color: var(--rosso); }
+#dv-tiri-box .dv-tiro { font-size: 15px; background: var(--barra); color: var(--testo); border: 1px solid var(--oro-scuro); opacity: 1; }
+#dv-tiri-box .dv-tiro b { font-size: 18px; color: var(--oro); }
+#dv-tiri-box .dv-tiro.nat20, #dv-tiri-box .dv-tiro.nat20 b { border-color: var(--verde); color: var(--verde); }
+#dv-tiri-box .dv-tiro.nat1, #dv-tiri-box .dv-tiro.nat1 b { border-color: var(--rosso); color: var(--rosso); }
+body #contenuto .dv-master { background: var(--barra); }
+@keyframes ta-entra { from { opacity: 0; transform: translateY(-12px); } }
+@media (prefers-reduced-motion: reduce) { .tiro-arrivato { animation: none; } }
 /* Notifica al master: scheda collegata con l'ID (src/avvisi-collegamento.js) */
 #avviso-collegati { position: fixed; right: 20px; top: 56px; z-index: 59; display: grid; gap: 8px; width: min(320px, calc(100vw - 40px)); max-height: 60vh; overflow: auto; }
 .collegati-camp { background: var(--barra); border: 1px solid var(--oro); border-radius: var(--raggio); padding: 12px 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
@@ -1637,7 +1656,7 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
   html, body { height: auto; overflow: visible; background: #fff !important; }
   body { display: block; font: 11.5px/1.4 var(--stampa-corpo); color: var(--testo); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .pf-elenco-inc, .pf-alternativi, .pf-sez[data-sez="talenti"] { display: none; }
-  #barra, #toast, #avviso-collegati, #suggerimenti, #avviso-grave, #salti-scheda, .no-stampa, .btn-dado, .tav-pf-azioni, .briciole { display: none !important; }
+  #barra, #toast, #tiri-arrivati, #avviso-collegati, #suggerimenti, #avviso-grave, #salti-scheda, .no-stampa, .btn-dado, .tav-pf-azioni, .briciole { display: none !important; }
   #contenuto { overflow: visible; padding: 0 !important; }
   .solo-stampa { display: block; }
   .chip-bonus:not(.attivo) { display: none; }

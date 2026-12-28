@@ -359,7 +359,7 @@ html.gr-spenti *, html.gr-spenti *::before, html.gr-spenti *::after { animation:
   html.gr-chiaro #barra :is(button, input) { background: #f7eed9; color: #2b1f12; border-color: #b89b6a; }
   html.gr-chiaro #gr-sfondo { opacity: .35; mix-blend-mode: multiply; }
   html.gr-chiaro body { background: radial-gradient(ellipse at 30% 0%, #fbf4e2, transparent 60%), #efe3c8 !important; color: #2b1f12; }
-  html.gr-chiaro .toast, html.gr-chiaro #toast > * { background: #f7eed9; color: #2b1f12; border-color: #b89b6a; }
+  html.gr-chiaro .toast, html.gr-chiaro .tiro-arrivato, html.gr-chiaro #toast > * { background: #f7eed9; color: #2b1f12; border-color: #b89b6a; }
 }
 html.gr-spenti #contenuto.gr-entra > * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { html:not(.gr-sempre) #contenuto.gr-entra > *, html:not(.gr-sempre) .gr-copertina { animation: none; transition: none; } }
