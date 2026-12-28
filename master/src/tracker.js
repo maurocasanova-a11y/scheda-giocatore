@@ -152,6 +152,11 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const img = immagineMostroCb(cb);
     return img || cb.mostro ? `<span class="ritratto ritratto-mini"${img ? '' : ` data-img-mostro="${esc(cb.mostro)}"`}>${img ? `<img src="${img}" alt="">` : '<span class="ritratto-iniziali">👹</span>'}</span>` : '';
   }
+  // La stessa immagine da sola, senza HTML (per i giocatori collegati dal vivo)
+  function figuraCb(cb, i) {
+    const img = i.p?.immagine || immagineMostroCb(cb);
+    return img && RE_IMMAGINE.test(img) ? img : '';
+  }
   function immagineCb(cb, i) {
     if (i.p?.immagine && ctx.ritratto) return ctx.ritratto(i.p);
     if (immagineMostroCb(cb)) return `<img src="${immagineMostroCb(cb)}" alt="">`;
@@ -291,10 +296,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     [/^(spaventat|terrorizzat|scoss|in preda al panico|panico)/, 'spaventato'], [/^(accecat)/, 'accecato']];
   const classiCondizioni = (x) => [...new Set((x.condizioni || []).map((k) => CONDIZIONI_RITRATTO.find(([re]) => re.test(norm(String(k.nome || ''))))?.[1]).filter(Boolean))]
     .map((k) => ` gr-c-${k}`).join('');
-  function datiSchermo(c, { immagini = true } = {}) {
+  // figura = (immagine) => sigla: ai telefoni i ritratti viaggiano a parte, una volta sola; qui resta la sigla
+  function datiSchermo(c, { immagini = true, figura = null } = {}) {
+    const fig = (cb, i) => { const img = figura && !cb.ignoto ? figuraCb(cb, i) : ''; return img ? { fig: figura(img) } : {}; };
     const inc = incontroDi(c);
     allineaLivNeg(inc);
-    const mappa = scena_.perSchermo(c, { immagini }); // la scena del master prende il posto delle immagini di scena
+    const mappa = scena_.perSchermo(c, { immagini, figura }); // la scena del master prende il posto delle immagini di scena
     const sceneViste = mappa ? [] : sceneSchermo(inc);
     const visibile = (cb) => cb && !cb.nascosto;
     const nomeVisto = (cb, i) => (cb.ignoto ? 'Creatura misteriosa' : i.nome);
@@ -316,7 +323,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       return {
         id: cb.id, pgId: cb.pgId || '', parte: ignoto || parteDi(cb) === 'mostro' ? 'nemico' : 'alleato', iniz: cb.iniz === '' || cb.iniz == null ? '' : String(cb.iniz), nome: nomeVisto(cb, i),
         badge: i.pg ? i.tipo : ignoto ? '?' : cb.mostro ? 'Mostro' : 'PNG', badgePg: i.pg && i.tipo === 'PG',
-        img: immagini && !ignoto ? immagineCb(cb, i) : '', iniziali: ignoto ? '❓' : cb.mostro ? '👹' : String(i.nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join(''),
+        ...fig(cb, i), img: immagini && !ignoto ? immagineCb(cb, i) : '', iniziali: ignoto ? '❓' : cb.mostro ? '👹' : String(i.nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join(''),
         attivo: cb.id === inc.attivo, aTerra: !!statoPf(i, cb, inc), sconfitto: giu(cb), stato: giu(cb) ? statoPf(i, cb, inc) : '', sorpreso: inc.fase === 'sorpresa' && cb.consapevole === false, impreparato: impreparato(inc, cb), attesa: !!cb.ritardo, remoto: !!(cb.pgId && (inc.collegati || []).includes(cb.pgId)),
         // Starfinder: morente, privo di sensi o morto si vede anche sullo schermo dei giocatori
         condizioni: [...(inc.sistema === 'sf' && statoPf(i, cb, inc) ? [{ nome: statoPf(i, cb, inc) }] : []), ...(cb.condizioni || [])].map((x) => ({ nome: String(x.nome), durata: x.durata === '' || x.durata == null ? '' : String(x.durata),
@@ -330,7 +337,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       .map(([k, nome]) => [inc.fase === 'sorpresa' && k === 'standard' ? 'Standard o movimento' : nome, !!(attivo.azioni || {})[k]]) : [];
     return {
       campagna: String(c.nome || ''), fase: inc.fase || '', round: Number(inc.round) || 0,
-      attivo: attivo ? { id: attivo.id, pgId: attivo.pgId || '', nome: nomeVisto(attivo, info(attivo)), img: immagini && !attivo.ignoto ? immagineCb(attivo, info(attivo)) : '',
+      attivo: attivo ? { id: attivo.id, pgId: attivo.pgId || '', nome: nomeVisto(attivo, info(attivo)), ...fig(attivo, info(attivo)), img: immagini && !attivo.ignoto ? immagineCb(attivo, info(attivo)) : '',
         iniziali: carte.find((x) => x.id === attivo.id)?.iniziali || '?', azioni } : null,
       prossimo: prossimo && prossimo !== attivo ? nomeVisto(prossimo, info(prossimo)) : '',
       ...(mappa ? { mappa } : {}),
@@ -354,7 +361,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   let turnoAnnunciato = null;
   let scenaVista = null;
   let vittoriaVista = null; // ultimo riepilogo di fine scontro mostrato // scena mostrata l’ultima volta (per la dissolvenza)
-  function renderSchermo(s, { fidato = true, scena = '', sfondo = '', mioPg = '' } = {}) {
+  function renderSchermo(s, { fidato = true, scena = '', sfondo = '', mioPg = '', figure = {} } = {}) {
     if (!s) return '<div class="schermo"><p class="vuoto">In attesa del master…</p></div>';
     const sceneVere = fidato ? (Array.isArray(s.scene) ? s.scene : []).filter((x) => x && RE_IMMAGINE.test(String(x.img || ''))) : [];
     const imgScena = fidato ? sceneVere[0]?.img || (s.scena && RE_IMMAGINE.test(s.scena) ? s.scena : '') : scena && RE_IMMAGINE.test(scena) ? scena : '';
@@ -362,7 +369,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // Immagine con le pedine sopra (posizioni da 0 a 1, come sulla mappa del master)
     const conPedine = (img, alt, pedine) => (Array.isArray(pedine) && pedine.length ? `<span class="sch-mappa"><img src="${img}" alt="${alt}">${pedine.map((p) => `<span class="sch-pedina sch-pedina-${['pg', 'png', 'mostro'].includes(p.tipo) ? p.tipo : 'mostro'}${p.turno ? ' turno' : ''}${p.terra ? ' terra' : ''}" style="left:${Number(p.x) * 100}%;top:${Number(p.y) * 100}%" title="${esc(p.nome || '')}">${esc(String(p.tag || '?').slice(0, 4))}</span>`).join('')}</span>` : `<img src="${img}" alt="${alt}">`);
     const imgSfondo = fidato ? (s.sfondo && RE_IMMAGINE.test(s.sfondo) ? s.sfondo : '') : sfondo && RE_IMMAGINE.test(sfondo) ? sfondo : '';
-    const ritratto = (x) => (fidato && x.img ? x.img : `<span class="ritratto-iniziali">${esc(x.iniziali || '?')}</span>`);
+    const figuraDi = (x) => (!fidato && typeof x.fig === 'string' && Object.hasOwn(figure, x.fig) && RE_IMMAGINE.test(String(figure[x.fig])) ? figure[x.fig] : '');
+    const ritratto = (x) => (fidato && x.img ? x.img : figuraDi(x) ? `<img src="${figuraDi(x)}" alt="">` : `<span class="ritratto-iniziali">${esc(x.iniziali || '?')}</span>`);
     const carte = (s.carte || []).map((x) => (x.sconfitto === true ? `<div class="sch-carta sch-sconfitta${x.attivo ? ' attivo' : ''}" data-gr-ordine="${esc(String(x.id || x.nome))}">
         <div class="sch-iniz">${x.iniz === '' ? '—' : esc(x.iniz)}</div>
         <span class="ritratto sch-img gr-ritratto-morto">${ritratto(x)}</span><div class="sch-nome"><span class="sch-nome-testo">${esc(x.nome)}</span> <span class="muto">${esc(x.stato || 'fuori combattimento')}</span></div>
@@ -408,7 +416,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ${METEO.some(([k]) => k && k === s.meteo) ? `<div class="gr-meteo gr-meteo-${s.meteo}" aria-hidden="true"><i></i><i></i><i></i></div>` : ''}
       ${s.messaggio ? `<div class="sch-messaggio">📢 ${esc(s.messaggio)}</div>` : ''}
       ${inScontro && (s.azioni || []).length ? `<div class="sch-ultime-azioni">${s.azioni.map((t, k) => `<div class="sch-ultima${k ? '' : ' recente'}">${esc(t)}</div>`).join('')}</div>` : ''}
-      ${mappa ? scena_.disegnaSchermo(mappa, { fidato, img: scena, grande: scenaGrande }) : sceneVere.length > 1 ? `<div class="sch-scena sch-scene-griglia${scenaGrande ? ' grande' : ''}" style="--n-scene:${Math.min(sceneVere.length, 4)}">${sceneVere.map((x) => `<figure>${conPedine(x.img, esc(x.nome || 'Scena'), x.pedine)}${didascalia(x.nome)}</figure>`).join('')}</div>`
+      ${mappa ? scena_.disegnaSchermo(mappa, { fidato, img: scena, grande: scenaGrande, figuraDi }) : sceneVere.length > 1 ? `<div class="sch-scena sch-scene-griglia${scenaGrande ? ' grande' : ''}" style="--n-scene:${Math.min(sceneVere.length, 4)}">${sceneVere.map((x) => `<figure>${conPedine(x.img, esc(x.nome || 'Scena'), x.pedine)}${didascalia(x.nome)}</figure>`).join('')}</div>`
         : imgScena ? `<div class="sch-scena${scenaGrande ? ' grande' : ''}"><figure>${conPedine(imgScena, esc((fidato ? sceneVere[0]?.nome : s.scenaNome) || 'Scena'), fidato ? sceneVere[0]?.pedine || s.pedine : s.pedine)}${didascalia(fidato ? sceneVere[0]?.nome : s.scenaNome)}</figure></div>` : ''}
       ${scenaGrande ? '' : `<div class="sch-corpo-lista"><div class="sch-lista${s.dueColonne === true && (s.carte || []).length > 1 ? ' due-colonne' : ''}">${carte ? '<div class="sch-intest" aria-hidden="true"><span>Iniz</span><span></span><span>Nome</span><span>Salute</span><span>Stato</span></div>' : ''}${carte || '<p class="vuoto">Nessuno in combattimento.</p>'}</div>${tiri}</div>`}
     </div>`;
@@ -3204,7 +3212,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       tastiera,
       vistaSchermo,
       // Schermo dei giocatori: dati (anche per la sessione dal vivo), disegno, tiri pubblici
-      datiSchermo, renderSchermo, tiroSulloSchermo,
+      datiSchermo, renderSchermo, riduciDataUrl, tiroSulloSchermo,
       nomeCombattente: (cb) => nomeCb(cb),
       // Pagina «Prima della sessione» (src/prima.js)
       infoPersonaggio: (p) => { try { return info({ pgId: p.id }); } catch { return null; } },

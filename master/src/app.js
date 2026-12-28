@@ -2414,11 +2414,11 @@
   // Kit: mappa del combattimento ricevuta dalla sessione dal vivo (in sola lettura; toccando una nave si vedono archi e bersagli)
   const mappaDalVivo = { battaglia: null };
   // Schermo dei giocatori ricevuto dalla sessione dal vivo (iniziativa, turno, messaggi, tiri, scena)
-  const schermoDalVivo = { dati: null, scena: '', sfondo: '' };
+  const schermoDalVivo = { dati: null, scena: '', sfondo: '', figure: {} };
   const linkSchermo = () => (schermoDalVivo.dati ? '<a class="btn-piccolo primario" href="#/schermo-vivo">📺 Schermo del tavolo</a>' : '');
   function vistaSchermoGiocatore() {
     return `<div class="barra-azioni"><a class="bottone" href="${CASA}">← I miei personaggi</a>${dvG.pgId ? `<a class="bottone" href="#/personaggio/${dvG.pgId}">La mia scheda</a>` : ''}</div>
-      ${pf1.renderSchermo(schermoDalVivo.dati, { fidato: false, scena: schermoDalVivo.scena, sfondo: schermoDalVivo.sfondo, mioPg: dvG.pgId })}`;
+      ${pf1.renderSchermo(schermoDalVivo.dati, { fidato: false, scena: schermoDalVivo.scena, sfondo: schermoDalVivo.sfondo, figure: schermoDalVivo.figure, mioPg: dvG.pgId })}`;
   }
   const linkMappa = () => (mappaDalVivo.battaglia ? '<a class="btn-piccolo primario" href="#/mappa">🗺 Mappa del combattimento</a>' : '');
   function vistaMappaGiocatore() {
@@ -4133,6 +4133,7 @@
       if (dvG.codice !== codice) return;
       schermoDalVivo.scena = typeof copia?.img === 'string' ? copia.img : '';
       schermoDalVivo.sfondo = typeof copia?.sfondo === 'string' ? copia.sfondo : '';
+      schermoDalVivo.figure = copia?.ritratti && typeof copia.ritratti === 'object' ? copia.ritratti : {};
       if (location.hash.startsWith('#/schermo-vivo')) dvRidisegna();
     }, () => {});
     dvG.stop = DV.ascolta(`sessioni/${codice}/perGiocatore/${io}`, (copia) => {
@@ -4261,6 +4262,7 @@
     aggiornaBersaglio();
     schermoDalVivo.scena = '';
     schermoDalVivo.sfondo = '';
+    schermoDalVivo.figure = {};
     // Le astronavi ricevute restano com'erano, ma non si aggiornano più
     for (const v of S.astronavi) if (v.dalVivo) v.dalVivo = false;
     dvG.codice = ''; dvG.pgId = ''; dvG.ultimo = ''; dvG.stato = ''; dvG.ultimoComando = null; dvG.statoMaster = null; dvG.stop = null;
@@ -4512,8 +4514,23 @@
       DV.cancella(`sessioni/${codice}/astronavi/${id}`).catch(() => {});
     }
   }
+  // Ritratti di PG e mostri per lo schermo dei giocatori: sessioni/<codice>/scena/ritratti/<sigla>, nello stesso ascolto della scena.
+  // Ognuno parte una volta sola, e solo se i giocatori lo vedono (niente nascosti e sconosciuti); chi esce dallo scontro si toglie
+  async function dvMInviaFigure(figure, codice) {
+    const gia = dvM.figureInviate, nuove = [...figure].filter(([k]) => !gia?.has(k)), via = [...(gia || [])].filter((k) => !figure.has(k));
+    if (gia && !nuove.length && !via.length) return;
+    dvM.figureInviate = new Set(figure.keys());
+    try {
+      const voci = Object.fromEntries(await Promise.all(nuove.map(async ([k, img]) => [k, img.length > 120000 ? await pf1.riduciDataUrl(img, 256).catch(() => null) : img])));
+      if (dvM.codice !== codice) return;
+      if (gia) await DV.aggiorna(`sessioni/${codice}/scena/ritratti`, { ...voci, ...Object.fromEntries(via.map((k) => [k, null])) });
+      else await DV.aggiorna(`sessioni/${codice}/scena`, { ritratti: voci }); // prima volta: via anche quelli rimasti da un'altra sera
+    } catch { if (dvM.codice === codice) dvM.figureInviate = null; }
+  }
   function dvMInviaSchermo(c, codice) {
-    const testo = JSON.stringify(pf1.datiSchermo(c, { immagini: false }));
+    const figure = new Map();
+    const testo = JSON.stringify(pf1.datiSchermo(c, { immagini: false, figura: (img) => { const k = CN.impronta(img); figure.set(k, img); return k; } }));
+    dvMInviaFigure(figure, codice);
     if (dvM.schermoInviato !== testo) {
       dvM.schermoInviato = testo;
       DV.scrivi(`sessioni/${codice}/schermo`, { testo, t: DV.ORA }).catch(() => { dvM.schermoInviato = null; });
@@ -4526,7 +4543,8 @@
     const chiave = `${sc.length}:${sc.slice(-64)}|${sf.length}:${sf.slice(-64)}`;
     if (dvM.scenaInviata !== chiave) {
       dvM.scenaInviata = chiave;
-      (sc || sf ? DV.scrivi(`sessioni/${codice}/scena`, { img: sc, sfondo: sf, t: DV.ORA }) : DV.cancella(`sessioni/${codice}/scena`)).catch(() => { dvM.scenaInviata = null; });
+      // Solo queste voci: accanto ci sono i ritratti (dvMInviaFigure)
+      DV.aggiorna(`sessioni/${codice}/scena`, { img: sc || null, sfondo: sf || null, t: DV.ORA }).catch(() => { dvM.scenaInviata = null; });
     }
   }
   // ---------- Master: campagna online (src/campagna-online.js) ----------
@@ -4638,7 +4656,7 @@
     sg.chiusa();
     clearTimeout(dvM.timer);
     clearTimeout(pubblicaTimer);
-    Object.assign(dvM, { tiri: [], codice: '', campagnaId: '', fissa: false, elenco: null, copia: null, stop: null, giocatori: {}, base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, battagliaInviata: null, schermoInviato: null, scenaInviata: null });
+    Object.assign(dvM, { tiri: [], codice: '', campagnaId: '', fissa: false, elenco: null, copia: null, stop: null, giocatori: {}, base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, battagliaInviata: null, schermoInviato: null, scenaInviata: null, figureInviate: null });
   }
   function dvMInvia() {
     const c = campagna(dvM.campagnaId);

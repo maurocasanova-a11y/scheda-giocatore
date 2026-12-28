@@ -83,7 +83,7 @@ window.creaScena = function creaScena(ctx, t) {
   }
 
   // ---- Per i giocatori: solo le pedine visibili dentro la porzione, senza appunti né nomi del master ----
-  function perSchermo(c, { immagini = true } = {}) {
+  function perSchermo(c, { immagini = true, figura = null } = {}) {
     const s = inVista(c);
     if (!s) return null;
     const z = zonaDi(s), r = fra(s.rapporto, 0.1, 10, 1.5);
@@ -97,7 +97,7 @@ window.creaScena = function creaScena(ctx, t) {
         if (!k.visto || k.manca || x < 0 || x > 1 || y < 0 || y > 1) return null;
         const volto = k.ignoto ? '?' : ['pg', 'png', 'mostro'].includes(g.tipo) ? sigla(k.nome) : k.icona;
         return { id: g.id, tipo: g.tipo, x: arr(x), y: arr(y), taglia: fra(g.taglia, 0.5, 6, 1), volto, nome: s.nomi && !k.ignoto ? k.nomeVisto : '', turno: k.turno, terra: k.terra,
-          ...(immagini && k.img && !k.ignoto ? { img: k.img } : {}) };
+          ...(immagini && k.img && !k.ignoto ? { img: k.img } : {}), ...(figura && k.img && !k.ignoto ? { fig: figura(k.img) } : {}) };
       }).filter(Boolean),
     };
   }
@@ -124,7 +124,7 @@ window.creaScena = function creaScena(ctx, t) {
     quadro = f.dataset.snQuadro;
   }
   // d = perSchermo(); fidato = dati di questa finestra. Ai telefoni arriva a parte «img», già ritagliata
-  function disegnaSchermo(d, { fidato = true, img = '', grande = false } = {}) {
+  function disegnaSchermo(d, { fidato = true, img = '', grande = false, figuraDi = () => '' } = {}) {
     const z = fidato && d.zona ? zonaDi({ zona: d.zona }) : TUTTA;
     const src = immagineOk(fidato ? d.img : img);
     const r = fra(d.rapporto, 0.05, 40, 1.5);
@@ -133,7 +133,7 @@ window.creaScena = function creaScena(ctx, t) {
     const titolo = String(d.titolo || '');
     return `<div class="sch-scena sn-cornice${grande ? ' grande' : ''}"><figure><div class="sn-schermo" data-sn-quadro="${src.length}:${z.x},${z.y},${z.w},${z.h}:${r}" style="--sn-r:${r};--sn-g:${fra(d.grandezza, 0.5, 100, 5)}">
       ${src ? `<img class="sn-fondo" src="${src}" alt="${esc(titolo || 'Scena')}" style="width:${100 / z.w}%;height:${100 / z.h}%;left:${(-z.x / z.w) * 100}%;top:${(-z.y / z.h) * 100}%">` : `<span class="sn-attesa">${d.foglio ? '📜 Sta arrivando…' : '🗺 La mappa sta arrivando…'}</span>`}
-      ${pedine.map((p) => `<span class="sn-pedina sn-${TIPO_OK(p.tipo)}${p.turno ? ' turno' : ''}${p.terra ? ' terra' : ''}" data-sn-id="${esc(p.id)}" style="${stilePedina(p)}">${faccia(String(p.volto || '?').slice(0, 6), fidato ? immagineOk(p.img) : '')}${p.nome ? `<span class="sn-nome">${esc(p.nome)}</span>` : ''}</span>`).join('')}
+      ${pedine.map((p) => `<span class="sn-pedina sn-${TIPO_OK(p.tipo)}${p.turno ? ' turno' : ''}${p.terra ? ' terra' : ''}" data-sn-id="${esc(p.id)}" style="${stilePedina(p)}">${faccia(String(p.volto || '?').slice(0, 6), immagineOk(fidato ? p.img : figuraDi(p)))}${p.nome ? `<span class="sn-nome">${esc(p.nome)}</span>` : ''}</span>`).join('')}
     </div>${titolo ? `<figcaption>${esc(titolo)}</figcaption>` : ''}</figure></div>`;
   }
 
