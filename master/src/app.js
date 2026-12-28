@@ -87,6 +87,19 @@
     if (GIOCATORE && (!tipo || tipo === 'campagne')) return TITOLI_PAGINA.giocatore;
     return TROVA_PAGINA[tipo]?.(id)?.nome || TITOLI_PAGINA[tipo || 'campagne'] || '';
   }
+  // Linguette in alto (src/linguette-pagine.js): solo per il master
+  const inScontro = (hash) => { const [tipo, id, parte] = partiHash(hash); return tipo === 'campagna' && parte === 'combattimento' && !!campagna(id)?.incontro?.fase; };
+  function disegnaLinguette() {
+    if (!ling) return;
+    ling.pulisci();
+    let el = $('#linguette');
+    if (!el) { el = document.createElement('nav'); el.id = 'linguette'; el.setAttribute('aria-label', 'Pagine aperte'); $('#contenuto').before(el); document.body.classList.add('con-linguette'); }
+    const voci = ling.elenco();
+    const nome = (hash) => { const r = inScontro(hash) ? campagna(partiHash(hash)[1]).incontro : null; return r ? `⚔ ${r.fase === 'sorpresa' ? 'Round di sorpresa' : `Round ${r.round || 1}`} · ${campagna(partiHash(hash)[1]).nome}` : titoloPagina(hash) || 'Pagina'; };
+    const html = voci.map((v) => `<span class="linguetta${v.attiva ? ' attiva' : ''}${inScontro(v.hash) ? ' scontro' : ''}" data-linguetta="${v.id}"><button data-azione="ling-vai" data-id="${v.id}" title="${esc(nome(v.hash))}"${v.attiva ? ' aria-current="page"' : ''}>${esc(nome(v.hash))}</button>${voci.length > 1 ? `<button class="ling-x" data-azione="ling-chiudi" data-id="${v.id}" aria-label="Chiudi ${esc(nome(v.hash))}" title="Chiudi (anche con il tasto centrale del mouse)">✕</button>` : ''}</span>`).join('')
+      + '<button class="ling-piu" data-azione="ling-nuova" title="Apri un\'altra pagina in una linguetta nuova. Ctrl+clic su un link la apre senza lasciare questa">＋</button>';
+    if (el.innerHTML !== html) { el.innerHTML = html; $('.attiva', el)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  }
   function tastoIndietro() {
     const b = $('#torna');
     if (!b) return;
@@ -142,6 +155,8 @@
   const SCHERMO = new URLSearchParams(location.search).get('schermo') === '1';
   const TITOLO_PAGINA = document.title;
   const GIOCATORE = !!window.MODALITA_GIOCATORE && !window.gdr;
+  const ling = !SCHERMO && !GIOCATORE && window.LinguettePagine ? window.LinguettePagine.crea({ magazzino: (() => { try { return sessionStorage; } catch { return null; } })(), ferma: inScontro,
+    esiste: (hash) => { const [tipo, id] = partiHash(hash); return !TROVA_PAGINA[tipo] || !!TROVA_PAGINA[tipo](id); } }) : null;
   function salva() {
     if (SCHERMO) return;
     if (GIOCATORE) dvGProgramma(); // scheda collegata dal vivo: la modifica parte anche verso il master
@@ -1882,16 +1897,31 @@
   // tenere le modifiche o rimetterla com'era.
   const PAGINE_SCHEDA = ['personaggio', 'grimorio', 'breviario', 'olografico'];
   let schedaAperta = null; // { id, foto: JSON di com'era all'apertura }
+  // Schede ancora aperte in un'altra linguetta: { foto, uscita: JSON di quando la si è lasciata }. Non si chiede niente finché restano aperte;
+  // se intanto la scheda è cambiata da altrove (i danni nel tracker) «com'era» non si offre più, o si perderebbe anche quello
+  const schedeDietro = new Map();
   const schedaCambiata = (sa) => !!(sa && personaggio(sa.id) && JSON.stringify(personaggio(sa.id)) !== sa.foto);
   function seguiScheda(p) {
     if (SCHERMO) return;
     const id = PAGINE_SCHEDA.includes(p[0]) && personaggio(p[1]) ? p[1] : null;
+    const dietro = new Set((ling?.elenco() || []).filter((v) => !v.attiva).map((v) => partiHash(v.hash)).filter(([a]) => PAGINE_SCHEDA.includes(a)).map(([, x]) => x));
     if (schedaAperta && schedaAperta.id !== id) {
       const prima = schedaAperta;
       schedaAperta = null;
-      if (schedaCambiata(prima)) chiediSalvataggio(prima);
+      if (dietro.has(prima.id)) { if (personaggio(prima.id)) schedeDietro.set(prima.id, { foto: prima.foto, uscita: JSON.stringify(personaggio(prima.id)) }); }
+      else if (schedaCambiata(prima)) chiediSalvataggio(prima);
     }
-    if (id && !schedaAperta) schedaAperta = { id, foto: JSON.stringify(personaggio(id)) };
+    if (id && !schedaAperta) {
+      const ora = JSON.stringify(personaggio(id)), d = schedeDietro.get(id);
+      schedaAperta = { id, foto: d && d.uscita === ora ? d.foto : ora };
+      schedeDietro.delete(id);
+    }
+    // Linguetta chiusa senza tornarci: ora si chiede
+    for (const [k, d] of schedeDietro) {
+      if (dietro.has(k)) continue;
+      schedeDietro.delete(k);
+      if (personaggio(k) && JSON.stringify(personaggio(k)) === d.uscita && d.uscita !== d.foto) chiediSalvataggio({ id: k, foto: d.foto });
+    }
   }
   function ripristinaScheda(sa) {
     const p = personaggio(sa.id);
@@ -2025,15 +2055,17 @@
     if (p[0] === 'personaggio' && p[2] !== 'tavolo' && !SCHERMO && personaggio(p[1])) barraSalti(contenuto);
     else { document.getElementById('salti-scheda')?.remove(); document.body.classList.remove('con-salti', 'salti-aperti'); osservaSalti?.disconnect(); }
     if (p[0] === 'personaggio' && q.get('cerca')) evidenziaLore($('.doc-pg .lore-pagina:not(.lore-in-modifica) .lore-testo', contenuto), q.get('cerca'));
+    const nuovaPagina = hash !== ultimoHash;
+    ultimoHash = hash;
+    let ritorno = nuovaPagina && !SCHERMO ? cron.arriva(hash, titoloPagina(hash), eraA) : null;
+    if (nuovaPagina && ling) ritorno = ling.arriva(hash, eraA, ritorno !== null) ?? ritorno;
     renderBarra(p);
     seguiScheda(p);
     window.Grafica?.dopoRender(document); // icone, numeri di danno e cura (src/grafica.js)
     window.ColonneScheda?.aggancia(sistemaScheda, p[1]);
     window.Dadi3D?.aggancia(document); // il vassoio dei dadi 3D ritrova il suo canvas
-    const nuovaPagina = hash !== ultimoHash;
-    ultimoHash = hash;
-    const ritorno = nuovaPagina && !SCHERMO ? cron.arriva(hash, titoloPagina(hash), eraA) : null;
     if (!SCHERMO) tastoIndietro();
+    disegnaLinguette();
     if (nuovaPagina) {
       contenuto.scrollTop = 0;
       // Passaggio morbido tra le pagine (src/grafica.css)
@@ -3542,6 +3574,9 @@
       render();
     },
     'torna-indietro'() { cron.indietro(); },
+    'ling-vai'(el) { const y = ling.vai(Number(el.dataset.id), $('#contenuto').scrollTop); if (y !== null) { $('#contenuto').scrollTop = y; disegnaLinguette(); } },
+    'ling-chiudi'(el) { chiudiLinguetta(Number(el.dataset.id)); },
+    'ling-nuova'() { const c = campagnaQui(); ling.apri(c ? `/campagna/${c}/personaggi` : '/campagne'); setTimeout(disegnaLinguette, 0); },
     async 'stampa-gen'(el) {
       const p = personaggio(el.dataset.id);
       if (!p) return;
@@ -4947,6 +4982,7 @@
       $('#risultati-cerca').innerHTML = risultatiCerca(el.value);
       ultimoHash = `/cerca?q=${encodeURIComponent(el.value)}`;
       cron.sostituisci(ultimoHash);
+      ling?.sostituisci(ultimoHash);
     }
   });
   document.addEventListener('change', (e) => {
@@ -4971,6 +5007,35 @@
       if (el.tagName === 'SELECT' || ['mostro', 'pe'].includes(el.dataset.campo)) render(); else renderBarra(p);
     }
   });
+  // Linguette: Ctrl+clic o tasto centrale su un link aprono la pagina dietro; il tasto centrale sulla linguetta la chiude; Ctrl+Tab passa alla prossima
+  function chiudiLinguetta(id) {
+    ling.chiudi(id);
+    disegnaLinguette();
+    seguiScheda(partiHash(location.hash.slice(1)));
+  }
+  if (ling) {
+    const dietro = (e) => {
+      if (e.type === 'click' ? !(e.ctrlKey || e.metaKey) : e.button !== 1) return;
+      const l = e.type === 'auxclick' && e.target.closest?.('[data-linguetta]');
+      if (l) { e.preventDefault(); chiudiLinguetta(Number(l.dataset.linguetta)); return; }
+      const a = e.target.closest?.('a[href^="#/"]');
+      if (!a) return;
+      e.preventDefault();
+      e.stopPropagation();
+      ling.apri(a.getAttribute('href').slice(1), true);
+      disegnaLinguette();
+      toast(`Aperta in una linguetta: <b>${esc(titoloPagina(a.getAttribute('href').slice(1)) || 'pagina')}</b>`);
+    };
+    document.addEventListener('click', dietro, true);
+    document.addEventListener('auxclick', dietro, true);
+    document.addEventListener('mousedown', (e) => { if (e.button === 1 && e.target.closest?.('#linguette, a[href^="#/"]')) e.preventDefault(); }); // niente scorrimento automatico
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || !e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      const y = ling.vai(ling.accanto(e.shiftKey ? -1 : 1), $('#contenuto').scrollTop);
+      if (y !== null) { $('#contenuto').scrollTop = y; disegnaLinguette(); }
+    });
+  }
   // Alt+← e Alt+→, e i tasti laterali del mouse: pagina di prima e pagina dopo
   document.addEventListener('keydown', (e) => {
     if (SCHERMO || !e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;

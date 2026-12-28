@@ -2571,3 +2571,22 @@ button.rv-voce.scelta, button.rv-voce:hover { background: rgba(201, 162, 75, .16
 .comp-abil-fam label { font-size: 13px; white-space: nowrap; }
 .comp-abil-fam input { width: 52px; margin-left: 2px; }
 .comp-abil-fam > b { min-width: 28px; text-align: right; }
+
+/* ---------- Linguette delle pagine aperte (src/linguette-pagine.js) ---------- */
+body.con-linguette { grid-template-rows: auto minmax(0, 1fr); }
+body.con-linguette > #barra { grid-row: 1 / 3; grid-column: 1; }
+body.con-linguette > #linguette { grid-row: 1; grid-column: 2; }
+body.con-linguette > #contenuto { grid-row: 2; grid-column: 2; min-width: 0; }
+#linguette { display: flex; align-items: flex-end; gap: 3px; min-width: 0; padding: 5px 10px 0; overflow-x: auto; scrollbar-width: none; background: var(--barra); border-bottom: 1px solid var(--bordo); }
+#linguette .linguetta { display: flex; align-items: center; flex: 0 1 230px; min-width: 96px; border: 1px solid var(--bordo); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--sfondo); opacity: .72; }
+#linguette .linguetta:hover { opacity: 1; }
+#linguette .linguetta.attiva { opacity: 1; background: var(--pannello-2); box-shadow: inset 0 2px 0 var(--oro); }
+#linguette .linguetta.scontro { opacity: 1; box-shadow: inset 0 2px 0 #d8614f; }
+body #linguette#linguette button { border: 0; background: none; box-shadow: none; clip-path: none; margin: 0; min-height: 0; color: var(--testo); font-size: 13px; text-transform: none; letter-spacing: normal; }
+body #linguette#linguette .linguetta > button:first-child { flex: 1; min-width: 0; padding: 7px 4px 7px 11px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body #linguette#linguette .linguetta.attiva > button:first-child { color: var(--oro); font-weight: 600; }
+body #linguette#linguette .ling-x { flex: none; padding: 4px 8px; font-size: 11px; opacity: .6; }
+body #linguette#linguette :is(.ling-x, .ling-piu):hover { opacity: 1; color: var(--oro); }
+body #linguette#linguette .ling-piu { flex: none; padding: 6px 11px; font-size: 16px; line-height: 1; }
+body:is(.modo-libro, .modo-schermo) #linguette { display: none; }
+@media print { #linguette { display: none !important; } }

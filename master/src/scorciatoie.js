@@ -6,6 +6,8 @@ window.SCORCIATOIE = [
     ['Ctrl+K', 'Ricerca veloce: scrivi un nome e salta a un personaggio, un mostro, un incantesimo o una sessione'],
     ['Alt+←', 'Torna alla pagina di prima, nel punto in cui eri'],
     ['Alt+→', 'Va alla pagina da cui sei tornato indietro'],
+    ['Ctrl+clic', 'Su un link: apre la pagina in una linguetta nuova, senza lasciare questa (anche con il tasto centrale del mouse)'],
+    ['Ctrl+Tab', 'Passa alla linguetta accanto (con Maiusc a quella prima)'],
   ] },
   { id: 'tracker', dove: 'Tracker di combattimento', nota: 'Solo nella scheda Combattimento di una campagna, e mai mentre scrivi in un campo.', tasti: [
     ['Spazio · N', 'Turno successivo'],
