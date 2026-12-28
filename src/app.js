@@ -74,7 +74,7 @@
   let timerSalva = null;
   let ultimoHash = null;
   // Tasto «Indietro» (src/cronologia.js): torna alla pagina di prima, nel punto in cui si era
-  const TITOLI_PAGINA = { campagne: 'Campagne', fonti: 'Biblioteca', regolamenti: 'Regolamenti', help: 'Help', dadi: 'Tiradadi', cerca: 'Ricerca', archivio: 'Archivio', impostazioni: 'Impostazioni', giocatore: 'I miei personaggi', mappa: 'Mappa' };
+  const TITOLI_PAGINA = { campagne: 'Campagne', fonti: 'Biblioteca', regolamenti: 'Regolamenti', help: 'Help', dadi: 'Tiradadi', cerca: 'Ricerca', archivio: 'Archivio', impostazioni: 'Impostazioni', giocatore: 'I miei personaggi', schede: 'Schede Giocatore', entra: 'Schede Giocatore', mappa: 'Mappa' };
   const TITOLI_SCHEDA = { diario: 'Diario', prima: 'Prima della sessione', personaggi: 'Personaggi', lore: 'Lore', combattimento: 'Combattimento', scena: 'Scena', missioni: 'Missioni', calendario: 'Calendario', relazioni: 'Relazioni', astronavi: 'Astronavi', dettagli: 'Dettagli' };
   const partiHash = (hash) => String(hash).split('?')[0].split('/').filter(Boolean);
   const TROVA_PAGINA = { campagna: (id) => campagna(id), sessione: (id) => sessione(id), personaggio: (id) => personaggio(id), regolamento: (id) => regolamento(id), astronave: (id) => (S.astronavi || []).find((v) => v.id === id) };
@@ -157,10 +157,19 @@
   const GIOCATORE = !!window.MODALITA_GIOCATORE && !window.gdr;
   const ling = !SCHERMO && !GIOCATORE && window.LinguettePagine ? window.LinguettePagine.crea({ magazzino: (() => { try { return sessionStorage; } catch { return null; } })(), ferma: inScontro,
     esiste: (hash) => { const [tipo, id] = partiHash(hash); return !TROVA_PAGINA[tipo] || !!TROVA_PAGINA[tipo](id); } }) : null;
+  const CASA = GIOCATORE ? '#/giocatore' : '#/schede'; // la pagina con le proprie schede
+  // Nella versione del master: le sue schede da giocatore, slegate dalle campagne (src/schede-mie.js)
+  const slegata = (p) => !GIOCATORE && window.SchedeMie.slegata(S, p);
+  const schedeMie = () => (GIOCATORE ? S.personaggi : window.SchedeMie.mie(S));
+  const campagneVere = () => (GIOCATORE ? S.campagne : window.SchedeMie.vere(S));
+  const schedaInPagina = () => { const [a, id] = partiHash(location.hash.slice(1)); return PAGINE_SCHEDA.includes(a) ? id : ''; };
+  const paginaMia = () => GIOCATORE || slegata(personaggio(schedaInPagina()));
+  // Si sta giocando con la scheda collegata a un altro master: solo allora i tiri e gli incantesimi partono verso di lui
+  const inGioco = () => !SCHERMO && !!dvG.codice && (GIOCATORE || schedaInPagina() === dvG.pgId);
   function salva() {
     if (SCHERMO) return;
-    if (GIOCATORE) dvGProgramma(); // scheda collegata dal vivo: la modifica parte anche verso il master
-    else dvMProgramma(); // sessione dal vivo aperta: le modifiche ai PG collegati partono verso i giocatori
+    dvGProgramma(); // scheda collegata dal vivo: la modifica parte anche verso il master
+    if (!GIOCATORE) dvMProgramma(); // sessione dal vivo aperta: le modifiche ai PG collegati partono verso i giocatori
     clearTimeout(timerSalva);
     statoSalvataggio('Salvataggio…');
     timerSalva = setTimeout(async () => {
@@ -351,8 +360,8 @@
     if (d20) tiro.nota = d20 >= opz.critico ? `💥 ${d20} naturale: colpo critico` : d20 === 1 ? '1 naturale: mancato' : '';
     S.tiri.unshift(tiro);
     S.tiri.length = Math.min(S.tiri.length, 100);
-    if (!GIOCATORE && !SCHERMO) pf1.tiroSulloSchermo(S.campagne, tiro); // «tiri sullo schermo» del tracker
-    if (GIOCATORE) dvGTiro(tiro); // dal vivo il risultato arriva al master
+    if (!SCHERMO && !paginaMia()) pf1.tiroSulloSchermo(S.campagne, tiro); // «tiri sullo schermo» del tracker
+    if (inGioco()) dvGTiro(tiro); // dal vivo il risultato arriva al master
     salva();
     toast(htmlTiro(tiro, true, true) + (opz.suSchermo || !schermoPronto() ? '' : tastoDado(tiro)));
     if (opz.suSchermo) mostraDado(tiro, true);
@@ -368,7 +377,7 @@
   let ultimaCampagna = ''; // ultima campagna visitata
   const conSchermo = () => !GIOCATORE && !SCHERMO && !!window.DadoSchermo;
   const dadiSuSchermo = () => { try { return conSchermo() && localStorage.getItem('dadi-schermo') === '1'; } catch { return false; } };
-  const campagnaDelloSchermo = () => [schermoDi, S.campagne.find((c) => c.incontro?.fase)?.id, ultimaCampagna, S.campagne[0]?.id].find((id) => id && campagna(id)) || '';
+  const campagnaDelloSchermo = () => [schermoDi, S.campagne.find((c) => c.incontro?.fase)?.id, ultimaCampagna, campagneVere()[0]?.id].find((id) => id && campagna(id)) || '';
   const tastoDado = (t) => (conSchermo() ? `<button class="btn-mini dado-su-schermo" data-azione="dado-schermo" data-tiro="${esc(t.id)}" title="Mostra questo tiro ai giocatori sul secondo schermo">🖥 Mostra</button>` : '');
   // Nel browser la finestra la apre il master: se da qui non è ancora stata aperta, l'avviso lo ricorda
   const schermoPronto = () => !!window.gdr?.apriSchermo || !!schermoDi;
@@ -437,7 +446,7 @@
   const ordinaCampagne = (l) => l.slice().sort((a, b) => posto(a) - posto(b) || STATI.indexOf(a.stato) - STATI.indexOf(b.stato) || a.nome.localeCompare(b.nome));
   // Sposta una campagna: davanti a un'altra (prima = id, '' = in fondo) o di un posto (delta ±1)
   function spostaCampagna(id, { prima, delta } = {}) {
-    const l = ordinaCampagne(S.campagne);
+    const l = ordinaCampagne(campagneVere());
     const i = l.findIndex((c) => c.id === id);
     if (i < 0) return false;
     let j;
@@ -458,7 +467,7 @@
   let menuCopertina = null; // campagna con il menu ⋯ aperto
   // Campagna in evidenza: quella con la sessione giocata più di recente (fra le non concluse)
   function campagnaInEvidenza() {
-    const vive = ordinaCampagne(S.campagne.filter((c) => c.stato !== 'Conclusa'));
+    const vive = ordinaCampagne(campagneVere().filter((c) => c.stato !== 'Conclusa'));
     const ultimaData = (c) => String(sessioniDi(c.id).slice(-1)[0]?.data || '');
     return vive.slice().sort((a, b) => ultimaData(b).localeCompare(ultimaData(a)))[0] || null;
   }
@@ -497,7 +506,7 @@
   }
   function vistaCampagne() {
     const opzReg = opzioni(S.regolamenti.map((r) => [r.id, r.nome]));
-    const schede = ordinaCampagne(S.campagne).map((c, n, tutte) => {
+    const schede = ordinaCampagne(campagneVere()).map((c, n, tutte) => {
       const r = regolamento(c.regolamentoId);
       const ss = sessioniDi(c.id);
       const pp = personaggiDi(c.id);
@@ -525,7 +534,7 @@
         <select name="regolamentoId" aria-label="Regolamento">${opzReg}</select>
         <button class="primario">Crea campagna</button>
       </form>
-      ${S.campagne.length ? `<h2 class="gr-sezione">Archivio delle campagne</h2><div class="griglia">${schede}</div>` : '<p class="vuoto">Nessuna campagna ancora. Creane una qui sopra.</p>'}
+      ${campagneVere().length ? `<h2 class="gr-sezione">Archivio delle campagne</h2><div class="griglia">${schede}</div>` : '<p class="vuoto">Nessuna campagna ancora. Creane una qui sopra.</p>'}
       ${dichiarazioneFonti()}`;
   }
   // Da dove vengono le regole e con quale licenza (in home e in fondo a ogni pagina, come chiede la Open Game License)
@@ -563,6 +572,7 @@
   function vistaCampagna(id, scheda, sotto) {
     const c = campagna(id);
     if (!c) return nonTrovato();
+    if (c.perGiocatore && !GIOCATORE) return vistaSchede();
     const r = regolamento(c.regolamentoId);
     const schede = schedeCampagna(c).filter(([k]) => !schedaNascosta(c, k) || k === scheda);
     let corpo = '';
@@ -1383,7 +1393,7 @@
         <div class="voce-app-estratto">${estratto(s.testo, prima.i, prima.l)}</div>
       </a>`).join('');
 
-    return `<div class="briciole"><a href="#/campagne">Campagne</a> › <a href="#/campagna/${c?.id}/personaggi">${esc(c?.nome || '')}</a></div>
+    return `<div class="briciole">${slegata(p) ? '<a href="#/schede">Schede Giocatore</a>' : `<a href="#/campagne">Campagne</a> › <a href="#/campagna/${c?.id}/personaggi">${esc(c?.nome || '')}</a>`}</div>
       <header class="intest intest-ritratto" data-gr-livello="${p.id}:${['pf1', 'dnd', 'sf'].reduce((t, k) => t + (p[k]?.classi || []).reduce((u, x) => u + (Number(x.livello) || 0), 0), 0)}">
         <div class="ritratto-box">
           <button class="ritratto ritratto-grande" data-azione="ritratto-carica" data-id="${p.id}" title="${p.immagine ? 'Cambia immagine' : 'Aggiungi un\'immagine del personaggio'}">${ritratto(p)}</button>
@@ -1989,8 +1999,9 @@
     const q = new URLSearchParams(qs);
     const p = percorso.split('/').filter(Boolean);
     let html;
-    if (GIOCATORE && p[0] === 'entra') { history.replaceState(null, '', '#/giocatore'); setTimeout(() => cercaCampagna(p[1]), 0); } // link d'invito
-    if (GIOCATORE && p[0] === 'personaggio' && dvAttivo()) dvGApriCollegata(p[1]);
+    if (!SCHERMO && p[0] === 'entra') { history.replaceState(null, '', CASA); setTimeout(() => cercaCampagna(p[1]), 0); } // link d'invito
+    if (!GIOCATORE && !SCHERMO) dvGRiprendi();
+    if (!SCHERMO && p[0] === 'personaggio' && dvAttivo() && (GIOCATORE || slegata(personaggio(p[1])))) dvGApriCollegata(p[1]);
     if (GIOCATORE && !['personaggio', 'dadi', 'grimorio', 'breviario', 'olografico', 'astronave', 'mappa', 'schermo-vivo', 'fonti'].includes(p[0])) html = vistaGiocatore();
     else switch (p[0]) {
       case 'campagna': html = vistaCampagna(p[1], p[2], p[3]); break;
@@ -2016,12 +2027,13 @@
       case 'cerca': html = vistaCerca(q.get('q') || ''); break;
       case 'impostazioni': html = vistaImpostazioni(); break;
       case 'archivio': html = vistaArchivio(); break;
+      case 'schede': case 'entra': html = vistaSchede(); break;
       default: html = vistaCampagne();
     }
     // Tema grafico della campagna aperta: sci-fi tecnologico per Starfinder, rovine di Thassilon per Pathfinder 1, grimorio arcano per D&D 5e, cremisi e oro per Pathfinder 2, fantasy per il resto
     const cid = p[0] === 'campagna' || p[0] === 'schermo' ? p[1] : p[0] === 'sessione' ? sessione(p[1])?.campagnaId : p[0] === 'personaggio' ? personaggio(p[1])?.campagnaId : p[0] === 'astronave' ? nave(p[1])?.campagnaId : null;
     const cTema = cid ? campagna(cid) : null;
-    if (cTema) ultimaCampagna = cid;
+    if (cTema && !cTema.perGiocatore) ultimaCampagna = cid;
     const schedaTema = cTema ? regolamento(cTema.regolamentoId)?.scheda : p[0] === 'regolamento' ? regolamento(p[1])?.scheda : '';
     disegnaSfondo(SCHERMO || ['schermo', 'schermo-vivo', 'grimorio', 'breviario', 'olografico'].includes(p[0]) ? null : p[0] === 'personaggio' && immagineSfondo(personaggio(p[1])) ? personaggio(p[1]) : cTema);
     document.body.classList.toggle('tema-sf', schedaTema === 'sf' || p[0] === 'astronave' || p[0] === 'mappa');
@@ -2029,7 +2041,7 @@
     document.body.classList.toggle('tema-dnd', schedaTema === 'dnd'); // Grimorio arcano
     document.body.classList.toggle('tema-vsb', schedaTema === 'vsb'); // Vampiri: Secoli Bui, pergamena e sangue
     window.Scrittura?.temaReale?.(); // «Cavalieri e draghi», se scelto per questo gioco
-    if (GIOCATORE && p[0] === 'personaggio' && personaggio(p[1])) html = barraGiocatore(personaggio(p[1])) + html;
+    if (!SCHERMO && p[0] === 'personaggio' && personaggio(p[1]) && (GIOCATORE || slegata(personaggio(p[1])))) html = barraGiocatore(personaggio(p[1])) + html;
     // Master: PG collegato dal vivo (le modifiche fatte qui arrivano al telefono del giocatore)
     else if (!GIOCATORE && !SCHERMO && p[0] === 'personaggio' && dvM.codice && Object.values(dvM.giocatori).some((g) => g.pgId === p[1])) {
       html = `<div class="dv-avviso-master">📡 <b>Collegato dal vivo</b> (${dvM.fissa ? 'campagna online' : `sessione ${esc(dvM.codice)}`}): la scheda la compila il giocatore; danni, cure, condizioni e le modifiche che fai qui arrivano anche a lui${dvM.fissa ? ', subito o appena riapre la scheda' : ' subito'}. <button class="btn-piccolo" data-azione="sg-scrivi" data-uid="${esc(Object.entries(dvM.giocatori).find(([, g]) => g.pgId === p[1])[0])}">🤫 Scrivigli in segreto</button></div>` + html;
@@ -2060,6 +2072,7 @@
     let ritorno = nuovaPagina && !SCHERMO ? cron.arriva(hash, titoloPagina(hash), eraA) : null;
     if (nuovaPagina && ling) ritorno = ling.arriva(hash, eraA, ritorno !== null) ?? ritorno;
     renderBarra(p);
+    if (!GIOCATORE && !SCHERMO) aggiornaBersaglio();
     seguiScheda(p);
     window.Grafica?.dopoRender(document); // icone, numeri di danno e cura (src/grafica.js)
     window.ColonneScheda?.aggancia(sistemaScheda, p[1]);
@@ -2218,7 +2231,7 @@
   function vistaArchivio() {
     const s = statoDati;
     if (window.gdr?.statoDati && !s) window.gdr.statoDati().then((x) => { statoDati = x; render(); });
-    const conta = [['📜', 'campagne', S.campagne.length], ['🗓', 'sessioni', S.sessioni.length], ['🧝', 'personaggi', S.personaggi.length],
+    const conta = [['📜', 'campagne', campagneVere().length], ['🗓', 'sessioni', S.sessioni.length], ['🧝', 'personaggi', S.personaggi.length],
       ['📚', 'regolamenti', S.regolamenti.length], ['🚀', 'astronavi', (S.astronavi || []).length]].filter(([, , n]) => n || true);
     const co = S.copiaOnline?.codice;
     return `<header class="intest"><h1>Archivio</h1><div class="intest-sotto">Backup, cartella dei dati e copie di sicurezza.</div></header>
@@ -2353,12 +2366,13 @@
       return;
     }
     const sez = { campagna: 'campagne', sessione: 'campagne', personaggio: 'campagne', regolamento: 'fonti', regolamenti: 'fonti' }[p[0]] || p[0] || 'campagne';
-    document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('attiva', a.dataset.nav === sez));
+    const nav = p[0] === 'personaggio' && slegata(personaggio(p[1])) || p[0] === 'campagna' && campagna(p[1])?.perGiocatore || p[0] === 'schermo-vivo' ? 'schede' : sez;
+    document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('attiva', a.dataset.nav === nav));
     let cid = null;
     if (p[0] === 'campagna') cid = p[1];
     if (p[0] === 'sessione') cid = sessione(p[1])?.campagnaId;
     if (p[0] === 'personaggio') cid = personaggio(p[1])?.campagnaId;
-    const attive = ordinaCampagne(S.campagne.filter((c) => c.stato !== 'Conclusa'));
+    const attive = ordinaCampagne(campagneVere().filter((c) => c.stato !== 'Conclusa'));
     $('#barra-campagne').innerHTML = attive.map((c) => `<a href="#/campagna/${c.id}/diario" class="${c.id === cid ? 'attiva' : ''}" title="${esc(c.nome)}"><span class="camp-sigla" aria-hidden="true">${esc(sigla(c))}</span><span class="camp-nome">${esc(c.nome)}</span></a>`).join('')
       || '<span class="muto">Nessuna campagna attiva</span>';
   }
@@ -2389,28 +2403,28 @@
   function vistaNave(id) {
     const v = nave(id);
     if (!v) return nonTrovato();
-    const c = campagna(v.campagnaId);
-    return `<div class="briciole">${c ? `<a href="#/campagne">Campagne</a> › <a href="#/campagna/${c.id}/astronavi">${esc(c.nome)}</a>` : '<a href="#/">Le mie schede</a>'}</div>
+    const c = campagna(v.campagnaId), altrui = GIOCATORE || (!c && !!v._personaggi); // arrivata dal master con cui si gioca
+    return `<div class="briciole">${c ? `<a href="#/campagne">Campagne</a> › <a href="#/campagna/${c.id}/astronavi">${esc(c.nome)}</a>` : `<a href="${CASA}">Le mie schede</a>`}</div>
       <header class="intest"><h1>🚀 ${esc(v.nome)}</h1>
-        <div class="intest-sotto">Astronave · Starfinder${GIOCATORE ? (v.dalVivo ? ' · 📡 dal vivo: si aggiorna da sola durante la sessione' : ' · copia mandata dal master (si aggiorna con un file nuovo o collegandosi alla sessione dal vivo)') : ''}</div>
-        <div class="barra-azioni">${GIOCATORE ? linkMappa() : `<button data-azione="nv-esporta" data-id="${v.id}" title="Salva il file dell'astronave da mandare ai giocatori">💾 File per i giocatori</button>
+        <div class="intest-sotto">Astronave · Starfinder${altrui ? (v.dalVivo ? ' · 📡 dal vivo: si aggiorna da sola durante la sessione' : ' · copia mandata dal master (si aggiorna con un file nuovo o collegandosi alla sessione dal vivo)') : ''}</div>
+        <div class="barra-azioni">${altrui ? `${linkMappa()}${GIOCATORE ? '' : `<button class="btn-cestino" data-azione="nv-elimina" data-id="${v.id}" title="Elimina l'astronave">🗑</button>`}` : `<button data-azione="nv-esporta" data-id="${v.id}" title="Salva il file dell'astronave da mandare ai giocatori">💾 File per i giocatori</button>
           <button class="btn-cestino" data-azione="nv-elimina" data-id="${v.id}" title="Elimina l'astronave">🗑</button>`}</div></header>
-      ${nv.vista(v, { personaggi: equipaggioDi(v), sola: GIOCATORE })}`;
+      ${nv.vista(v, { personaggi: equipaggioDi(v), sola: altrui })}`;
   }
   // Kit: mappa del combattimento ricevuta dalla sessione dal vivo (in sola lettura; toccando una nave si vedono archi e bersagli)
   const mappaDalVivo = { battaglia: null };
   // Schermo dei giocatori ricevuto dalla sessione dal vivo (iniziativa, turno, messaggi, tiri, scena)
   const schermoDalVivo = { dati: null, scena: '', sfondo: '' };
-  const linkSchermo = () => (GIOCATORE && schermoDalVivo.dati ? '<a class="btn-piccolo primario" href="#/schermo-vivo">📺 Schermo del tavolo</a>' : '');
+  const linkSchermo = () => (schermoDalVivo.dati ? '<a class="btn-piccolo primario" href="#/schermo-vivo">📺 Schermo del tavolo</a>' : '');
   function vistaSchermoGiocatore() {
-    return `<div class="barra-azioni"><a class="bottone" href="#/giocatore">← I miei personaggi</a>${dvG.pgId ? `<a class="bottone" href="#/personaggio/${dvG.pgId}">La mia scheda</a>` : ''}</div>
+    return `<div class="barra-azioni"><a class="bottone" href="${CASA}">← I miei personaggi</a>${dvG.pgId ? `<a class="bottone" href="#/personaggio/${dvG.pgId}">La mia scheda</a>` : ''}</div>
       ${pf1.renderSchermo(schermoDalVivo.dati, { fidato: false, scena: schermoDalVivo.scena, sfondo: schermoDalVivo.sfondo, mioPg: dvG.pgId })}`;
   }
-  const linkMappa = () => (GIOCATORE && mappaDalVivo.battaglia ? '<a class="btn-piccolo primario" href="#/mappa">🗺 Mappa del combattimento</a>' : '');
+  const linkMappa = () => (mappaDalVivo.battaglia ? '<a class="btn-piccolo primario" href="#/mappa">🗺 Mappa del combattimento</a>' : '');
   function vistaMappaGiocatore() {
     const b = mappaDalVivo.battaglia;
     if (!b) return '<header class="intest"><h1>🗺 Mappa del combattimento</h1></header><p class="muto">Nessuna mappa in questo momento: compare qui quando il master mette le astronavi sulla mappa durante la sessione dal vivo.</p>';
-    return `<div class="briciole"><a href="#/">Le mie schede</a></div>
+    return `<div class="briciole"><a href="${CASA}">Le mie schede</a></div>
       <header class="intest"><h1>🗺 Mappa del combattimento</h1><div class="intest-sotto">📡 dal vivo: la muove il master. Tocca una nave per vedere i suoi archi di fuoco e chi può colpire.</div></header>
       ${mp.vista({ id: 'dalvivo', battaglia: b }, { sola: true })}`;
   }
@@ -2431,6 +2445,48 @@
     scaricaScheda(contenuto, nomeFile);
   }
 
+  // Versione del master: le sue schede da giocatore, slegate dalle campagne
+  function vistaSchede() {
+    const mie = schedeMie().slice().sort((a, b) => a.nome.localeCompare(b.nome));
+    const regs = S.regolamenti.filter((r) => r.scheda).concat(S.regolamenti.filter((r) => !r.scheda));
+    const daPortare = campagneVere().map((c) => [c, personaggiDi(c.id).filter((x) => x.tipo === 'PG')]).filter(([, l]) => l.length);
+    const navi = S.astronavi.filter((v) => v._personaggi && !campagna(v.campagnaId));
+    return `<header class="intest"><h1>Schede Giocatore</h1><div class="intest-sotto">I personaggi che giochi tu, slegati dalle tue campagne.</div></header>
+      ${mie.length ? `<div class="griglia">${mie.map((x) => { const v = legate()[x.id]; return `<a class="scheda" href="#/personaggio/${x.id}">
+          <div class="scheda-titolo"><span class="ritratto ritratto-piccolo">${ritratto(x)}</span>${esc(x.nome)}</div>
+          <div class="scheda-sotto">${esc(regDi(x)?.nome || '')}</div>
+          <div class="scheda-sotto">${v ? `🌐 ${esc(v.nome || 'Campagna online')} · ${esc(v.id)}` : '<span class="muto">non collegata</span>'}</div></a>`; }).join('')}</div>` : '<p class="vuoto">Nessuna scheda ancora: creane una, importala o entra nella campagna di un altro master.</p>'}
+      ${linkMappa() || linkSchermo() ? `<div class="barra-azioni">${linkSchermo()}${linkMappa()}</div>` : ''}
+      ${sezioneEntraCampagna()}
+      <section class="pannello giocatore-sez"><h3>Nuova scheda</h3>
+        <form class="riga-form" data-form="giocatore-nuovo" autocomplete="off">
+          <input name="nome" placeholder="Nome del personaggio" required>
+          <select name="reg" aria-label="Regolamento">${opzioni(regs.map((r) => [r.id, r.nome]))}</select>
+          <button class="primario">Crea il personaggio</button>
+          <button type="button" data-azione="giocatore-carica" title="Carica il file di una scheda già fatta">📥 Importa scheda</button>
+        </form></section>
+      ${daPortare.length ? `<section class="pannello giocatore-sez"><h3>Porta qui da una tua campagna</h3>
+        <form class="riga-form" data-form="scheda-sposta" autocomplete="off"><input type="hidden" name="camp" value="mie">
+          <select name="pg" aria-label="Personaggio">${daPortare.map(([c, l]) => `<optgroup label="${esc(c.nome)}">${opzioni(l.map((x) => [x.id, x.nome]))}</optgroup>`).join('')}</select>
+          <button>Sposta qui</button></form>
+        <p class="muto pf-aiuto">La scheda esce dalla campagna e resta uguale. Dalla scheda puoi rimetterla in una campagna quando vuoi.</p></section>` : ''}
+      ${navi.length ? `<h2>Astronavi ricevute</h2><div class="griglia">${navi.map((v) => `<a class="scheda" href="#/astronave/${v.id}"><div class="scheda-titolo">🚀 ${esc(v.nome)}</div></a>`).join('')}</div>` : ''}`;
+  }
+  // Tra le Schede Giocatore e le campagne, nei due versi (a = 'mie' oppure l'id della campagna)
+  function spostaScheda(p, a) {
+    const dest = p && (a === 'mie' ? campagnaGiocatore(campagna(p.campagnaId)?.regolamentoId) : campagna(a));
+    const gioco = (c) => regolamento(c?.regolamentoId)?.scheda || c?.regolamentoId;
+    const no = window.SchedeMie.sposta(S, p, dest, gioco(campagna(p?.campagnaId)) === gioco(dest));
+    if (no) { toast(`<b>${esc(p?.nome || 'Scheda')}</b> non si può spostare: ${esc(no)}`, 'errore'); return; }
+    // «Lascia com'era» riporta le modifiche, non lo spostamento
+    const segna = (x) => { if (!x || !personaggio(x.id || p.id)) return; for (const k of ['foto', 'uscita']) if (x[k]) { const f = JSON.parse(x[k]); f.campagnaId = personaggio(f.id)?.campagnaId || dest.id; x[k] = JSON.stringify(f); } };
+    segna(schedaAperta);
+    for (const x of schedeDietro.values()) segna(x);
+    if (a !== 'mie') { delete legate()[p.id]; if (dvG.pgId === p.id) scollegaScheda(); }
+    salva();
+    render();
+    toast(a === 'mie' ? `<b>${esc(p.nome)}</b> ora è tra le Schede Giocatore` : `<b>${esc(p.nome)}</b> ora è nella campagna <b>${esc(dest.nome)}</b>`);
+  }
   function vistaGiocatore() {
     const miei = S.personaggi.slice().sort((a, b) => a.nome.localeCompare(b.nome));
     const regs = S.regolamenti.filter((r) => r.scheda).concat(S.regolamenti.filter((r) => !r.scheda));
@@ -2572,6 +2628,13 @@
       </section>`;
   }
   function barraGiocatore(p) {
+    if (!GIOCATORE) {
+      const gioco = (c) => regolamento(c.regolamentoId)?.scheda || c.regolamentoId, qui = campagna(p.campagnaId);
+      const camp = ordinaCampagne(campagneVere().filter((c) => c.stato !== 'Conclusa' && gioco(c) === gioco(qui)));
+      return `<div class="barra-azioni barra-giocatore"><a class="bottone" href="#/schede">← Schede Giocatore</a>${linkSchermo()}${linkMappa()}
+        ${camp.length ? `<form class="riga-form" data-form="scheda-sposta" autocomplete="off"><input type="hidden" name="pg" value="${p.id}"><select name="camp" aria-label="Campagna">${opzioni(camp.map((c) => [c.id, c.nome]))}</select><button title="Mette la scheda in una delle tue campagne">Sposta nella campagna</button></form>` : ''}</div>
+        ${barraDalVivoGiocatore(p)}${sg.boxGiocatore()}`;
+    }
     return `<div class="barra-azioni barra-giocatore"><a class="bottone" href="#/giocatore">← I miei personaggi</a>
       <button class="primario" data-azione="pg-esporta" data-id="${p.id}">💾 Salva il file per il master</button>
       <button data-azione="giocatore-carica" title="Carica il file di una scheda (tua o rimandata dal master)">📥 Importa scheda</button>
@@ -2662,7 +2725,8 @@
   // Modulo Pathfinder 1 (src/pf1.js). Le funzioni sono passate come lambda perché
   // alcune sono dichiarate più avanti nel file.
   // Combattenti visibili dello scontro a cui la scheda è collegata dal vivo (null se non c'è): servono per scegliere i bersagli
-  const bersagliDalVivo = () => (GIOCATORE && dvG.codice && dvAttivo() && schermoDalVivo.dati?.fase
+  const bersagliDalVivo = () => (inGioco() ? bersagliTavolo() : null);
+  const bersagliTavolo = () => (dvG.codice && dvAttivo() && schermoDalVivo.dati?.fase
     ? (schermoDalVivo.dati.carte || []).map((x) => ({ id: String(x.id), nome: String(x.nome), parte: ['alleato', 'nemico'].includes(x.parte) ? x.parte : '', giu: x.sconfitto === true })) : null);
   const annullaTracker = window.Annulla.crea({ campagna: (id) => campagna(id), personaggiDi: (id) => personaggiDi(id), personaggio: (id) => personaggio(id), stato: () => S });
   const pf1 = window.creaPF1({
@@ -2738,7 +2802,7 @@
     bersagliDalVivo: () => bersagliDalVivo(),
     // Turno e round dello scontro in cui si trova il personaggio (dal tracker o, nel kit collegato dal vivo, dal master); null fuori dagli scontri
     turnoPg: (p) => {
-      if (GIOCATORE) { const st = dvG.codice && dvG.pgId === p.id ? dvG.statoMaster : null; return st?.inScontro ? { turno: !!st.turno, round: Number(st.round) || 0 } : null; }
+      if (GIOCATORE || slegata(p)) { const st = dvG.codice && dvG.pgId === p.id ? dvG.statoMaster : null; return st?.inScontro ? { turno: !!st.turno, round: Number(st.round) || 0 } : null; }
       const inc = campagna(p.campagnaId)?.incontro;
       const cb = inc?.fase ? inc.combattenti.find((x) => x.pgId === p.id) : null;
       return cb ? { turno: inc.attivo === cb.id, round: inc.fase === 'sorpresa' ? 0 : Number(inc.round) || 0 } : null;
@@ -2872,6 +2936,7 @@
       location.hash = `#/campagna/${c.id}/diario`;
     },
     'dv-collega'(d) { dvGCollega(d.get('codice'), d.get('pg')); },
+    'scheda-sposta'(d) { spostaScheda(personaggio(d.get('pg')), d.get('camp')); },
     'co-entra'(d) { cercaCampagna(d.get('codice')); },
     async 'co-cerca'(d) {
       co.codiceCercato = String(d.get('codice') || '');
@@ -2893,7 +2958,7 @@
       if (!nome) return;
       const c = campagnaGiocatore(d.get('reg'));
       const p = nuovoPersonaggio(c.id, nome, 'PG');
-      p.giocatore = d.get('giocatore').trim();
+      p.giocatore = String(d.get('giocatore') || '').trim();
       salva();
       location.hash = `#/personaggio/${p.id}`;
     },
@@ -3322,7 +3387,8 @@
       S.personaggi = S.personaggi.filter((x) => x !== p);
       if (inc && nelloScontro.length) { inc.combattenti = inc.combattenti.filter((x) => x.pgId !== p.id); if (nelloScontro.some((x) => x.id === inc.attivo)) inc.attivo = inc.combattenti[0]?.id || null; }
       salva();
-      if (location.hash.startsWith('#/personaggio/')) location.hash = `#/campagna/${p.campagnaId}/personaggi`; else render();
+      if (dvG.pgId === p.id) dvGFerma(); // resta il ricordo della campagna: ripristinandola dal cestino si ricollega
+      if (location.hash.startsWith('#/personaggio/')) location.hash = campagna(p.campagnaId)?.perGiocatore ? CASA : `#/campagna/${p.campagnaId}/personaggi`; else render();
     },
     'annulla-eliminazione'() {
       const u = ultimaEliminazione;
@@ -3576,7 +3642,7 @@
     'torna-indietro'() { cron.indietro(); },
     'ling-vai'(el) { const y = ling.vai(Number(el.dataset.id), $('#contenuto').scrollTop); if (y !== null) { $('#contenuto').scrollTop = y; disegnaLinguette(); } },
     'ling-chiudi'(el) { chiudiLinguetta(Number(el.dataset.id)); },
-    'ling-nuova'() { const c = campagnaQui(); ling.apri(c ? `/campagna/${c}/personaggi` : '/campagne'); setTimeout(disegnaLinguette, 0); },
+    'ling-nuova'() { const c = campagnaQui(); ling.apri(c ? `/campagna/${c}/personaggi` : slegata(personaggio(schedaInPagina())) ? '/schede' : '/campagne'); setTimeout(disegnaLinguette, 0); },
     async 'stampa-gen'(el) {
       const p = personaggio(el.dataset.id);
       if (!p) return;
@@ -3622,8 +3688,9 @@
         const r = S.regolamenti.find((x) => x.id === d.regolamento?.id) || S.regolamenti.find((x) => x.scheda && x.scheda === d.regolamento?.scheda);
         if (!r) { toast(`Questa scheda usa il regolamento «${esc(d.regolamento?.nome || '?')}», che qui non c'è`, 'errore'); return; }
         const c = campagnaGiocatore(r.id);
-        const esiste = S.personaggi.find((x) => x.id === d.personaggio.id);
+        let esiste = S.personaggi.find((x) => x.id === d.personaggio.id);
         const p = { ...d.personaggio, campagnaId: c.id };
+        if (esiste && !schedeMie().includes(esiste)) { esiste = null; p.id = uid(); } // lo stesso personaggio in una sua campagna non si tocca
         if (esiste) Object.assign(esiste, p); else S.personaggi.push(p);
         salva();
         location.hash = `#/personaggio/${p.id}`;
@@ -3686,11 +3753,10 @@
     'dv-bersaglio'() { scegliBersaglio(); },
     'dv-tiri-pulisci'() { dvM.tiri = []; render(); },
     async 'dv-scollega'() {
-      const codice = dvG.codice, fissa = CN.eId(codice);
+      const fissa = CN.eId(dvG.codice);
       if (fissa && !confirm('Scollegare la scheda dalla campagna? Resta qui, ma non si aggiorna più con quella del master.')) return;
-      if (fissa) { delete collegate[dvG.pgId]; scriviCollegate(); }
-      dvGScollega();
-      try { const io = await DV.mioUid(); await DV.cancella(`sessioni/${codice}/pg/${io}`); } catch { /* sessione già chiusa */ }
+      if (fissa) { delete legate()[dvG.pgId]; scriviCollegate(); }
+      await scollegaScheda();
       toast(fissa ? '🌐 Scheda scollegata dalla campagna' : '📡 Scheda scollegata dalla sessione');
     },
     // Campagna online, lato giocatore
@@ -3991,7 +4057,7 @@
   }
 
   // ---------- Giocatore: collegamento della scheda ----------
-  const CHIAVE_DV_GIOCATORE = 'dal-vivo-giocatore';
+  const CHIAVE_DV_GIOCATORE = GIOCATORE ? 'dal-vivo-giocatore' : 'dal-vivo-master-gioca';
   // ultimoComando: l'ultima correzione del master applicata (null = alla prima lettura si saltano quelle già presenti)
   const dvG = { tiriPrivati: false, codice: '', pgId: '', ultimo: '', timer: null, stato: '', ultimoComando: null, statoMaster: null, stop: null };
   try { Object.assign(dvG, JSON.parse(localStorage.getItem(CHIAVE_DV_GIOCATORE) || '{}')); } catch { /* niente */ }
@@ -3999,8 +4065,10 @@
   const CHIAVE_COLLEGATE = 'campagne-online-schede';
   let collegate = {};
   try { collegate = JSON.parse(localStorage.getItem(CHIAVE_COLLEGATE) || '{}') || {}; } catch { collegate = {}; }
-  const scriviCollegate = () => { try { localStorage.setItem(CHIAVE_COLLEGATE, JSON.stringify(collegate)); } catch { /* niente */ } };
-  const dvGRicorda = () => { if (CN.eId(dvG.codice) && collegate[dvG.pgId]) { Object.assign(collegate[dvG.pgId], { ultimoComando: dvG.ultimoComando, inviato: dvG.inviato || 0 }); scriviCollegate(); } try { localStorage.setItem(CHIAVE_DV_GIOCATORE, JSON.stringify({ codice: dvG.codice, pgId: dvG.pgId, ultimoComando: dvG.ultimoComando, tiriPrivati: !!dvG.tiriPrivati })); } catch { /* niente */ } };
+  // Il master le tiene nei dati, insieme alle schede: valgono su tutti i suoi PC
+  const legate = () => (GIOCATORE ? collegate : (S.schedeOnline = S.schedeOnline || {}));
+  const scriviCollegate = () => { if (!GIOCATORE) { salva(); return; } try { localStorage.setItem(CHIAVE_COLLEGATE, JSON.stringify(collegate)); } catch { /* niente */ } };
+  const dvGRicorda = () => { if (CN.eId(dvG.codice) && legate()[dvG.pgId]) { Object.assign(legate()[dvG.pgId], { ultimoComando: dvG.ultimoComando, inviato: dvG.inviato || 0 }); scriviCollegate(); } try { localStorage.setItem(CHIAVE_DV_GIOCATORE, JSON.stringify({ codice: dvG.codice, pgId: dvG.pgId, ultimoComando: dvG.ultimoComando, tiriPrivati: !!dvG.tiriPrivati })); } catch { /* niente */ } };
   // Ascolta le correzioni del master (danni, cure, condizioni, modifiche alla scheda) e lo stato dello scontro (turno, condizioni)
   // Astronavi mandate dal master nella sessione: si aggiungono o si aggiornano (segnate «dalVivo»)
   function dvGRiceviNavi(copia) {
@@ -4056,7 +4124,7 @@
       const prima = schermoDalVivo.dati;
       schermoDalVivo.dati = d;
       // Bersaglio uscito dallo scontro o a terra: al prossimo attacco si sceglie di nuovo
-      const ora = bersagliDalVivo() || [];
+      const ora = bersagliTavolo() || [];
       dvG.bersagli = (dvG.bersagli || []).filter((id) => id === '-' || ora.some((x) => x.id === id && !x.giu));
       aggiornaBersaglio();
       if (location.hash.startsWith('#/schermo-vivo') || !d !== !prima) dvRidisegna();
@@ -4078,6 +4146,8 @@
         for (const [k, cmd] of nuovi) {
           try { (CN.eId(codice) ? CN.applica : applicaDifferenze)(p, JSON.parse(cmd.ops || '[]')); } catch (e) { registra(`dal vivo: correzione non applicata ${e}`); }
           dvG.ultimoComando = k;
+          // Correzione del master arrivata a scheda aperta: «Lascia com'era» annulla solo le modifiche di chi compila
+          if (schedaAperta?.id === p.id) try { const f = JSON.parse(schedaAperta.foto); (CN.eId(codice) ? CN.applica : applicaDifferenze)(f, JSON.parse(cmd.ops || '[]')); schedaAperta.foto = JSON.stringify(f); } catch { /* resta la foto di prima */ }
         }
         dvGRicorda();
         const dopo = pf1.pfDalVivo(p.id);
@@ -4085,7 +4155,8 @@
         salva();
         dvRidisegna();
       }
-      sg.arrivati(copia?.segreti);
+      sgRiceve = true;
+      try { sg.arrivati(copia?.segreti); } finally { sgRiceve = false; }
       // Stato dello scontro: tocca a te, round, condizioni del tracker
       const st = copia?.stato || null;
       const eraTurno = !!dvG.statoMaster?.turno;
@@ -4120,10 +4191,9 @@
   const incTiro = (chiave) => { const id = /^inc:([^:]+)/.exec(chiave || '')?.[1], p = id && personaggio(dvG.pgId); return id ? (p?.[regDi(p).scheda]?.incantesimi || []).find((x) => x.id === id)?.nome || 'Incantesimo' : ''; };
   const bersagliTiro = (chiave) => { const nome = incTiro(chiave); return nome ? (dvG.lancio?.nome === nome ? dvG.lancio.ids : []) : dvG.bersagli || []; };
   function aggiornaBersaglio() {
-    if (!GIOCATORE) return;
     const possibili = dvG.tiriPrivati ? null : bersagliDalVivo();
     let el = document.getElementById('dv-bersaglio');
-    if (!possibili || !personaggio(dvG.pgId)) { el?.remove(); return; }
+    if (!possibili || !dvG.pgId || !personaggio(dvG.pgId)) { el?.remove(); return; }
     if (!el) { el = document.createElement('button'); el.id = 'dv-bersaglio'; el.dataset.azione = 'dv-bersaglio'; el.title = 'Bersaglio dei tuoi attacchi: tocca per cambiarlo'; document.body.appendChild(el); }
     const nomi = (dvG.bersagli || []).map((id) => possibili.find((x) => x.id === id)?.nome).filter(Boolean);
     el.innerHTML = `🎯 ${nomi.length ? `<b>${esc(nomi.join(', '))}</b>` : dvG.bersagli?.[0] === '-' ? 'senza bersaglio' : 'Scegli il bersaglio'}`;
@@ -4162,6 +4232,12 @@
       ${(st.condizioni || []).map((x) => `<span class="chip chip-cond">${esc(x.nome)}${x.durata ? ` <small>${x.durata} r</small>` : ''}</span>`).join(' ')}
       ${(Array.isArray(st.effetti) ? st.effetti : []).map((x) => `<span class="chip chip-effetto">✨ ${esc(x.nome)}${x.durata ? ` <small>${esc(x.durata)}</small>` : ''}</span>`).join(' ')}</div>`;
   };
+  // Via dalla campagna o dalla sessione: il master non riceve più questa scheda
+  async function scollegaScheda() {
+    const codice = dvG.codice;
+    dvGScollega();
+    try { const io = await DV.mioUid(); await DV.cancella(`sessioni/${codice}/pg/${io}`); } catch { /* sessione già chiusa */ }
+  }
   function dvGScollega(messaggio) {
     dvGFerma();
     dvGRicorda();
@@ -4248,6 +4324,7 @@
   async function dvGCollega(codice, pgId) {
     if (CN.normId(codice)) { await collegaAllaCampagna(CN.normId(codice), pgId); return; }
     const c = DV.normCodice(codice);
+    if (miaCampagna(c)) return;
     if (!/^[A-Z]+-\d{4}$/.test(c)) { toast('Il codice è fatto così: una parola e quattro cifre (es. DRAGO-4821)', 'errore'); return; }
     try {
       const aperta = await DV.leggi(`sessioni/${c}/aperta`);
@@ -4268,17 +4345,18 @@
   // ---------- Giocatore: campagna online ----------
   // Il personaggio arrivato prende il posto di quello che c'è (immagini e sfondo di questo dispositivo restano)
   function mettiScheda(p, arrivata) {
-    const tieni = { id: arrivata.id || p.id, campagnaId: p.campagnaId, ...soloLocali(p) };
+    const tieni = { id: arrivata.id || p.id, tipo: p.tipo || 'PG', campagnaId: p.campagnaId, ...soloLocali(p) };
     for (const k of Object.keys(p)) delete p[k];
     return Object.assign(p, arrivata, tieni);
   }
-  async function entraConScheda(id, pgId, inviato) {
+  async function entraConScheda(id, pgId, inviato, nome = '') {
     if (dvG.codice) { if (!dvG.altro) await dvGInvia(); dvGFerma(); }
     const io = await DV.mioUid();
+    if (!GIOCATORE && !S.identitaOnline) S.identitaOnline = await DV.identita(); // la stessa su tutti i PC del master
     // Le correzioni già presenti per questo dispositivo sono di prima: la scheda le contiene già
     const vecchie = Object.keys((await DV.leggi(`sessioni/${id}/perGiocatore/${io}/comandi`, 'shallow=true')) || {}).sort();
-    collegate[pgId] = { id, ultimoComando: vecchie.at(-1) || '', inviato };
-    Object.assign(dvG, { codice: id, pgId, ultimo: '', stato: '', ultimoComando: collegate[pgId].ultimoComando, statoMaster: null, inviato, altro: null, noti: {} });
+    legate()[pgId] = { id, ...(nome ? { nome } : {}), ultimoComando: vecchie.at(-1) || '', inviato };
+    Object.assign(dvG, { codice: id, pgId, ultimo: '', stato: '', ultimoComando: legate()[pgId].ultimoComando, statoMaster: null, inviato, altro: null, noti: {} });
     dvGRicorda();
     salva();
     render();
@@ -4286,14 +4364,21 @@
     await dvGInvia(true);
   }
   const erroreCampagna = (e) => toast(e.stato === 401 || e.stato === 403 ? 'Nessuna campagna online con questo ID: controllalo con il master' : `Collegamento non riuscito: ${esc(e.message)}`, 'errore');
+  // L'ID di una propria campagna: lì la scheda si sposta e basta, senza passare da internet
+  function miaCampagna(id) {
+    const c = !GIOCATORE && S.campagne.find((x) => x.dalVivo?.codice === id);
+    if (c) toast(`<b>${esc(c.nome)}</b> è una tua campagna: apri la scheda e usa «Sposta nella campagna»`, 'errore');
+    return !!c;
+  }
   async function leggiCampagna(id) {
+    if (!GIOCATORE) DV.usaIdentita(S.identitaOnline);
     const nome = await DV.leggi(`sessioni/${id}/campagna`);
     return { id, nome: String(nome || 'Campagna'), elenco: (await DV.leggi(`sessioni/${CN.stanzaSchede(id)}/elenco`)) || {} };
   }
   // Una scheda che il giocatore ha già: se il master ha lo stesso personaggio si sceglie quale versione tenere
   async function collegaAllaCampagna(id, pgId) {
     const p = personaggio(pgId);
-    if (!p) return;
+    if (!p || miaCampagna(id)) return;
     try {
       const { nome, elenco } = await leggiCampagna(id);
       const k = elenco[p.id] ? p.id : Object.keys(elenco).find((x) => norm(elenco[x].nome) === norm(p.nome) && !personaggio(x));
@@ -4306,7 +4391,7 @@
         const sua = confirm(`Nella campagna «${nome}» c'è già «${elenco[k].nome}».\n\nOK = prendi la versione del master (sostituisce questa scheda)\nAnnulla = tieni la tua (sostituirà quella del master)`);
         if (sua) mettiScheda(p, arrivata.personaggio); else p.id = k;
       }
-      await entraConScheda(id, p.id, inviato);
+      await entraConScheda(id, p.id, inviato, nome);
       if (p.id !== pgId) location.hash = `#/personaggio/${p.id}`;
       cercata = null;
       toast(`🌐 <b>${esc(p.nome)}</b> è collegato alla campagna <b>${esc(nome)}</b>`);
@@ -4317,7 +4402,7 @@
   async function cercaCampagna(testo) {
     const id = CN.normId(testo);
     if (!id) { toast('L\'ID della campagna è fatto così: CMP-XXXX-XXXX-XXXX', 'errore'); return; }
-    if (!dvAttivo()) return;
+    if (!dvAttivo() || miaCampagna(id)) return;
     try { cercata = await leggiCampagna(id); render(); $('#entra-campagna')?.scrollIntoView?.({ block: 'center' }); } catch (e) { erroreCampagna(e); }
   }
   async function prendiDallaCampagna(k) {
@@ -4328,21 +4413,22 @@
       const r = S.regolamenti.find((x) => x.id === arrivata.regolamento?.id) || S.regolamenti.find((x) => x.scheda && x.scheda === arrivata.regolamento?.scheda);
       if (!r) { toast(`Questa scheda usa il regolamento «${esc(arrivata.regolamento?.nome || '?')}», che qui non c'è`, 'errore'); return; }
       let p = personaggio(k);
+      if (p && !schedeMie().includes(p)) { toast(`<b>${esc(p.nome)}</b> è già nella tua campagna «${esc(campagna(p.campagnaId)?.nome || '')}»: spostalo prima tra le Schede Giocatore`, 'errore'); return; }
       if (p && !confirm(`Hai già «${p.nome}» su questo dispositivo. Sostituirlo con la versione della campagna?`)) return;
       if (p) mettiScheda(p, arrivata.personaggio);
-      else { p = { ...arrivata.personaggio, id: k, campagnaId: campagnaGiocatore(r.id).id }; S.personaggi.push(p); }
+      else { p = { ...arrivata.personaggio, id: k, tipo: 'PG', campagnaId: campagnaGiocatore(r.id).id }; S.personaggi.push(p); }
       cercata = null;
       salva();
       location.hash = `#/personaggio/${p.id}`;
-      await entraConScheda(id, p.id, arrivata.aggiornato);
+      await entraConScheda(id, p.id, arrivata.aggiornato, nome);
       toast(`🌐 Hai preso <b>${esc(p.nome)}</b> dalla campagna <b>${esc(nome)}</b>: da ora si aggiorna da sola`);
     } catch (e) { erroreCampagna(e); }
   }
   function sezioneEntraCampagna() {
     if (!dvAttivo()) return '';
     const voci = Object.entries(cercata?.elenco || {}).sort(([, a], [, b]) => String(a.nome).localeCompare(String(b.nome)));
-    const mie = S.personaggi.filter((x) => !cercata?.elenco[x.id] && collegate[x.id]?.id !== cercata?.id);
-    return `<section class="pannello giocatore-sez" id="entra-campagna"><h3>🌐 Entra nella campagna del master</h3>
+    const mie = schedeMie().filter((x) => !cercata?.elenco[x.id] && legate()[x.id]?.id !== cercata?.id);
+    return `<section class="pannello giocatore-sez" id="entra-campagna"><h3>🌐 Entra nella campagna ${GIOCATORE ? 'del master' : 'di un altro master'}</h3>
         <form class="riga-form" data-form="co-entra" autocomplete="off"><input name="codice" placeholder="ID della campagna (CMP-…)" autocapitalize="characters" value="${esc(cercata?.id || '')}" required><button class="primario">Cerca</button></form>
         ${cercata ? `<p>Campagna <b>${esc(cercata.nome)}</b> <button class="btn-mini" data-azione="cg-chiudi">✕</button></p>
           ${voci.length ? `<p class="muto">Qual è il tuo personaggio?</p><div class="barra-azioni">${voci.map(([k, v]) => `<button data-azione="cg-prendi" data-k="${esc(k)}">⤓ <b>${esc(v.nome)}</b> <small>${esc(v.descr || '')}</small></button>`).join('')}</div>` : '<p class="muto">Il master non ha ancora personaggi in questa campagna: crea il tuo e collegalo.</p>'}
@@ -4352,9 +4438,10 @@
   // Aprendo una scheda collegata a una campagna ci si ricollega (una sessione con il codice di una sera non si interrompe)
   let apre = '';
   async function dvGApriCollegata(pgId) {
-    const v = collegate[pgId];
+    const v = legate()[pgId];
     if (!v || !personaggio(pgId) || dvG.pgId === pgId || apre === pgId || (dvG.codice && !CN.eId(dvG.codice))) return;
     apre = pgId;
+    if (!personaggio(pgId).tipo) personaggio(pgId).tipo = 'PG'; // scaricata prima che il tipo viaggiasse
     await null; // chiamata mentre la pagina si disegna: si continua a disegno finito
     try {
       if (dvG.codice) { if (!dvG.altro) await dvGInvia(); dvGFerma(); }
@@ -4366,7 +4453,17 @@
     } finally { apre = ''; }
   }
   // Riavvio della scheda: se era collegata, si rimanda subito lo stato attuale
-  if (GIOCATORE && CN.eId(dvG.codice)) Object.assign(dvG, { ultimoComando: collegate[dvG.pgId]?.ultimoComando || '', inviato: collegate[dvG.pgId]?.inviato || 0 });
+  // Il master riparte da scollegato (la scheda si ricollega aprendola); la sessione con il codice di una sera invece riprende
+  if (!GIOCATORE && CN.eId(dvG.codice)) Object.assign(dvG, { codice: '', pgId: '', ultimoComando: null });
+  let ripresa = false;
+  function dvGRiprendi() {
+    if (ripresa) return;
+    ripresa = true;
+    if (!dvG.codice || !dvAttivo()) return;
+    if (!slegata(personaggio(dvG.pgId))) { dvGFerma(); return; }
+    setTimeout(() => { dvGAscolta(); dvGInvia(true); }, 0);
+  }
+  if (GIOCATORE && CN.eId(dvG.codice)) Object.assign(dvG, { ultimoComando: legate()[dvG.pgId]?.ultimoComando || '', inviato: legate()[dvG.pgId]?.inviato || 0 });
   if (GIOCATORE && dvG.codice && dvAttivo()) setTimeout(() => { dvGAscolta(); dvGInvia(true); }, 1500);
 
   // ---------- Master: sessione aperta dal tracker ----------
@@ -4377,9 +4474,10 @@
   const CAMPI_DEL_MASTER = ['id', 'campagnaId', 'tipo', 'importato', 'documenti', 'idGiocatore'];
   const schedaPerGiocatore = (p) => { const x = senzaLocali(p); for (const k of CAMPI_DEL_MASTER) delete x[k]; return x; };
   // Messaggi e immagini segrete per un solo giocatore (src/segreti.js)
+  let sgRiceve = false; // arrivano messaggi per la propria scheda, qualunque pagina sia aperta
   const sg = window.Segreti.crea({ esc, DV, toast: (h, t) => toast(h, t), render: () => render(), scegliImmagine,
-    giocatore: () => (GIOCATORE ? dvG : null), master: () => dvM,
-    vai: () => { const h = GIOCATORE ? `#/personaggio/${dvG.pgId}` : `#/campagna/${dvM.campagnaId}/combattimento`; if (location.hash === h) render(); else location.hash = h; } });
+    giocatore: () => (GIOCATORE || sgRiceve || paginaMia() ? dvG : null), master: () => dvM,
+    vai: () => { const h = GIOCATORE || paginaMia() ? `#/personaggio/${dvG.pgId}` : `#/campagna/${dvM.campagnaId}/combattimento`; if (location.hash === h) render(); else location.hash = h; } });
   // Dopo ogni salvataggio del master: le modifiche ai PG collegati partono verso i giocatori, con lo stato dello scontro
   function dvMProgramma() {
     if (!dvM.codice) return;
@@ -4795,7 +4893,7 @@
   $('#contenuto')?.addEventListener?.('scroll', () => { if ($('#toast')?.classList.contains('visibile')) postoAvviso(); }, { passive: true });
   function toast(html, tipo = '', extra = {}) {
     // Scheda collegata dal vivo: gli incantesimi lanciati e i riposi arrivano anche al master (nel registro dello scontro)
-    if (GIOCATORE && dvG.codice && tipo !== 'errore' && dvAttivo()
+    if (dvG.codice && tipo !== 'errore' && inGioco() && dvAttivo()
       && (extra?.lancio || (/^\s*✨/.test(html) && /lanciat|con uno slot|slot del patto/i.test(html)) || /^\s*🌙/.test(html))) {
       const testo = testoSemplice(html).slice(0, 480);
       const ef = extra?.effetto;
@@ -4818,7 +4916,7 @@
 
   Object.assign(azioni, sg.azioni);
   Object.assign(moduli, sg.moduli);
-  if (GIOCATORE) setTimeout(() => ['pf1-tira', 'dnd-tira', 'sf-tira'].forEach(conBersaglio), 0); // quando le azioni delle schede ci sono tutte
+  if (!SCHERMO) setTimeout(() => ['pf1-tira', 'dnd-tira', 'sf-tira'].forEach(conBersaglio), 0); // quando le azioni delle schede ci sono tutte
   Object.assign(azioni, pf1.azioni);
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);
@@ -4827,7 +4925,8 @@
   // Ricerca veloce con Ctrl+K (src/ricerca-veloce.js): solo per il master
   const campagnaQui = () => {
     const [a, id] = (location.hash.slice(1) || '').split('?')[0].split('/').filter(Boolean);
-    return a === 'campagna' ? id : a === 'sessione' ? sessione(id)?.campagnaId || '' : personaggio(id)?.campagnaId || '';
+    const c = a === 'campagna' ? id : a === 'sessione' ? sessione(id)?.campagnaId || '' : personaggio(id)?.campagnaId || '';
+    return !GIOCATORE && campagna(c)?.perGiocatore ? '' : c;
   };
   const veloce = GIOCATORE || SCHERMO ? null : window.RicercaVeloce.crea({ S: () => S, esc, norm, campagna, fmtData, titoloSessione, sistemaDi: (c) => pf1.sistemaDi(c), qui: campagnaQui, azioni,
     schedeCampagna: (c) => schedeCampagna(c).filter(([k]) => !schedaNascosta(c, k)), ...pf1.perRicerca, toast: (h, t) => toast(h, t),
@@ -4909,7 +5008,7 @@
   if (window.gdr?.suStreamDeck && window.StreamDeck && !SCHERMO && !GIOCATORE) {
     // anche i comandi dei tasti si possono annullare
     const conStoria = new Proxy(azioni, { get: (t, k) => (typeof t[k] === 'function' ? (el, e) => conAnnulla(k, el?.dataset?.camp, () => t[k](el, e)) : t[k]) });
-    const sd = window.StreamDeck.crea({ campagne: () => S.campagne, campagna, sessione, personaggio, nave, azioni: conStoria, eseguiTiro, toast,
+    const sd = window.StreamDeck.crea({ campagne: campagneVere, campagna: (id) => campagneVere().find((c) => c.id === id), sessione, personaggio, nave, azioni: conStoria, eseguiTiro, toast,
       hash: () => location.hash, vai: (h) => { location.hash = h; }, nomeCombattente: pf1.nomeCombattente });
     window.gdr.suStreamDeck((cmd) => sd.esegui(cmd));
   }

@@ -57,8 +57,9 @@ window.RicercaVeloce = (() => {
     // Le cose del master, rilette a ogni apertura
     function mie() {
       const S = ctx.S(), qui = ctx.qui(), out = [];
-      const nomeCamp = (id) => ctx.campagna(id)?.nome || '';
+      const nomeCamp = (id) => (ctx.campagna(id)?.perGiocatore ? 'Schede Giocatore' : ctx.campagna(id)?.nome || '');
       for (const c of S.campagne) {
+        if (c.perGiocatore) continue; // raccolta delle Schede Giocatore
         const x = { mio: true, qui: c.id === qui, sotto: c.nome };
         out.push(voce('Campagna', c.nome, { ...x, sotto: '', href: `#/campagna/${c.id}` }));
         for (const [k, nome, intero] of ctx.schedeCampagna(c)) out.push(voce('Pagina', String(intero || nome).replace(/ \(\d+\)$/, ''), { ...x, altro: norm(c.nome), href: `#/campagna/${c.id}/${k}`, subito: x.qui }));
@@ -69,7 +70,7 @@ window.RicercaVeloce = (() => {
         out.push(voce(p.tipo || 'PNG', p.nome || 'Senza nome', { ...x, sotto: [nomeCamp(p.campagnaId), p.ruolo].filter(Boolean).join(' · '), altro: norm([p.alias, p.giocatore, p.ruolo].filter(Boolean).join(' ')), href: `#/personaggio/${p.id}`, pg: p.id, subito: x.qui && p.tipo === 'PG' }));
       }
       for (const s of S.sessioni) out.push(voce('Sessione', `#${s.numero} ${ctx.titoloSessione(s)}`, { mio: true, qui: s.campagnaId === qui, sotto: [nomeCamp(s.campagnaId), ctx.fmtData(s.data)].filter(Boolean).join(' · '), href: `#/sessione/${s.id}` }));
-      for (const [nome, href] of [['Campagne', '#/campagne'], ['Tiradadi', '#/dadi'], ['Biblioteca', '#/fonti'], ['Archivio', '#/archivio'], ['Impostazioni', '#/impostazioni'], ['Help', '#/help']]) out.push(voce('Pagina', nome, { mio: true, sotto: '', href, subito: !qui }));
+      for (const [nome, href] of [['Campagne', '#/campagne'], ['Schede Giocatore', '#/schede'], ['Tiradadi', '#/dadi'], ['Biblioteca', '#/fonti'], ['Archivio', '#/archivio'], ['Impostazioni', '#/impostazioni'], ['Help', '#/help']]) out.push(voce('Pagina', nome, { mio: true, sotto: '', href, subito: !qui }));
       return out.sort((a, b) => (b.tipo === 'PG') - (a.tipo === 'PG'));
     }
 

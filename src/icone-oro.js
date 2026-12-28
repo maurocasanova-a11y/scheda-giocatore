@@ -70,6 +70,7 @@
     if (!doc?.body || doc.getElementById?.('io-disegni')) return;
     doc.body.insertAdjacentHTML?.('beforeend', `<svg id="io-disegni" width="0" height="0" aria-hidden="true" focusable="false"><defs>${TINTE}</defs>${Object.entries(N).map(([k, d]) => `<symbol id="io-${k}" viewBox="10 8 180 180">${d}</symbol>`).join('')}</svg>`);
   }
+  N.schede = N.personaggi; // «Schede Giocatore» nel menu
   const icona = (k, cls = '') => (N[k] ? `<svg class="gr-io${cls ? ` ${cls}` : ''}" viewBox="0 0 180 180" aria-hidden="true" focusable="false"><use href="#io-${k}" width="180" height="180"/></svg>` : '');
   const medaglione = (k) => (N[k] ? `<svg class="io-medaglione" data-io="${k}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">${TELAIO}<use href="#io-${k}" x="42" y="42" width="116" height="116"/></svg>` : '');
 
@@ -92,7 +93,7 @@
   }
   // Medaglione accanto al titolo della pagina: dipende dall'indirizzo
   const PAGINE = { campagne: 'campagne', '': 'campagne', fonti: 'fonti', regolamenti: 'fonti', regolamento: 'fonti', help: 'help', dadi: 'dadi', cerca: 'cerca', archivio: 'archivio',
-    impostazioni: 'impostazioni', giocatore: 'personaggi' };
+    impostazioni: 'impostazioni', giocatore: 'personaggi', schede: 'schede' };
   const SCHEDE = ['diario', 'prima', 'personaggi', 'lore', 'combattimento', 'scena', 'missioni', 'calendario', 'relazioni', 'astronavi', 'dettagli'];
   function perPagina(indirizzo) {
     const p = String(indirizzo || '').replace(/^#?\/?/, '').split('/');
