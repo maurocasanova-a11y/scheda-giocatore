@@ -4954,7 +4954,7 @@
     t.innerHTML = `<div class="toast ${tipo}">${html}</div>`;
     t.classList.add('visibile');
     clearTimeout(timerToast);
-    timerToast = setTimeout(() => t.classList.remove('visibile'), tipo === 'errore' || html.includes('annulla-eliminazione') ? 10000 : 4500);
+    timerToast = setTimeout(() => t.classList.remove('visibile'), tipo === 'errore' || html.includes('annulla-eliminazione') ? 10000 : html.includes('tiro-totale') ? 8000 : 4500);
   }
 
   Object.assign(azioni, sg.azioni);
