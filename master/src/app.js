@@ -1330,7 +1330,7 @@
     if (k === 'Classe') {
       if (classi.length) return classi.map((x) => `${x.nome} ${x.livello}`).join(' / ');
     }
-    if (/^(Razza|Specie \/ Razza)$/.test(k) && sch?.razza?.nome) return sch.razza.nome;
+    if (/^(Razza|Specie \/ Razza)$/.test(k) && sch?.razza?.nome) return sch.razza.nome === 'Ibrido' ? p.campi?.[k] || 'Ibrido' : sch.razza.nome;
     if (k === 'Tema' && p.sf?.tema?.nome) return p.sf.tema.nome;
     return p.campi?.[k];
   }

@@ -24,6 +24,8 @@
     ["Volare","Visione Crepuscolare Avanzata","Scurovisione","Scaglie Robuste","Resistenza Elementale","Talento Bonus","Familiarità nelle Armi","Memoria Draconica","Soffio di Ashardalon","Longevità"]];
   RAZZE['Celestiale'] = ['Razze del Master', '', { FOR: 2, DES: 2, COS: 4, SAG: 4, CAR: 6 }, 0, 'Media', '9', [],
     ["Volare","Visione Crepuscolare Avanzata","Scurovisione","Resistenza","Talento Bonus","Resistenza alla Corruzione","Amante dell'Arte","Competenza nelle Armi","Manifestare Ali (Str)","Immortalità"]];
+  // Ibrido: due razze insieme, bonus e malus si scelgono uno per uno (PF1_IBRIDO, in fondo)
+  RAZZE['Ibrido'] = ['Razze del Master', '', {}, 0, 'Media', '9', [], []];
   // Dati in più delle razze del master: resistenze all'energia [tipo, valore, tratto], volo, soffio
   const EXTRA = {
     Celestiale: { arte: true, tipo: 'Esterno (legame con il Piano Materiale)', resistenze: [['fuoco', 15, 'Resistenza']], volo: '15 m (manovrabilità buona)',
@@ -198,4 +200,45 @@
     };
   }
   window.PF1_RAZZE = razze;
+
+  // ---- Ibrido ----
+  // Nella scheda: razza.ibrido = { a, b: le due razze; presi: ['Elfo|car:DES', 'Nano|Stabilità', …]; liberi: { Umano: 'FOR' }; taglia, velocita: da quale razza }
+  const chiave = (s) => String(s).replace(/\s*\([^)]*\)\s*$/, '').toLowerCase();
+  const MALUS = /cecit|lenta$|lentezza|lenti e saldi|sensibilit|debolezza|dipenden|senza gambe|quadrupede|octopede|immobilit|respirazione delicata/i;
+  const genitori = (x) => [...new Set([x?.a, x?.b])].filter((k) => k && k !== 'Ibrido' && razze[k]);
+  // Voci tra cui scegliere, per una razza: caratteristiche e tratti, con i bonus che danno
+  function voci(nome) {
+    const r = razze[nome];
+    if (!r) return [];
+    const tratti = [...new Set([...r.tratti, ...r.bonus.map((b) => b.tratto)])];
+    return [...Object.entries(r.car).map(([car, valore]) => ({ k: `${nome}|car:${car}`, car, valore, malus: valore < 0 })),
+      ...(r.scelta ? [{ k: `${nome}|car:*`, car: '*', valore: r.scelta, malus: false }] : []),
+      ...tratti.map((t) => { const bonus = r.bonus.filter((b) => b.tratto === t); return { k: `${nome}|${t}`, tratto: t, bonus, malus: MALUS.test(chiave(t)) || (bonus.length > 0 && bonus.every((b) => b.valore < 0)) }; })];
+  }
+  // Doppioni (lo stesso tratto da tutte e due le razze): resta il valore più alto
+  const migliori = (l, k, v) => { const m = new Map(); for (const x of l) if (!m.has(k(x)) || v(x) > v(m.get(k(x)))) m.set(k(x), x); return [...m.values()]; };
+  // La razza che ne risulta, fatta come tutte le altre
+  function componi(x) {
+    const due = genitori(x), presi = new Set(x?.presi || []), car = {}, base = razze.Ibrido;
+    if (!due.length) return base;
+    const scelte = due.map((nome) => ({ nome, r: razze[nome], v: voci(nome).filter((y) => presi.has(y.k)) }));
+    for (const { nome, v } of scelte) for (const y of v) { const s = y.car === '*' ? x.liberi?.[nome] : y.car; if (s) car[s] = (car[s] || 0) + y.valore; }
+    const tratti = [], visti = new Set();
+    for (const y of scelte.flatMap((z) => z.v)) if (y.tratto && !visti.has(chiave(y.tratto))) { visti.add(chiave(y.tratto)); tratti.push(y.tratto); }
+    const da = (r, campo, tratto) => !!r[campo] && r.tratti.some((t) => chiave(t) === chiave(tratto)) && presi.has(`${r.nome}|${r.tratti.find((t) => chiave(t) === chiave(tratto))}`);
+    const trova = (campo, tratto) => due.map((k) => razze[k]).find((r) => da(r, campo, tratto))?.[campo];
+    const resistenze = migliori(scelte.flatMap(({ nome, r }) => (r.resistenze || []).filter((q) => presi.has(`${nome}|${q[2]}`))), (q) => q[0], (q) => q[1]);
+    const volo = trova('volo', 'Volare'), soffio = trova('soffio', 'Soffio di Ashardalon'), arte = trova('arte', "Amante dell'Arte");
+    return {
+      ...base, genitori: due, car: Object.fromEntries(Object.entries(car).filter(([, v]) => v)),
+      taglia: razze[due.includes(x.taglia) ? x.taglia : due[0]].taglia, velocita: razze[due.includes(x.velocita) ? x.velocita : due[0]].velocita,
+      bonus: migliori(scelte.flatMap((z) => z.v.flatMap((y) => y.bonus || [])), (b) => `${b.bersaglio}|${chiave(b.tratto)}`, (b) => b.valore),
+      tratti, ...(resistenze.length ? { resistenze } : {}), ...(volo ? { volo } : {}), ...(soffio ? { soffio } : {}), ...(arte ? { arte } : {}),
+      tsCond: migliori(scelte.flatMap(({ nome, r }) => [...((window.PF1_RAZZE_TS || {})[nome] || []), ...(r.tsCond || [])]), (t) => `${chiave(t[0])}|${t[3]}|${t[4]}`, (t) => t[1]),
+      contaCome: [...new Set(due.flatMap((k) => [k, ...(razze[k].contaCome || [])]))],
+      // Tratti alternativi delle due razze, se si ha ciò che sostituiscono
+      alternativi: migliori(due.flatMap((k) => razze[k].alternativi.filter((a) => a.sostituiti.every((s) => visti.has(chiave(s)))).map((a) => ({ ...a, razza: k }))), (a) => a.nome, () => 0),
+    };
+  }
+  window.PF1_IBRIDO = { genitori, voci, componi };
 })();

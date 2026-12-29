@@ -220,9 +220,18 @@ window.creaPF1 = function creaPF1(ctx) {
     ],
   };
   const PAGINA_EREDITA = { Aasimar: 'Aasimar_di_Golarion' };
+  // Ibrido: la razza composta si rifà solo quando cambiano le scelte (gli oggetti devono restare gli stessi)
+  const IBRIDO = window.PF1_IBRIDO || null;
+  const ibridi = new Map();
+  function razzaIbrida(x) {
+    const k = JSON.stringify(x || {});
+    if (!ibridi.has(k)) { if (ibridi.size > 60) ibridi.clear(); ibridi.set(k, IBRIDO.componi(x)); }
+    return ibridi.get(k);
+  }
   const ereditaDi = (d) => (EREDITA[d.razza?.nome] || []).find((e) => e.nome === d.razza?.eredita) || null;
   // Razza della scheda, con l'eredità scelta già applicata
   const razzaDi = (d) => {
+    if (d.razza?.nome === 'Ibrido' && IBRIDO) return razzaIbrida(d.razza.ibrido);
     const r = RAZZE[d.razza?.nome] || null;
     const e = r && ereditaDi(d);
     if (!e) return r;
@@ -236,8 +245,11 @@ window.creaPF1 = function creaPF1(ctx) {
   // Razze con il tratto Talento Bonus (quanti talenti in più al 1° livello) e razze umane con Esperti (+1 grado per livello)
   const TALENTI_RAZZA = { Umano: 1, 'Umano Azlanti': 2, 'Sangue di Ashardalon': 1, Celestiale: 1 };
   const ESPERTI = new Set(['Umano', 'Umano Azlanti']);
+  // È di quella razza; un ibrido solo se ne ha preso il tratto
+  const haDaRazza = (d, nome, tratto) => { const r = razzaDi(d); return !!r && (r.nome === nome || (!!r.genitori?.includes(nome) && r.tratti.some((t) => chiaveTratto(t) === chiaveTratto(tratto)))); };
+  const talentiRazza = (d) => Math.max(0, ...Object.keys(TALENTI_RAZZA).filter((k) => haDaRazza(d, k, 'Talento Bonus')).map((k) => TALENTI_RAZZA[k]));
   // (anche i mezzelfi con Orecchie Tonde, che ottengono il tratto umano Esperti)
-  const espertoUmano = (d) => (ESPERTI.has(razzaDi(d)?.nome) && !sostituitiDa(d).has(chiaveTratto('Esperti'))) || alternativiScelti(d).some((a) => a.esperti);
+  const espertoUmano = (d) => ([...ESPERTI].some((k) => haDaRazza(d, k, 'Esperti')) && !sostituitiDa(d).has(chiaveTratto('Esperti'))) || alternativiScelti(d).some((a) => a.esperti);
   // Tratti razziali alternativi scelti (solo quelli della razza attuale)
   const alternativiScelti = (d) => {
     const r = razzaDi(d);
@@ -261,7 +273,7 @@ window.creaPF1 = function creaPF1(ctx) {
     return [...r.bonus.filter((b) => !via.has(chiaveTratto(b.tratto))), ...arte, ...frammenti, ...alternativiScelti(d).flatMap((a) => a.bonus)];
   };
   // Frammenti del Passato (Samsaran): due abilità di Conoscenze a scelta, +2 razziale e sempre di classe
-  const haFrammenti = (d) => razzaDi(d)?.nome === 'Samsaran' && !sostituitiDa(d).has(chiaveTratto('Frammenti del Passato'));
+  const haFrammenti = (d) => haDaRazza(d, 'Samsaran', 'Frammenti del Passato') && !sostituitiDa(d).has(chiaveTratto('Frammenti del Passato'));
   const frammentiPassato = (d) => (haFrammenti(d) ? [...new Set([d.razza?.frammento1, d.razza?.frammento2].filter((x) => /^Conoscenze \(/.test(x || '')))] : []);
   // Amante dell'Arte (Celestiale): il beneficio vale per canto, poesia (Oratoria) e un tipo di strumento a scelta
   const STRUMENTI_ARTE = ['Strumenti a Corda', 'Strumenti a Fiato', 'Strumenti a Percussione', 'Strumenti a Tastiera'];
@@ -2183,7 +2195,7 @@ window.creaPF1 = function creaPF1(ctx) {
   function avvisiTratto(d, t, scelti) {
     const out = [];
     if (scelti.filter((x) => listaTratto(x) === listaTratto(t)).length > 1) out.push(`un solo tratto dei ${listaTratto(t).replace(/^Tratti /, '')}`);
-    if (t.categoria === 'Razziali' && RAZZE_TRATTI[t.gruppo] && !RAZZE_TRATTI[t.gruppo].some((r) => norm(razzaDi(d)?.nome || d.razza?.nome || '').startsWith(norm(r)))) out.push(`solo per ${RAZZE_TRATTI[t.gruppo].join(', ')}`);
+    if (t.categoria === 'Razziali' && RAZZE_TRATTI[t.gruppo] && !RAZZE_TRATTI[t.gruppo].some((r) => [razzaDi(d)?.nome || d.razza?.nome || '', ...(razzaDi(d)?.genitori || [])].some((x) => norm(x).startsWith(norm(r))))) out.push(`solo per ${RAZZE_TRATTI[t.gruppo].join(', ')}`);
     if (t.categoria === 'Religiosi' && norm(divinitaDi(d)?.nome || '') !== norm(t.requisito)) out.push(`richiede la fede in ${t.requisito}`);
     return out;
   }
@@ -2610,7 +2622,7 @@ window.creaPF1 = function creaPF1(ctx) {
     // Samsaran (Frammenti del Passato): le due Conoscenze scelte sono sempre di classe
     for (const a of frammentiPassato(d)) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push('Frammenti del Passato'); }
     // Umani Azlanti (Linguista Dotato): Linguistica è sempre di classe
-    if (razzaDi(d)?.nome === 'Umano Azlanti') { if (!mappa.has('Linguistica')) mappa.set('Linguistica', []); mappa.get('Linguistica').push('Linguista Dotato'); }
+    if (haDaRazza(d, 'Umano Azlanti', 'Linguista Dotato')) { if (!mappa.has('Linguistica')) mappa.set('Linguistica', []); mappa.get('Linguistica').push('Linguista Dotato'); }
     // La stirpe dello stregone aggiunge un'abilità di classe ("Conoscenze (qualsiasi)": quella scelta nella sezione)
     const st = stirpeDi(d);
     if (st && d.classi.some((cl) => nomeClasse(cl.nome) === 'Stregone')) {
@@ -2736,7 +2748,7 @@ window.creaPF1 = function creaPF1(ctx) {
       else if (!haTalento(d, tal) && c) d.capacita = d.capacita.filter((x) => x.daTalento !== tal);
     }
     // Talento bonus dei tratti alternativi scelti prima che la scheda lo aggiungesse da sola
-    for (const a of RAZZE[d.razza.nome]?.alternativi || []) {
+    for (const a of razzaDi(d)?.alternativi || []) {
       if (a.talento && a.talento !== '*' && d.razza.alternativi.includes(a.nome) && Array.isArray(d.capacita) && !haTalento(d, a.talento)) {
         d.capacita.push({ id: uid(), nome: a.talento, tipo: 'Talento', descrizione: `Talento bonus del tratto razziale ${a.nome}.`, razza: a.nome });
       }
@@ -3879,7 +3891,9 @@ window.creaPF1 = function creaPF1(ctx) {
   function lingueDi(d, c) {
     const r = razzaDi(d);
     const L = LINGUE();
-    const lr = r ? L.razze[r.nome] || (r.contaCome || []).map((x) => L.razze[x]).find(Boolean) || null : null;
+    const due = (r?.genitori || []).map((x) => L.razze[x] || (RAZZE[x].contaCome || []).map((y) => L.razze[y]).find(Boolean)).filter(Boolean); // ibrido: le lingue di tutte e due
+    const insieme = (k) => [...new Set(due.flatMap((x) => (Array.isArray(x[k]) ? x[k] : [])))];
+    const lr = due.length ? { i: insieme('i'), s: insieme('s').length ? insieme('s') : null, b: due.some((x) => x.b === '*') ? '*' : insieme('b') } : r ? L.razze[r.nome] || (r.contaCome || []).map((x) => L.razze[x]).find(Boolean) || null : null;
     const iniziali = lr ? [...lr.i] : r ? ['Comune'] : [];
     // Lingua di razza da scegliere tra alcune (Tiefling: Abissale o Infernale, una sola)
     const traScelta = lr?.s || null;
@@ -3920,6 +3934,42 @@ window.creaPF1 = function creaPF1(ctx) {
       </div></div>`;
   }
 
+  // Ibrido: le due razze e, per ognuna, i bonus e i malus da prendere
+  function scelteIbrido(p, d) {
+    const x = d.razza.ibrido || {}, id = p.id, due = IBRIDO.genitori(x), presi = new Set(x.presi || []);
+    const nomi = Object.keys(RAZZE).filter((k) => k !== 'Ibrido').sort((a, b) => a.localeCompare(b, 'it'));
+    const tendina = (k, testo, altra) => `<label>${testo} <select data-pf1="razza|ibrido|${k}" data-id="${id}" data-ridisegna-pf1><option value="">— scegli —</option>${opz(nomi.filter((y) => y !== altra).map((y) => [y, y]), x[k] || '')}</select></label>`;
+    const da = (k, testo, valore) => (due.length === 2 && valore(due[0]) !== valore(due[1]) ? `<label>${testo} <select data-pf1="razza|ibrido|${k}" data-id="${id}" data-ridisegna-pf1>${opz(due.map((y) => [y, `${valore(y)} (${y})`]), due.includes(x[k]) ? x[k] : due[0])}</select></label>` : '');
+    const riga = (nome, v) => {
+      const testo = v.car === '*' ? `${segno(v.valore)} a una caratteristica a scelta` : v.car ? `${NOMI_CAR[v.car]} ${segno(v.valore)}` : v.tratto;
+      const dett = (v.bonus || []).map((b) => `${b.bersaglio === 'ts' ? 'tutti i TS' : b.bersaglio === 'ca' ? 'CA' : etichettaBersaglio(b.bersaglio)} ${segno(b.valore)}`).join(', ');
+      return `<div class="riv${presi.has(v.k) ? ' presa' : ''}"><label><input type="checkbox" data-azione="pf1-ibrido" data-id="${id}" data-k="${esc(v.k)}" ${presi.has(v.k) ? 'checked' : ''}> ${esc(testo)}</label>${dett ? ` <small class="muto">${esc(dett)}</small>` : ''}${v.car === '*' && presi.has(v.k) ? ` <select data-pf1="razza|ibrido|liberi|${esc(nome)}" data-id="${id}" data-ridisegna-pf1><option value="">— scegli —</option>${opz(CARS.map((s) => [s, NOMI_CAR[s]]), x.liberi?.[nome] || '')}</select>` : ''}</div>`;
+    };
+    const carte = due.map((nome) => {
+      const v = IBRIDO.voci(nome), su = v.filter((y) => !y.malus), giu = v.filter((y) => y.malus);
+      return `<div class="ibrido-razza"><h4>${esc(nome)} <button class="btn-mini" data-azione="pf1-info-razza" data-nome="${esc(nome)}" title="Descrizione dei tratti">i</button></h4>
+        <div class="pf-riga"><button class="btn-piccolo" data-azione="pf1-ibrido-tutto" data-id="${id}" data-razza="${esc(nome)}" data-modo="tutto">Prendi tutto</button> <button class="btn-piccolo" data-azione="pf1-ibrido-tutto" data-id="${id}" data-razza="${esc(nome)}">Togli tutto</button></div>
+        <h5 class="ibrido-bonus">Bonus</h5>${su.map((y) => riga(nome, y)).join('')}
+        <h5 class="ibrido-malus">Malus</h5>${giu.map((y) => riga(nome, y)).join('') || '<small class="muto">nessuno</small>'}</div>`;
+    }).join('');
+    return `<div class="pf-riga">${tendina('a', 'Prima razza', x.b)} ${tendina('b', 'Seconda razza', x.a)} ${da('taglia', 'Taglia', (y) => RAZZE[y].taglia)} ${da('velocita', 'Velocità', (y) => metri(RAZZE[y].velocita))}</div>
+      ${due.length ? `<div class="ibrido-razze">${carte}</div>` : ''}
+      <p class="muto pf-aiuto">Spunta ciò che l'ibrido prende da ognuna. Se prendi la stessa caratteristica da tutte e due le razze i valori si sommano; un tratto uguale conta una volta sola. Per talenti, bonus di classe preferita e lingue vale come appartenente a entrambe.</p>`;
+  }
+  // Dopo ogni scelta: via ciò che riguarda razze o tratti lasciati; taglia, velocità e nome seguono
+  function sistemaIbrido(p, d, taglia = false) {
+    const x = d.razza.ibrido = d.razza.ibrido || {}, due = IBRIDO.genitori(x);
+    x.presi = (x.presi || []).filter((k) => due.includes(k.split('|')[0]));
+    for (const k of Object.keys(x.liberi || {})) if (!due.includes(k)) delete x.liberi[k];
+    const r = razzaDi(d), restano = new Set(r.alternativi.map((a) => a.nome)), via = d.razza.alternativi.filter((a) => !restano.has(a));
+    d.razza.alternativi = d.razza.alternativi.filter((a) => restano.has(a));
+    if (via.length) d.capacita = d.capacita.filter((y) => !y.razza || !via.includes(y.razza));
+    if (taglia) d.taglia = TAGLIE.some((y) => y[0] === r.taglia) ? r.taglia : 'Media';
+    p.campi = p.campi || {};
+    p.campi.Razza = due.length ? `Ibrido (${due.join(' / ')})` : 'Ibrido';
+    p.campi['Velocità'] = metri(velocitaRazza(d));
+  }
+
   function sezioneRazza(p, d, c) {
     const id = p.id;
     const r = razzaDi(d);
@@ -3930,6 +3980,8 @@ window.creaPF1 = function creaPF1(ctx) {
       </select></label>`;
     if (!r) return `<div class="pf-riga">${tendina}</div><p class="muto pf-aiuto">Scegli la razza: modificatori alle caratteristiche, taglia, velocità e bonus razziali si applicano da soli.</p>`;
     const mods = Object.entries(r.car).map(([s, v]) => `${NOMI_CAR[s]} ${segno(v)}`).join(', ');
+    const ibrido = d.razza.nome === 'Ibrido';
+    if (ibrido && !r.genitori) return `<div class="pf-riga">${tendina}</div>${scelteIbrido(p, d)}`;
     const scelta = r.scelta ? `<label>+${r.scelta} a <select data-pf1="razza|scelta" data-id="${id}" data-ridisegna-pf1><option value="">— scegli —</option>${opz(CARS.map((s) => [s, NOMI_CAR[s]]), d.razza.scelta)}</select></label>` : '';
     const nomeBonus = (b) => `${b.bersaglio === 'ts' ? 'tutti i tiri salvezza' : b.bersaglio === 'ca' ? 'CA' : etichettaBersaglio(b.bersaglio)} ${segno(b.valore)}${b.tipo && b.tipo !== 'razziale' ? ` ${b.tipo}` : ''}`;
     const bonus = effettiRazza(d).map((b) => `${nomeBonus(b)} <small class="muto">(${esc(b.tratto)})</small>`).join(' · ');
@@ -3953,8 +4005,8 @@ window.creaPF1 = function creaPF1(ctx) {
       ].filter(Boolean).join(' · ');
       return `<div class="riv${preso ? ' presa' : ''}${conflitto ? ' non-ancora' : ''}">
         <label title="${conflitto ? 'Sostituisce un tratto già sostituito da un altro alternativo scelto' : ''}"><input type="checkbox" ${preso ? 'checked' : ''} ${conflitto ? 'disabled' : ''} data-azione="pf1-alternativo" data-id="${id}" data-nome="${esc(a.nome)}">
-        ${esc(a.nome)}</label> <button class="btn-mini" data-azione="pf1-info-alternativo" data-razza="${esc(r.nome)}" data-nome="${esc(a.nome)}" title="Descrizione dal wiki">i</button>
-        <small class="muto">${esc(dettagli)}</small></div>`;
+        ${esc(a.nome)}</label> <button class="btn-mini" data-azione="pf1-info-alternativo" data-razza="${esc(a.razza || r.nome)}" data-nome="${esc(a.nome)}" title="Descrizione dal wiki">i</button>
+        <small class="muto">${a.razza ? `${esc(a.razza)} · ` : ''}${esc(dettagli)}</small></div>`;
     }).join('');
     const sezAlt = r.alternativi.length ? `<details class="pf-alternativi"${scelti.length ? ' open' : ''}>
         <summary>Tratti razziali alternativi <small class="muto">(${scelti.length} scelti su ${r.alternativi.length})</small></summary>
@@ -3970,7 +4022,8 @@ window.creaPF1 = function creaPF1(ctx) {
         <span class="muto">· tratti dell'eredità:</span> ${e.tratti.map((t) => (d.capacita.some((x) => norm(x.nome) === norm(t)) ? `<span class="chip">✓ ${esc(t)}</span>`
           : `<button class="btn-piccolo" data-azione="pf1-tratto-eredita" data-id="${id}" data-nome="${esc(t)}" title="Aggiungi ai tratti del personaggio">+ ${esc(t)}</button>`)).join(' ')}</div>` : '';
     return `<div class="pf-riga">${tendina} ${scelta} ${sceltaEredita}
-        <button class="btn-piccolo" data-azione="pf1-info-razza" data-nome="${esc(r.nome)}">📖 Tratti razziali</button></div>
+        ${ibrido ? '' : `<button class="btn-piccolo" data-azione="pf1-info-razza" data-nome="${esc(r.nome)}">📖 Tratti razziali</button>`}</div>
+      ${ibrido ? scelteIbrido(p, d) : ''}
       <div class="fede-righe">${rigaEredita}
         <div><span class="muto">Caratteristiche</span> ${esc(mods || (r.scelta ? `+${r.scelta} a scelta` : 'nessun modificatore'))}</div>
         <div><span class="muto">Taglia</span> ${esc(r.taglia)} · <span class="muto">Velocità</span> ${metri(velocitaRazza(d))}</div>
@@ -3981,7 +4034,7 @@ window.creaPF1 = function creaPF1(ctx) {
         ${r.arte ? rigaArte(p, d) : ''}
         ${haFrammenti(d) ? rigaFrammenti(p, d) : ''}
         ${r.soffio === 'ashardalon' ? soffioAshardalon(d, c) : ''}
-        <div><span class="muto">Tratti</span> ${tratti.join(', ')}</div>
+        <div><span class="muto">Tratti</span> ${tratti.join(', ') || '—'}</div>
       </div>
       ${sezAlt}
       <label class="pf-chk pf-mini" title="Spunta se i punteggi inseriti nelle Caratteristiche includono già i modificatori razziali">
@@ -4244,13 +4297,14 @@ window.creaPF1 = function creaPF1(ctx) {
   function mancaPerSalire(p, d, c) {
     const manca = [];
     if (!razzaDi(d)) manca.push('scegli la razza');
+    else if (d.razza.nome === 'Ibrido' && (razzaDi(d).genitori || []).length < 2) manca.push('scegli le due razze dell\'ibrido');
     if (!d.classi.length) { manca.push('scegli la classe di 1° livello (sezione Classi e livelli)'); return manca; }
     const livelli = righeAvanzamento(d).filter((r) => r.tipo === 'livello');
     // Talenti: al 1° livello 1 (+1 umani, + talenti bonus di classe del 1°); poi quelli previsti dall'ultimo livello preso
     let talentiOk = true, talentiTesto = '';
     if (!livelli.length) {
       let attesi = 1;
-      if (TALENTI_RAZZA[razzaDi(d)?.nome] && !sostituitiDa(d).has(chiaveTratto('Talento Bonus'))) attesi += TALENTI_RAZZA[razzaDi(d).nome];
+      if (!sostituitiDa(d).has(chiaveTratto('Talento Bonus'))) attesi += talentiRazza(d);
       attesi += alternativiScelti(d).filter((a) => a.talento).length; // talenti bonus dei tratti alternativi
       const k = nomeClasse(d.classi[0].nome);
       const t = k && (window.PF1_PROGRESSIONE || {})[k];
@@ -4599,8 +4653,8 @@ window.creaPF1 = function creaPF1(ctx) {
   // Ogni livello nella classe preferita si può spendere su +1 PF, +1 grado o una delle opzioni della propria razza.
   // Livelli scelti per opzione: d.preferitaAlt["Classe~indice"]; scelta del tipo di energia: d.preferitaScelta["Classe~indice"].
   const PREFERITE = window.PF1_PREFERITE || {};
-  const nomeRazza = (d) => razzaDi(d)?.nome || d.razza?.nome || '';
-  const opzioniPreferite = (d, classe) => PREFERITE[nomeRazza(d)]?.[classe] || [];
+  const nomeRazza = (d) => razzaDi(d)?.genitori?.join(' e ') || razzaDi(d)?.nome || d.razza?.nome || '';
+  const opzioniPreferite = (d, classe) => (razzaDi(d)?.genitori || [nomeRazza(d)]).flatMap((r) => PREFERITE[r]?.[classe] || []);
   const chiavePref = (classe, i) => `${classe}~${i}`;
   const livelliPref = (d, classe, i) => n(d.preferitaAlt?.[chiavePref(classe, i)]);
   // Totale di un'opzione: le frazioni si sommano e si arrotondano per difetto (es. +1/2 per 3 livelli = +1)
@@ -5236,13 +5290,13 @@ window.creaPF1 = function creaPF1(ctx) {
     const scelte = dotiLadro(d);
     const extra = d.capacita.filter((x) => baseTalento(x.nome || '') === norm('Dote da Ladro Extra')).length;
     const presa = (nome) => scelte.some((x) => divDote(x)[0] === nome);
-    const razza = norm(razzaDi(d) || '');
+    const razze = [d.razza?.nome || '', ...(razzaDi(d)?.genitori || [])].map(norm);
     // Prerequisiti: altre doti (devono esserci), Intelligenza minima, razza o tratti (solo avviso)
     const manca = (v) => v.req.split(',').map((x) => x.trim()).filter(Boolean).filter((r) => {
       const intel = r.match(/^Intelligenza (\d+)/i);
       if (intel) return n(c.punteggio?.INT) < +intel[1];
       if (DOTI_LADRO.some((y) => y.nome === r)) return !presa(r);
-      if (/^(Felinide|Kitsune)$/i.test(r)) return razza !== norm(r);
+      if (/^(Felinide|Kitsune)$/i.test(r)) return !razze.includes(norm(r));
       return false; // tratti razziali e privilegi: da controllare a mano
     });
     return { L, scelte, n: Math.floor(L / 2) + extra, extra, presa, manca, avanzate: L >= 10 };
@@ -7388,7 +7442,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (s.livello > liv) out.push(`livello ${s.livello}`);
       const mancano = s.richieste.filter((x) => !haScoperta(d, x));
       if (mancano.length) out.push(`richiede ${mancano.join(', ')}`);
-      if (s.razza && razza && norm(razza) !== norm(s.razza)) out.push(`solo ${s.razza}`);
+      if (s.razza && razza && ![razza, ...(razzaDi(d)?.genitori || [])].some((x) => norm(x) === norm(s.razza))) out.push(`solo ${s.razza}`);
       else if (s.razza && !razza) out.push(`razza ${s.razza}`);
       if (s.altro) out.push(s.altro);
       return out;
@@ -8677,7 +8731,9 @@ window.creaPF1 = function creaPF1(ctx) {
         p.campi.Razza = r.nome;
         p.campi['Velocità'] = `${String(r.velocita).replace('.', ',')} m`;
       }
+      if (t[0].nome === 'Ibrido') sistemaIbrido(p, dati(p), true);
     }
+    if (/^razza\|ibrido\|/.test(el.dataset.pf1)) sistemaIbrido(p, dati(p), /\|(a|b|taglia)$/.test(el.dataset.pf1));
     // Arma base scelta: danni, critico e tipo dalla tabella del wiki
     const baseM = el.dataset.pf1.match(/^armi#([^|]+)\|base$/);
     if (baseM && t[0].base) datiArmaBase(t[0], t[0].base, dati(p).taglia);
@@ -11467,6 +11523,20 @@ window.creaPF1 = function creaPF1(ctx) {
           ${fatto('Poteri', poteri.map((pt) => `${pt.nome} (${pt.tipo}${pt.livello > 1 ? ', dal ' + pt.livello + '°' : ''})`).join(' · '))}
           ${fatto('Scuola opposta', sc.opposto)}
         </div>`, 'Mago/Scuole_Arcane', estraiScuola(sc.nome, d.mago.sotto, sc.elementale));
+    },
+    'pf1-ibrido'(el) {
+      const p = ctx.personaggio(el.dataset.id), d = dati(p), x = d.razza.ibrido = d.razza.ibrido || {}, k = el.dataset.k;
+      x.presi = (x.presi || []).includes(k) ? x.presi.filter((y) => y !== k) : [...(x.presi || []), k];
+      sistemaIbrido(p, d);
+      ctx.salva();
+      ctx.render();
+    },
+    'pf1-ibrido-tutto'(el) {
+      const p = ctx.personaggio(el.dataset.id), d = dati(p), x = d.razza.ibrido = d.razza.ibrido || {}, nome = el.dataset.razza;
+      x.presi = [...(x.presi || []).filter((y) => y.split('|')[0] !== nome), ...(el.dataset.modo === 'tutto' ? IBRIDO.voci(nome).map((v) => v.k) : [])];
+      sistemaIbrido(p, d);
+      ctx.salva();
+      ctx.render();
     },
     'pf1-alternativo'(el) {
       const p = ctx.personaggio(el.dataset.id);
