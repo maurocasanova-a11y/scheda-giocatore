@@ -2293,6 +2293,31 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .vsb-storia li { margin-bottom: .6rem; }
 .vsb-storia h4 { margin: 0 0 .2rem; }
 .vsb-storia p { margin: 0; }
+/* Vampiri: parti della scheda, poteri delle Discipline, sangue e Bestia (src/vsb-gioco.js) */
+.vsb-scheda[data-cat-vista="personaggio"] .vsb-sez:not([data-cat="personaggio"]),
+.vsb-scheda[data-cat-vista="tratti"] .vsb-sez:not([data-cat="tratti"]),
+.vsb-scheda[data-cat-vista="discipline"] .vsb-sez:not([data-cat="discipline"]),
+.vsb-scheda[data-cat-vista="gioco"] .vsb-sez:not([data-cat="gioco"]) { display: none; }
+@media print { .vsb-scheda .vsb-sez { display: block !important; } }
+.vsb-disc { border-top: 1px solid var(--bordo); padding: 4px 0; }
+.vsb-disc > summary { cursor: pointer; font-weight: 600; padding: 5px 0; }
+.vsb-disc .vsb-disc { margin-left: 12px; }
+.vsb-disc h5 { margin: 10px 0 4px; }
+.vsb-disc-punti { color: var(--oro, #c9a35a); letter-spacing: 2px; margin-left: 6px; }
+.vsb-potere { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 6px 4px; border-top: 1px dashed var(--bordo); }
+.vsb-pot-liv { width: 24px; height: 24px; line-height: 22px; text-align: center; border-radius: 50%; border: 1px solid var(--oro-scuro, #8a6d3b); color: var(--oro-chiaro, #e8cf96); font-weight: 600; font-size: 13px; }
+.vsb-potere.alto .vsb-pot-liv { background: var(--oro-scuro, #87672c); color: var(--testo); }
+.vsb-pot-testo p { margin: 2px 0 0; font-size: .93em; line-height: 1.4; }
+.vsb-pot-dati { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
+.vsb-pot-tasti { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.vsb-pot-tasti .mini, .vsb-sangue-gioco .mini { width: 4em; }
+.vsb-sangue-gioco { margin-top: 8px; }
+.vsb-sangue-gioco .pf-riga { margin: 4px 0; }
+.vsb-sangue-piu { color: var(--rosso, #e0605a); }
+.vsb-in-bestia { border: 1px solid var(--rosso, #e0605a); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.vsb-sez[data-sez="bestia"] select { max-width: 100%; }
+.vp-tratti { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+@media (max-width: 620px) { .vsb-potere { grid-template-columns: 26px minmax(0, 1fr); } .vsb-pot-tasti { grid-column: 2; justify-content: flex-start; } }
 /* Più immagini di scena: una alla volta (con didascalia) o tutte in griglia sullo schermo dei giocatori */
 .sch-scena figure { margin: 0; display: inline-block; max-width: 100%; }
 .sch-scena figcaption { margin-top: 4px; font-size: 1.05em; font-weight: 600; color: var(--oro); }

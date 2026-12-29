@@ -79,8 +79,8 @@
   const ELENCHI = { pf1: ['classi', 'tsCond', 'compagni', 'armi', 'armature', 'oggetti', 'capacita', 'incantatori', 'bonus', 'creazioni', 'avanzamento', 'tratti', 'lingue'],
     sf: ['classi', 'armi', 'armature', 'capacita', 'bonus', 'oggetti', 'incantesimi', 'luoghiExtra'],
     dnd: ['classi', 'armi', 'armature', 'capacita', 'oggetti', 'incantesimi', 'condizioni', 'effetti', 'stili', 'portento', 'bgAbil'],
-    vsb: ['prioAttr', 'prioAbil', 'discExtra', 'pregi', 'difetti', 'salute', 'registroPx'] };
-  const GRUPPI = ['razza', 'pf', 'ps', 'pr', 'ca', 'ts', 'iniz', 'bmc', 'dmc', 'abil', 'monete', 'mitico', 'fede', 'crea', 'liberi', 'px', 'spec'];
+    vsb: ['prioAttr', 'prioAbil', 'discExtra', 'pregi', 'difetti', 'salute', 'registroPx', 'rituali', 'combinate', 'attacchi', 'livSalute'] };
+  const GRUPPI = ['razza', 'pf', 'ps', 'pr', 'ca', 'ts', 'iniz', 'bmc', 'dmc', 'abil', 'monete', 'mitico', 'fede', 'crea', 'liberi', 'px', 'spec', 'fisici', 'resiste', 'vie', 'viaPrima', 'ramo', 'persi'];
   const eOggetto = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
   function sistemaScheda(p) {
     p.nome = String(p.nome).slice(0, 200);

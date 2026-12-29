@@ -694,10 +694,11 @@
     const pg = pers.filter((p) => p.tipo === 'PG').sort((a, b) => a.nome.localeCompare(b.nome));
     const png = pers.filter((p) => p.tipo !== 'PG' && p.tipo !== 'Mostro').sort((a, b) => a.nome.localeCompare(b.nome));
     const mostri = pers.filter((p) => p.tipo === 'Mostro').sort((a, b) => a.nome.localeCompare(b.nome));
-    const pronti = pf1.sistemaDi(c) === 'pf1' && ppronti.quanti() > 0; // «PNG pronti» (src/png-pronti.js)
+    const fPronti = r.scheda === 'vsb' ? vpronti : pf1.sistemaDi(c) === 'pf1' ? ppronti : null; // «PNG pronti» (src/png-pronti.js, src/vsb-png.js)
+    const pronti = !!fPronti && fPronti.quanti() > 0;
     const vista = ['pg', 'png', 'mostri', ...(pronti ? ['pronti'] : [])].includes(sotto) ? sotto : 'pg';
-    const tabs = `<nav class="sotto-schede">${[['pg', '🛡 PG', pg.length], ['png', '🎭 PNG', png.length], ...(pronti ? [['pronti', '📚 PNG pronti', ppronti.quanti()]] : []), ['mostri', '👹 Mostri', mostri.length]].map(([k, t, nn]) => `<a href="#/campagna/${c.id}/personaggi/${k}" class="${vista === k ? 'attiva' : ''}">${t} <small>${nn}</small></a>`).join('')}</nav>`;
-    if (vista === 'pronti') return tabs + ppronti.vista(c);
+    const tabs = `<nav class="sotto-schede">${[['pg', '🛡 PG', pg.length], ['png', '🎭 PNG', png.length], ...(pronti ? [['pronti', '📚 PNG pronti', fPronti.quanti()]] : []), ['mostri', '👹 Mostri', mostri.length]].map(([k, t, nn]) => `<a href="#/campagna/${c.id}/personaggi/${k}" class="${vista === k ? 'attiva' : ''}">${t} <small>${nn}</small></a>`).join('')}</nav>`;
+    if (vista === 'pronti') return tabs + fPronti.vista(c);
     if (vista === 'mostri') {
       const bestiario = pf1.bestiario(c);
       return `${tabs}
@@ -2899,6 +2900,9 @@
   const gal = window.creaGalleria({ esc, uid, personaggio, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t), riduci: riduciImmagine,
     ritaglia: (url) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(regolaRitratto(i)); i.onerror = () => ko(new Error('Immagine non leggibile')); i.src = url; }) });
   // PNG pronti di Pathfinder 1 (src/png-pronti.js)
+  // PNG e avversari pronti di Vampiri: Secoli Bui (src/vsb-png.js)
+  const vpronti = window.creaVsbPng({ esc, norm, campagna, personaggiDi: (cid) => personaggiDi(cid), vsb: () => vsb, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t),
+    nuovo: (cid, nome, tipo) => nuovoPersonaggio(cid, nome, tipo), alloScontro: (c, lista) => pf1.personaggiAlloScontro(c, lista) });
   const ppronti = window.creaPngPronti({ esc, norm, campagna, personaggio, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t),
     nuovo: (cid, nome, tipo) => nuovoPersonaggio(cid, nome, tipo), alloScontro: (c, p, qta) => pf1.aggiungiMostro(c, p, qta), tira: (e, et) => eseguiTiro(e, et),
     paginaWiki: (p) => pf1.paginaWiki(p), wiki: (p, sito) => leggiWiki(p, sito),
@@ -4909,7 +4913,7 @@
   Object.assign(moduli, pf1.moduli);
   Object.assign(azioni, sf.azioni);
   Object.assign(azioni, nv.azioni);
-  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni, gal.azioni, ppronti.azioni, window.Forge.azioni, window.Fasce.azioni);
+  Object.assign(azioni, mp.azioni, prima.azioni, allegati.azioni, mis.azioni, cale.azioni, rel.azioni, gal.azioni, ppronti.azioni, vpronti.azioni, window.Forge.azioni, window.Fasce.azioni);
   // Ricerca veloce con Ctrl+K (src/ricerca-veloce.js): solo per il master
   const campagnaQui = () => {
     const [a, id] = (location.hash.slice(1) || '').split('?')[0].split('/').filter(Boolean);
