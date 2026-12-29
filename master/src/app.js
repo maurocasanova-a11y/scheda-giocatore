@@ -3787,13 +3787,18 @@
     async 'cm-spegni'(el) {
       const c = campagna(el.dataset.camp), id = c?.dalVivo?.codice;
       if (!id || !confirm('Spegnere la campagna online? L\'ID non varrà più e le schede dei giocatori non si aggiorneranno. Le schede restano a te e a loro. Riaccendendola l\'ID sarà diverso.')) return;
-      try { await DV.cancella(`sessioni/${CN.stanzaSchede(id)}`); await DV.cancella(`sessioni/${id}`); } catch (e) { toast(`Non spenta: ${esc(e.message)}`, 'errore'); return; }
+      let resta = false;
+      try {
+        DV.usaIdentita(S.identitaOnline);
+        for (const stanza of [CN.stanzaSchede(id), id]) resta = (await CN.togliStanza(DV, stanza)) || resta;
+      } catch (e) { toast(`Non spenta: ${esc(e.message)}`, 'errore'); return; }
+      delete c.dalVivo; // prima di smettere di ascoltare: lì non si scrive più
       if (dvM.codice === id) dvMFerma();
-      delete c.dalVivo;
       if (c.incontro) delete c.incontro.collegati;
       salva();
       render();
-      toast('🌐 Campagna online spenta');
+      if (resta) toast('🌐 Campagna staccata, ma la stanza è rimasta sul database: era stata creata con un\'altra identità', 'errore');
+      else toast('🌐 Campagna online spenta');
     },
     async 'apk-crea'() {
       if (!window.gdr?.creaApk || apk.inCorso) return;
@@ -4074,31 +4079,29 @@
   }
   async function dvGAscolta() {
     dvG.stop?.();
-    dvG.stop = null;
-    dvG.stopNavi?.();
-    dvG.stopNavi = null;
+    dvG.stopSchermo?.();
+    dvG.stopScena?.();
+    dvG.stop = dvG.stopSchermo = dvG.stopScena = null;
     if (!dvG.codice || !dvAttivo()) return;
     const codice = dvG.codice;
+    if (!GIOCATORE) DV.usaIdentita(S.identitaOnline); // la stessa su tutti i PC del master
     let io;
     try { io = await DV.mioUid(); } catch { if (dvG.codice === codice) { dvG.stato = 'errore'; aggiornaStatoDv(); setTimeout(() => { if (dvG.codice === codice && !dvG.stop) dvGAscolta(); }, 10000); } return; } // senza rete: si riprova
     if (dvG.codice !== codice) return;
-    dvG.stopNavi = DV.ascolta(`sessioni/${codice}/astronavi`, (copia) => { if (dvG.codice === codice) dvGRiceviNavi(copia); }, () => {});
-    dvG.stopMappa?.();
-    dvG.stopMappa = DV.ascolta(`sessioni/${codice}/battaglia`, (copia) => {
-      if (dvG.codice !== codice) return;
+    const battaglia = (copia) => {
       let b = null;
       try { b = copia?.testo ? JSON.parse(copia.testo) : null; } catch { b = null; }
       const prima = mappaDalVivo.battaglia;
       mappaDalVivo.battaglia = b;
       if (b && prima && b.round !== prima.round) toast(`🗺 Combattimento tra astronavi: round <b>${b.round}</b>`);
       if (JSON.stringify(prima) !== JSON.stringify(b) && (location.hash.startsWith('#/mappa') || !b !== !prima)) dvRidisegna();
-    }, () => {});
-    dvG.stopSchermo?.();
-    dvG.stopScena?.();
+    };
     // Il master ha spento la campagna online (o ha cambiato ID)
     const negata = (e) => { if (e?.negato && dvG.codice === codice) { dvG.stato = 'chiusa'; aggiornaStatoDv(); } };
-    dvG.stopSchermo = DV.ascolta(`sessioni/${codice}/schermo`, (copia) => {
-      if (dvG.codice !== codice) return;
+    let ultimoSchermo;
+    const schermo = (copia) => {
+      if (dvG.codice !== codice || ultimoSchermo === copia?.testo) return;
+      ultimoSchermo = copia?.testo;
       let d = null;
       try { d = copia?.testo ? JSON.parse(copia.testo) : null; } catch { d = null; }
       const prima = schermoDalVivo.dati;
@@ -4108,20 +4111,27 @@
       dvG.bersagli = (dvG.bersagli || []).filter((id) => id === '-' || ora.some((x) => x.id === id && !x.giu));
       aggiornaBersaglio();
       if (location.hash.startsWith('#/schermo-vivo') || !d !== !prima) dvRidisegna();
-    }, negata);
+    };
+    // Il browser tiene aperte al massimo 6 connessioni verso il database, fra tutte le schede: gli ascolti sono due soli.
+    // Sotto «scena» c'è tutto ciò che vale per l'intero tavolo: schermo, immagini, ritratti, astronavi e loro battaglia
     dvG.stopScena = DV.ascolta(`sessioni/${codice}/scena`, (copia) => {
       if (dvG.codice !== codice) return;
+      if (dvG.stato === 'chiusa') dvGInvia(true); // la campagna risponde di nuovo
+      dvGRiceviNavi(copia?.navi);
+      battaglia(copia?.battaglia);
+      if (copia?.schermo) { dvG.stopSchermo?.(); dvG.stopSchermo = null; schermo(copia.schermo); }
+      else if (!dvG.stopSchermo) dvG.stopSchermo = DV.ascolta(`sessioni/${codice}/schermo`, schermo, () => {}); // master con una versione di prima
       schermoDalVivo.scena = typeof copia?.img === 'string' ? copia.img : '';
       schermoDalVivo.sfondo = typeof copia?.sfondo === 'string' ? copia.sfondo : '';
       schermoDalVivo.figure = copia?.ritratti && typeof copia.ritratti === 'object' ? copia.ritratti : {};
       if (location.hash.startsWith('#/schermo-vivo')) dvRidisegna();
-    }, () => {});
+    }, negata);
     dvG.stop = DV.ascolta(`sessioni/${codice}/perGiocatore/${io}`, (copia) => {
       if (dvG.codice !== codice) return;
       const comandi = Object.entries(copia?.comandi || {}).sort(([a], [b]) => (a < b ? -1 : 1));
       if (dvG.ultimoComando == null) { dvG.ultimoComando = comandi.length ? comandi[comandi.length - 1][0] : ''; dvGRicorda(); }
-      const nuovi = comandi.filter(([k]) => k > dvG.ultimoComando);
       const p = personaggio(dvG.pgId);
+      const nuovi = comandi.filter(([k, x]) => k > dvG.ultimoComando && CN.perScheda(x, dvG.pgId)); // non quelle di un'altra scheda di questo dispositivo
       if (nuovi.length && p) {
         const prima = pf1.pfDalVivo(p.id);
         for (const [k, cmd] of nuovi) {
@@ -4227,10 +4237,6 @@
   // Smette di ascoltare e di mandare (senza dimenticare a quale campagna era collegata la scheda)
   function dvGFerma() {
     dvG.stop?.();
-    dvG.stopNavi?.();
-    dvG.stopNavi = null;
-    dvG.stopMappa?.();
-    dvG.stopMappa = null;
     mappaDalVivo.battaglia = null;
     dvG.stopSchermo?.();
     dvG.stopScena?.();
@@ -4253,7 +4259,16 @@
     clearTimeout(dvG.timer);
     dvG.timer = setTimeout(dvGInvia, 900);
   }
+  // Un invio alla volta: due insieme potrebbero arrivare nell'ordine sbagliato
+  let dvGInCorso = null, dvGAncora = false;
   async function dvGInvia(forza = false) {
+    while (dvGInCorso) { dvGAncora = dvGAncora || forza; await dvGInCorso; }
+    forza = forza || dvGAncora;
+    dvGAncora = false;
+    dvGInCorso = dvGInviaUno(forza);
+    try { await dvGInCorso; } finally { dvGInCorso = null; }
+  }
+  async function dvGInviaUno(forza) {
     const p = dvG.codice && personaggio(dvG.pgId);
     if (!p || dvG.altro) return; // scheda più nuova su un altro dispositivo: prima si sceglie quale tenere
     const codice = dvG.codice;
@@ -4261,14 +4276,14 @@
     delete pers.campagnaId;
     const testo = JSON.stringify(pers);
     if (!forza && testo === dvG.ultimo) return;
-    const r = regDi(p);
+    const r = regDi(p), ricevute = dvG.ultimoComando || ''; // di adesso: una correzione che arriva durante l'invio non è in questa copia
     try {
       const io = await DV.mioUid();
       const altro = await CN.altroDispositivo(DV, codice, io, p.id, dvG.inviato || 0, dvG.noti = dvG.noti || {});
       if (dvG.codice !== codice) return;
       if (altro) { dvG.altro = altro; aggiornaStatoDv(); toast('⚠ Questa scheda è stata cambiata da un altro dispositivo: scegli quale versione tenere', 'errore'); return; }
       // ultimoComando: fin dove la scheda contiene le correzioni del master (le successive il master le rimette sopra)
-      const fatto = await DV.scrivi(`sessioni/${codice}/pg/${io}`, { idPg: p.id, nome: String(p.nome || '?').slice(0, 120), regolamento: { id: r?.id || '', nome: r?.nome || '', scheda: r?.scheda || '' }, pers: testo, ultimoComando: dvG.ultimoComando || '', aggiornato: DV.ORA });
+      const fatto = await DV.scrivi(`sessioni/${codice}/pg/${io}`, { idPg: p.id, nome: String(p.nome || '?').slice(0, 120), regolamento: { id: r?.id || '', nome: r?.nome || '', scheda: r?.scheda || '' }, pers: testo, ultimoComando: ricevute, aggiornato: DV.ORA });
       if (dvG.codice !== codice) return;
       dvG.inviato = Number(fatto?.aggiornato) || Date.now();
       dvGRicorda();
@@ -4309,8 +4324,11 @@
   // Il personaggio arrivato prende il posto di quello che c'è (immagini e sfondo di questo dispositivo restano)
   function mettiScheda(p, arrivata) {
     const tieni = { id: arrivata.id || p.id, tipo: p.tipo || 'PG', campagnaId: p.campagnaId, ...soloLocali(p) };
+    const aperta = schedaAperta?.id === p.id;
     for (const k of Object.keys(p)) delete p[k];
-    return Object.assign(p, arrivata, tieni);
+    Object.assign(p, arrivata, tieni);
+    if (aperta) schedaAperta = { id: p.id, foto: JSON.stringify(p) }; // «Lascia com'era» torna a questa, non a quella sostituita
+    return p;
   }
   async function entraConScheda(id, pgId, inviato, nome = '') {
     if (dvG.codice) { if (!dvG.altro) await dvGInvia(); dvGFerma(); }
@@ -4336,14 +4354,14 @@
   async function leggiCampagna(id) {
     if (!GIOCATORE) DV.usaIdentita(S.identitaOnline);
     const nome = await DV.leggi(`sessioni/${id}/campagna`);
-    return { id, nome: String(nome || 'Campagna'), elenco: (await DV.leggi(`sessioni/${CN.stanzaSchede(id)}/elenco`)) || {} };
+    return { id, nome: String(nome || 'Campagna'), gioco: String((await DV.leggi(`sessioni/${id}/gioco`)) || ''), elenco: (await DV.leggi(`sessioni/${CN.stanzaSchede(id)}/elenco`)) || {} };
   }
   // Una scheda che il giocatore ha già: se il master ha lo stesso personaggio si sceglie quale versione tenere
   async function collegaAllaCampagna(id, pgId) {
     const p = personaggio(pgId);
     if (!p || miaCampagna(id)) return;
     try {
-      const { nome, elenco } = await leggiCampagna(id);
+      const { nome, elenco, gioco } = await leggiCampagna(id);
       const k = elenco[p.id] ? p.id : Object.keys(elenco).find((x) => norm(elenco[x].nome) === norm(p.nome) && !personaggio(x));
       let inviato = 0;
       if (k) {
@@ -4353,7 +4371,8 @@
         if ((arrivata.regolamento?.scheda || '') !== scheda) { toast(`Nella campagna «${esc(p.nome)}» usa un altro regolamento (${esc(arrivata.regolamento?.nome || '?')})`, 'errore'); return; }
         const sua = confirm(`Nella campagna «${nome}» c'è già «${elenco[k].nome}».\n\nOK = prendi la versione del master (sostituisce questa scheda)\nAnnulla = tieni la tua (sostituirà quella del master)`);
         if (sua) mettiScheda(p, arrivata.personaggio); else p.id = k;
-      }
+        if (p.id !== pgId) { if (schedaAperta?.id === pgId) schedaAperta.id = p.id; delete legate()[pgId]; }
+      } else if (gioco && gioco !== (regDi(p)?.scheda || '-')) { toast('Questa campagna usa un altro regolamento: scegli una scheda dello stesso gioco', 'errore'); return; }
       await entraConScheda(id, p.id, inviato, nome);
       if (p.id !== pgId) location.hash = `#/personaggio/${p.id}`;
       cercata = null;
@@ -4445,7 +4464,7 @@
     const testoMappa = JSON.stringify(b);
     if (dvM.battagliaInviata !== testoMappa) {
       dvM.battagliaInviata = testoMappa;
-      (b ? DV.scrivi(`sessioni/${codice}/battaglia`, { testo: testoMappa, t: DV.ORA }) : DV.cancella(`sessioni/${codice}/battaglia`))
+      (b ? DV.scrivi(`sessioni/${codice}/scena/battaglia`, { testo: testoMappa, t: DV.ORA }) : DV.cancella(`sessioni/${codice}/scena/battaglia`))
         .catch(() => { dvM.battagliaInviata = null; });
     }
     const navi = S.astronavi.filter((x) => x.campagnaId === c.id);
@@ -4457,13 +4476,13 @@
       const testo = JSON.stringify({ nave: copia, personaggi: pers });
       if (dvM.naviInviate[v.id] === testo) continue;
       dvM.naviInviate[v.id] = testo;
-      DV.scrivi(`sessioni/${codice}/astronavi/${v.id}`, { testo, t: DV.ORA }).catch((e) => { delete dvM.naviInviate[v.id]; dvM.errore = `astronave non inviata: ${e.message}`; });
+      DV.scrivi(`sessioni/${codice}/scena/navi/${v.id}`, { testo, t: DV.ORA }).catch((e) => { delete dvM.naviInviate[v.id]; dvM.errore = `astronave non inviata: ${e.message}`; });
     }
     // Astronavi eliminate: spariscono anche dai giocatori
     for (const id of Object.keys(dvM.naviInviate)) {
       if (navi.some((v) => v.id === id)) continue;
       delete dvM.naviInviate[id];
-      DV.cancella(`sessioni/${codice}/astronavi/${id}`).catch(() => {});
+      DV.cancella(`sessioni/${codice}/scena/navi/${id}`).catch(() => {});
     }
   }
   // Ritratti di PG e mostri per lo schermo dei giocatori: sessioni/<codice>/scena/ritratti/<sigla>, nello stesso ascolto della scena.
@@ -4485,7 +4504,7 @@
     dvMInviaFigure(figure, codice);
     if (dvM.schermoInviato !== testo) {
       dvM.schermoInviato = testo;
-      DV.scrivi(`sessioni/${codice}/schermo`, { testo, t: DV.ORA }).catch(() => { dvM.schermoInviato = null; });
+      DV.scrivi(`sessioni/${codice}/scena/schermo`, { testo, t: DV.ORA }).catch(() => { dvM.schermoInviato = null; });
     }
     // Immagine di scena: solo se non è troppo grande per i telefoni
     // Immagine di sfondo: viaggia insieme alla scena (un solo ascolto in più per i telefoni)
@@ -4519,7 +4538,7 @@
     dvM.inVolo[pgId] = true;
     try {
       for (let x; (x = (v.coda[pgId] || []).find((y) => !y.key)) && v.uid[pgId] === u;) {
-        const r = await DV.aggiungi(`sessioni/${codice}/perGiocatore/${u}/comandi`, { ops: JSON.stringify(x.ops), t: DV.ORA });
+        const r = await DV.aggiungi(`sessioni/${codice}/perGiocatore/${u}/comandi`, { ops: JSON.stringify(x.ops), t: DV.ORA, pg: personaggio(pgId)?.idGiocatore || pgId });
         x.key = r?.name || '~';
         dvM.errore = '';
         salva();
@@ -4531,15 +4550,26 @@
     } finally { delete dvM.inVolo[pgId]; }
   }
   // Le schede dei PG a disposizione dei giocatori (chi entra con l'ID prende la sua)
-  let pubblicaTimer = null;
+  let pubblicaTimer = null, pubblicaInCorso = false;
   function dvMPubblicaPoi() {
     clearTimeout(pubblicaTimer);
-    pubblicaTimer = setTimeout(() => dvMPubblica().catch((e) => { dvM.errore = `schede non pubblicate: ${e.message}`; }), 3000);
+    pubblicaTimer = setTimeout(async () => {
+      if (pubblicaInCorso) { dvMPubblicaPoi(); return; }
+      pubblicaInCorso = true;
+      const codice = dvM.codice;
+      try { await dvMPubblica(); if (/^schede non/.test(dvM.errore)) dvM.errore = ''; } catch (e) {
+        if (dvM.codice === codice) { dvM.errore = `schede non pubblicate: ${e.message}`; setTimeout(() => { if (dvM.codice === codice) dvMPubblicaPoi(); }, 15000); }
+      } finally { pubblicaInCorso = false; }
+    }, 3000);
   }
   async function dvMPubblica() {
     const c = campagna(dvM.campagnaId), codice = dvM.codice;
     if (!c) return;
     const stanza = `sessioni/${CN.stanzaSchede(codice)}`;
+    // Nome e gioco della campagna, per chi si collega (il nome può cambiare)
+    const chi = { campagna: String(c.nome || '').slice(0, 120), gioco: regolamento(c.regolamentoId)?.scheda || '-' };
+    if (dvM.chiInviato !== JSON.stringify(chi)) { await DV.aggiorna(`sessioni/${codice}`, chi); dvM.chiInviato = JSON.stringify(chi); }
+    if (dvM.codice !== codice) return;
     if (!dvM.elenco) { const e = (await DV.leggi(`${stanza}/elenco`)) || {}; if (dvM.codice !== codice) return; dvM.elenco = e; }
     const elenco = dvM.elenco, visti = new Set();
     for (const p of personaggiDi(c.id).filter((x) => x.tipo === 'PG')) {
@@ -4556,22 +4586,24 @@
     }
     for (const k of Object.keys(elenco)) if (!visti.has(k)) { await DV.cancella(`${stanza}/elenco/${k}`); await DV.cancella(`${stanza}/schede/${k}`); delete elenco[k]; }
   }
+  let creando = false;
   async function campagnaOnlineCrea(c) {
     if (!dvAttivo()) { toast('Manca il database Firebase', 'errore'); return; }
-    if (c.dalVivo) return;
+    if (c.dalVivo || creando) return;
+    creando = true; // due clic non fanno due stanze
     try {
       DV.usaIdentita(S.identitaOnline);
       const io = await DV.identita(), id = CN.idNuovo(), nome = String(c.nome || '').slice(0, 120);
       S.identitaOnline = io;
       await DV.scrivi(`sessioni/${id}`, { master: io.uid, aperta: true, campagna: nome, creata: DV.ORA });
-      await DV.scrivi(`sessioni/${CN.stanzaSchede(id)}`, { master: io.uid, aperta: true, campagna: nome, creata: DV.ORA });
+      try { await DV.scrivi(`sessioni/${CN.stanzaSchede(id)}`, { master: io.uid, aperta: true, campagna: nome, creata: DV.ORA }); } catch (e) { DV.cancella(`sessioni/${id}`).catch(() => {}); throw e; }
       c.dalVivo = { codice: id, aperta: Date.now(), fissa: true };
       salva();
       dvMFerma();
       dvMAscolta(c);
       dvMProgramma();
       toast(`🌐 Campagna online: ID <b>${esc(id)}</b>`);
-    } catch (e) { toast(`Campagna online non creata: ${esc(e.message)}`, 'errore'); }
+    } catch (e) { toast(`Campagna online non creata: ${esc(e.message)}`, 'errore'); } finally { creando = false; }
     render();
   }
   function sezioneCampagnaOnline(c) {
@@ -4581,12 +4613,12 @@
         <p class="muto">Dà alla campagna un <b>ID fisso</b>. I giocatori lo scrivono una volta nella loro app, scelgono il personaggio e da lì le schede si aggiornano da sole nei due versi, anche se non siete collegati insieme. Le schede dei PG (senza i tuoi documenti) vanno sul tuo database Firebase: chi ha l'ID può vederle.</p>
         <button class="primario" data-azione="cm-crea" ${a}>🌐 Crea l'ID della campagna</button></section>`;
     const pg = personaggiDi(c.id).filter((x) => x.tipo === 'PG'), attive = dvM.campagnaId === c.id ? Object.values(dvM.giocatori) : [];
-    const via = Object.entries(v.legati || {}).filter(([, x]) => !personaggio(x.pg));
+    const via = Object.entries(v.legati || {}).filter(([, x]) => personaggio(x.pg)?.campagnaId !== c.id);
     return `<section class="pannello camp-online"><h3>🌐 Campagna online</h3>
         <p class="dv-codice">ID <b>${esc(v.codice)}</b> <button class="btn-piccolo" data-azione="cm-copia" data-k="id" ${a}>📋 Copia ID</button> <button class="btn-piccolo primario" data-azione="cm-copia" data-k="link" ${a}>🔗 Copia il link per i giocatori</button></p>
         <div class="chips">${pg.map((p) => { const g = attive.find((x) => x.pgId === p.id), attesa = (v.coda?.[p.id] || []).filter((x) => !x.key).length;
           return `<a class="chip" href="#/personaggio/${p.id}">${v.uid?.[p.id] ? '🔗' : '○'} ${esc(p.nome)} <small>${g ? `ultima modifica del giocatore ${esc(new Date(g.aggiornato).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }))}` : v.uid?.[p.id] ? 'collegato' : 'nessun giocatore'}${attesa ? ` · ${attesa} da mandare` : ''}</small></a>`; }).join(' ') || '<span class="muto">Nessun PG nella campagna: arrivano da soli quando un giocatore si collega.</span>'}</div>
-        ${via.length ? `<p class="muto">Eliminati da te, non rientrano da soli: ${via.map(([k, x]) => `<b>${esc(x.nome || '?')}</b> <button class="btn-mini" data-azione="cm-riammetti" data-k="${esc(k)}" ${a}>Riammetti</button>`).join(' ')}</p>` : ''}
+        ${via.length ? `<p class="muto">Tolti da te, non rientrano da soli: ${via.map(([k, x]) => `<b>${esc(x.nome || '?')}</b> <button class="btn-mini" data-azione="cm-riammetti" data-k="${esc(k)}" ${a}>Riammetti</button>`).join(' ')}</p>` : ''}
         ${dvM.campagnaId === c.id && dvM.errore ? `<p class="oltre">⚠ ${esc(dvM.errore)}</p>` : ''}
         <p class="muto pf-aiuto">Le modifiche dei giocatori entrano quando apri questa campagna; le tue arrivano quando aprono la scheda. Se cambiate lo stesso valore, vale il tuo. Tieni l'ID tra voi: chi lo ha può vedere le schede e collegarsi.</p>
         <button class="btn-piccolo pericolo" data-azione="cm-spegni" ${a}>Spegni la campagna online</button></section>`;
@@ -4609,6 +4641,7 @@
     if (dvM.codice && campagna(dvM.campagnaId)?.incontro?.fase) return;
     dvMFerma();
     dvMAscolta(c);
+    dvMProgramma(); // ciò che è cambiato mentre non si ascoltava
   }
   // Smette di ascoltare senza chiudere la stanza
   function dvMFerma() {
@@ -4668,7 +4701,7 @@
     dvM.stop?.();
     sg.chiusa();
     DV.usaIdentita(S.identitaOnline);
-    Object.assign(dvM, { inVolo: {}, elenco: null, copia: null, codice: c.dalVivo.codice, campagnaId: c.id, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', statoInviato: {} });
+    Object.assign(dvM, { inVolo: {}, elenco: null, copia: null, chiInviato: '', codice: c.dalVivo.codice, campagnaId: c.id, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', statoInviato: {} });
     dvM.stop = DV.ascolta(`sessioni/${dvM.codice}`, (copia) => dvMElabora(copia), (e) => {
       // L'ID non si butta mai da solo
       dvM.errore = /negato/.test(e.message) ? 'la campagna online non risponde: controlla la connessione, o spegnila e ricreala' : e.message;
@@ -4700,10 +4733,11 @@
       // Correzioni del master non ancora arrivate al giocatore: si rimettono sopra la sua scheda
       const ack = String(g.ultimoComando || '');
       const legato = v.legati[pers.id];
-      if (!loc && legato && !personaggio(legato.pg)) continue; // eliminato dal master: non rientra da solo
+      if (!loc && legato) continue; // eliminato o spostato dal master: non rientra da solo
       if (loc) {
         dvMAccoda(v, loc);
-        const stesso = v.uid[loc.id] === u, comandi = stesso ? copia.perGiocatore?.[u]?.comandi : null;
+        // Solo le correzioni di questa scheda: lo stesso dispositivo può averne un'altra nella campagna
+        const stesso = v.uid[loc.id] === u, comandi = stesso ? Object.fromEntries(Object.entries(copia.perGiocatore?.[u]?.comandi || {}).filter(([, x]) => CN.perScheda(x, pers.id))) : null;
         // Dispositivo nuovo: la scheda che ha preso contiene già le correzioni partite verso quello di prima
         const { resto, ops } = CN.daRimettere(comandi, ack, stesso ? v.coda[loc.id] : (v.coda[loc.id] || []).filter((x) => !x.key));
         v.coda[loc.id] = resto;

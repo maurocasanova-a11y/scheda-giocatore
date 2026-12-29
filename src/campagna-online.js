@@ -80,7 +80,7 @@
       const k = percorso[percorso.length - 1];
       const val = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
       if (k === '@ordine') {
-        if (Array.isArray(x)) { const posto = new Map(v.map((id, i) => [String(id), i])); x.sort((a, b) => (posto.get(String(a?.id)) ?? 1e9) - (posto.get(String(b?.id)) ?? 1e9)); }
+        if (Array.isArray(x) && Array.isArray(v)) { const posto = new Map(v.map((id, i) => [String(id), i])); x.sort((a, b) => (posto.get(String(a?.id)) ?? 1e9) - (posto.get(String(b?.id)) ?? 1e9)); }
       } else if (String(k).startsWith('@id:')) {
         if (!Array.isArray(x)) continue;
         const i = x.findIndex((y) => String(y?.id) === k.slice(4));
@@ -108,6 +108,19 @@
     return new Set(per.values());
   }
 
+  // Una correzione vale solo per la sua scheda (quelle mandate dalle versioni di prima non lo dicono: valgono per quella collegata)
+  const perScheda = (comando, idPg) => !comando?.pg || comando.pg === idPg;
+  // Cancella una stanza del master. Una già cancellata va bene; true se resta lì perché è di un'altra identità
+  async function togliStanza(DV, stanza) {
+    try { await DV.cancella(`sessioni/${stanza}`); return false; } catch (e) {
+      if (e.stato !== 401 && e.stato !== 403) throw e;
+      let master;
+      try { master = await DV.leggi(`sessioni/${stanza}/master`); } catch (e2) { if (e2.stato === 401 || e2.stato === 403) return false; throw e2; }
+      if (master === await DV.mioUid()) throw e;
+      return true;
+    }
+  }
+
   // ---------- Lato giocatore: letture dal database ----------
   // La scheda dello stesso personaggio mandata da un altro dispositivo dopo «da» (o null)
   async function altroDispositivo(DV, id, io, idPg, da, noti = {}) {
@@ -128,12 +141,13 @@
     if (altro) {
       const g = await DV.leggi(`sessioni/${id}/pg/${altro.uid}`);
       const personaggio = JSON.parse(g.pers);
-      const { ops } = daRimettere(await DV.leggi(`sessioni/${id}/perGiocatore/${altro.uid}/comandi`), String(g.ultimoComando || ''), []);
+      const sue = Object.fromEntries(Object.entries((await DV.leggi(`sessioni/${id}/perGiocatore/${altro.uid}/comandi`)) || {}).filter(([, x]) => perScheda(x, idPg)));
+      const { ops } = daRimettere(sue, String(g.ultimoComando || ''), []);
       return { personaggio: applica(personaggio, ops), regolamento: g.regolamento || {}, aggiornato: altro.aggiornato, mia: altro.uid === io };
     }
     if (!m?.testo) throw new Error('la scheda non c\'è più nella campagna');
     return { ...JSON.parse(m.testo), aggiornato: Number(m.t) || 0 };
   }
 
-  window.CampagnaOnline = { idNuovo, normId, eId, stanzaSchede, link, impronta, snella, differenze, applica, daRimettere, ultimi, altroDispositivo, scarica };
+  window.CampagnaOnline = { idNuovo, normId, eId, stanzaSchede, link, impronta, snella, differenze, applica, daRimettere, perScheda, togliStanza, ultimi, altroDispositivo, scarica };
 })();

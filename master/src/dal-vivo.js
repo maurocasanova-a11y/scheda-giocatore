@@ -38,19 +38,22 @@
     inCorso = (async () => {
       try {
         if (accesso?.refreshToken) {
+          const mio = accesso;
           try {
             const d = await richiestaJson(`${URL_RINNOVO}?key=${encodeURIComponent(CFG.apiKey)}`, {
               method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
               body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(accesso.refreshToken)}`,
             });
+            if (accesso !== mio) { inCorso = null; return gettone(); } // identità cambiata nel frattempo (usaIdentita)
             accesso = { uid: d.user_id, idToken: d.id_token, refreshToken: d.refresh_token, scade: Date.now() + Number(d.expires_in || 3600) * 1000 };
             ricorda();
             return accesso.idToken;
-          } catch (e) { if (e.stato && e.stato < 500 && e.stato !== 429) accesso = null; else throw e; }
+          } catch (e) { if (accesso !== mio) { inCorso = null; return gettone(); } if (e.stato && e.stato < 500 && e.stato !== 429) accesso = null; else throw e; }
         }
         const d = await richiestaJson(`${URL_ACCESSO}?key=${encodeURIComponent(CFG.apiKey)}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }),
         });
+        if (accesso?.refreshToken) { inCorso = null; return gettone(); } // arrivata nel frattempo l'identità del master
         accesso = { uid: d.localId, idToken: d.idToken, refreshToken: d.refreshToken, scade: Date.now() + Number(d.expiresIn || 3600) * 1000 };
         ricorda();
         return accesso.idToken;
