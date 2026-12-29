@@ -65,6 +65,8 @@
     'Doppi Opportunisti': 'accanto a un alleato con il talento: +4 agli attacchi di opportunità, e li provocano insieme',
     'Guardia del Corpo': 'spendi un attacco di opportunità per aiutare la CA di un alleato adiacente',
     'Grazia della Scherma': 'DES al posto di FOR ai danni con lo stocco in una mano',
+    'Maestria della Catena': 'la catena chiodata vale come arma da guerra a una mano; a due mani +2 per disarmare e sbilanciare',
+    'Danza delle Catene': 'catena chiodata in una mano: DES al posto di FOR ai danni e portata +1,5 m nel tuo turno',
     'Grazia Tagliente': 'l\'arma tagliente scelta, in una mano, conta come perforante e usa DES ai danni',
     'Maestria Intimorente': 'round completo: Intimidire per demoralizzare tutti i nemici entro 9 m',
     'Prodezza Intimidatrice': 'aggiunge FOR alle prove di Intimidire, oltre a CAR',

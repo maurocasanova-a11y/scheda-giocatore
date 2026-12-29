@@ -4,8 +4,8 @@
 // Quello che non si riesce a leggere (privilegi di classe, allineamento…) resta "da verificare".
 (function () {
   const norm = (s) => String(s).replace(/­/g, '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
-  const voci = (window.PF1_TALENTI_DATI || []).map(([nome, en, tipi, prerequisiti, manuale, pagina]) => ({
-    nome, en, tipi: tipi ? tipi.split(', ') : [], prerequisiti, manuale, pagina: pagina || `Talenti/${nome}`,
+  const voci = (window.PF1_TALENTI_DATI || []).map(([nome, en, tipi, prerequisiti, manuale, pagina, propri]) => ({
+    nome, en, tipi: tipi ? tipi.split(', ') : [], prerequisiti, manuale, pagina: pagina || (propri ? '' : `Talenti/${nome}`), testo: propri?.testo || '', fonte: propri?.fonte || '',
   }));
   const perNome = new Map(voci.map((t) => [norm(t.nome), t]));
   const razze = new Map(Object.keys(window.PF1_RAZZE || {}).map((r) => [norm(r), r]));

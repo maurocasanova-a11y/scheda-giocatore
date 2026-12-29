@@ -2101,7 +2101,8 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const x of d.capacita) {
       if (String(x.descrizione || '').trim()) { out.set('cap:' + x.id, x.descrizione.trim()); continue; }
       const t = TALENTI.talento(x.nome || '') || TALENTI.talento(String(x.nome || '').replace(/\s*\([^)]*\)\s*$/, ''));
-      if (t) lavori.push(testoDalWiki(paginaWiki(t.pagina), estraiIncantesimo).then((tx) => tx && out.set('cap:' + x.id, tx)));
+      if (t?.testo) out.set('cap:' + x.id, t.testo);
+      else if (t) lavori.push(testoDalWiki(paginaWiki(t.pagina), estraiIncantesimo).then((tx) => tx && out.set('cap:' + x.id, tx)));
     }
     for (const t of trattiScelti(d)) {
       const [pagina, ancora] = t.pagina.split('#');
@@ -3000,7 +3001,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const usaDes = !mischia || a.accurata || daIntrepido || (accurataTal && m.DES > m.FOR);
       const secondaria = secArma && secArma.id === a.id;
       // Due armi: −4/−4 con il talento, −2/−2 se la secondaria è leggera (le armi a due mani e naturali restano fuori)
-      const dueArmi = secArma && !aDueMani(a) && !eNaturale(a) ? (eLeggera(secArma) ? -2 : -4) : 0;
+      const dueArmi = secArma && !aDueMani(a, d) && !eNaturale(a) ? (eLeggera(secArma) ? -2 : -4) : 0;
       const ravv = !mischia && d.entro9 && haTalento(d, 'Tiro Ravvicinato') ? (haTalento(d, 'Tiro Ravvicinato (Mitico)') ? 2 : 1) : 0;
       // Arma magica (+N a colpire e danni) o perfetta (+1 a colpire): bonus di potenziamento, che non si somma
       // con altri potenziamenti ai tiri per colpire (es. un incantesimo)
@@ -3029,7 +3030,7 @@ window.creaPF1 = function creaPF1(ctx) {
       colpo += comb.colpo(mischia); // Punire il Bene, Incantesimi in Combattimento
       danniBonus += comb.danni(mischia); // sfida del cavaliere, Punire il Bene
       if (prest) { colpo += prest.colpo(a); danniBonus += prest.danni(a); }
-      if (mischia && apPen) { colpo -= apPen; danniBonus += Math.floor((secondaria ? 1 : apMoltiplicatore(a)) * (apMitico(d) ? 1.5 : 1) * apPen); }
+      if (mischia && apPen) { colpo -= apPen; danniBonus += Math.floor((secondaria ? 1 : apMoltiplicatore(a, d)) * (apMitico(d) ? 1.5 : 1) * apPen); }
       if (!mischia && mlPen) { colpo -= mlPen; danniBonus += (mlMitica(d) ? 3 : 2) * mlPen; }
       if (mischia && speciale('maestria')) colpo -= pen;
       // Raffica dell'Attaccabrighe: −2 a tutti gli attacchi e attacchi in più (come Combattere con Due Armi, Migliorato all'8°, Superiore al 15°)
@@ -3040,7 +3041,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (raffMon) colpo += mon.babRaffica - 2;
       const nAtt = raffMon ? Math.min(4, 1 + Math.floor((Math.max(1, bab + mon.babRaffica) - 1) / 5)) : numAttacchi;
       // Furia Focalizzata: con un'arma a due mani il primo attacco del turno non subisce la penalità di Attacco Poderoso
-      const furia = mischia && apPen && aDueMani(a) && haTalento(d, 'Furia Focalizzata') ? apPen : 0;
+      const furia = mischia && apPen && aDueMani(a, d) && haTalento(d, 'Furia Focalizzata') ? apPen : 0;
       // Artigli del Morfico: due attacchi naturali al bonus pieno, o la Furia del Morfico con uno solo
       const artigli = comb.artigli(a);
       const iter = artigli && !(artigli.furia && artigli.mo.furia) ? [colpo, colpo]
@@ -4759,11 +4760,14 @@ window.creaPF1 = function creaPF1(ctx) {
   // Manovre in combattimento con un bonus proprio: «Migliorato» +2 a BMC e DMC, «Superiore» +2 alla BMC, mitico ½ categoria
   function manovreTalenti(d) {
     const meta = Math.floor(n(d.mitico?.grado) / 2);
-    return MANOVRE_ATT.map((nome) => {
+    // Maestria della Catena, impugnata a due mani: +2 per disarmare e sbilanciare, solo con la catena (voci a parte)
+    const catena = haTalento(d, 'Maestria della Catena') && d.armi.some((a) => eCatena(a) && aDueMani(a, d));
+    return MANOVRE_ATT.flatMap((nome) => {
       const mig = haTalento(d, `${nome} Migliorato`) ? 2 : 0;
       const mit = haTalento(d, `${nome} Migliorato (Mitico)`) ? meta : 0;
       const alt = tuttiITalenti(d).flatMap((x) => effettiDiTalento(x.nome || '')).filter(([b]) => b === 'man:' + nome).reduce((a, [, v]) => a + v, 0);
-      return { nome, bmc: mig + mit + alt + (haTalento(d, `${nome} Superiore`) ? 2 : 0), dmc: mig + mit };
+      const x = { nome, bmc: mig + mit + alt + (haTalento(d, `${nome} Superiore`) ? 2 : 0), dmc: mig + mit };
+      return catena && /^(Disarmare|Sbilanciare)$/.test(nome) ? [x, { ...x, nome: `${nome} con la catena`, bmc: x.bmc + 2 }] : [x];
     }).filter((x) => x.bmc || x.dmc);
   }
   // Concentrazione: a tutte le prove, e in più sulla difensiva o in lotta
@@ -4787,11 +4791,12 @@ window.creaPF1 = function creaPF1(ctx) {
   const eLeggera = (a) => eSenzArmi(a) || /Leggere/i.test(voceArma(a)?.[2] || '');
   // Arma Accurata: armi leggere, naturali, colpo senz'armi, stocco, frusta, catena chiodata, sciabola elfica
   const armaDaDes = (a) => eLeggera(a) || eNaturale(a) || eArma(a, 'Stocco', 'Frusta', 'Catena Chiodata', 'Sciabola Elfica');
+  const eCatena = (a) => a.tipo !== 'distanza' && eArma(a, 'Catena Chiodata');
   // DES al posto della FOR ai danni: arma a una mano, nessuno scudo (tranne il buckler) e nessuna seconda arma
   function danniDaDes(d, a) {
     if (a.tipo === 'distanza' || (a.carDanni && a.carDanni !== 'FOR') || (d.dueArmi && secondaArma(d)) || d.armature.some((x) => x.indossata && x.tipo === 'scudo' && !/buckler|brocchiere/i.test(x.nome || ''))) return false;
     return (haTalento(d, 'Grazia della Scherma') && eArma(a, 'Stocco')) || (haTalento(d, 'Grazia Stellare') && eArma(a, 'Astrum'))
-      || (haTalento(d, 'Danza del Derviscio') && eArma(a, 'Scimitarra')) || sceltePer(d, 'Grazia Tagliente').some((s) => eArma(a, s));
+      || (haTalento(d, 'Danza del Derviscio') && eArma(a, 'Scimitarra')) || (haTalento(d, 'Danza delle Catene') && eCatena(a) && !aDueMani(a, d)) || sceltePer(d, 'Grazia Tagliente').some((s) => eArma(a, s));
   }
   // Combattere con Due Armi: l'arma impugnata nella mano secondaria (d.dueArmi = id) e le penalità alle due mani
   const secondaArma = (d) => (haTalento(d, 'Combattere con Due Armi') && d.dueArmi && d.armi.find((a) => a.id === d.dueArmi)) || null;
@@ -8851,7 +8856,7 @@ window.creaPF1 = function creaPF1(ctx) {
   const effettoTalento = (nome, c) => window.PF1_TALENTI_EFFETTI?.effetto(nome, { bab: c?.bab, dv: c?.liv }) || '';
   // Il bonus di questo talento è già sommato nei numeri della scheda?
   const SEMPRE_CONTATI = new Set(['Robustezza', 'Robustezza (Mitico)', 'Manovre Agili', 'Addestramento nel Combattimento Difensivo', 'Addestramento nel Combattimento Difensivo (Mitico)', 'Scudo Specializzato',
-    'Scudo Focalizzato', 'Scudo Focalizzato Superiore', 'Scudo Focalizzato (Mitico)', 'Arma Accurata', 'Grazia della Scherma', 'Grazia Stellare', 'Danza del Derviscio', 'Arma Focalizzata Gnomesca', 'Prodezza Intimidatrice',
+    'Scudo Focalizzato', 'Scudo Focalizzato Superiore', 'Scudo Focalizzato (Mitico)', 'Arma Accurata', 'Grazia della Scherma', 'Grazia Stellare', 'Danza del Derviscio', 'Danza delle Catene', 'Maestria della Catena', 'Arma Focalizzata Gnomesca', 'Prodezza Intimidatrice',
     'Stile della Scimmia', 'Mobilità', 'Mobilità (Mitico)', 'Incantare in Combattimento', 'Prete Combattente (Mitico)', 'Concentrazione Prodigiosa', 'Incantesimi Inarrestabili', 'Incantesimi Inarrestabili Superiore',
     'Incantesimi Inarrestabili (Mitico)', 'Attacco Poderoso', 'Attacco Poderoso (Mitico)', 'Mira Letale', 'Mira Letale (Mitico)', 'Furia Focalizzata', 'Tiro Ravvicinato', 'Tiro Ravvicinato (Mitico)', 'Combattere con Due Armi',
     'Combattere con Due Armi Migliorato', 'Combattere con Due Armi Superiore', 'Difendere con Due Armi', 'Difendere con Due Armi (Mitico)', 'Doppio Taglio', 'Arma Focalizzata (Mitico)', 'Arma Specializzata (Mitico)',
@@ -8980,8 +8985,9 @@ window.creaPF1 = function creaPF1(ctx) {
   // Che arma è, per talenti e gruppi: l'«arma base» scelta (es. un'arma magica col suo nome proprio) o il nome senza «+N»
   // Attacco Poderoso: danni per punto di penalità (×1½ a due mani, ½ con la mano secondaria).
   // Un'arma a due mani dell'elenco (Spadone, Ascia Bipenne…) conta a due mani anche se la FOR ai danni è rimasta ×1
-  const aDueMani = (a) => a?.carDanni === 'FOR15' || (a?.carDanni !== 'FOR05' && /Due Mani/i.test((EQUIP.armi.find((v) => norm(v[0]) === norm(tipoArma(a))) || [])[2] || ''));
-  const apMoltiplicatore = (a) => (a?.carDanni === 'FOR05' ? 1 : aDueMani(a) ? 3 : 2);
+  // Con Maestria della Catena la catena chiodata è a una mano, salvo FOR ai danni ×1½ (scelta di usarla a due mani)
+  const aDueMani = (a, d) => a?.carDanni === 'FOR15' || (a?.carDanni !== 'FOR05' && !(d && haTalento(d, 'Maestria della Catena') && eCatena(a)) && /Due Mani/i.test((EQUIP.armi.find((v) => norm(v[0]) === norm(tipoArma(a))) || [])[2] || ''));
+  const apMoltiplicatore = (a, d) => (a?.carDanni === 'FOR05' ? 1 : aDueMani(a, d) ? 3 : 2);
   const tipoArma = (a) => (a?.base && EQUIP.armi.some((v) => v[0] === a.base) ? a.base : armaBase(a?.nome || ''));
   // Danni, critico, tipo e FOR ai danni presi dalla tabella del wiki per l'arma base (il nome resta)
   function datiArmaBase(voce, base, taglia) {
@@ -9806,7 +9812,7 @@ window.creaPF1 = function creaPF1(ctx) {
 
     // Attacco Poderoso: quanto togliere al colpire (solo se si ha il talento)
     const apMax = c.bab >= 1 ? 1 + Math.floor(c.bab / 4) : 1;
-    const apDueMani = d.armi.some((a) => a.tipo !== 'distanza' && aDueMani(a));
+    const apDueMani = d.armi.some((a) => a.tipo !== 'distanza' && aDueMani(a, d));
     const mira = haTalento(d, 'Mira Letale') ? `<div class="pf-riga pf-poderoso">
         <label title="Penalità ai tiri per colpire a distanza in cambio di danni a distanza (scelta prima di attaccare, dura fino al turno dopo)">🏹 Mira Letale
           ${sel('miraLetale', [['0', 'non usata'], ...Array.from({ length: apMax }, (_, i) => [String(i + 1), `−${i + 1} colpire / +${(mlMitica(d) ? 3 : 2) * (i + 1)} danni`])], String(Math.min(apMax, n(d.miraLetale))), 'data-ridisegna-pf1')}</label>
@@ -9815,7 +9821,7 @@ window.creaPF1 = function creaPF1(ctx) {
     // Tiro Ravvicinato (bersaglio entro 9 m) e Combattere con Due Armi: si accendono quando servono
     const ravvicinato = haTalento(d, 'Tiro Ravvicinato') ? `<div class="pf-riga pf-poderoso"><label class="pf-chk">${chk('entro9', d.entro9, 'data-ridisegna-pf1')} 🎯 Tiro Ravvicinato: bersaglio entro 9 m</label>
         <small class="muto">+${haTalento(d, 'Tiro Ravvicinato (Mitico)') ? 2 : 1} a colpire e ai danni con le armi a distanza, già nei totali quando è acceso</small></div>` : '';
-    const armiSec = d.armi.filter((a) => a.nome && !aDueMani(a) && !eNaturale(a));
+    const armiSec = d.armi.filter((a) => a.nome && !aDueMani(a, d) && !eNaturale(a));
     const dueArmi = haTalento(d, 'Combattere con Due Armi') && d.armi.length > 1 ? `<div class="pf-riga pf-poderoso"><label>⚔⚔ Due armi, nella mano secondaria
           ${sel('dueArmi', [['', '— una sola arma —'], ...armiSec.map((a) => [a.id, a.nome])], d.dueArmi || '', 'data-ridisegna-pf1')}</label>
         <small class="muto">−2 a tutti gli attacchi se la secondaria è leggera, altrimenti −4 · la secondaria attacca ${haTalento(d, 'Combattere con Due Armi Superiore') ? 'tre volte' : haTalento(d, 'Combattere con Due Armi Migliorato') ? 'due volte' : 'una volta'} e ha ${haTalento(d, 'Doppio Taglio') ? 'tutta la FOR (Doppio Taglio)' : 'metà FOR'} ai danni${haTalento(d, 'Difendere con Due Armi') ? ' · Difendere con Due Armi: +1 di scudo alla CA' : ''} · già nei totali</small></div>` : '';
@@ -12792,8 +12798,8 @@ window.creaPF1 = function creaPF1(ctx) {
     'pf1-info-talento'(el) {
       const t = TALENTI.talento(el.dataset.nome);
       if (!t) return;
-      apriInfo(t.nome, `<div class="info-fatti">${fatto('Tipo', t.tipi.join(', '))}${fatto('Prerequisiti', t.prerequisiti || 'nessuno')}${fatto('Nome originale', t.en)}${fatto('Manuale', t.manuale)}</div>`,
-        paginaWiki(t.pagina), estraiIncantesimo);
+      apriInfo(t.nome, `<div class="info-fatti">${fatto('Tipo', t.tipi.join(', '))}${fatto('Prerequisiti', t.prerequisiti || 'nessuno')}${fatto('Nome originale', t.en)}${fatto('Manuale', t.manuale)}</div>${t.testo.split('\n\n').filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join('')}`,
+        paginaWiki(t.pagina), estraiIncantesimo, t.fonte || 'pf1');
     },
     'pf1-aggiungi-inc'(el) {
       const p = ctx.personaggio(el.dataset.id);

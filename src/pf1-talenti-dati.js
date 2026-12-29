@@ -2,6 +2,7 @@
 // Talenti di Pathfinder 1ª edizione presi da Golarion Insider (golarion.altervista.org, pagine "Talenti/...").
 // Solo fatti: [nome, nome originale inglese, tipi, prerequisiti, manuale, pagina wiki ('' = "Talenti/<nome>")].
 // Il testo del beneficio non è qui: si legge dal wiki quando si apre la scheda del talento.
+// I talenti ufficiali che il wiki italiano non ha portano in più { testo: il beneficio con parole nostre, fonte: la pagina inglese }.
 window.PF1_TALENTI_DATI = [
   ["Abbraccio Letale","Final Embrace","Combattimento","Forza 13, Intelligenza 3, Naga, Uomo Serpente o creatura dotata dell'attacco speciale Stritolare, Bonus di Attacco Base +3","Guida al Combattimento",""],
   ["Abilità Distintiva","Signature Skill","Generali","5 gradi nell'abilità scelta","Pathfinder Rivisitato",""],
@@ -536,6 +537,8 @@ window.PF1_TALENTI_DATI = [
   ["Curiosità Intrepida","Fearless Curiosity","Generali","Carisma 13, Umano","Guida alle Razze",""],
   ["Dannato","Damned","Trama","Bisogna avere avuto contatti amichevoli con un Esterno malvagio qualificabile come nemico impegnativo, una Stirpe da Stregone legata agli Immondi, come Abissale o Infernale, antenati Immondi diretti (come per un Tiefling o un Mezzo-Immondo), oppure il background Cresciuto da un Immondo o L'Immondo","Guida alla Campagna",""],
   ["Danza con Bacchetta","Wand Dancer","Generali","Destrezza 13, Intrattenere (danza) 5 gradi, Mobilità, Schivare","Inner Sea World Guide",""],
+  ["Danza delle Catene","Dance of Chains","Combattimento","Destrezza 15, Maestria della Catena, Competenza nelle Armi Esotiche (Catena Chiodata), Arma Accurata, Intrattenere (Danza) 1 grado","Book of the Damned","",
+    { testo: "La catena chiodata si muove con te come se fosse viva.\n\nBeneficio: quando impugni con una mano sola una catena chiodata della tua taglia, ai danni puoi sommare il modificatore di Destrezza al posto di quello di Forza. Durante il tuo turno la tua portata con la catena è più lunga di 1,5 m.\n\nPerdi questi benefici se combatti con più armi o se usi uno scudo; il buckler invece è permesso.", fonte: "https://www.d20pfsrd.com/feats/combat-feats/dance-of-chains-combat/" }],
   ["Danza del Derviscio","Dervish Dance","Combattimento","Destrezza 13, Arma Accurata, Intrattenere (Danza) 2 gradi, competenza nelle Scimitarre","Inner Sea World Guide",""],
   ["Danzatore degli Affondi","Jabbing Dancer","Combattimento","Colpo Senz'Armi Migliorato, Mobilità, Schivare, Stile degli Affondi; Attaccabrighe di 5° livello o Monaco di 5° livello, Bonus di Attacco Base +9","Guida alle Classi",""],
   ["Debolezza Vistosa","Ostentatious Weakness","Combattimento, Esibizione","BAB +5, privilegio di Classe Nemico Prescelto","Inner Sea Combat",""],
@@ -1091,6 +1094,8 @@ window.PF1_TALENTI_DATI = [
   ["Maestria Intimorente (Mitico)","Dazzling Display","Combattimento, Mitico","Maestria Intimorente","Avventure Mitiche","Talenti/Mitici/Maestria Intimorente"],
   ["Maestria negli Incantesimi Maggiore","Major Spell Expertise","Generali","Maestria negli Incantesimi Minore, capacità di lanciare incantesimi di 9° livello","Guida del Giocatore",""],
   ["Maestria negli Incantesimi Minore","Minor Spell Expertise","Generali","Capacità di lanciare incantesimi di 4° livello","Guida del Giocatore",""],
+  ["Maestria della Catena","Chain Mastery","Combattimento","Destrezza 15, Competenza nelle Armi Esotiche (Catena Chiodata)","Book of the Damned","",
+    { testo: "Maneggi le catene chiodate con una naturalezza letale.\n\nBeneficio: per te la catena chiodata vale a tutti gli effetti come un'arma da guerra a una mano. Puoi comunque impugnarla a due mani: in quel caso hai +2 alle prove di manovra in combattimento per disarmare o sbilanciare con la catena.", fonte: "https://www.d20pfsrd.com/feats/combat-feats/chain-mastery-combat/" }],
   ["Maestria negli Scudi","Shield Master","Combattimento","Attacco con lo Scudo Migliorato, Botta di Scudo, Combattere con Due Armi, Competenza negli Scudi, Bonus di Attacco Base +11","Manuale di Gioco",""],
   ["Maestria negli Stili di Combattimento","Combat Style Master","Combattimento","Colpo Senz'Armi Migliorato, due o più Talenti di Stile, Bonus di Attacco Base +6 o Monaco di 5° livello","Guida al Combattimento",""],
   ["Maestria nei Bastoni Ferrati","Quarterstaff Master","Combattimento","Arma Focalizzata (bastone ferrato), Bonus di Attacco Base +5","Guida alla Magia",""],
