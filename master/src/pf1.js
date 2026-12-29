@@ -416,6 +416,7 @@ window.creaPF1 = function creaPF1(ctx) {
   // ---- Privilegi delle classi di prestigio (dati in src/pf1-prestigio-privilegi.js) ----
   // Stato in d.privPrest[classe]: a_* interruttori, s_* scelte, u_* usi del giorno, w_* usi che non tornano con il riposo
   const PRIV_PREST = window.PF1_PRIVILEGI_PRESTIGIO || {};
+  const EVANGELISTA = 'Evangelista';
   const chiavePrest = (k) => norm(k).replace(/[^a-z]+/g, '');
   const classiPrest = (d) => Object.keys(PRIV_PREST).filter((k) => livelloClasse(d, k) > 0);
   const livPrest = (d, k) => Math.min(10, livelloClasse(d, k));
@@ -426,7 +427,9 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   // Livelli (o ambienti, nemici) che le classi di prestigio aggiungono a un privilegio di un'altra classe
   const sommaPrest = (d, cosa) => classiPrest(d).reduce((a, k) => a + n(PRIV_PREST[k].somma?.[cosa]?.(livPrest(d, k))), 0);
-  function contestoPrest(d, k, m = {}, c = null) {
+  // Abilità che senza gradi non si possono usare
+  const SOLO_ADDESTRATI = /^(?:Addestrare Animali|Conoscenze|Disattivare Congegni|Linguistica|Professione|Rapidità di Mano|Sapienza Magica|Utilizzare Congegni Magici)\b/;
+  function contestoPrest(d, k, m = {}, c = null, abilita = []) {
     const P = PRIV_PREST[k];
     const L = livPrest(d, k);
     const st = d.privPrest?.[chiavePrest(k)] || {};
@@ -439,6 +442,7 @@ window.creaPF1 = function creaPF1(ctx) {
       lista(chiave) {
         const s = (P.scelte || []).find((y) => y.k === chiave);
         if (!s) return [];
+        if (s.classi) return [classeAllineata(d)].filter(Boolean);
         const ammessa = (v) => v && (s.abil || s.voci.some(([nome, , liv]) => nome === v && !(liv > L)));
         return Array.from({ length: s.n(L, x) }, (_, i) => st['s_' + chiave]?.[i]).filter(ammessa);
       },
@@ -450,7 +454,8 @@ window.creaPF1 = function creaPF1(ctx) {
       aldori: () => d.capacita.filter((y) => /aldori/i.test(y.nome || '')).length,
       arcane: () => d.incantatori.some((y) => CLASSI_ARCANE.has(nomeClasse(y.classe))), divine: () => d.incantatori.some((y) => CLASSI_DIVINE.has(nomeClasse(y.classe))),
       dadiIncanala: () => Math.max(0, ...risorseDivine(d, { m: { ...Object.fromEntries(CARS.map((s) => [s, 0])), ...m } }).map((r) => (r.incanala ? r.dadi : r.incanalaDa?.dadi || 0))),
-      energia: () => (tipoEnergia(d) === 'negativa' ? 'profano' : 'sacro'),
+      energia: () => (tipoEnergia(d) === 'negativa' ? 'profano' : 'sacro'), dio: () => divinitaDi(d),
+      senzaGradi: () => abilita.filter((a) => !n(d.abil[a.nome]?.gradi) && !SOLO_ADDESTRATI.test(a.nome)).map((a) => a.nome),
       senzarmi: () => DANNI_SENZARMI_ATT[io < 0 || io === 4 ? 'Media' : io < 4 ? 'Piccola' : 'Grande'][gradinoSenzArmi(Math.min(20, L + livelloClasse(d, 'Monaco')))],
       slot: () => { const t = PRESTIGIO[k]; return (t?.colonne || []).map((h, i) => [h, t.righe[L - 1]?.[4 + i]]).filter(([h, v]) => /^Inc\./.test(h) && v && !/^[—-]$/.test(v)).map(([h, v]) => `${v} di ${h.slice(5)}`).join(', ') || 'nessuno'; },
       pf: () => (c ? c.pfMax : 0),
@@ -458,10 +463,10 @@ window.creaPF1 = function creaPF1(ctx) {
     return P.calc ? Object.assign(x, P.calc(L, x)) : x;
   }
   const attiviPrest = (P, L, x) => (P.attivi || []).filter((a) => L >= (a.liv || 1) && (!a.se || a.se(x)));
-  function effettiPrestigio(d, m) {
+  function effettiPrestigio(d, m, abilita) {
     const out = [];
     for (const k of classiPrest(d)) {
-      const P = PRIV_PREST[k], L = livPrest(d, k), x = contestoPrest(d, k, m);
+      const P = PRIV_PREST[k], L = livPrest(d, k), x = contestoPrest(d, k, m, null, abilita);
       const metti = (fonte, lista) => { for (const [b, v, t] of lista) if (n(v)) out.push({ ...E(b, n(v), t), fonte }); };
       if (P.eff) metti(k, P.eff(L, x));
       for (const a of attiviPrest(P, L, x)) if (x.on(a.k)) metti(`${a.nome} (${k})`, a.eff(L, x));
@@ -506,8 +511,8 @@ window.creaPF1 = function creaPF1(ctx) {
     const scelte = (P.scelte || []).map((s) => {
       const quante = s.n(L, x);
       if (!quante) return '';
-      const presi = Array.from({ length: quante }, (_, i) => st['s_' + s.k]?.[i] || '');
-      const voci = s.abil ? Object.keys(c.abil).map((a) => [a, '']) : s.voci.filter(([, , liv]) => !(liv > L));
+      const presi = s.classi ? [x.val(s.k)] : Array.from({ length: quante }, (_, i) => st['s_' + s.k]?.[i] || '');
+      const voci = s.classi ? altreClassi(d).map((a) => [a, L < 2 ? 'i livelli contano dal 2° da evangelista' : '']) : s.abil ? Object.keys(c.abil).map((a) => [a, '']) : s.voci.filter(([, , liv]) => !(liv > L));
       const ripete = (nome) => s.piu === true || (s.piu || []).includes(nome);
       const menu = presi.map((v, i) => selOcc(id, `${via}s_${s.k}|${i}`, voci.map(([nome]) => nome).filter((nome) => nome === v || ripete(nome) || !presi.includes(nome)), v, 'scegli')).join(' ');
       const testi = [...new Set(presi)].map((v) => voci.find(([nome]) => nome === v)).filter((v) => v && T(v[1])).map((v) => `<li><b>${esc(v[0])}</b> — ${T(v[1])}</li>`).join('');
@@ -520,7 +525,7 @@ window.creaPF1 = function creaPF1(ctx) {
       return `<li><b>${esc(nome)}</b> ${u ? `${u} — ` : '— '}${f(L, x)}</li>`;
     }).join('');
     return `${attivi ? `<div class="fede-righe">${attivi}</div>` : ''}${scelte}
-      <h4>Privilegi <button class="btn-piccolo" data-azione="pf1-prestigio-info" data-nome="${esc(k)}">📖 Descrizione dal wiki</button></h4><ul class="pf-poteri">${cap}</ul>`;
+      <h4>Privilegi <button class="btn-piccolo" data-azione="pf1-prestigio-info" data-nome="${esc(k)}">📖 Descrizione${PRESTIGIO[k]?.testo ? '' : ' dal wiki'}</button></h4><ul class="pf-poteri">${cap}</ul>`;
   }
 
   // Livello che fa avanzare il compagno: dalle classi del padrone, salvo valore scritto a mano
@@ -1432,7 +1437,7 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const cl of d.classi) {
       const k = nomeClasse(cl.nome);
       const t = P[k];
-      const liv = Math.min(20, n(cl.livello));
+      const liv = Math.min(20, livRiga(d, cl));
       const scelti = sceltiClasse(cl);
       const via = scelti.flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
       const visti = new Map();
@@ -1570,6 +1575,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (m) return competenzaArma(d, { martello: 'Martello Leggero', scimitarre: 'Scimitarra', fionda: 'Fionda', frusta: 'Frusta' }[m[0].split(' ').pop()]);
       return null;
     }
+    if (/^venerare una divinita$/.test(t)) return d.fede?.divinita || p.campi?.['Divinità'] ? true : null;
     if (/^nessuna divinita patrona$/.test(t)) return !d.fede?.divinita;
     if (/^non si deve essere mitici$/.test(t)) return !(n(d.mitico.grado) > 0);
     if (/^(?:fedele di iomedae|lamashtu come divinita patrona|urxehl come divinita patrona)$/.test(t)) return norm(d.fede?.divinita || '') ? t.includes(norm(d.fede.divinita)) : null;
@@ -2822,7 +2828,7 @@ window.creaPF1 = function creaPF1(ctx) {
       punteggio[s] = base[s] + mRazza + cumula(per(s));
       m[s] = Math.floor((punteggio[s] - 10) / 2);
     }
-    if (conPrest) eff.push(...effettiPrestigio(d, m).filter((e) => !CARS.includes(e.bersaglio)));
+    if (conPrest) eff.push(...effettiPrestigio(d, m, abilitaScheda(r, d)).filter((e) => !CARS.includes(e.bersaglio)));
     // Modificatore di COS senza l'ira: i round di ira al giorno non crescono con la COS dell'ira stessa
     const cosSenzaIra = Math.floor((punteggio.COS - cumula(per('COS')) + cumula(per('COS').filter((e) => !/^ira\b/i.test(e.fonte || ''))) - 10) / 2);
     const liv = d.classi.reduce((a, c) => a + n(c.livello), 0);
@@ -3243,7 +3249,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const def = CLASSI_DOMINI[k];
       const quanti = k === 'Sacerdote Guerriero' && (cl.archetipi || []).includes('Comandante Divino') ? 0
         : k === 'Sacerdote Guerriero' && (cl.archetipi || []).includes('Sacerdote della Forgia') ? 1 : def?.n;
-      if (def) for (let i = 0; i < quanti; i++) spec.push({ classe: k, livello: n(cl.livello), ...def, fisso: def.fissi?.[i] || null });
+      if (def) for (let i = 0; i < quanti; i++) spec.push({ classe: k, livello: livRiga(d, cl), ...def, fisso: def.fissi?.[i] || null });
     }
     while (d.fede.slot.length < spec.length) d.fede.slot.push({ dominio: '', sotto: '' });
     // Domini fissi della classe (Cavaliere Benedetto di Aroden): sempre quelli, con il loro sottodominio
@@ -3467,9 +3473,21 @@ window.creaPF1 = function creaPF1(ctx) {
   // classi, scoperte arcane): livelloAccesso; per tutto il resto vale il livello vero (livelloClasse).
   // Attaccabrighe (Addestramento Marziale): i suoi livelli contano come livelli da guerriero e da monaco per i talenti
   const CONTA_COME = { [MS_MOD]: ['Mago'], Attaccabrighe: ['Guerriero', 'Monaco'], Intrepido: ['Guerriero'], 'Guerriero Arcano': ['Guerriero'] };
-  const livelloClasse = (d, k) => d.classi.filter((cl) => nomeClasse(cl.nome) === k).reduce((a, cl) => a + n(cl.livello), 0);
+  // Evangelista, «Classe Allineata»: dal 2° livello i suoi livelli meno uno contano come livelli della classe scelta per tutti
+  // i privilegi (incantesimi compresi), non per DV, BAB, TS e gradi, che si leggono da cl.livello. Se l'altra classe è una sola, è quella.
+  const altreClassi = (d) => [...new Set(d.classi.filter((cl) => n(cl.livello) > 0).map((cl) => nomeClasse(cl.nome)))].filter((k) => k && k !== EVANGELISTA);
+  function classeAllineata(d) {
+    if (!d.classi.some((cl) => n(cl.livello) > 0 && nomeClasse(cl.nome) === EVANGELISTA)) return '';
+    const altre = altreClassi(d), scelta = d.privPrest?.evangelista?.s_classe?.[0];
+    return altre.includes(scelta) ? scelta : altre.length === 1 ? altre[0] : '';
+  }
+  const livelliVeri = (d, k) => d.classi.filter((cl) => nomeClasse(cl.nome) === k).reduce((a, cl) => a + n(cl.livello), 0);
+  const livAllineati = (d, k) => (k && classeAllineata(d) === k ? Math.max(0, Math.min(10, livelliVeri(d, EVANGELISTA)) - 1) : 0);
+  // Livelli di una riga della scheda ai fini dei privilegi
+  const livRiga = (d, cl) => { const k = nomeClasse(cl.nome); return n(cl.livello) + (k && d.classi.find((y) => nomeClasse(y.nome) === k) === cl ? livAllineati(d, k) : 0); };
+  const livelloClasse = (d, k) => livelliVeri(d, k) + livAllineati(d, k);
   const livelloAccesso = (d, k) => d.classi.filter((cl) => { const x = nomeClasse(cl.nome); return x === k || !!CONTA_COME[x]?.includes(k); })
-    .reduce((a, cl) => a + n(cl.livello), 0);
+    .reduce((a, cl) => a + livRiga(d, cl), 0);
 
   // ---- Classi di prestigio da incantatore: "+1 livello di classe esistente" ----
   // Ogni livello di prestigio con quella voce conta come un livello in più per una classe da incantatore già posseduta
@@ -3483,7 +3501,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const col = (v.colonne || []).findIndex((x) => /^(incantesimi|estratti) al giorno$/i.test(x));
       if (col < 0) continue;
       const voci = [];
-      for (let r = 0; r < Math.min(n(cl.livello), v.righe.length); r++) {
+      for (let r = 0; r < Math.min(livRiga(d, cl), v.righe.length); r++) {
         String(v.righe[r][4 + col] || '').split('/').forEach((parte, k) => {
           if (!/\+\s*1 livello/i.test(parte)) return;
           const tipo = /arcan/i.test(parte) ? 'arcano' : /divin/i.test(parte) ? 'divino' : '';
@@ -3908,7 +3926,8 @@ window.creaPF1 = function creaPF1(ctx) {
     const daInt = Math.max(0, c ? n(c.m.INT) : 0);
     const daLing = gradi * (dotato ? 2 : 1);
     const scelte = (Array.isArray(d.lingue) ? d.lingue : []).filter((x) => !iniziali.some((y) => norm(y) === norm(x)));
-    return { iniziali, traScelta, linguaRazza, bonus: lr ? lr.b || null : null, scelte, daInt, daLing, dotato, gradi, max: daInt + daLing };
+    const liv = livelloClasse(d, EVANGELISTA), daDono = liv >= 8 ? 2 : liv >= 4 ? 1 : 0; // Dono delle Lingue
+    return { iniziali, traScelta, linguaRazza, bonus: lr ? lr.b || null : null, scelte, daInt, daLing, daDono, dotato, gradi, max: daInt + daLing + daDono };
   }
   function sezioneLingue(p, d, c) {
     const id = p.id;
@@ -3918,7 +3937,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...l.scelte.map((x) => `<span class="chip">${esc(x)} <button class="btn-x" data-azione="pf1-lingua-togli" data-id="${id}" data-nome="${esc(x)}" title="Togli questa lingua">×</button></span>`),
     ].join(' ');
     const oltre = l.scelte.length > l.max;
-    const note = [l.daInt ? `${l.daInt} dal modificatore di INT (lingue bonus)` : '', l.gradi ? `${l.daLing} da ${l.gradi} grad${l.gradi > 1 ? 'i' : 'o'} di Linguistica${l.dotato ? ' (Linguista Dotato: 2 per grado)' : ''}` : ''].filter(Boolean).join(' + ');
+    const note = [l.daInt ? `${l.daInt} dal modificatore di INT (lingue bonus)` : '', l.gradi ? `${l.daLing} da ${l.gradi} grad${l.gradi > 1 ? 'i' : 'o'} di Linguistica${l.dotato ? ' (Linguista Dotato: 2 per grado)' : ''}` : '', l.daDono ? `${l.daDono} dal Dono delle Lingue` : ''].filter(Boolean).join(' + ');
     const bonus = l.bonus === '*' ? 'qualsiasi lingua, tranne quelle segrete come il Druidico'
       : l.bonus ? l.bonus.join(', ') : 'non indicate dal wiki per questa razza';
     const scegli = LINGUE().tutte.filter((x) => x !== 'Druidico' && !l.iniziali.includes(x) && !l.scelte.includes(x));
@@ -4059,7 +4078,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const k = nomeClasse(cl.nome);
       const tutti = archetipiClasse(cl);
       if (!k || !tutti.length) return '';
-      const liv = n(cl.livello);
+      const liv = livRiga(d, cl);
       const scelti = sceltiClasse(cl);
       const poteri = scelti.map((a) => `<div class="arc-scelto"><b>${esc(a[0])}</b>
           <button class="btn-mini" data-azione="pf1-info-archetipo" data-classe="${esc(k)}" data-nome="${esc(a[0])}" title="Descrizione dal wiki">i</button>
@@ -4089,7 +4108,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const k = nomeClasse(cl.nome);
       const t = P[k];
       if (!t) return '';
-      const liv = n(cl.livello);
+      const liv = livRiga(d, cl);
       const g = TABELLE.classi[k]?.g;
       // Archetipi: privilegi sostituiti barrati, poteri dell'archetipo in una colonna in più
       const scelti = sceltiClasse(cl);
@@ -4101,7 +4120,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const testa = `<tr><th>Liv</th><th>BAB</th><th>Tem</th><th>Rif</th><th>Vol</th>${t.colonne.map((c) => `<th>${esc(c)}</th>`).join('')}${g ? `<th>Incantesimi al giorno (${g[0].map((L) => L + '°').join(' / ')})</th>` : ''}${scelti.length ? '<th>Archetipo</th>' : ''}</tr>`;
       const righe = t.righe.map((r, i) => `<tr class="${i + 1 === liv ? 'prog-attuale' : i + 1 > liv ? 'prog-futuro' : ''}">
           <td><b>${i + 1}°</b></td>${r.map((v, j) => `<td>${j >= 4 && via.length ? cella(v, i + 1) : esc(v)}</td>`).join('')}${g ? `<td>${esc(g[1][i].replace(/\//g, ' / '))}</td>` : ''}${scelti.length ? `<td>${esc(scelti.flatMap((a) => a[1].filter((x) => x[1] === i + 1).map((x) => x[0])).join(', '))}</td>` : ''}</tr>`).join('');
-      return `<h4>${esc(k)} <small class="muto">livello ${liv}</small></h4><div class="prog-scorri"><table class="prog-tabella"><thead>${testa}</thead><tbody>${righe}</tbody></table></div>`;
+      return `<h4>${esc(k)} <small class="muto">livello ${liv}${liv > n(cl.livello) ? ` (${n(cl.livello)} + ${liv - n(cl.livello)} da ${EVANGELISTA}: solo i privilegi)` : ''}</small></h4><div class="prog-scorri"><table class="prog-tabella"><thead>${testa}</thead><tbody>${righe}</tbody></table></div>`;
     }).join('') + '<p class="muto pf-aiuto">Tabelle da Golarion Insider (golarion.altervista.org).</p>';
   }
 
@@ -4245,26 +4264,33 @@ window.creaPF1 = function creaPF1(ctx) {
     const delta = (tipo, buono) => (prog ? baseTs(buono, dopo, prog.prestigio) - baseTs(buono, prima, prog.prestigio) : 0);
     const babPiu = prog ? baseBab(prog.bab, dopo) - baseBab(prog.bab, prima) : 0;
     // Privilegi del nuovo livello dalla tabella di progressione, con archetipi
-    const t = (window.PF1_PROGRESSIONE || {})[k];
-    const scelti = esistente ? sceltiClasse(esistente) : [];
-    const via = scelti.flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
-    const privilegi = t ? pezziPrivilegi(t.righe[dopo - 1]?.[4 + colonnaPrivilegi(t)]).map((f) => {
-      const voce = vociPrivilegi(f)[0];
-      return { nome: f, sostituito: !!voce && via.some((x) => sostituitaA(voce, x, dopo)) };
-    }) : [];
-    for (const a of scelti) for (const [nome, L] of a[1]) if (L === dopo) privilegi.push({ nome: `${nome} (${a[0]})`, sostituito: false });
-    // Incantesimi: livelli di incantesimo nuovi e conosciuti in più
-    const incantesimi = [];
-    if (k && TABELLE.classi[k]) {
-      for (let L = 0; L <= 9; L++) {
-        const a = TABELLE.alGiorno(k, prima, L), b = TABELLE.alGiorno(k, dopo, L);
-        if (b !== '' && a === '') incantesimi.push(`nuovo livello di incantesimi: ${L}°`);
-        else if (b !== '' && n(b) > n(a)) incantesimi.push(`${L}°: ${a} → ${b} al giorno`);
-        const ca = TABELLE.conosciuti(k, prima, L), cb = TABELLE.conosciuti(k, dopo, L);
-        if (cb !== '' && n(cb) > n(ca)) incantesimi.push(`${L}°: ${n(cb) - n(ca)} incantesim${n(cb) - n(ca) > 1 ? 'i' : 'o'} conosciut${n(cb) - n(ca) > 1 ? 'i' : 'o'} in più`);
+    // Con l'Evangelista dal 2° livello si aggiunge quello che dà il livello in più della classe allineata
+    const privilegi = [], incantesimi = [];
+    const guadagna = (k, esistente, prima, dopo, da = '') => {
+      const t = (window.PF1_PROGRESSIONE || {})[k];
+      const scelti = esistente ? sceltiClasse(esistente) : [];
+      const via = scelti.flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
+      privilegi.push(...(t ? pezziPrivilegi(t.righe[dopo - 1]?.[4 + colonnaPrivilegi(t)]).map((f) => {
+        const voce = vociPrivilegi(f)[0];
+        return { nome: f + da, sostituito: !!voce && via.some((x) => sostituitaA(voce, x, dopo)) };
+      }) : []));
+      for (const a of scelti) for (const [nome, L] of a[1]) if (L === dopo) privilegi.push({ nome: `${nome} (${a[0]})`, sostituito: false });
+      // Incantesimi: livelli di incantesimo nuovi e conosciuti in più
+      if (k && TABELLE.classi[k]) {
+        for (let L = 0; L <= 9; L++) {
+          const a = TABELLE.alGiorno(k, prima, L), b = TABELLE.alGiorno(k, dopo, L);
+          if (b !== '' && a === '') incantesimi.push(`nuovo livello di incantesimi: ${L}°`);
+          else if (b !== '' && n(b) > n(a)) incantesimi.push(`${L}°: ${a} → ${b} al giorno`);
+          const ca = TABELLE.conosciuti(k, prima, L), cb = TABELLE.conosciuti(k, dopo, L);
+          if (cb !== '' && n(cb) > n(ca)) incantesimi.push(`${L}°: ${n(cb) - n(ca)} incantesim${n(cb) - n(ca) > 1 ? 'i' : 'o'} conosciut${n(cb) - n(ca) > 1 ? 'i' : 'o'} in più`);
+        }
+        if (k === 'Mago') incantesimi.push(dopo === 1 ? 'libro degli incantesimi: tutti i trucchetti e 3 + mod. INT incantesimi di 1° livello' : '2 incantesimi gratuiti da aggiungere al libro');
       }
-      if (k === 'Mago') incantesimi.push(dopo === 1 ? 'libro degli incantesimi: tutti i trucchetti e 3 + mod. INT incantesimi di 1° livello' : '2 incantesimi gratuiti da aggiungere al libro');
-    }
+    };
+    const gia = livAllineati(d, k);
+    guadagna(k, esistente, prima + gia, dopo + gia);
+    const allineata = k === EVANGELISTA && dopo >= 2 ? classeAllineata(d) : '';
+    if (allineata) { const L = livelloClasse(d, allineata); guadagna(allineata, d.classi.find((x) => nomeClasse(x.nome) === allineata), L, L + 1, ` (${allineata} ${L + 1}°)`); }
     // Maestro del Sapere Mod: gli incantesimi del prossimo livello da incantatore del Mago (non i privilegi del Mago)
     for (const come of CONTA_COME[k] || []) {
       // Solo gli incantesimi del Mago (+1 livello da incantatore): i privilegi restano quelli del Mago vero
@@ -4318,6 +4344,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const ultimo = livelli[livelli.length - 1];
       if (ultimo.talentiPresi.length < ultimo.talentiPrevisti) { talentiOk = false; talentiTesto = `scegli i talenti del ${ultimo.livTot}° livello (${ultimo.talentiPresi.length}/${ultimo.talentiPrevisti})`; }
     }
+    if (livelloClasse(d, EVANGELISTA) && !classeAllineata(d)) manca.push('scegli la classe allineata dell\'Evangelista');
     if (c.gradiSpesi < c.gradiDisp) manca.push(`assegna i gradi di abilità (${c.gradiSpesi}/${c.gradiDisp})`);
     if (c.gradiSpesi > c.gradiDisp) manca.push(`hai assegnato più gradi del possibile (${c.gradiSpesi}/${c.gradiDisp})`);
     if (!talentiOk) manca.push(talentiTesto);
@@ -4567,9 +4594,9 @@ window.creaPF1 = function creaPF1(ctx) {
   // ---- Attacco furtivo: dadi da tutte le classi (ladro, ninja, mistificatore arcano, assassino…), che si sommano ----
   // Si leggono dalle tabelle di progressione: per ogni classe vale la voce "Attacco Furtivo +Nd6" più alta raggiunta
   // Archetipi che danno l'attacco furtivo senza la voce nella tabella: Capo del Culto (3° e ogni 3), Zelota della Mantide (4° e ogni 4)
-  function furtivoArchetipo(cl) {
+  function furtivoArchetipo(d, cl) {
     if (nomeClasse(cl.nome) !== 'Sacerdote Guerriero') return 0;
-    const L = Math.min(20, n(cl.livello));
+    const L = Math.min(20, livRiga(d, cl));
     if ((cl.archetipi || []).includes('Capo del Culto')) return L >= 3 ? Math.floor(L / 3) : 0;
     if ((cl.archetipi || []).includes('Zelota della Mantide')) return Math.floor(L / 4);
     return 0;
@@ -4583,12 +4610,12 @@ window.creaPF1 = function creaPF1(ctx) {
       if (!t) continue;
       const col = 4 + colonnaPrivilegi(t);
       let max = 0;
-      for (const r of t.righe.slice(0, n(cl.livello))) {
+      for (const r of t.righe.slice(0, livRiga(d, cl))) {
         const m = String(r[col] || '').match(/Attacco Furtivo \+(\d+)d6/i);
         if (m) max = Math.max(max, Number(m[1]));
       }
       const P2 = PRIV_PREST[k];
-      tot += max + furtivoArchetipo(cl) + (P2?.furtivo ? P2.furtivo(livPrest(d, k), contestoPrest(d, k)) : 0); // Corsaro Grigio con focalizzazione da ladro
+      tot += max + furtivoArchetipo(d, cl) + (P2?.furtivo ? P2.furtivo(livPrest(d, k), contestoPrest(d, k)) : 0); // Corsaro Grigio con focalizzazione da ladro
     }
     return tot;
   }
@@ -4833,7 +4860,7 @@ window.creaPF1 = function creaPF1(ctx) {
       if (nomeClasse(cl.nome) !== 'Guerriero' || !t) continue;
       const via = sceltiClasse(cl).flatMap((a) => a[1].filter((x) => x[2] && x[3] === 's').flatMap((x) => vociPrivilegi(x[2])));
       const j = 4 + colonnaPrivilegi(t);
-      t.righe.slice(0, Math.min(20, n(cl.livello))).forEach((r) => {
+      t.righe.slice(0, Math.min(20, livRiga(d, cl))).forEach((r) => {
         for (const f of pezziPrivilegi(r[j])) {
           const voce = vociPrivilegi(f)[0];
           if (!voce || !via.some((x) => sovrapposte(voce, x))) attivi.push(f);
@@ -7540,6 +7567,23 @@ window.creaPF1 = function creaPF1(ctx) {
     'Speciale': (p, d) => livelloClasse(d, 'Alchimista') > 0 || haScoperta(d, 'Mutageno Ferino') || haScoperta(d, 'Mutageno Infuso'),
   };
 
+  REQ_SPECIALI[EVANGELISTA] = {
+    // Entro un passo da quello della divinità, sulla scala legale-neutrale-caotico o buono-neutrale-malvagio
+    'Allineamento': (p, d) => {
+      const io = allineamentoDi(p), dio = allineamentoDi({ campi: { Allineamento: divinitaDi(d)?.allineamento } });
+      if (!io || !dio) return null;
+      const passi = (a, b, scala) => Math.abs(scala.indexOf(a) - scala.indexOf(b));
+      return passi(io.lc, dio.lc, ['legale', 'neutrale', 'caotico']) + passi(io.bm, dio.bm, ['buono', 'neutrale', 'malvagio']) <= 1;
+    },
+    'Divinità': (p, d) => (d.fede?.divinita || p.campi?.['Divinità'] ? true : null),
+    'Talento': (p, d) => haTalento(d, 'Obbedienza Divina') || haTalento(d, 'Obbedienza Immonda'),
+    'Speciale': (p, d, c) => {
+      const piu = haTalento(d, 'Obbedienza Immonda') && !haTalento(d, 'Obbedienza Divina') ? 2 : 0; // con Obbedienza Immonda le soglie sono più alte
+      return c.bab >= 5 + piu || Object.entries(d.abil).some(([k, v]) => k !== 'Conoscenze (religioni)' && n(v?.gradi) >= 5 + piu)
+        || c.incantatori.some((x) => x.livelli.some((l) => l.L >= (piu ? 4 : 3) && l.base !== '' && !l.troppoAlto));
+    },
+  };
+
   function requisitiPrestigio(nome, p, d, c) {
     const v = PRESTIGIO[nome];
     return v.requisiti.map(([et, val], i) => {
@@ -7606,7 +7650,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <div class="pf-riga pres-titolo"><h3>${esc(nome)}</h3>
           <span class="pres-stato ${stato}">${esc(etichette[stato])}</span>
           ${livAtt ? `<span class="pf-etichetta">livello attuale ${livAtt}</span>` : ''}
-          <button class="btn-piccolo" data-azione="pf1-prestigio-info" data-nome="${esc(nome)}">📖 Descrizione dal wiki</button>
+          <button class="btn-piccolo" data-azione="pf1-prestigio-info" data-nome="${esc(nome)}">📖 Descrizione${x.testo ? '' : ' dal wiki'}</button>
           <button class="btn-x" data-azione="pf1-prestigio-vedi" data-id="${id}" data-nome="" title="Chiudi">×</button></div>
         <div class="fede-righe">
           <div><span class="muto">Dado vita</span> d${x.dv || '?'} · <span class="muto">BAB</span> ${esc(BAB_TESTO[x.bab] || x.bab)} · <span class="muto">TS buoni</span> ${esc(tsBuoni)} · <span class="muto">Gradi per livello</span> ${x.gradi || '?'} + INT</div>
@@ -12451,14 +12495,14 @@ window.creaPF1 = function creaPF1(ctx) {
           ${fatto('Dado vita', x.dv ? 'd' + x.dv : '')}${fatto('Bonus di attacco base', BAB_TESTO[x.bab] || x.bab)}
           ${fatto('TS buoni', x.ts.split('').map((s) => TS_NOMI[s]).join(', '))}${fatto('Gradi per livello', x.gradi ? `${x.gradi} + INT` : '')}
           ${fatto('Fonte', x.fonte)}${x.nota ? fatto('Differenza', x.nota) : ''}
-        </div>`, x.pagina || nome.replace(/ /g, '_'), (doc) => {
+        </div>${(x.testo || '').split('\n\n').filter(Boolean).map((t) => `<p>${esc(t)}</p>`).join('')}`, x.testo ? '' : x.pagina || nome.replace(/ /g, '_'), (doc) => {
         // Introduzione e privilegi di classe (titolo + testo), senza tabelle
         const righe = blocchiTesto(doc);
         const i = righe.findIndex((r) => /^Privilegi di Classe/i.test(r));
         const intro = righe.slice(0, i > 0 ? i : 6).filter((r) => r.length > 60 && !/^(Ruolo|Allineamento|Dado Vita|Per aspirare)/i.test(r)).slice(0, 2);
         const privilegi = i > 0 ? righe.slice(i + 1).filter((r) => !/^Competenza nelle Armi/i.test(r)) : [];
         return [...intro, ...privilegi].join('\n\n');
-      });
+      }, x.link);
     },
     'pf1-livello-conferma'(el) {
       const p = ctx.personaggio(el.dataset.id);
@@ -13165,6 +13209,8 @@ window.creaPF1 = function creaPF1(ctx) {
     sezioneMonaco: (p) => sezioneMonaco(p, dati(p), calcola(p, ctx.regDi(p))),
     cambiaIra,
     sezionePrivPrest: (p, k) => sezionePrivPrest(p, dati(p), calcola(p, ctx.regDi(p)), k),
+    furtivoDadi: (p) => attaccoFurtivoDadi(dati(p)),
+    salitaDi: (p, classe) => { salita = { pgId: p.id, classe, preferita: '', car: '' }; const a = anteprimaSalita(p, dati(p), calcola(p, ctx.regDi(p))); salita = null; return a; },
     risorseDivine: (p) => risorseDivine(dati(p), calcola(p, ctx.regDi(p))),
     ...Object.fromEntries(Object.entries({ cavaliereDi, ninjaDi, predatoreDi, antipaladinoDi, magusDi, morficoDi, druidoDi, scaldoDi, sciamanoDi, cinetaDi, mediumDi, mesmeristaDi, occultistaDi, parapsichicoDi, spiritistaDi }).map(([k, f]) => [k, (p) => f(dati(p), calcola(p, ctx.regDi(p)).m)])),
     ...Object.fromEntries(Object.entries({ sezioneCavaliere, sezioneNinja, sezionePredatore, sezioneAntipaladino, sezioneMagus, sezioneMorfico, sezioneEnergia, sezioneDruido, sezioneScaldo, sezioneSciamano, sezioneCineta, sezioneMedium, sezioneMesmerista, sezioneOccultista, sezioneParapsichico, sezioneSpiritista, sezioneStirpe }).map(([k, f]) => [k, (p) => f(p, dati(p), calcola(p, ctx.regDi(p)))])),

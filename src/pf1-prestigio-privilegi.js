@@ -4,6 +4,7 @@
 // scudo, armatura, in(classe): livello in quella classe, on(k): interruttore acceso, ha(k, nome): scelta presa, val(k): prima scelta, talento(nome) }.
 //   cap     [nome, livello, testo, usi]   usi = numero al giorno, oppure [numero, 'round al giorno' | 'a settimana' …]
 //   eff     bonus sempre attivi [bersaglio, valore, tipo]       cond  TS situazionali [testo, valore, quali TS, tipo]
+//   scelte con abil: true = abilità che diventano di classe; con classi: true = una delle altre classi del personaggio
 //   attivi  interruttori { k, nome, liv, eff, nota }             scelte { k, titolo, n: quante, voci: [nome, testo, livello minimo], piu }
 //   somma   livelli che si aggiungono ad altre classi            comp  competenze (s semplici, g guerra, L M P armature, S scudi, T torre)
 window.PF1_PRIVILEGI_PRESTIGIO = (() => {
@@ -12,6 +13,7 @@ window.PF1_PRIVILEGI_PRESTIGIO = (() => {
   const da = (L, primo, ogni, max = 99) => (L >= primo ? Math.min(max, 1 + giu((L - primo) / ogni)) : 0); // 1 al livello «primo», poi +1 ogni «ogni» livelli
   const cd = (L, mod) => 10 + L + mod;
   const KT = ['arcane', 'dungeon', 'geografia', 'ingegneria', 'locali', 'natura', 'nobiltà', 'piani', 'religioni', 'storia'].map((x) => `Conoscenze (${x})`);
+  const CAR = { Forza: 'FOR', Destrezza: 'DES', Costituzione: 'COS', Intelligenza: 'INT', Saggezza: 'SAG', Carisma: 'CAR' };
   const abil = (lista, v, tipo) => lista.map((a) => ['abil:' + a, v, tipo]);
   const colpoDanni = (v, tipo) => [['colpire', v, tipo], ['danni', v, tipo]];
   const vol = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
@@ -132,6 +134,31 @@ window.PF1_PRIVILEGI_PRESTIGIO = (() => {
       cap: [
         ['Incantesimi Combinati', 1, (L) => { const m = Math.min(5, giu((L + 1) / 2)); return `prepara o lancia gli incantesimi fino al <b>${m}°</b> livello di una classe con gli slot dell’altra, usando uno slot di un livello più alto`; }],
         ['Sintesi Magica', 10, () => 'due incantesimi, uno per classe, con una sola azione (stesso tempo di lancio): −2 ai TS di chi li subisce tutti e due, +2 contro la RI', () => 1],
+      ],
+    },
+
+    // ---------- Inner Sea Gods ----------
+    // Classe Allineata: i livelli dopo il 1° si sommano alla classe scelta in livAllineati (src/pf1.js)
+    Evangelista: {
+      comp: 'sL',
+      scelte: [
+        { k: 'classe', titolo: 'Classe allineata', n: () => 1, classi: true },
+        { k: 'abilita', titolo: 'Abilità Versatili: due abilità di classe in più', n: () => 2, abil: true },
+        { k: 'car', titolo: 'Forma Spirituale: +4 a', n: (L) => (L >= 10 ? 1 : 0), voci: ['Forza', 'Destrezza', 'Costituzione', 'Intelligenza', 'Saggezza', 'Carisma'].map((c) => [c, '']) },
+        { k: 'corpo', titolo: 'Forma Spirituale: trasformazione', n: (L) => (L >= 10 ? 1 : 0), voci: [['Ali', 'volare 12 m, manovrabilità buona'], ['Branchie', 'respira sott’acqua, nuotare 9 m'],
+          ['Attacco naturale', 'uno tra artiglio, morso, incornata, schianto e pungiglione, con i danni della sua taglia: aggiungilo tra gli attacchi']] },
+      ],
+      eff: (L, x) => [['ca', L >= 7 ? 2 : L >= 2 ? 1 : 0, 'schivare'], ...(L >= 5 ? abil(x.senzaGradi(), 4, x.energia()) : [])],
+      attivi: [{ k: 'forma', nome: 'Forma Spirituale', liv: 10, eff: (L, x) => (x.val('car') ? [[CAR[x.val('car')], 4]] : []),
+        nota: (L, x) => `telepatia 30 m${x.val('car') ? `, +4 a ${x.val('car')}` : ''}${x.val('corpo') ? `, ${x.val('corpo').toLowerCase()}` : ''}; azione standard, tornare normale è gratuito` }],
+      cap: [
+        ['Obbedienza', 1, (L, x) => `ogni giorno, al massimo 1 ora: se la salta perde tutte le capacità di questa classe, comprese quelle della classe allineata${x.dio() ? `. Divinità: ${x.dio().nome}; competente nella sua arma preferita (${x.dio().arma || '—'})` : ''}`],
+        ['Classe Allineata', 2, (L, x) => (x.val('classe') ? `<b>${x.val('classe')}</b>: +${L - 1} ${L === 2 ? 'livello' : 'livelli'} per tutti i privilegi (incantesimi compresi), in tutto <b>${x.in(x.val('classe'))}°</b>, già nella scheda. DV, BAB, TS e gradi restano dell’evangelista` : '<span class="oltre">scegli qui sopra la classe allineata</span>')],
+        ['Grazia Protettiva', 2, (L) => `<b>+${L >= 7 ? 2 : 1}</b> schivare alla CA, già nella scheda; persa quando perde la DES alla CA`],
+        ['Dono Divino', 3, (L, x) => `<b>${L >= 9 ? 'primo, secondo e terzo' : L >= 6 ? 'primo e secondo' : 'primo'}</b> dono da evangelista della divinità: dipendono da lei, annotali tra le capacità; LI <b>${x.lc}</b> per le capacità magiche`],
+        ['Dono delle Lingue', 4, (L) => `<b>${L >= 8 ? 'due lingue' : 'una lingua'}</b> in più: già nel numero di lingue da scegliere`],
+        ['Moltitudine di Talenti', 5, (L, x) => `<b>+4</b> ${x.energia()} alle abilità senza gradi che si usano senza addestramento, già nelle Abilità`],
+        ['Forma Spirituale', 10, () => 'si accende qui sopra', (L, x) => [x.lc, 'minuti al giorno']],
       ],
     },
 
