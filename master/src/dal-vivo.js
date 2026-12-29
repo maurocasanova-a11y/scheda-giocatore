@@ -148,14 +148,5 @@
     return () => { fermo = true; clearTimeout(attesa); clearInterval(rinnovo); try { fonte?.close(); } catch { /* niente */ } };
   }
 
-  // Codice della sessione: parola + 4 cifre (facile da dettare al tavolo)
-  const PAROLE = ['DRAGO', 'GRIFO', 'ELFO', 'NANO', 'ORCO', 'TROLL', 'FATA', 'LUPO', 'MAGO', 'LICH', 'GOLEM', 'IDRA', 'SFINGE', 'FENICE', 'BASILISCO', 'CHIMERA', 'GOBLIN', 'COBOLDO', 'VIVERNA', 'KRAKEN'];
-  function codiceNuovo() {
-    const a = new Uint32Array(2);
-    crypto.getRandomValues(a);
-    return `${PAROLE[a[0] % PAROLE.length]}-${String(1000 + (a[1] % 9000))}`;
-  }
-  const normCodice = (s) => String(s || '').toUpperCase().replace(/\s+/g, '').replace(/^([A-Z]+)(\d{4})$/, '$1-$2');
-
-  window.DalVivo = { configurato, mioUid, identita, usaIdentita, leggi, scrivi, aggiorna, aggiungi, cancella, ascolta, codiceNuovo, normCodice, ORA };
+  window.DalVivo = { configurato, mioUid, identita, usaIdentita, leggi, scrivi, aggiorna, aggiungi, cancella, ascolta, ORA };
 })();

@@ -1294,7 +1294,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const classico = () => `${dalVivoAperto ? dalVivo : ''}
       ${sezioneScontro(c, inc, attr)}
       <div class="lista-comb${inc.dueColonne && inc.combattenti.length > 1 ? ' due-colonne' : ''}">${righe ? `<div class="comb-testa" aria-hidden="true"><span>Iniz</span><span>Nome</span><span>CA</span><span>Punti ferita</span><span>Condizioni ed effetti</span><span>Danno / cura</span><span></span><span></span></div>` : ''}${righe ||'<p class="vuoto">Nessuno in combattimento. Aggiungi i PG e i mostri qui sotto, poi tira l\'iniziativa.</p>'}</div>
-      ${inc.fase ? `<details class="inc-strumenti"${strumentiAperti.has(c.id) ? ' open' : ''}><summary data-azione="inc-strumenti" ${attr}>🧰 Aggiungi combattenti · scontri preparati · sessione dal vivo · musica</summary>` : ''}
+      ${inc.fase ? `<details class="inc-strumenti"${strumentiAperti.has(c.id) ? ' open' : ''}><summary data-azione="inc-strumenti" ${attr}>🧰 Aggiungi combattenti · scontri preparati · campagna online · musica</summary>` : ''}
       ${window.Fasce.disponi(fasce())}
       ${inc.fase ? '</details>' : ''}
       ${scena_.nelTracker(c)}

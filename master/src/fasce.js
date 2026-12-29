@@ -3,7 +3,7 @@
 // con ▲ ▼ o trascinando ⠿. L'ordine vale per tutte le campagne, su questo dispositivo.
 window.Fasce = (() => {
   const CHIAVE = 'ordine-tracker', BASE = ['aggiungi', 'scontri', 'vivo', 'musica', 'forge'];
-  const NOMI = { aggiungi: 'Aggiungi al combattimento', scontri: 'Scontri preparati', vivo: 'Sessione dal vivo', musica: 'Musica', forge: 'Audio Forge' };
+  const NOMI = { aggiungi: 'Aggiungi al combattimento', scontri: 'Scontri preparati', vivo: 'Campagna online (ID)', musica: 'Musica', forge: 'Audio Forge' };
   let ridisegna = () => {}, memoria = null;
   const leggi = () => {
     let s = memoria;

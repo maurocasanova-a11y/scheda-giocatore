@@ -589,7 +589,7 @@
     else corpo = schedaDiario(c);
     return `<div class="briciole"><a href="#/campagne">Campagne</a></div>
       <header class="intest"><h1><span data-titolo="campagna:${c.id}">${esc(c.nome)}</span> <button class="btn-rinomina" data-azione="rinomina-campagna" data-id="${c.id}" title="Cambia il nome della campagna">✏️</button> <button class="btn-rinomina" data-azione="campagna-sfondo-apri" data-id="${c.id}" title="Immagine di sfondo della campagna" aria-label="Immagine di sfondo della campagna">🌄</button> <button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna con sessioni e personaggi">🗑</button></h1>
-        <div class="intest-sotto">${r ? `<a href="#/regolamento/${r.id}">${esc(r.nome)}</a>` : 'Regolamento mancante'} · <span class="badge stato-${norm(c.stato).replace(/\s+/g, '-')}">${esc(c.stato)}</span>${c.master ? ` · Master: ${esc(c.master)}` : ''}${c.dalVivo?.fissa && !SCHERMO ? ` · <a href="#/campagna/${c.id}/dettagli" title="Campagna online: gestisci">🌐 ${esc(c.dalVivo.codice)}</a>` : ''}</div>
+        <div class="intest-sotto">${r ? `<a href="#/regolamento/${r.id}">${esc(r.nome)}</a>` : 'Regolamento mancante'} · <span class="badge stato-${norm(c.stato).replace(/\s+/g, '-')}">${esc(c.stato)}</span>${c.master ? ` · Master: ${esc(c.master)}` : ''}${c.dalVivo && !SCHERMO ? ` · <a href="#/campagna/${c.id}/dettagli" title="Campagna online: gestisci">🌐 ${esc(c.dalVivo.codice)}</a>` : ''}</div>
       </header>
       <nav class="schede">${schede.map(([k, t, tutto = t]) => `<a href="#/campagna/${c.id}/${k}" class="${(scheda || 'diario') === k ? 'attiva' : ''}" title="${tutto}">${t}</a>`).join('')}</nav>
       ${scheda !== 'dettagli' ? pannelloSfondo(c, 'campagna') : ''}
@@ -1992,7 +1992,7 @@
   function render() {
     if (!S) return; // dati ancora in lettura: la pagina si disegna appena arrivano
     chiudiSuggerimenti();
-    // Sessione dal vivo rimasta aperta (app riavviata): si torna ad ascoltarla
+    // Campagna online: si torna ad ascoltarla
     if (!GIOCATORE && !SCHERMO && dvAttivo()) { dvMScegli(); avvisaCollegati(); }
     const hash = location.hash.slice(1) || '/campagne';
     const [percorso, qs = ''] = hash.split('?');
@@ -2000,7 +2000,6 @@
     const p = percorso.split('/').filter(Boolean);
     let html;
     if (!SCHERMO && p[0] === 'entra') { history.replaceState(null, '', CASA); setTimeout(() => cercaCampagna(p[1]), 0); } // link d'invito
-    if (!GIOCATORE && !SCHERMO) dvGRiprendi();
     if (!SCHERMO && p[0] === 'personaggio' && dvAttivo() && (GIOCATORE || slegata(personaggio(p[1])))) dvGApriCollegata(p[1]);
     if (GIOCATORE && !['personaggio', 'dadi', 'grimorio', 'breviario', 'olografico', 'astronave', 'mappa', 'schermo-vivo', 'fonti'].includes(p[0])) html = vistaGiocatore();
     else switch (p[0]) {
@@ -2044,7 +2043,7 @@
     if (!SCHERMO && p[0] === 'personaggio' && personaggio(p[1]) && (GIOCATORE || slegata(personaggio(p[1])))) html = barraGiocatore(personaggio(p[1])) + html;
     // Master: PG collegato dal vivo (le modifiche fatte qui arrivano al telefono del giocatore)
     else if (!GIOCATORE && !SCHERMO && p[0] === 'personaggio' && dvM.codice && Object.values(dvM.giocatori).some((g) => g.pgId === p[1])) {
-      html = `<div class="dv-avviso-master">📡 <b>Collegato dal vivo</b> (${dvM.fissa ? 'campagna online' : `sessione ${esc(dvM.codice)}`}): la scheda la compila il giocatore; danni, cure, condizioni e le modifiche che fai qui arrivano anche a lui${dvM.fissa ? ', subito o appena riapre la scheda' : ' subito'}. <button class="btn-piccolo" data-azione="sg-scrivi" data-uid="${esc(Object.entries(dvM.giocatori).find(([, g]) => g.pgId === p[1])[0])}">🤫 Scrivigli in segreto</button></div>` + html;
+      html = `<div class="dv-avviso-master">📡 <b>Collegato dal vivo</b> (campagna online): la scheda la compila il giocatore; danni, cure, condizioni e le modifiche che fai qui arrivano anche a lui, subito o appena riapre la scheda. <button class="btn-piccolo" data-azione="sg-scrivi" data-uid="${esc(Object.entries(dvM.giocatori).find(([, g]) => g.pgId === p[1])[0])}">🤫 Scrivigli in segreto</button></div>` + html;
     }
     // Libro o breviario aperti nella stessa pagina (kit dei giocatori): pulsante per tornare alla scheda
     const libroInPagina = ['grimorio', 'breviario', 'olografico'].includes(p[0]) && !SCHERMO;
@@ -2177,7 +2176,7 @@
   }
   function sezioneCopiaOnline() {
     if (!CO) return '';
-    if (!dvAttivo()) return `<section class="pannello imp-dati"><h3>☁ Copia di sicurezza online</h3><p class="muto">Serve il database Firebase della sessione dal vivo, che qui non è configurato.</p></section>`;
+    if (!dvAttivo()) return `<section class="pannello imp-dati"><h3>☁ Copia di sicurezza online</h3><p class="muto">Serve il database Firebase, che qui non è configurato.</p></section>`;
     const cod = S.copiaOnline?.codice;
     const ora = (t) => new Date(t).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
     const trovate = co.trovate ? `<div class="co-trovate">${co.trovate.length ? co.trovate.map((x) => `<div class="pf-riga"><b>${esc(x.nome)}</b> <span class="muto">${[x.quando ? ora(x.quando) : '', x.pc ? `da ${esc(x.pc)}` : '', x.dimensione ? `${Math.max(1, Math.round(x.dimensione / 1024))} KB di dati` : ''].filter(Boolean).join(' · ')}</span>
@@ -2406,7 +2405,7 @@
     const c = campagna(v.campagnaId), altrui = GIOCATORE || (!c && !!v._personaggi); // arrivata dal master con cui si gioca
     return `<div class="briciole">${c ? `<a href="#/campagne">Campagne</a> › <a href="#/campagna/${c.id}/astronavi">${esc(c.nome)}</a>` : `<a href="${CASA}">Le mie schede</a>`}</div>
       <header class="intest"><h1>🚀 ${esc(v.nome)}</h1>
-        <div class="intest-sotto">Astronave · Starfinder${altrui ? (v.dalVivo ? ' · 📡 dal vivo: si aggiorna da sola durante la sessione' : ' · copia mandata dal master (si aggiorna con un file nuovo o collegandosi alla sessione dal vivo)') : ''}</div>
+        <div class="intest-sotto">Astronave · Starfinder${altrui ? (v.dalVivo ? ' · 📡 si aggiorna da sola dalla campagna del master' : ' · copia mandata dal master (si aggiorna con un file nuovo o collegandosi alla campagna con l\'ID)') : ''}</div>
         <div class="barra-azioni">${altrui ? `${linkMappa()}${GIOCATORE ? '' : `<button class="btn-cestino" data-azione="nv-elimina" data-id="${v.id}" title="Elimina l'astronave">🗑</button>`}` : `<button data-azione="nv-esporta" data-id="${v.id}" title="Salva il file dell'astronave da mandare ai giocatori">💾 File per i giocatori</button>
           <button class="btn-cestino" data-azione="nv-elimina" data-id="${v.id}" title="Elimina l'astronave">🗑</button>`}</div></header>
       ${nv.vista(v, { personaggi: equipaggioDi(v), sola: altrui })}`;
@@ -2423,7 +2422,7 @@
   const linkMappa = () => (mappaDalVivo.battaglia ? '<a class="btn-piccolo primario" href="#/mappa">🗺 Mappa del combattimento</a>' : '');
   function vistaMappaGiocatore() {
     const b = mappaDalVivo.battaglia;
-    if (!b) return '<header class="intest"><h1>🗺 Mappa del combattimento</h1></header><p class="muto">Nessuna mappa in questo momento: compare qui quando il master mette le astronavi sulla mappa durante la sessione dal vivo.</p>';
+    if (!b) return '<header class="intest"><h1>🗺 Mappa del combattimento</h1></header><p class="muto">Nessuna mappa in questo momento: compare qui quando il master mette le astronavi sulla mappa.</p>';
     return `<div class="briciole"><a href="${CASA}">Le mie schede</a></div>
       <header class="intest"><h1>🗺 Mappa del combattimento</h1><div class="intest-sotto">📡 dal vivo: la muove il master. Tocca una nave per vedere i suoi archi di fuoco e chi può colpire.</div></header>
       ${mp.vista({ id: 'dalvivo', battaglia: b }, { sola: true })}`;
@@ -3753,11 +3752,11 @@
     'dv-bersaglio'() { scegliBersaglio(); },
     'dv-tiri-pulisci'() { dvM.tiri = []; render(); },
     async 'dv-scollega'() {
-      const fissa = CN.eId(dvG.codice);
-      if (fissa && !confirm('Scollegare la scheda dalla campagna? Resta qui, ma non si aggiorna più con quella del master.')) return;
-      if (fissa) { delete legate()[dvG.pgId]; scriviCollegate(); }
+      if (!confirm('Scollegare la scheda dalla campagna? Resta qui, ma non si aggiorna più con quella del master.')) return;
+      delete legate()[dvG.pgId];
+      scriviCollegate();
       await scollegaScheda();
-      toast(fissa ? '🌐 Scheda scollegata dalla campagna' : '📡 Scheda scollegata dalla sessione');
+      toast('🌐 Scheda scollegata dalla campagna');
     },
     // Campagna online, lato giocatore
     'cg-prendi'(el) { prendiDallaCampagna(el.dataset.k); },
@@ -3795,11 +3794,6 @@
       salva();
       render();
       toast('🌐 Campagna online spenta');
-    },
-    'dv-apri'(el) { const c = campagna(el.dataset.camp); if (c) dvMApri(c); },
-    'dv-chiudi'(el) {
-      if (!confirm('Chiudere la sessione dal vivo? I giocatori verranno scollegati e il codice non varrà più.')) return;
-      dvMChiudi();
     },
     async 'apk-crea'() {
       if (!window.gdr?.creaApk || apk.inCorso) return;
@@ -4016,10 +4010,10 @@
     setTimeout(() => toast(`🗑 ${messaggio} <button class="btn-piccolo" data-azione="annulla-eliminazione">↩ Annulla</button>`), 50);
   }
 
-  // ================= Sessione dal vivo (src/dal-vivo.js) =================
-  // Il master apre una sessione dal tracker e ottiene un codice; il giocatore lo scrive nella sua scheda (kit) e da lì
-  // ogni modifica della scheda arriva al master in tempo reale. La scheda viaggia intera (come testo JSON): il tracker
-  // la legge come le altre e si aggiorna da solo (PF, incantesimi, risorse…). Gli incantesimi lanciati arrivano come eventi.
+  // ================= Campagna online: collegamento (src/dal-vivo.js, src/campagna-online.js) =================
+  // Il master dà alla campagna un ID fisso; il giocatore lo scrive nella sua scheda (kit) e da lì ogni modifica
+  // arriva al master in tempo reale. La scheda viaggia intera (come testo JSON): il tracker la legge come le altre e
+  // si aggiorna da solo (PF, incantesimi, risorse…). Gli incantesimi lanciati arrivano come eventi.
   const DV = window.DalVivo;
   const CN = window.CampagnaOnline;
   const dvAttivo = () => !!DV?.configurato();
@@ -4040,28 +4034,13 @@
   const senzaLocali = (p) => { const x = { ...p }; for (const k of CAMPI_LOCALI) delete x[k]; return JSON.parse(JSON.stringify(x)); };
   const soloLocali = (p) => Object.fromEntries(CAMPI_LOCALI.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
 
-  // Differenze tra due versioni della scheda: elenco di [percorso, valore] (gli elenchi si sostituiscono interi)
-  function differenze(a, b, percorso = [], out = []) {
-    if (JSON.stringify(a) === JSON.stringify(b)) return out;
-    const oggetto = (x) => x && typeof x === 'object' && !Array.isArray(x);
-    if (oggetto(a) && oggetto(b)) { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) differenze(a[k], b[k], [...percorso, k], out); }
-    else out.push(b === undefined ? [percorso, 0, true] : [percorso, b]);
-    return out;
-  }
-  function applicaDifferenze(o, ops) {
-    for (const [percorso, v, togli] of ops) {
-      if (!percorso.length) continue;
-      let x = o;
-      for (const k of percorso.slice(0, -1)) { if (!x[k] || typeof x[k] !== 'object') x[k] = {}; x = x[k]; }
-      if (togli) delete x[percorso[percorso.length - 1]]; else x[percorso[percorso.length - 1]] = v;
-    }
-  }
-
   // ---------- Giocatore: collegamento della scheda ----------
   const CHIAVE_DV_GIOCATORE = GIOCATORE ? 'dal-vivo-giocatore' : 'dal-vivo-master-gioca';
   // ultimoComando: l'ultima correzione del master applicata (null = alla prima lettura si saltano quelle già presenti)
   const dvG = { tiriPrivati: false, codice: '', pgId: '', ultimo: '', timer: null, stato: '', ultimoComando: null, statoMaster: null, stop: null };
   try { Object.assign(dvG, JSON.parse(localStorage.getItem(CHIAVE_DV_GIOCATORE) || '{}')); } catch { /* niente */ }
+  // Rimasto da quando ci si collegava con il codice di una sera: quel modo non c'è più
+  if (dvG.codice && !CN.eId(dvG.codice)) Object.assign(dvG, { codice: '', pgId: '', ultimoComando: null });
   // Schede collegate a una campagna online (resta tra una volta e l'altra): { idPersonaggio: { id, ultimoComando, inviato } }
   const CHIAVE_COLLEGATE = 'campagne-online-schede';
   let collegate = {};
@@ -4069,7 +4048,7 @@
   // Il master le tiene nei dati, insieme alle schede: valgono su tutti i suoi PC
   const legate = () => (GIOCATORE ? collegate : (S.schedeOnline = S.schedeOnline || {}));
   const scriviCollegate = () => { if (!GIOCATORE) { salva(); return; } try { localStorage.setItem(CHIAVE_COLLEGATE, JSON.stringify(collegate)); } catch { /* niente */ } };
-  const dvGRicorda = () => { if (CN.eId(dvG.codice) && legate()[dvG.pgId]) { Object.assign(legate()[dvG.pgId], { ultimoComando: dvG.ultimoComando, inviato: dvG.inviato || 0 }); scriviCollegate(); } try { localStorage.setItem(CHIAVE_DV_GIOCATORE, JSON.stringify({ codice: dvG.codice, pgId: dvG.pgId, ultimoComando: dvG.ultimoComando, tiriPrivati: !!dvG.tiriPrivati })); } catch { /* niente */ } };
+  const dvGRicorda = () => { if (legate()[dvG.pgId] && dvG.codice) { Object.assign(legate()[dvG.pgId], { ultimoComando: dvG.ultimoComando, inviato: dvG.inviato || 0 }); scriviCollegate(); } try { localStorage.setItem(CHIAVE_DV_GIOCATORE, JSON.stringify({ codice: dvG.codice, pgId: dvG.pgId, ultimoComando: dvG.ultimoComando, tiriPrivati: !!dvG.tiriPrivati })); } catch { /* niente */ } };
   // Ascolta le correzioni del master (danni, cure, condizioni, modifiche alla scheda) e lo stato dello scontro (turno, condizioni)
   // Astronavi mandate dal master nella sessione: si aggiungono o si aggiornano (segnate «dalVivo»)
   function dvGRiceviNavi(copia) {
@@ -4116,8 +4095,8 @@
     }, () => {});
     dvG.stopSchermo?.();
     dvG.stopScena?.();
-    // Il master ha chiuso la sessione: ci si scollega, invece di restare «dal vivo» e riprovare per sempre
-    const negata = (e) => { if (e?.negato && dvG.codice === codice) if (CN.eId(codice)) { dvG.stato = 'chiusa'; aggiornaStatoDv(); } else dvGScollega(`📡 La sessione <b>${esc(codice)}</b> è stata chiusa dal master`); };
+    // Il master ha spento la campagna online (o ha cambiato ID)
+    const negata = (e) => { if (e?.negato && dvG.codice === codice) { dvG.stato = 'chiusa'; aggiornaStatoDv(); } };
     dvG.stopSchermo = DV.ascolta(`sessioni/${codice}/schermo`, (copia) => {
       if (dvG.codice !== codice) return;
       let d = null;
@@ -4146,10 +4125,10 @@
       if (nuovi.length && p) {
         const prima = pf1.pfDalVivo(p.id);
         for (const [k, cmd] of nuovi) {
-          try { (CN.eId(codice) ? CN.applica : applicaDifferenze)(p, JSON.parse(cmd.ops || '[]')); } catch (e) { registra(`dal vivo: correzione non applicata ${e}`); }
+          try { CN.applica(p, JSON.parse(cmd.ops || '[]')); } catch (e) { registra(`dal vivo: correzione non applicata ${e}`); }
           dvG.ultimoComando = k;
           // Correzione del master arrivata a scheda aperta: «Lascia com'era» annulla solo le modifiche di chi compila
-          if (schedaAperta?.id === p.id) try { const f = JSON.parse(schedaAperta.foto); (CN.eId(codice) ? CN.applica : applicaDifferenze)(f, JSON.parse(cmd.ops || '[]')); schedaAperta.foto = JSON.stringify(f); } catch { /* resta la foto di prima */ }
+          if (schedaAperta?.id === p.id) try { const f = JSON.parse(schedaAperta.foto); CN.applica(f, JSON.parse(cmd.ops || '[]')); schedaAperta.foto = JSON.stringify(f); } catch { /* resta la foto di prima */ }
         }
         dvGRicorda();
         const dopo = pf1.pfDalVivo(p.id);
@@ -4234,16 +4213,15 @@
       ${(st.condizioni || []).map((x) => `<span class="chip chip-cond">${esc(x.nome)}${x.durata ? ` <small>${x.durata} r</small>` : ''}</span>`).join(' ')}
       ${(Array.isArray(st.effetti) ? st.effetti : []).map((x) => `<span class="chip chip-effetto">✨ ${esc(x.nome)}${x.durata ? ` <small>${esc(x.durata)}</small>` : ''}</span>`).join(' ')}</div>`;
   };
-  // Via dalla campagna o dalla sessione: il master non riceve più questa scheda
+  // Via dalla campagna: il master non riceve più questa scheda
   async function scollegaScheda() {
     const codice = dvG.codice;
     dvGScollega();
-    try { const io = await DV.mioUid(); await DV.cancella(`sessioni/${codice}/pg/${io}`); } catch { /* sessione già chiusa */ }
+    try { const io = await DV.mioUid(); await DV.cancella(`sessioni/${codice}/pg/${io}`); } catch { /* campagna già spenta */ }
   }
-  function dvGScollega(messaggio) {
+  function dvGScollega() {
     dvGFerma();
     dvGRicorda();
-    if (messaggio) toast(messaggio, 'errore');
     dvRidisegna();
   }
   // Smette di ascoltare e di mandare (senza dimenticare a quale campagna era collegata la scheda)
@@ -4278,7 +4256,7 @@
   async function dvGInvia(forza = false) {
     const p = dvG.codice && personaggio(dvG.pgId);
     if (!p || dvG.altro) return; // scheda più nuova su un altro dispositivo: prima si sceglie quale tenere
-    const codice = dvG.codice, fissa = CN.eId(codice);
+    const codice = dvG.codice;
     const pers = senzaLocali(p);
     delete pers.campagnaId;
     const testo = JSON.stringify(pers);
@@ -4286,21 +4264,19 @@
     const r = regDi(p);
     try {
       const io = await DV.mioUid();
-      if (fissa) {
-        const altro = await CN.altroDispositivo(DV, codice, io, p.id, dvG.inviato || 0, dvG.noti = dvG.noti || {});
-        if (dvG.codice !== codice) return;
-        if (altro) { dvG.altro = altro; aggiornaStatoDv(); toast('⚠ Questa scheda è stata cambiata da un altro dispositivo: scegli quale versione tenere', 'errore'); return; }
-      }
-      // ultimoComando: fin dove la scheda contiene le correzioni del master (le successive il master le rimette sopra)
-      const fatto = await DV.scrivi(`sessioni/${codice}/pg/${io}`, { ...(fissa ? { idPg: p.id } : {}), nome: String(p.nome || '?').slice(0, 120), regolamento: { id: r?.id || '', nome: r?.nome || '', scheda: r?.scheda || '' }, pers: testo, ultimoComando: dvG.ultimoComando || '', aggiornato: DV.ORA });
+      const altro = await CN.altroDispositivo(DV, codice, io, p.id, dvG.inviato || 0, dvG.noti = dvG.noti || {});
       if (dvG.codice !== codice) return;
-      if (fissa) { dvG.inviato = Number(fatto?.aggiornato) || Date.now(); dvGRicorda(); }
+      if (altro) { dvG.altro = altro; aggiornaStatoDv(); toast('⚠ Questa scheda è stata cambiata da un altro dispositivo: scegli quale versione tenere', 'errore'); return; }
+      // ultimoComando: fin dove la scheda contiene le correzioni del master (le successive il master le rimette sopra)
+      const fatto = await DV.scrivi(`sessioni/${codice}/pg/${io}`, { idPg: p.id, nome: String(p.nome || '?').slice(0, 120), regolamento: { id: r?.id || '', nome: r?.nome || '', scheda: r?.scheda || '' }, pers: testo, ultimoComando: dvG.ultimoComando || '', aggiornato: DV.ORA });
+      if (dvG.codice !== codice) return;
+      dvG.inviato = Number(fatto?.aggiornato) || Date.now();
+      dvGRicorda();
       dvG.ultimo = testo;
       if (dvG.stato !== 'ok') { dvG.stato = 'ok'; aggiornaStatoDv(); }
     } catch (e) {
       if (dvG.codice !== codice) return;
-      if (fissa && (e.stato === 401 || e.stato === 403)) { dvG.stato = 'chiusa'; aggiornaStatoDv(); }
-      else if (e.stato === 401 || e.stato === 403) dvGScollega(`📡 La sessione <b>${esc(dvG.codice)}</b> è stata chiusa dal master (o il codice non è valido)`);
+      if ((e.stato === 401 || e.stato === 403)) { dvG.stato = 'chiusa'; aggiornaStatoDv(); }
       else { dvG.stato = 'errore'; aggiornaStatoDv(); dvG.timer = setTimeout(() => dvGInvia(true), 8000); }
     }
   }
@@ -4308,42 +4284,26 @@
     const el = $('#dv-stato');
     if (el) el.outerHTML = statoDvGiocatore();
   }
-  const statoDvGiocatore = () => `<span id="dv-stato" class="dv-stato ${dvG.stato === 'errore' ? 'errore' : ''}">${dvG.altro ? `⚠ Scheda cambiata su un altro dispositivo (${esc(new Date(dvG.altro.aggiornato).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }))}) <button class="btn-piccolo primario" data-azione="cg-altra" data-scelta="altra">⤓ Prendi quella</button> <button class="btn-piccolo" data-azione="cg-altra" data-scelta="mia">Tieni questa</button>` : dvG.stato === 'chiusa' ? '🔴 Campagna non raggiungibile: il master l\'ha spenta o ha cambiato ID' : dvG.stato === 'errore' ? (CN.eId(dvG.codice) ? '🟠 Senza connessione: le modifiche partono appena torna' : '🟠 Connessione assente: riprovo…') : dvG.stato === 'ok' ? (CN.eId(dvG.codice) ? '🟢 Campagna online' : '🟢 Dal vivo') : '⏳ Collegamento…'} · <b>${esc(dvG.codice)}</b></span>`;
+  const statoDvGiocatore = () => `<span id="dv-stato" class="dv-stato ${dvG.stato === 'errore' ? 'errore' : ''}">${dvG.altro ? `⚠ Scheda cambiata su un altro dispositivo (${esc(new Date(dvG.altro.aggiornato).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }))}) <button class="btn-piccolo primario" data-azione="cg-altra" data-scelta="altra">⤓ Prendi quella</button> <button class="btn-piccolo" data-azione="cg-altra" data-scelta="mia">Tieni questa</button>` : dvG.stato === 'chiusa' ? '🔴 Campagna non raggiungibile: il master l\'ha spenta o ha cambiato ID' : dvG.stato === 'errore' ? '🟠 Senza connessione: le modifiche partono appena torna' : dvG.stato === 'ok' ? '🟢 Campagna online' : '⏳ Collegamento…'} · <b>${esc(dvG.codice)}</b></span>`;
   function barraDalVivoGiocatore(p) {
     if (!dvAttivo()) return '';
     if (dvG.codice && dvG.pgId === p.id) {
       return `<div class="barra-azioni dv-giocatore">${statoDvGiocatore()}
         <button class="btn-piccolo" data-azione="dv-scollega">Scollega</button>
         <button class="btn-piccolo${dvG.tiriPrivati ? '' : ' acceso'}" data-azione="dv-tiri" title="Se è sì, il master vede i risultati dei dadi che tiri dalla scheda">🎲 Tiri al master: <b>${dvG.tiriPrivati ? 'no' : 'sì'}</b></button>
-        <span class="muto">${CN.eId(dvG.codice) ? 'La scheda si aggiorna da sola con quella del master, anche se non siete collegati insieme.' : 'Il master vede la scheda in tempo reale; danni, cure e condizioni che segna lui arrivano qui.'}</span></div>
+        <span class="muto">La scheda si aggiorna da sola con quella del master, anche se non siete collegati insieme.</span></div>
       ${scontroDvGiocatore()}`;
     }
     return `<form class="riga-form dv-giocatore" data-form="dv-collega" autocomplete="off">
         <input type="hidden" name="pg" value="${p.id}">
-        <input name="codice" placeholder="ID della campagna o codice della sessione" autocapitalize="characters" required>
+        <input name="codice" placeholder="ID della campagna (CMP-…)" autocapitalize="characters" required>
         <button>📡 Collegati al master</button>
         ${dvG.codice ? `<span class="muto">Ora è collegato <b>${esc(personaggio(dvG.pgId)?.nome || '')}</b>: collegando questo, l'altro si scollega.</span>` : ''}</form>`;
   }
   async function dvGCollega(codice, pgId) {
-    if (CN.normId(codice)) { await collegaAllaCampagna(CN.normId(codice), pgId); return; }
-    const c = DV.normCodice(codice);
-    if (miaCampagna(c)) return;
-    if (!/^[A-Z]+-\d{4}$/.test(c)) { toast('Il codice è fatto così: una parola e quattro cifre (es. DRAGO-4821)', 'errore'); return; }
-    try {
-      const aperta = await DV.leggi(`sessioni/${c}/aperta`);
-      if (aperta !== true) throw Object.assign(new Error('chiusa'), { stato: 401 });
-    } catch (e) {
-      toast(e.stato === 401 || e.stato === 403 ? `Nessuna sessione aperta con il codice <b>${esc(c)}</b>: controlla il codice con il master` : `Collegamento non riuscito: ${esc(e.message)}`, 'errore');
-      return;
-    }
-    if (dvG.codice) dvGFerma();
-    // Se prima era collegato un altro personaggio, la sua voce nella sessione si sostituisce (una per dispositivo)
-    Object.assign(dvG, { codice: c, pgId, ultimo: '', stato: '', ultimoComando: null, statoMaster: null });
-    dvGRicorda();
-    render();
-    await dvGAscolta();
-    await dvGInvia(true);
-    toast(`📡 Collegato alla sessione <b>${esc(c)}</b>: il master vede la tua scheda`);
+    const id = CN.normId(codice);
+    if (!id) { toast('L\'ID della campagna è fatto così: CMP-XXXX-XXXX-XXXX. Chiedilo al master', 'errore'); return; }
+    await collegaAllaCampagna(id, pgId);
   }
   // ---------- Giocatore: campagna online ----------
   // Il personaggio arrivato prende il posto di quello che c'è (immagini e sfondo di questo dispositivo restano)
@@ -4438,11 +4398,11 @@
           ${mie.length ? `<p class="muto">Oppure collega una scheda che hai già qui:</p><div class="barra-azioni">${mie.map((x) => `<button data-azione="cg-collega" data-id="${esc(x.id)}">🔗 ${esc(x.nome)}</button>`).join('')}</div>` : ''}`
           : '<p class="muto pf-aiuto">Con l\'ID che ti dà il master la tua scheda resta collegata alla campagna: si aggiornano a vicenda da sole, anche se non siete online insieme.</p>'}</section>`;
   }
-  // Aprendo una scheda collegata a una campagna ci si ricollega (una sessione con il codice di una sera non si interrompe)
+  // Aprendo una scheda collegata a una campagna ci si ricollega
   let apre = '';
   async function dvGApriCollegata(pgId) {
     const v = legate()[pgId];
-    if (!v || !personaggio(pgId) || dvG.pgId === pgId || apre === pgId || (dvG.codice && !CN.eId(dvG.codice))) return;
+    if (!v || !personaggio(pgId) || dvG.pgId === pgId || apre === pgId) return;
     apre = pgId;
     if (!personaggio(pgId).tipo) personaggio(pgId).tipo = 'PG'; // scaricata prima che il tipo viaggiasse
     await null; // chiamata mentre la pagina si disegna: si continua a disegno finito
@@ -4456,23 +4416,14 @@
     } finally { apre = ''; }
   }
   // Riavvio della scheda: se era collegata, si rimanda subito lo stato attuale
-  // Il master riparte da scollegato (la scheda si ricollega aprendola); la sessione con il codice di una sera invece riprende
-  if (!GIOCATORE && CN.eId(dvG.codice)) Object.assign(dvG, { codice: '', pgId: '', ultimoComando: null });
-  let ripresa = false;
-  function dvGRiprendi() {
-    if (ripresa) return;
-    ripresa = true;
-    if (!dvG.codice || !dvAttivo()) return;
-    if (!slegata(personaggio(dvG.pgId))) { dvGFerma(); return; }
-    setTimeout(() => { dvGAscolta(); dvGInvia(true); }, 0);
-  }
-  if (GIOCATORE && CN.eId(dvG.codice)) Object.assign(dvG, { ultimoComando: legate()[dvG.pgId]?.ultimoComando || '', inviato: legate()[dvG.pgId]?.inviato || 0 });
+  // Il master riparte da scollegato: la scheda si ricollega aprendola
+  if (!GIOCATORE) Object.assign(dvG, { codice: '', pgId: '', ultimoComando: null });
+  if (GIOCATORE && dvG.codice) Object.assign(dvG, { ultimoComando: legate()[dvG.pgId]?.ultimoComando || '', inviato: legate()[dvG.pgId]?.inviato || 0 });
   if (GIOCATORE && dvG.codice && dvAttivo()) setTimeout(() => { dvGAscolta(); dvGInvia(true); }, 1500);
 
-  // ---------- Master: sessione aperta dal tracker ----------
-  // base[pgId]: la scheda come la conosce il giocatore; inAttesa[pgId]: correzioni mandate e non ancora confermate;
+  // ---------- Master: campagna online in ascolto ----------
   // statoInviato[uid]: l'ultimo stato dello scontro mandato a quel giocatore
-  const dvM = { esiti: {}, tiri: [], codice: '', campagnaId: '', stop: null, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, timer: null };
+  const dvM = { esiti: {}, tiri: [], codice: '', campagnaId: '', stop: null, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', statoInviato: {}, naviInviate: {}, timer: null };
   // Campi della scheda che restano del master (non viaggiano verso il giocatore)
   const CAMPI_DEL_MASTER = ['id', 'campagnaId', 'tipo', 'importato', 'documenti', 'idGiocatore'];
   const schedaPerGiocatore = (p) => { const x = senzaLocali(p); for (const k of CAMPI_DEL_MASTER) delete x[k]; return x; };
@@ -4487,7 +4438,7 @@
     clearTimeout(dvM.timer);
     dvM.timer = setTimeout(dvMInvia, 500);
   }
-  // Astronavi della campagna nella sessione dal vivo: sessioni/<codice>/astronavi/<id> = { testo: JSON di nave + equipaggio }
+  // Astronavi della campagna, per i giocatori collegati: sessioni/<codice>/astronavi/<id> = { testo: JSON di nave + equipaggio }
   function dvMInviaNavi(c, codice) {
     // Mappa del combattimento tra astronavi (solo se c'è almeno una nave sopra)
     const b = c.battaglia?.pedine?.length ? { round: c.battaglia.round, pedine: c.battaglia.pedine.map(({ storia, ...x }) => x) } : null;
@@ -4551,7 +4502,7 @@
   // ---------- Master: campagna online (src/campagna-online.js) ----------
   // Accanto all'ID, in c.dalVivo: basi (l'ultima versione comune di ogni scheda, snella), coda (correzioni non ancora arrivate nel database),
   // legati (personaggio del giocatore -> il mio) e uid (da quale dispositivo arriva ogni scheda). Restano nei dati: ad app chiusa niente si perde.
-  const dvMStato = () => { const v = campagna(dvM.campagnaId)?.dalVivo; if (!v?.fissa) return null; for (const k of ['basi', 'coda', 'legati', 'uid']) v[k] = v[k] || {}; return v; };
+  const dvMStato = () => { const v = campagna(dvM.campagnaId)?.dalVivo; if (!v) return null; for (const k of ['basi', 'coda', 'legati', 'uid']) v[k] = v[k] || {}; return v; };
   // Mette in coda le modifiche fatte alla scheda dopo l'ultima versione comune; true se ce ne sono
   function dvMAccoda(v, p) {
     const base = v.basi[p.id];
@@ -4587,7 +4538,7 @@
   }
   async function dvMPubblica() {
     const c = campagna(dvM.campagnaId), codice = dvM.codice;
-    if (!c || !dvM.fissa) return;
+    if (!c) return;
     const stanza = `sessioni/${CN.stanzaSchede(codice)}`;
     if (!dvM.elenco) { const e = (await DV.leggi(`${stanza}/elenco`)) || {}; if (dvM.codice !== codice) return; dvM.elenco = e; }
     const elenco = dvM.elenco, visti = new Set();
@@ -4606,10 +4557,9 @@
     for (const k of Object.keys(elenco)) if (!visti.has(k)) { await DV.cancella(`${stanza}/elenco/${k}`); await DV.cancella(`${stanza}/schede/${k}`); delete elenco[k]; }
   }
   async function campagnaOnlineCrea(c) {
-    if (!dvAttivo()) { toast('Manca il database Firebase della sessione dal vivo', 'errore'); return; }
-    if (c.dalVivo && !confirm('È aperta una sessione dal vivo con il codice di una sera: si chiude e al suo posto si accende la campagna online. Va bene?')) return;
+    if (!dvAttivo()) { toast('Manca il database Firebase', 'errore'); return; }
+    if (c.dalVivo) return;
     try {
-      if (c.dalVivo) { if (dvM.campagnaId !== c.id) dvMAscolta(c); await dvMChiudi(false); }
       DV.usaIdentita(S.identitaOnline);
       const io = await DV.identita(), id = CN.idNuovo(), nome = String(c.nome || '').slice(0, 120);
       S.identitaOnline = io;
@@ -4626,7 +4576,7 @@
   }
   function sezioneCampagnaOnline(c) {
     if (!dvAttivo() || GIOCATORE || SCHERMO) return '';
-    const v = c.dalVivo?.fissa ? c.dalVivo : null, a = `data-camp="${c.id}"`;
+    const v = c.dalVivo || null, a = `data-camp="${c.id}"`;
     if (!v) return `<section class="pannello camp-online"><h3>🌐 Campagna online</h3>
         <p class="muto">Dà alla campagna un <b>ID fisso</b>. I giocatori lo scrivono una volta nella loro app, scelgono il personaggio e da lì le schede si aggiornano da sole nei due versi, anche se non siete collegati insieme. Le schede dei PG (senza i tuoi documenti) vanno sul tuo database Firebase: chi ha l'ID può vederle.</p>
         <button class="primario" data-azione="cm-crea" ${a}>🌐 Crea l'ID della campagna</button></section>`;
@@ -4641,12 +4591,22 @@
         <p class="muto pf-aiuto">Le modifiche dei giocatori entrano quando apri questa campagna; le tue arrivano quando aprono la scheda. Se cambiate lo stesso valore, vale il tuo. Tieni l'ID tra voi: chi lo ha può vedere le schede e collegarsi.</p>
         <button class="btn-piccolo pericolo" data-azione="cm-spegni" ${a}>Spegni la campagna online</button></section>`;
   }
-  // Quale campagna ascoltare: quella aperta, se ha un codice. Una sessione di una sera o uno scontro in corso non si interrompono
+  // Sessioni con il codice di una sera rimaste aperte: quel modo non c'è più, si chiudono (i personaggi restano)
+  function dvMChiudiVecchie() {
+    for (const c of S.campagne.filter((x) => x.dalVivo && !x.dalVivo.fissa)) {
+      if (c.dalVivo.codice) DV.cancella(`sessioni/${c.dalVivo.codice}`).catch(() => { /* già chiusa, o aperta da un altro PC */ });
+      delete c.dalVivo;
+      if (c.incontro) delete c.incontro.collegati;
+      salva();
+    }
+  }
+  // Quale campagna ascoltare: quella aperta, se ha l'ID. Uno scontro in corso non si interrompe
   function dvMScegli() {
+    dvMChiudiVecchie();
     const qui = campagna(campagnaQui());
     const c = qui?.dalVivo?.codice ? qui : dvM.codice ? null : S.campagne.find((x) => x.dalVivo?.codice);
     if (!c || dvM.codice === c.dalVivo.codice) return;
-    if (dvM.codice && (!dvM.fissa || campagna(dvM.campagnaId)?.incontro?.fase)) return;
+    if (dvM.codice && campagna(dvM.campagnaId)?.incontro?.fase) return;
     dvMFerma();
     dvMAscolta(c);
   }
@@ -4657,13 +4617,14 @@
     sg.chiusa();
     clearTimeout(dvM.timer);
     clearTimeout(pubblicaTimer);
-    Object.assign(dvM, { tiri: [], codice: '', campagnaId: '', fissa: false, elenco: null, copia: null, stop: null, giocatori: {}, base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, battagliaInviata: null, schermoInviato: null, scenaInviata: null, figureInviate: null });
+    Object.assign(dvM, { tiri: [], codice: '', campagnaId: '', elenco: null, copia: null, stop: null, giocatori: {}, statoInviato: {}, naviInviate: {}, battagliaInviata: null, schermoInviato: null, scenaInviata: null, figureInviate: null });
   }
   function dvMInvia() {
     const c = campagna(dvM.campagnaId);
     if (!c || !dvM.codice) return;
     const codice = dvM.codice, v = dvMStato();
-    if (v) dvMPubblicaPoi();
+    if (!v) return;
+    dvMPubblicaPoi();
     dvMInviaNavi(c, codice);
     dvMInviaSchermo(c, codice);
     const inc = c.incontro;
@@ -4672,19 +4633,8 @@
       const p = personaggio(g.pgId);
       if (!p) continue;
       // Correzioni alla scheda
-      const ora = v ? null : schedaPerGiocatore(p);
-      const base = dvM.base[p.id];
-      if (v) { if (dvMAccoda(v, p)) salva(); dvMSvuota(v, p.id, u, codice); } else if (base) {
-        const ops = differenze(base, ora);
-        if (ops.length) {
-          dvM.base[p.id] = ora;
-          const voce = { key: '~', ops };
-          (dvM.inAttesa[p.id] = dvM.inAttesa[p.id] || []).push(voce);
-          DV.aggiungi(`sessioni/${codice}/perGiocatore/${u}/comandi`, { ops: JSON.stringify(ops), t: DV.ORA })
-            .then((r) => { voce.key = r?.name || voce.key; })
-            .catch((e) => { dvM.inAttesa[p.id] = (dvM.inAttesa[p.id] || []).filter((x) => x !== voce); dvM.errore = `correzione non inviata a ${p.nome}: ${e.message}`; });
-        }
-      }
+      if (dvMAccoda(v, p)) salva();
+      dvMSvuota(v, p.id, u, codice);
       // Stato dello scontro per quel giocatore
       const cb = inc?.combattenti?.find((x) => x.pgId === p.id);
       const st = cb ? {
@@ -4705,26 +4655,6 @@
       }
     }
   }
-  async function dvMApri(c) {
-    if (!dvAttivo()) { toast('La sessione dal vivo non è ancora configurata (manca il database Firebase)', 'errore'); return; }
-    if (dvM.codice) { if (dvM.fissa) dvMFerma(); else await dvMChiudi(false); }
-    try {
-      const io = await DV.mioUid();
-      let codice = '';
-      for (let i = 0; i < 6 && !codice; i++) {
-        const prova = DV.codiceNuovo();
-        try { await DV.leggi(`sessioni/${prova}/aperta`); } catch (e) { if (e.stato === 401 || e.stato === 403) codice = prova; else throw e; }
-      }
-      if (!codice) throw new Error('nessun codice libero, riprova');
-      await DV.scrivi(`sessioni/${codice}`, { master: io, aperta: true, campagna: String(c.nome || '').slice(0, 120), creata: DV.ORA });
-      c.dalVivo = { codice, aperta: Date.now() };
-      salva();
-      dvMAscolta(c);
-      dvMProgramma(); // le astronavi della campagna partono subito verso i giocatori
-      toast(`📡 Sessione dal vivo aperta: codice <b>${esc(codice)}</b>`);
-    } catch (e) { toast(`Sessione non aperta: ${esc(e.message)}`, 'errore'); }
-    render();
-  }
   // Riquadro «Scheda collegata»: resta su ogni pagina finché il master non lo chiude
   function avvisaCollegati() {
     if (GIOCATORE || SCHERMO) return;
@@ -4737,38 +4667,26 @@
   function dvMAscolta(c) {
     dvM.stop?.();
     sg.chiusa();
-    if (c.dalVivo.fissa) DV.usaIdentita(S.identitaOnline);
-    Object.assign(dvM, { fissa: !!c.dalVivo.fissa, inVolo: {}, elenco: null, copia: null, codice: c.dalVivo.codice, campagnaId: c.id, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', base: {}, inAttesa: {}, statoInviato: {} });
+    DV.usaIdentita(S.identitaOnline);
+    Object.assign(dvM, { inVolo: {}, elenco: null, copia: null, codice: c.dalVivo.codice, campagnaId: c.id, giocatori: {}, visti: {}, eventiVisti: new Set(), errore: '', statoInviato: {} });
     dvM.stop = DV.ascolta(`sessioni/${dvM.codice}`, (copia) => dvMElabora(copia), (e) => {
-      dvM.errore = e.message;
-      // Sessione sparita (chiusa da un altro PC o scaduta): si chiude anche qui
-      if (dvM.fissa) { if (/negato/.test(e.message)) dvM.errore = 'la campagna online non risponde: controlla la connessione, o spegnila e ricreala'; } // l'ID non si butta mai da solo
-      else if (/negato/.test(e.message)) { const cc = campagna(dvM.campagnaId); if (cc) delete cc.dalVivo; dvM.stop?.(); Object.assign(dvM, { codice: '', campagnaId: '', stop: null }); salva(); }
+      // L'ID non si butta mai da solo
+      dvM.errore = /negato/.test(e.message) ? 'la campagna online non risponde: controlla la connessione, o spegnila e ricreala' : e.message;
       dvRidisegna();
     });
-  }
-  async function dvMChiudi(avvisa = true) {
-    const c = campagna(dvM.campagnaId);
-    const codice = dvM.codice;
-    dvM.stop?.();
-    sg.chiusa();
-    clearTimeout(dvM.timer);
-    Object.assign(dvM, { tiri: [], codice: '', campagnaId: '', stop: null, giocatori: {}, base: {}, inAttesa: {}, statoInviato: {}, naviInviate: {}, battagliaInviata: null });
-    if (c) { delete c.dalVivo; if (c.incontro) delete c.incontro.collegati; salva(); }
-    try { if (codice) await DV.cancella(`sessioni/${codice}`); } catch { /* già chiusa */ }
-    if (avvisa) toast(`📡 Sessione dal vivo <b>${esc(codice)}</b> chiusa: i giocatori non sono più collegati`);
-    render();
   }
   function dvMElabora(copia) {
     const c = campagna(dvM.campagnaId);
     if (!c || !copia) return;
     dvM.copia = copia;
-    const v = dvMStato(), validi = v ? CN.ultimi(copia.pg) : null;
-    let cambiato = !!v && window.AvvisiCollegamento.pulisci(v, copia.pg);
+    const v = dvMStato();
+    if (!v) return;
+    const validi = CN.ultimi(copia.pg);
+    let cambiato = window.AvvisiCollegamento.pulisci(v, copia.pg);
     const pgCambiati = new Set();
     for (const [u, g] of Object.entries(copia.pg || {})) {
       if (!g || typeof g.pers !== 'string') continue;
-      if (validi && !validi.has(u)) { delete dvM.giocatori[u]; continue; } // stesso personaggio, dispositivo di prima
+      if (!validi.has(u)) { delete dvM.giocatori[u]; continue; } // stesso personaggio, dispositivo di prima
       if (dvM.visti[u] === g.aggiornato && dvM.giocatori[u]) continue;
       let pers;
       try { pers = JSON.parse(g.pers); } catch { continue; }
@@ -4781,23 +4699,17 @@
       const nuova = !loc;
       // Correzioni del master non ancora arrivate al giocatore: si rimettono sopra la sua scheda
       const ack = String(g.ultimoComando || '');
-      if (v) {
-        const legato = v.legati[pers.id];
-        if (!loc && legato && !personaggio(legato.pg)) continue; // eliminato dal master: non rientra da solo
-        if (loc) {
-          dvMAccoda(v, loc);
-          const stesso = v.uid[loc.id] === u, comandi = stesso ? copia.perGiocatore?.[u]?.comandi : null;
-          // Dispositivo nuovo: la scheda che ha preso contiene già le correzioni partite verso quello di prima
-          const { resto, ops } = CN.daRimettere(comandi, ack, stesso ? v.coda[loc.id] : (v.coda[loc.id] || []).filter((x) => !x.key));
-          v.coda[loc.id] = resto;
-          CN.applica(pers, ops);
-          const lette = Object.keys(comandi || {}).filter((k) => k <= ack);
-          if (lette.length) DV.aggiorna(`sessioni/${dvM.codice}/perGiocatore/${u}/comandi`, Object.fromEntries(lette.map((k) => [k, null]))).catch(() => {});
-        }
-      } else if (loc) {
-        const pend = (dvM.inAttesa[loc.id] || []).filter((x) => x.key > ack);
-        dvM.inAttesa[loc.id] = pend;
-        for (const x of pend) applicaDifferenze(pers, x.ops);
+      const legato = v.legati[pers.id];
+      if (!loc && legato && !personaggio(legato.pg)) continue; // eliminato dal master: non rientra da solo
+      if (loc) {
+        dvMAccoda(v, loc);
+        const stesso = v.uid[loc.id] === u, comandi = stesso ? copia.perGiocatore?.[u]?.comandi : null;
+        // Dispositivo nuovo: la scheda che ha preso contiene già le correzioni partite verso quello di prima
+        const { resto, ops } = CN.daRimettere(comandi, ack, stesso ? v.coda[loc.id] : (v.coda[loc.id] || []).filter((x) => !x.key));
+        v.coda[loc.id] = resto;
+        CN.applica(pers, ops);
+        const lette = Object.keys(comandi || {}).filter((k) => k <= ack);
+        if (lette.length) DV.aggiorna(`sessioni/${dvM.codice}/perGiocatore/${u}/comandi`, Object.fromEntries(lette.map((k) => [k, null]))).catch(() => {});
       }
       if (loc) {
         const prima = pf1.pfDalVivo(loc.id);
@@ -4822,22 +4734,21 @@
       } else {
         loc = { ...pers, id: uid(), idGiocatore: pers.id, campagnaId: c.id, tipo: 'PG', importato: Date.now() };
         S.personaggi.push(loc);
-        if (!v) toast(`📡 <b>${esc(loc.nome)}</b> si è collegato ed è stato aggiunto ai personaggi della campagna`);
       }
-      if (v && window.AvvisiCollegamento.segna(v, u, { pg: loc.id, nome: loc.nome, t: g.aggiornato, nuova })) { window.AvvisiCollegamento.richiama(loc.nome, c.nome); avvisaCollegati(); }
-      if (v) { v.legati[pers.id] = { pg: loc.id, nome: loc.nome }; v.uid[loc.id] = u; v.basi[loc.id] = CN.snella(schedaPerGiocatore(loc)); }
-      if (!dvM.giocatori[u]) { if (!v || Date.now() - g.aggiornato < 600000) pf1.annotaDalVivo(c, `📡 ${loc.nome} è collegato dal vivo`); delete dvM.statoInviato[u]; }
+      if (window.AvvisiCollegamento.segna(v, u, { pg: loc.id, nome: loc.nome, t: g.aggiornato, nuova })) { window.AvvisiCollegamento.richiama(loc.nome, c.nome); avvisaCollegati(); }
+      v.legati[pers.id] = { pg: loc.id, nome: loc.nome };
+      v.uid[loc.id] = u;
+      v.basi[loc.id] = CN.snella(schedaPerGiocatore(loc));
+      if (!dvM.giocatori[u]) { if (Date.now() - g.aggiornato < 600000) pf1.annotaDalVivo(c, `📡 ${loc.nome} è collegato dal vivo`); delete dvM.statoInviato[u]; }
       dvM.giocatori[u] = { nome: loc.nome, pgId: loc.id, aggiornato: g.aggiornato };
-      // La scheda come la vede ora il giocatore (più le correzioni in viaggio): base per le prossime correzioni
-      dvM.base[loc.id] = schedaPerGiocatore(loc);
       pgCambiati.add(loc.id);
       cambiato = true;
     }
-    // Giocatori che si sono scollegati (voce tolta dalla sessione)
+    // Giocatori che si sono scollegati (voce tolta dalla stanza)
     for (const u of Object.keys(dvM.giocatori)) if (!copia.pg?.[u]) { delete dvM.giocatori[u]; cambiato = true; }
     // Chi è collegato dal vivo resta segnato nello scontro (icona 📡 nel tracker e sullo schermo, anche nella finestra della TV)
     if (c.incontro) {
-      const collegati = Object.values(dvM.giocatori).filter((g) => !v || Date.now() - g.aggiornato < 4 * 3600000).map((g) => g.pgId).filter(Boolean).sort();
+      const collegati = Object.values(dvM.giocatori).filter((g) => Date.now() - g.aggiornato < 4 * 3600000).map((g) => g.pgId).filter(Boolean).sort();
       if (JSON.stringify(collegati) !== JSON.stringify(c.incontro.collegati || [])) { c.incontro.collegati = collegati; cambiato = true; }
     }
     // Eventi (incantesimi lanciati…): nel registro dello scontro e in un avviso, poi si cancellano dal database
@@ -4847,7 +4758,7 @@
       const chi = dvM.giocatori[ev.uid]?.nome || copia.pg?.[ev.uid]?.nome || 'Un giocatore';
       const pgId = dvM.giocatori[ev.uid]?.pgId;
       if (sg.daEvento(k, ev, copia)) continue; // mai nel registro: è un segreto
-      if (v && Number(ev.t) < Date.now() - 180000) { DV.cancella(`sessioni/${dvM.codice}/eventi/${k}`).catch(() => {}); continue; } // tiri fatti a casa, a campagna chiusa
+      if (Number(ev.t) < Date.now() - 180000) { DV.cancella(`sessioni/${dvM.codice}/eventi/${k}`).catch(() => {}); continue; } // tiri fatti a casa, a campagna chiusa
       const tiro = window.TiriVivo.leggi(ev.tiro);
       if (tiro) {
         if (dvTiroArrivato(c, chi, pgId, tiro)) cambiato = true;
@@ -4911,16 +4822,16 @@
     if (c.dalVivo?.codice && dvM.codice !== c.dalVivo.codice) setTimeout(() => { if (c.dalVivo?.codice && dvM.codice !== c.dalVivo.codice) dvMAscolta(c); }, 0);
     const attr = `data-camp="${c.id}"`;
     if (!c.dalVivo?.codice) {
-      return `<div class="dv-master"><button data-azione="dv-apri" ${attr}>📡 Apri sessione dal vivo</button> <button data-azione="cm-crea" ${attr} title="Un ID che non scade: le schede si aggiornano anche tra una sessione e l'altra">🌐 ID fisso della campagna</button>
-        <span class="muto">I giocatori si collegano dalla loro scheda (kit per tablet e telefoni) con un codice: qui vedi PF, incantesimi e risorse in tempo reale.</span></div>`;
+      return `<div class="dv-master"><button data-azione="cm-crea" ${attr} title="Un ID che non scade: le schede si aggiornano da sole, anche tra una sessione e l'altra">🌐 Crea l'ID della campagna</button>
+        <span class="muto">I giocatori lo scrivono una volta nella loro scheda (kit per tablet e telefoni): qui vedi PF, incantesimi e risorse in tempo reale.</span></div>`;
     }
     const gg = Object.values(dvM.codice === c.dalVivo.codice ? dvM.giocatori : {});
     const ora = (t) => (typeof t === 'number' ? new Date(t).toLocaleTimeString('it-IT') : '');
     return `<div class="dv-master aperta">
-      <div class="dv-codice" title="Detta questo codice ai giocatori">${c.dalVivo.fissa ? '🌐 ID' : '📡 Codice'} <b>${esc(c.dalVivo.codice)}</b></div>
-      <div class="dv-giocatori">${gg.length ? gg.map((g) => `<a class="chip dv-chip" href="#/personaggio/${g.pgId}">🟢 ${esc(g.nome)} <small>${ora(g.aggiornato)}</small></a>`).join(' ') : '<span class="muto">Nessun giocatore collegato: nella scheda premono «📡 Collegati al master» e scrivono il codice.</span>'}
+      <div class="dv-codice" title="Dai questo ID ai giocatori: lo scrivono una volta sola">🌐 ID <b>${esc(c.dalVivo.codice)}</b></div>
+      <div class="dv-giocatori">${gg.length ? gg.map((g) => `<a class="chip dv-chip" href="#/personaggio/${g.pgId}">🟢 ${esc(g.nome)} <small>${ora(g.aggiornato)}</small></a>`).join(' ') : '<span class="muto">Nessun giocatore collegato: nella scheda premono «📡 Collegati al master» e scrivono l\'ID.</span>'}
         ${dvM.errore ? `<span class="oltre">⚠ ${esc(dvM.errore)}</span>` : ''}</div>
-      ${c.dalVivo.fissa ? `<button class="btn-piccolo primario" data-azione="cm-copia" data-k="link" ${attr}>🔗 Copia il link</button> <a class="btn-piccolo" href="#/campagna/${c.id}/dettagli">Gestisci</a>` : `<button class="btn-piccolo pericolo" data-azione="dv-chiudi" ${attr}>Chiudi sessione</button>`}
+      <button class="btn-piccolo primario" data-azione="cm-copia" data-k="link" ${attr}>🔗 Copia il link</button> <a class="btn-piccolo" href="#/campagna/${c.id}/dettagli">Gestisci</a>
       <div id="dv-tiri-box">${dvM.codice === c.dalVivo.codice ? tiriDalVivo() : ''}</div>
       <div id="sg-master">${dvM.codice === c.dalVivo.codice ? sg.boxMaster() : ''}</div>
     </div>`;
