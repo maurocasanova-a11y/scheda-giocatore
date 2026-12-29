@@ -38,6 +38,8 @@ window.creaVSB = function creaVSB(ctx) {
     // successi per resisterle; Vie, rituali e Combinate imparate; pallini persi con la Degenerazione; attacchi dei PNG pronti
     fisici: {}, spesoTurno: 0, imitaVita: false, bestia: '', resiste: {},
     vie: {}, viaPrima: {}, ramo: {}, rituali: [], combinate: [], persi: {}, attacchi: [], livSalute: [],
+    // Combattimento (src/vsb-lotta.js): armi del manuale o scritte a mano, classe dell'armatura, scudo, Discipline fisiche pagate per il turno, difese già fatte
+    armi: [], armatura: 0, scudo: '', attive: {}, difese: 0,
   });
   function dati(p) {
     if (!p.vsb) p.vsb = predefiniti();
@@ -98,6 +100,8 @@ window.creaVSB = function creaVSB(ctx) {
   const val = (d, sez, k) => (sez === 'attr' && k === 'ASP' && aspettoZero(d) ? 0 : sez === 'virtu' && n(d.persi?.[k]) ? Math.max(1, 1 + strati(d, sez, k) - n(d.persi[k])) : baseDi(d, sez, k) + strati(d, sez, k));
   // Attributo in gioco: con i pallini Fisici comprati con il sangue per la scena
   const valOra = (d, k) => val(d, 'attr', k) + n(d.fisici?.[k]);
+  // Dadi in più di Potenza (Forza), Velocità (Destrezza) e Robustezza (Costituzione), meno la penalità dell'armatura alla Destrezza
+  const piuDisc = (d, k) => (k === 'FOR' ? val(d, 'disc', 'Potenza') : k === 'COS' ? val(d, 'disc', 'Robustezza') : k === 'DES' ? val(d, 'disc', 'Velocità') - n(window.VSB_ARMI?.ARMATURE[n(d.armatura)]?.[2]) : 0);
   // Valore prima dell'esperienza (le Caratteristiche derivate dalle Virtù non crescono con i PE)
   const valSenzaPx = (d, sez, k) => baseDi(d, sez, k) + n(d.crea[sez][k]) + n(d.liberi[sez][k]);
   // Generazione: 12ª meno i pallini del Background Generazione (fino alla 7ª), 13ª con il Difetto; più bassa (6ª-4ª)
@@ -355,7 +359,8 @@ window.creaVSB = function creaVSB(ctx) {
       }
     } else {
       if (c.inabilitato || d.oltre) { ctx.toast(`<b>${esc(p.nome)}</b> è ${esc(c.statoSalute)}: non può agire`, 'errore'); return null; }
-      const va = valOra(d, t.attr);
+      const piu = piuDisc(d, t.attr);
+      const va = valOra(d, t.attr) + piu;
       const vb = t.abil ? val(d, 'abil', t.abil) : 0;
       // Senza pallini: le Capacità si tirano a difficoltà +1, le Conoscenze non si tirano
       if (t.abil && !vb && catAbil(t.abil) === 'Conoscenze') { ctx.toast(`Senza pallini in <b>${esc(t.abil)}</b> (Conoscenza) non si può tirare`, 'errore'); return null; }
@@ -371,7 +376,7 @@ window.creaVSB = function creaVSB(ctx) {
       }
       const pen = ignora ? 0 : c.penalita;
       dadi = va + vb + n(t.mod) + pen;
-      etichetta = `${nomeAttr(t.attr)}${t.abil ? ` + ${t.abil}` : ''}${n(t.mod) ? ` ${n(t.mod) > 0 ? '+' : '−'}${Math.abs(n(t.mod))}` : ''}${pen ? ` (ferite ${pen})` : ''}${ignora ? ' (ferite ignorate con la Volontà)' : ''}`;
+      etichetta = `${nomeAttr(t.attr)}${t.abil ? ` + ${t.abil}` : ''}${piu ? ` (${piu > 0 ? '+' : '−'}${Math.abs(piu)} ${piu > 0 ? { FOR: 'Potenza', DES: 'Velocità', COS: 'Robustezza' }[t.attr] : 'armatura'})` : ''}${n(t.mod) ? ` ${n(t.mod) > 0 ? '+' : '−'}${Math.abs(n(t.mod))}` : ''}${pen ? ` (ferite ${pen})` : ''}${ignora ? ' (ferite ignorate con la Volontà)' : ''}`;
     }
     if (dadi <= 0) { ctx.toast('Riserva di dadi vuota: niente da tirare', 'errore'); return null; }
     let vol = '';
@@ -397,7 +402,7 @@ window.creaVSB = function creaVSB(ctx) {
   // Parti della scheda, come in Pathfinder 1: il Tiro resta sempre in alto, il resto si divide
   const PARTI = [['tutto', 'Tutto', '📜'], ['personaggio', 'Personaggio', '🧛'], ['tratti', 'Caratteristiche', '🎯'], ['discipline', 'Discipline', '✨'], ['gioco', 'In gioco', '🩸']];
   const CAT_SEZ = { concetto: 'personaggio', 'clan-info': 'personaggio', storia: 'personaggio', sottoposti: 'personaggio', altro: 'personaggio',
-    attributi: 'tratti', abilita: 'tratti', vantaggi: 'tratti', poteri: 'discipline', sentiero: 'gioco', risorse: 'gioco', bestia: 'gioco' };
+    attributi: 'tratti', abilita: 'tratti', vantaggi: 'tratti', poteri: 'discipline', sentiero: 'gioco', risorse: 'gioco', bestia: 'gioco', lotta: 'gioco' };
   let parte = (() => { try { return localStorage.getItem('vsb-parte') || 'tutto'; } catch { return 'tutto'; } })();
   function vistaScheda(p) {
     const d = dati(p);
@@ -545,7 +550,7 @@ window.creaVSB = function creaVSB(ctx) {
         <div><h4>Salute <span class="vsb-val" data-vsbcalc="salute">${esc(c.statoSalute)}</span></h4>
           ${c.livelli.map(([nome, pen], i) => `<div class="vsb-riga vsb-salute"><span class="vsb-nome">${esc(nome)}${pen ? ` <small>${pen}</small>` : ''}</span><button class="vsb-box tipo-${d.salute[i] || 'vuoto'}" data-azione="vsb-salute" data-id="${id}" data-i="${i}" title="Clic: contundente → letale → aggravato → vuoto">${{ C: '/', L: 'X', A: '✱' }[d.salute[i]] || ''}</button></div>`).join('')}
           ${d.oltre ? `<p class="vsb-oltre">${esc(c.statoSalute)} <button class="btn-mini" data-azione="vsb-oltre" data-id="${id}">annulla</button></p>` : ''}
-          <p class="muto">Penalità ai dadi: ${c.penalita} · Assorbimento ${c.assorbimento}${ghoul ? ' (solo contundente)' : ''}</p></div>
+          <p class="muto">Penalità ai dadi: ${c.penalita} · Assorbimento ${lotta ? (() => { const a = lotta.assorbimenti(p); return `${a.C} contundente, ${a.L} letale, ${a.A} aggravato`; })() : c.assorbimento}</p></div>
       </div>`);
 
     // Tiro
@@ -560,7 +565,7 @@ window.creaVSB = function creaVSB(ctx) {
         ${c.penalita < 0 ? `<label class="in-linea" title="Non vale da Inabilitato o in torpore"><input type="checkbox" data-vsb-tiro="ferite" data-id="${id}" ${t.ferite ? 'checked' : ''}> spendi 1 Volontà per ignorare le ferite (${c.penalita}) in questo turno</label>` : ''}
         <button class="primario" data-azione="vsb-tira" data-id="${id}" data-tiro="riserva">🎲 Tira</button>
       </div>
-      <p class="muto">Riserva: ${Math.max(0, valOra(d, t.attr) + (t.abil ? val(d, 'abil', t.abil) : 0) + n(t.mod) + (t.ferite ? 0 : c.penalita))} dadi${c.penalita && !t.ferite ? ` (ferite ${c.penalita})` : ''}. Ogni dado pari o sopra la difficoltà è un successo, ogni 1 ne toglie uno; senza successi e con almeno un 1 è un fallimento critico.</p>
+      <p class="muto">Riserva: ${Math.max(0, valOra(d, t.attr) + piuDisc(d, t.attr) + (t.abil ? val(d, 'abil', t.abil) : 0) + n(t.mod) + (t.ferite ? 0 : c.penalita))} dadi${piuDisc(d, t.attr) ? ` (${piuDisc(d, t.attr) > 0 ? '+' : '−'}${Math.abs(piuDisc(d, t.attr))} da Disciplina${t.attr === 'DES' && n(d.armatura) ? ' e armatura' : ''})` : ''}${c.penalita && !t.ferite ? ` (ferite ${c.penalita})` : ''}. Ogni dado pari o sopra la difficoltà è un successo, ogni 1 ne toglie uno; senza successi e con almeno un 1 è un fallimento critico.</p>
       ${d.attacchi.length ? `<div class="pf-riga"><span class="muto">Danni degli attacchi:</span>${d.attacchi.map((a, i) => `<button class="btn-piccolo" data-azione="vsb-tira" data-id="${id}" data-tiro="attacco:${i}">🎲 ${esc(a.nome)} ${n(a.dadi)} <small>${esc(a.tipo || '')}</small></button>`).join('')}</div>` : ''}
     </section>`;
 
@@ -639,12 +644,13 @@ window.creaVSB = function creaVSB(ctx) {
       <ol class="vsb-storia">${D.STORIA.map(([titolo, testo, pag]) => `<li><h4>${esc(titolo)} <small class="muto">p. ${pag}</small></h4><p>${esc(testo)}</p></li>`).join('')}</ol>`);
     const poteri = gioco && !vivo ? sezione('poteri', 'Poteri delle Discipline', gioco.vistaPoteri(p)) : '';
     const bestia = gioco && d.razza !== 'bestia' ? sezione('bestia', vivo ? 'Degenerazione' : 'La Bestia', gioco.vistaBestia(p)) : '';
+    const combatte = lotta ? sezione('lotta', 'Combattimento', lotta.vista(p)) : '';
     // Parti della scheda (durante la creazione guidata si vede tutto: ogni passo riguarda una sezione diversa)
     const creando = d.passo <= 5 && !d.libero;
     const parti = PARTI.filter(([k]) => k !== 'discipline' || poteri);
     const vista = creando || !parti.some(([k]) => k === parte) ? 'tutto' : parte;
     const linguette = creando ? '' : `<nav class="pf-linguette vsb-linguette" aria-label="Parti della scheda">${parti.map(([k, t, ic]) => `<button class="${vista === k ? 'attiva' : ''}" data-azione="vsb-parte" data-k="${k}" aria-pressed="${vista === k}"><span aria-hidden="true">${ic}</span> ${t}</button>`).join('')}</nav>`;
-    return `<div class="vsb-scheda" data-vsb-scheda="${id}" data-cat-vista="${vista}">${guida}${linguette}${tiro}${concetto}${descrClan}${storia}${attributi}${abilita}${vantaggi}${poteri}${sentiero}${risorse}${bestia}${sottoposti}${altro}</div>`;
+    return `<div class="vsb-scheda" data-vsb-scheda="${id}" data-cat-vista="${vista}">${guida}${linguette}${tiro}${concetto}${descrClan}${storia}${attributi}${abilita}${vantaggi}${poteri}${combatte}${risorse}${bestia}${sentiero}${sottoposti}${altro}</div>`;
   }
 
   // ---- Azioni ----
@@ -844,11 +850,15 @@ window.creaVSB = function creaVSB(ctx) {
   }
 
   // Poteri, sangue e Bestia (src/vsb-gioco.js)
-  const gioco = window.creaVSBGioco ? window.creaVSBGioco(ctx, { D, n, val, dati, calcola, eGhoul, eMortale, clanDi, nomiVirtu, catAbil, nomeAttr, ha, fatto, opz, ordinaSalute, peccati: (d) => viaDi(d)?.peccati || [] }) : null;
+  const gioco = window.creaVSBGioco ? window.creaVSBGioco(ctx, { D, n, val, piuDisc, dati, calcola, eGhoul, eMortale, clanDi, nomiVirtu, catAbil, nomeAttr, ha, fatto, opz, ordinaSalute, peccati: (d) => viaDi(d)?.peccati || [] }) : null;
   if (gioco) Object.assign(azioni, gioco.azioni);
+  // Armi, attacco, difesa, danno e assorbimento (src/vsb-lotta.js)
+  const lotta = gioco && window.creaVSBLotta ? window.creaVSBLotta(ctx, { n, val, valOra, piuDisc, dati, calcola, eGhoul, eMortale, catAbil, fatto, opz, spendi: gioco.spendi, applicaDanno }) : null;
+  if (lotta) Object.assign(azioni, lotta.azioni);
 
   return {
     gioco,
+    lotta,
     aggiornaCampi,
     CAMPI_CALCOLATI,
     vistaScheda,
@@ -878,6 +888,7 @@ window.creaVSB = function creaVSB(ctx) {
         sentiero: [d.sentiero || 'Sentiero', c.sentiero], volonta: [c.volontaAtt, c.volonta], sangue: [d.sangueAtt === '' ? c.sangueMax : d.sangueAtt, c.sangueMax, c.sanguePerTurno],
         salute: c.statoSalute, generazione: c.gen, maxTratto: c.maxTratto, clan: d.clan, natura: d.natura, carattere: d.carattere, concetto: d.concetto, sire: d.sire,
         pregi: d.pregi.filter((x) => x.nome).map((x) => x.nome), difetti: d.difetti.filter((x) => x.nome).map((x) => x.nome),
+        armi: lotta ? lotta.riassunto(p) : null,
       };
     },
     discPermesse: (p) => discPermesse(dati(p)),
@@ -886,12 +897,12 @@ window.creaVSB = function creaVSB(ctx) {
       const c = calcola(p);
       return { modIniz: c.iniz, inizBase: c.inizBase, pfMax: c.livelli.length, pfAtt: c.livelli.length - c.danni, salute: c.statoSalute, penalita: c.penalita, oltre: dati(p).oltre,
         stato: dati(p).oltre ? c.statoSalute : c.inabilitato ? 'Inabilitato' : '', volonta: c.volonta, volontaAtt: c.volontaAtt, sangueMax: c.sangueMax, sangueAtt: c.sangueAtt,
-        sanguePerTurno: c.sanguePerTurno, assorbimento: c.assorbimento, bestia: dati(p).bestia, attacchi: dati(p).attacchi, vivo: eMortale(dati(p)),
+        sanguePerTurno: c.sanguePerTurno, assorbimento: c.assorbimento, assorbi: lotta ? lotta.assorbimenti(p) : null, bestia: dati(p).bestia, attacchi: dati(p).attacchi, vivo: eMortale(dati(p)),
         fisici: gioco && !eMortale(dati(p)) ? ['FOR', 'DES', 'COS'].map((k) => [k, valOra(dati(p), k), n(dati(p).fisici[k])]) : [], spesoTurno: n(dati(p).spesoTurno), feribile: dati(p).salute.some((x) => x && x !== 'A') };
     },
     migraRegolamento(r) { r.risorse = []; r.modalita = 'pool'; },
     input(el) {
-      if (gioco?.input(el)) return true;
+      if (gioco?.input(el) || lotta?.input(el)) return true;
       if (el.dataset.vsbTiro) {
         const t = tiroDi(el.dataset.id);
         t[el.dataset.vsbTiro] = el.type === 'checkbox' ? el.checked : el.dataset.vsbTiro === 'abil' || el.dataset.vsbTiro === 'attr' ? el.value : n(el.value);
@@ -902,7 +913,7 @@ window.creaVSB = function creaVSB(ctx) {
       return false;
     },
     change(el) {
-      if (gioco?.change(el)) return true;
+      if (gioco?.change(el) || lotta?.change(el)) return true;
       if (el.dataset.vsbVediClan !== undefined) { vistaClan[el.dataset.id] = el.value; ctx.render(); return true; }
       if (el.dataset.vsbTiro) { if (el.tagName === 'SELECT' || el.type === 'checkbox') ctx.render(); return true; }
       if (el.dataset.vsbDisc !== undefined) {

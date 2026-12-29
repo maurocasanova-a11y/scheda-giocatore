@@ -602,11 +602,11 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const tasto = (tiro, testo, titolo) => `<button class="btn-piccolo comb-tiro" data-azione="vsb-tira" data-id="${p.id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)}">${testo}</button>`;
     const tipi = [['C', '/ contundente'], ['L', 'X letale'], ['A', '✱ aggravato']].map(([k, t]) => `<button class="btn-piccolo${tipo === k ? ' attivo' : ''}" data-azione="inc-vsb-tipo" ${attr} data-cb="${cb.id}" data-tipo="${k}" aria-pressed="${tipo === k}" title="Il danno del tasto − sarà ${esc(t.slice(2))}">${esc(t)}</button>`).join('');
     return `<div class="comb-scheda">
-      <span class="muto">Salute</span> <b class="${s.stato ? 'oltre' : ''}">${esc(s.salute)}</b>${s.bestia ? ` <b class="oltre">🐺 ${s.bestia === 'frenesia' ? 'in frenesia' : 'Rötschreck'}</b>` : ''}${s.penalita ? ` <small class="muto">${s.penalita} ai dadi</small>` : ''} <small class="muto">Assorbimento ${s.assorbimento}</small>
+      <span class="muto">Salute</span> <b class="${s.stato ? 'oltre' : ''}">${esc(s.salute)}</b>${s.bestia ? ` <b class="oltre">🐺 ${s.bestia === 'frenesia' ? 'in frenesia' : 'Rötschreck'}</b>` : ''}${s.penalita ? ` <small class="muto">${s.penalita} ai dadi</small>` : ''} <small class="muto">Assorbe ${s.assorbi ? `${s.assorbi.C} / · ${s.assorbi.L} X · ${s.assorbi.A} ✱` : s.assorbimento}</small>
       <span class="comb-gruppo"><small class="muto">Danno:</small> ${tipi}</span>
       <span class="comb-gruppo"><small class="muto">Volontà ${s.volontaAtt}/${s.volonta} · Sangue ${s.sangueAtt === '' ? '—' : s.sangueAtt}/${s.sangueMax}${s.sanguePerTurno ? ` (${s.sanguePerTurno} per turno)` : ''}</small> ${tasto('riserva', '🎲 tiro', 'la riserva scelta nella scheda')}${tasto('volonta', 'Volontà', 'Volontà')}</span>
-      ${s.attacchi?.length ? `<span class="comb-gruppo"><small class="muto">Danni:</small> ${s.attacchi.map((a, j) => tasto(`attacco:${j}`, `${esc(a.nome)} ${n(a.dadi)}`, `danni di ${a.nome} (${a.tipo})`)).join('')}</span>` : ''}
       ${s.fisici?.length ? `<span class="comb-gruppo"><small class="muto">🩸 speso ${s.spesoTurno}/${s.sanguePerTurno}:</small> ${s.fisici.map(([k, v, piu]) => `<button class="btn-piccolo${piu ? ' attivo' : ''}" data-azione="vsb-g-alza" data-id="${p.id}" data-k="${k}" title="1 Punto Sangue: +1 per la scena">${k} ${v} +1</button>`).join('')}<button class="btn-piccolo" data-azione="vsb-g-guarisci" data-id="${p.id}" ${s.feribile ? '' : 'disabled'} title="1 Punto Sangue: guarisce un danno contundente o letale">❤ guarisci</button></span>` : ''}
+      ${ctx.vsb().lotta?.vistaTracker(p) || ''}
     </div>`;
   }
   function schedaDndCombattimento(i) {
@@ -1736,7 +1736,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   function avviaTurno(inc, cb) {
     inc.attivo = cb.id;
-    if (cb.pgId && ctx.vsb) { const q = ctx.personaggio(cb.pgId); if (q?.vsb) q.vsb.spesoTurno = 0; } // Vampiri: Punti Sangue spesi nel turno
+    if (cb.pgId && ctx.vsb) { const q = ctx.personaggio(cb.pgId); if (q?.vsb) { const g = ctx.vsb().gioco; if (g) g.nuovoTurno(q); else q.vsb.spesoTurno = 0; } } // Vampiri: sangue speso, difese e Discipline pagate nel turno
     cb.agito = true; // da qui non è più impreparato
     cb.azioni = nuoveAzioni({ ...cb, sistemaDnd: inc.sistema === 'dnd', sistemaSf: inc.sistema === 'sf' });
     // D&D: chi è sorpreso non può muoversi né agire nel suo primo turno, né reagire finché il turno non finisce
@@ -3208,6 +3208,16 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         const inc = incontroDi(c);
         for (const p of lista) { inc.combattenti.push({ ...combattentePersonaggio(p), parte: 'mostro' }); if (inc.fase) annota(inc, `${p.nome} entra nello scontro`); }
         ordina(inc);
+      },
+      // Vampiri (src/vsb-lotta.js): danno già assorbito su un personaggio dello scontro, con registro e statistiche; false se non vi partecipa
+      dannoVsb(c, pgId, q, tipo) {
+        const inc = c.incontro, cb = inc?.combattenti?.find((x) => x.pgId === pgId);
+        if (!cb) return false;
+        const prima = cb.tipoDanno;
+        cb.tipoDanno = tipo;
+        for (const [h, t] of dannoCura(inc, cb, -1, q)) ctx.toast(h, t);
+        if (prima === undefined) delete cb.tipoDanno; else cb.tipoDanno = prima;
+        return true;
       },
       bestiario: (c) => (sistemaDi(c) ? bestiario(sistemaDi(c)) : []),
       mostroDi: (nome, c) => (sistemaDi(c) ? mostroDi(nome, sistemaDi(c)) : null),

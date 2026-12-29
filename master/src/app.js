@@ -1576,6 +1576,7 @@
       o.sezioni.push({ k: 'attributi', titolo: 'Attributi', html: `<div class="tav-abilita">${v.attr.map(([nome, x, cat]) => `<div class="tav-abil"><span>${esc(nome)} <small class="muto">${esc(cat)}</small></span><b>${pallinoVsb(x, v.maxTratto || 5)}</b></div>`).join('')}</div>` });
       o.abil = v.abil.filter(([, x]) => x > 0).map(([nome, x]) => [nome, pallinoVsb(x, v.maxTratto || 5), true, false]);
       if (v.disc.length || v.bg.length) o.sezioni.push({ k: 'discipline', titolo: 'Discipline e background', html: `<div class="tav-abilita">${[...v.disc.map((x) => [...x, 'disciplina']), ...v.bg.map((x) => [...x, 'background'])].map(([nome, x, t]) => `<div class="tav-abil"><span>${esc(nome)} <small class="muto">${t}</small></span><b>${pallinoVsb(x, t === 'disciplina' ? v.maxTratto || 5 : 5)}</b></div>`).join('')}</div>` });
+      if (v.armi) { o.armi = v.armi.armi; o.box.push({ titolo: 'Protezione', righe: [...(v.armi.protezioni.length ? [['Indossa', esc(v.armi.protezioni.join(', '))]] : []), ['Assorbe', esc(v.armi.assorbe)]] }); }
       if (v.pregi.length || v.difetti.length) o.sezioni.push({ k: 'capacita', titolo: 'Pregi e difetti', html: `${v.pregi.length ? `<div class="tav-cap"><b>Pregi:</b> ${esc(v.pregi.join(', '))}</div>` : ''}${v.difetti.length ? `<div class="tav-cap"><b>Difetti:</b> ${esc(v.difetti.join(', '))}</div>` : ''}` });
     } else {
       // Scheda generica: campi, caratteristiche, abilità e risorse del regolamento
@@ -2887,6 +2888,9 @@
     nuovoPersonaggio: (cid, nome, tipo) => nuovoPersonaggio(cid, nome, tipo),
     apri: (id) => { location.hash = `#/personaggio/${id}`; },
     // Immagini dei clan scelte dall'utente: stanno nel regolamento di Vampiri: Secoli Bui, cioè nei suoi dati
+    // Combattimento (src/vsb-lotta.js): bersagli = chi è nello scontro della campagna, o tutti i suoi personaggi se non c'è; il danno passa dal tracker
+    bersagliVsb: (p) => { const c = campagna(p.campagnaId); if (!c) return []; const tutti = personaggiDi(c.id).filter((q) => q.vsb), dentro = new Set((c.incontro?.combattenti || []).map((x) => x.pgId)); return dentro.has(p.id) ? tutti.filter((q) => dentro.has(q.id)) : tutti; },
+    dannoVsb: (p, q, tipo) => { const c = campagna(p.campagnaId); return !!c && pf1.dannoVsb(c, p.id, q, tipo); },
     immaginiClan: () => { const r = S.regolamenti.find((x) => x.scheda === 'vsb'); return r ? (r.immaginiClan = r.immaginiClan || {}) : {}; },
     scegliImmagine: (lato) => scegliImmagine(lato),
   });

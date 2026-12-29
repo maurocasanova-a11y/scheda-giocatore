@@ -69,6 +69,26 @@ Sacerdote del serpente|Seguaci di Set|10|2 3 3 4 4 3 3 4 3|Sotterfugio 4, Occult
 Becchino erudito|Cappadoci|10|2 2 4 2 3 1 4 5 3|Occulto 4, Medicina 4, Accademiche 3, Investigare 2|Necromanzia 3, Robustezza 2, Auspex 2|3 4 3|7|11|Interroga i morti per conto dei vivi.
 Ghoul devoto|ghoul||3 3 3 2 2 2 3 2 3|Armi da Mischia 2, Rissa 2, Consapevolezza 2, Furtività 2, Cavalcare 1|Potenza 1|2 3 3|4|6|Il servo mortale: legalo al suo domitor dalla scheda.`;
 
+  // Armi e protezioni scelte da noi (il manuale non le elenca): nome: armi | classe dell'armatura | scudo
+  const ARMATI = Object.fromEntries(`
+Artigiano ossessionato|Coltello||
+Cacciatore opportunista|Arco Corto, Coltello|1|
+Guardia o soldato|Spada, Lancia|3|medio
+Capo dei banditi|Arco Corto, Accetta|2|
+Condottiero o capitano|Spada, Pugnale|4|medio
+Principe o erede|Pugnale||
+Cavaliere crudele|Spada, Mazza|5|medio
+Spia o ladro|Pugnale||
+Inquisitore|Mazza|2|
+Guerriero cacciatore|Spada, Balestra|4|piccolo
+Indagatore|Pugnale||
+Coccodrillo||1|
+Neonato smarrito|Coltello||
+Guerriero del principe|Spada, Pugnale|4|medio
+Sceriffo della città|Spada|3|piccolo
+Signore dei Carpazi|Sciabola||
+Sicario di Alamut|Pugnale, Sciabola|1|
+Ghoul devoto|Spada, Pugnale|2|`.trim().split('\n').map((r) => { const [k, armi, cl, sc] = r.split('|'); return [k, { armi: armi ? armi.split(', ') : [], armatura: Number(cl) || 0, scudo: sc || '' }]; }));
   const righe = (t) => t.trim().split('\n').map((r) => r.split('|'));
   const num = (t) => t.split(' ').map(Number);
   const LISTA = [
@@ -77,6 +97,7 @@ Ghoul devoto|ghoul||3 3 3 2 2 2 3 2 3|Armi da Mischia 2, Rissa 2, Consapevolezza
       attacchi: att ? att.split(', ').map((x) => { const m = x.match(/^(.*) (\d+) (\w+)$/); return { nome: m[1], dadi: Number(m[2]), tipo: { letale: 'letali', contundente: 'contundenti' }[m[3]] || m[3] }; }) : [] }; }),
     ...righe(VAMPIRI).map(([nome, clan, gen, a, ab, disc, virtu, vol, sangue, nota]) => ({ nome, cat: 'Vampiri', razza: clan === 'ghoul' ? 'ghoul' : 'vampiro', clan: clan === 'ghoul' ? '' : clan, gen: Number(gen) || 0, attr: num(a), abil: abil(ab), disc: abil(disc), vol: Number(vol), virtu: num(virtu), sangue: Number(sangue), nota, pag: 0, attacchi: [] })),
   ];
+  for (const x of LISTA) if (ARMATI[x.nome]) Object.assign(x, ARMATI[x.nome]);
   window.VSB_PNG = { ATTR, LISTA };
 })();
 
@@ -95,6 +116,9 @@ window.creaVsbPng = function creaVsbPng(ctx) {
     const d = vsb.dati(p);
     Object.assign(d, { razza: x.razza, passo: 6, libero: true, concetto: x.nome, clan: x.clan || '', sangueAtt: x.sangue,
       attacchi: x.attacchi.map((a) => ({ ...a })), livSalute: [...(x.livelli || [])], ...(x.razza === 'bestia' ? { sangueAnimale: x.sangue } : { sentiero: 'Sentiero dell’Umanità', via: 'Via Humanitas' }) });
+    d.armatura = x.armatura || 0;
+    d.scudo = x.scudo || '';
+    for (const k of x.armi || []) vsb.lotta?.aggiungi(p, k);
     if (x.razza === 'ghoul') d.genDomitor = 10;
     ATTR.forEach((k, i) => { const v = x.attr[i] - (x.attr[i] ? 1 : 0); if (v > 0) d.crea.attr[k] = v; });
     d.crea.abil = { ...x.abil };
@@ -122,6 +146,7 @@ window.creaVsbPng = function creaVsbPng(ctx) {
     ${Object.keys(x.abil).length ? `<p><b>Abilità</b>: ${esc(Object.entries(x.abil).map(([k, v]) => `${k} ${v}`).join(', '))}</p>` : ''}
     ${x.disc ? `<p><b>Discipline</b>: ${esc(Object.entries(x.disc).map(([k, v]) => `${k} ${v}`).join(', '))}</p>` : ''}
     ${x.attacchi.length ? `<p><b>Attacchi</b>: ${esc(x.attacchi.map((a) => `${a.nome} ${a.dadi} dadi ${a.tipo}`).join(', '))}</p>` : ''}
+    ${x.armi?.length ? `<p><b>Equipaggiamento</b>: ${esc([...x.armi, x.armatura ? window.VSB_ARMI?.ARMATURE[x.armatura][0].toLowerCase() : '', x.scudo ? `scudo ${x.scudo}` : ''].filter(Boolean).join(', '))}</p>` : ''}
     <p class="muto">Volontà ${x.vol}${x.sent ? ` · Umanità ${x.sent}` : ''} · Punti Sangue ${String(x.sangue).replace('.', ',')} · ${x.pag ? `manuale p. ${x.pag}` : 'esempio dell’app, non del manuale'}</p>`;
   function riga(c, x) {
     const su = aperto === x.nome;
@@ -133,7 +158,7 @@ window.creaVsbPng = function creaVsbPng(ctx) {
     </article>`;
   }
   const elenco = (c) => { const l = trovati(); return `<p class="muto pp-conta">${l.length} su ${LISTA.length}</p>${l.map((x) => riga(c, x)).join('') || '<p class="muto">Nessun PNG con questi filtri.</p>'}`; };
-  const vista = (c) => `<section class="pannello pp-cerca"><p class="muto pf-aiuto">Mortali, cacciatori e animali con i valori del manuale (Virtù e Umanità non indicate valgono 3 e 6); i vampiri sono esempi composti per l’app. «+ PNG» crea la scheda, il nome mostra i valori.</p>
+  const vista = (c) => `<section class="pannello pp-cerca"><p class="muto pf-aiuto">Mortali, cacciatori e animali con i valori del manuale (Virtù e Umanità non indicate valgono 3 e 6; armi e armature le abbiamo scelte noi); i vampiri sono esempi composti per l’app. «+ PNG» crea la scheda, il nome mostra i valori.</p>
       <div class="pp-filtri"><input type="search" data-vp="q" value="${esc(filtri.q)}" placeholder="Cerca per nome, clan o Abilità…" aria-label="Cerca tra i PNG pronti">
         <label>Tipo <select data-vp="cat"><option value="">tutti</option>${CAT.map((k) => `<option${k === filtri.cat ? ' selected' : ''}>${k}</option>`).join('')}</select></label></div></section>
       <div class="pp-elenco vp-elenco" data-campagna="${c.id}">${elenco(c)}</div>`;

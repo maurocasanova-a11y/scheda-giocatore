@@ -4,7 +4,7 @@
 // I dati dei poteri stanno in src/vsb-discipline.js; la scheda (src/vsb.js) passa qui i suoi calcoli.
 window.creaVSBGioco = function creaVSBGioco(ctx, api) {
   const { esc } = ctx;
-  const { D, n, val, dati, calcola, eGhoul, eMortale, clanDi, nomiVirtu, catAbil, nomeAttr, ha, fatto, opz } = api;
+  const { D, n, val, piuDisc, dati, calcola, eGhoul, eMortale, clanDi, nomiVirtu, catAbil, nomeAttr, ha, fatto, opz } = api;
   const X = window.VSB_POTERI;
 
   // Quanto si è scritto accanto ai poteri e nei riquadri (difficoltà, Punti Sangue, scelte): vale finché l'app è aperta
@@ -65,7 +65,7 @@ window.creaVSBGioco = function creaVSBGioco(ctx, api) {
     const virtu = (k) => { const v = val(d, 'virtu', k); return k === 'v2' && !eGhoul(d) && c.sangueAtt !== '' ? Math.min(v, c.sangueAtt) : v; };
     if (tiro === 'V1' || tiro === 'V2') return { dadi: virtu(tiro.toLowerCase()), nome: vn[tiro.toLowerCase()], piu: 0 };
     const [a, b] = tiro.split('+');
-    const va = puro ? val(d, 'attr', a) : attrOra(d, a);
+    const va = puro ? val(d, 'attr', a) : attrOra(d, a) + piuDisc(d, a);
     if (!b) return { dadi: va + c.penalita, nome: nomeAttr(a), piu: 0 };
     if (b === 'V2') return { dadi: va + virtu('v2') + c.penalita, nome: `${nomeAttr(a)} + ${vn.v2}`, piu: 0 };
     const vb = val(d, 'abil', b);
@@ -148,7 +148,9 @@ window.creaVSBGioco = function creaVSBGioco(ctx, api) {
     fatto(p);
     ctx.toast(`🩸 <b>${esc(p.nome)}</b> si nutre: ${prima} → ${d.sangueAtt}${note.length ? ` <small>· ${esc(note.join(' · '))}</small>` : ''}`);
   }
-  const fineScena = (d) => { d.fisici = {}; d.imitaVita = false; d.spesoTurno = 0; d.bestia = ''; d.resiste = {}; };
+  // All'inizio del turno: Punti Sangue spesi, Discipline fisiche pagate con il sangue e difese fatte
+  const iniziaTurno = (d) => { d.spesoTurno = 0; d.attive = {}; d.difese = 0; };
+  const fineScena = (d) => { iniziaTurno(d); d.fisici = {}; d.imitaVita = false; d.bestia = ''; d.resiste = {}; };
   function guarisci(p, aggravato) {
     const d = dati(p);
     if (eMortale(d)) return errore('I mortali non guariscono con il sangue');
@@ -409,7 +411,7 @@ window.creaVSBGioco = function creaVSBGioco(ctx, api) {
     const max = (FONTI.find((x) => x[0] === fonte) || FONTI[0])[1];
     return `<div class="vsb-sangue-gioco">
       <p class="vsb-limite">Speso in questo turno <b>${n(d.spesoTurno)}</b>/${c.sanguePerTurno}</p>
-      <div class="pf-riga">${t('vsb-g-turno', '⏭ Nuovo turno', 'Azzera i Punti Sangue spesi nel turno (nel tracker lo fa da solo)')}${t('vsb-g-guarisci', '❤ Guarisci', '1 Punto Sangue: un danno contundente o letale', '', !d.salute.some((x) => x && x !== 'A'))}${d.salute.includes('A') ? t('vsb-g-guarisci', '✱ Aggravato (5)', '5 Punti Sangue e un giorno intero di riposo', 'data-aggravato="1"') : ''}</div>
+      <div class="pf-riga">${t('vsb-g-turno', '⏭ Nuovo turno', 'Azzera i Punti Sangue spesi nel turno, le difese e le Discipline fisiche pagate (nel tracker lo fa da solo)')}${t('vsb-g-guarisci', '❤ Guarisci', '1 Punto Sangue: un danno contundente o letale', '', !d.salute.some((x) => x && x !== 'A'))}${d.salute.includes('A') ? t('vsb-g-guarisci', '✱ Aggravato (5)', '5 Punti Sangue e un giorno intero di riposo', 'data-aggravato="1"') : ''}</div>
       <div class="pf-riga">${FISICI.map((k) => t('vsb-g-alza', `+1 ${nomeAttr(k)}${n(d.fisici?.[k]) ? ` <b>(+${d.fisici[k]})</b>` : ''}`, `1 Punto Sangue: +1 a ${nomeAttr(k)} per la scena`, `data-k="${k}"`)).join('')}</div>
       ${ghoul ? '' : `<div class="pf-riga"><select data-vsb-g="fonte:" data-id="${id}" aria-label="Da chi si nutre">${opz(FONTI.map(([k, v]) => [k, `${k} (${String(v).replace('.', ',')})`]), fonte)}</select>
         <input type="number" class="mini" data-vsb-g="presi:" data-id="${id}" min="0" max="${max}" step="any" value="${esc(m['presi:'] ?? Math.min(3, max))}" aria-label="Punti Sangue presi">${t('vsb-g-nutri', '🩸 Nutriti', 'Aggiunge i Punti Sangue presi, con le regole del clan')}</div>
@@ -454,7 +456,7 @@ window.creaVSBGioco = function creaVSBGioco(ctx, api) {
   const con = (fn) => (el) => { const p = ctx.personaggio(el.dataset.id); return p ? fn(p, dati(p), el) : undefined; };
   const azioni = {
     'vsb-g-usa': con((p, d, el) => { const k = el.dataset.k, m = mem(p.id); return usa(p, k, { diff: m[`diff:${k}`], quanti: m[`quanti:${k}`] }); }),
-    'vsb-g-turno': con((p, d) => { d.spesoTurno = 0; fatto(p); }),
+    'vsb-g-turno': con((p, d) => { iniziaTurno(d); fatto(p); }),
     'vsb-g-guarisci': con((p, d, el) => guarisci(p, !!el.dataset.aggravato)),
     'vsb-g-alza': con((p, d, el) => alza(p, el.dataset.k)),
     'vsb-g-nutri': con((p) => { const m = mem(p.id); const f = FONTI.find((x) => x[0] === m['fonte:']) || FONTI[0]; nutri(p, f[0], m['presi:'] ?? Math.min(3, f[1])); }),
@@ -527,5 +529,5 @@ window.creaVSBGioco = function creaVSBGioco(ctx, api) {
     return true;
   }
   return { azioni, input, change, vistaPoteri, vistaSangue, vistaBestia, attrOra, peSpesi, usa, spendi, potere, riserva, prova, degenera, perdi, nutri, guarisci, alza, difficoltaBestia, difficoltaPeccato, mettiVia, mettiRituale, mettiCombinata,
-    nuovoTurno: (p) => { dati(p).spesoTurno = 0; } };
+    nuovoTurno: (p) => iniziaTurno(dati(p)) };
 };

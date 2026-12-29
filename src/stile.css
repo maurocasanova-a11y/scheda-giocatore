@@ -2314,6 +2314,16 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .vsb-sangue-gioco { margin-top: 8px; }
 .vsb-sangue-gioco .pf-riga { margin: 4px 0; }
 .vsb-sangue-piu { color: var(--rosso, #e0605a); }
+.vsb-attacco { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; }
+.vsb-attacco label { display: flex; flex-direction: column; font-size: 13px; min-width: 0; }
+.vsb-attacco select { max-width: min(19em, 100%); }
+.vsb-attacco .mini, .vsb-assorbi .mini, .vsb-arma .mini { width: 4em; }
+.vsb-assorbi { margin: 8px 0; }
+.vsb-colpo { border: 1px solid var(--oro, #c9a35a); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+.vsb-colpo p { margin: 0 0 4px; }
+.vsb-arma { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 4px 0; border-bottom: 1px dashed var(--bordo); }
+.vsb-arma small { flex: 1 1 14em; }
+.vsb-lotta { flex: 1 1 100%; border-top: 1px dashed var(--bordo); margin-top: 6px; padding-top: 6px; }
 .vsb-in-bestia { border: 1px solid var(--rosso, #e0605a); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .vsb-sez[data-sez="bestia"] select { max-width: 100%; }
 .vp-tratti { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
