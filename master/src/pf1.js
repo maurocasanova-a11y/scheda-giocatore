@@ -2185,15 +2185,34 @@ window.creaPF1 = function creaPF1(ctx) {
   const TRATTI = (window.PF1_TRATTI || []).map(([nome, categoria, gruppo, requisito, pagina, effetti]) => ({ nome, categoria, gruppo, requisito, pagina, effetti }));
   // Lista del tratto: non se ne può prendere più di uno dalla stessa (i Tratti Base sono quattro liste: Magici, Marziali, Mistici, Sociali)
   const listaTratto = (t) => (t.categoria === 'Base' ? `Tratti ${t.gruppo}` : t.categoria === 'Inconvenienti' ? 'Inconvenienti' : `Tratti ${t.categoria}`);
-  const RAZZE_TRATTI = { Elfi: ['Elfo'], Gnomi: ['Gnomo'], Halfling: ['Halfling'], Mezzelfi: ['Mezzelfo'], Mezzorchi: ['Mezzorco'], Nani: ['Nano'], Umani: ['Umano', 'Mezzelfo', 'Mezzorco'] };
+  const RAZZE_TRATTI = { Elfi: ['Elfo'], Gnomi: ['Gnomo'], Halfling: ['Halfling'], Mezzelfi: ['Mezzelfo'], Mezzorchi: ['Mezzorco'], Nani: ['Nano'], Umani: ['Umano', 'Mezzelfo', 'Mezzorco'], Ondina: ['Ondine'] };
   const trattiDi = (d) => { if (!Array.isArray(d.tratti)) d.tratti = []; return d.tratti; };
   const trattoDi = (nome) => TRATTI.find((t) => t.nome === String(nome).split(':')[0].trim());
-  const trattiScelti = (d) => trattiDi(d).map(trattoDi).filter(Boolean);
+  // Tratti con una scelta del giocatore («Cacciatore di Cospirazioni: Percezione»): voci possibili con i loro effetti
+  const tipiFamiglia = (a) => (ABIL_SPECIALIZZATE[a] ? ABIL_SPECIALIZZATE[a].map((t) => `${a} (${t})`) : [a]);
+  function opzioniTratto(t) {
+    const s = t?.effetti.find((e) => e[0] === 'scegli' || e[0] === 'scegliAbil');
+    if (!s) return null;
+    if (s[0] === 'scegli') return s[1];
+    return Object.fromEntries(s[3].flatMap(tipiFamiglia).map((a) => [a, [['abil', a, s[1]], ...(s[2] ? [['classe', a]] : [])]]));
+  }
+  const sceltaTratto = (voce) => { const i = String(voce).indexOf(':'); return i < 0 ? '' : String(voce).slice(i + 1).trim(); };
+  // Il tratto preso, con gli effetti della voce scelta al posto della scelta
+  function trattoPreso(voce) {
+    const t = trattoDi(voce);
+    const o = opzioniTratto(t);
+    if (!o) return t;
+    const k = Object.keys(o).find((x) => norm(x) === norm(sceltaTratto(voce)));
+    return { ...t, daScegliere: !k, effetti: [...t.effetti.filter((e) => !/^scegli/.test(e[0])), ...(k ? o[k] : [])] };
+  }
+  const trattiScelti = (d) => trattiDi(d).map(trattoPreso).filter(Boolean);
   function effettiTratti(d) {
     const out = [];
     for (const t of trattiScelti(d)) for (const e of t.effetti) {
-      if (e[0] === 'abil') out.push({ ...E('abil:' + e[1], e[2], 'tratto'), fonte: `Tratto ${t.nome}` });
-      else if (e[0] === 'iniz') out.push({ ...E('iniz', e[1], 'tratto'), fonte: `Tratto ${t.nome}` });
+      // «Intrattenere», «Artigianato» e «Professione» senza tipo valgono per tutti i tipi della scheda
+      if (e[0] === 'abil') for (const a of [e[1], ...(d.sottoAbil?.[e[1]] || []).map((x) => `${e[1]} (${x})`)]) out.push({ ...E('abil:' + a, e[2], 'tratto'), fonte: `Tratto ${t.nome}` });
+      else if (e[0] === 'dmc') out.push({ ...E('dmc', e[1], 'tratto'), fonte: `Tratto ${t.nome}` });
+      if (e[0] === 'iniz') out.push({ ...E('iniz', e[1], 'tratto'), fonte: `Tratto ${t.nome}` });
       else if (e[0] === 'ts') out.push({ ...E(e[1], e[2], 'tratto'), fonte: `Tratto ${t.nome}` });
     }
     return out;
@@ -2202,11 +2221,15 @@ window.creaPF1 = function creaPF1(ctx) {
   function avvisiTratto(d, t, scelti) {
     const out = [];
     if (scelti.filter((x) => listaTratto(x) === listaTratto(t)).length > 1) out.push(`un solo tratto dei ${listaTratto(t).replace(/^Tratti /, '')}`);
-    if (t.categoria === 'Razziali' && RAZZE_TRATTI[t.gruppo] && !RAZZE_TRATTI[t.gruppo].some((r) => [razzaDi(d)?.nome || d.razza?.nome || '', ...(razzaDi(d)?.genitori || [])].some((x) => norm(x).startsWith(norm(r))))) out.push(`solo per ${RAZZE_TRATTI[t.gruppo].join(', ')}`);
-    if (t.categoria === 'Religiosi' && norm(divinitaDi(d)?.nome || '') !== norm(t.requisito)) out.push(`richiede la fede in ${t.requisito}`);
+    const razzeT = RAZZE_TRATTI[t.gruppo] || [t.gruppo];
+    if (t.categoria === 'Razziali' && !razzeT.some((r) => [razzaDi(d)?.nome || d.razza?.nome || '', ...(razzaDi(d)?.genitori || [])].some((x) => norm(x).startsWith(norm(r))))) out.push(`solo per ${razzeT.join(', ')}`);
+    if (t.daScegliere) out.push(`${t.nome}: manca la scelta`);
+    // Il bonus a un tipo di Artigianato, Intrattenere o Professione si vede solo se quel tipo è tra le abilità
+    for (const [k, a] of t.effetti) { const x = k === 'abil' && a.match(/^(Artigianato|Intrattenere|Professione) \((.+)\)$/); if (x && !(d.sottoAbil?.[x[1]] || []).some((y) => norm(y) === norm(x[2]))) out.push(`aggiungi «${a}» tra le abilità`); }
+    if (t.categoria === 'Religiosi' && !/^Qualsiasi/.test(t.requisito) && !t.requisito.split(' - ')[0].split(',').some((x) => norm(divinitaDi(d)?.nome || '') === norm(x.trim()))) out.push(`richiede la fede in ${t.requisito}`);
     return out;
   }
-  const effettoTesto = (t) => t.effetti.map((e) => (e[0] === 'abil' ? `+${e[2]} ${e[1]}` : e[0] === 'iniz' ? `+${e[1]} iniziativa` : e[0] === 'ts' ? `+${e[2]} ${({ tempra: 'Tempra', riflessi: 'Riflessi', volonta: 'Volontà' })[e[1]]}` : `${e[1]} di classe`)).join(', ');
+  const effettoTesto = (t) => t.effetti.map((e) => (e[0] === 'scegli' ? `a scelta: ${Object.keys(e[1]).join(' / ')}` : e[0] === 'scegliAbil' ? `+${e[1]} ${e[2] ? 'e di classe ' : ''}a una abilità a scelta` : e[0] === 'dmc' ? `+${e[1]} DMC` : e[0] === 'abil' ? `+${e[2]} ${e[1]}` : e[0] === 'iniz' ? `+${e[1]} iniziativa` : e[0] === 'ts' ? `+${e[2]} ${({ tempra: 'Tempra', riflessi: 'Riflessi', volonta: 'Volontà' })[e[1]]}` : `${e[1]} di classe`)).join(', ');
   function sezioneTratti(p, d) {
     const id = p.id;
     const scelti = trattiScelti(d);
@@ -2215,16 +2238,25 @@ window.creaPF1 = function creaPF1(ctx) {
     const inconv = scelti.some((t) => t.categoria === 'Inconvenienti');
     const quanti = 2 + 2 * extra + (inconv ? 1 : 0);
     const presi = scelti.filter((t) => t.categoria !== 'Inconvenienti').length;
-    const chip = (x) => {
-      const t = trattoDi(x);
+    const chip = (x, i) => {
+      const t = trattoPreso(x);
+      const o = opzioniTratto(trattoDi(x));
+      const attuale = o && Object.keys(o).find((k) => norm(k) === norm(sceltaTratto(x)));
       const avv = t ? avvisiTratto(d, t, scelti) : [];
-      return `<span class="chip${avv.length ? ' pf-avviso' : ''}" title="${esc(t ? `${listaTratto(t)}${t.requisito ? ` · ${t.requisito}` : ''}${t.effetti.length ? ` · ${effettoTesto(t)} (già nella scheda)` : ''}${avv.length ? ` · ⚠ ${avv.join('; ')}` : ''}` : '')}">${esc(x)}${t?.categoria === 'Inconvenienti' ? ' <small>inconveniente</small>' : ''}
+      return `<span class="chip${avv.length ? ' pf-avviso' : ''}" title="${esc(t ? `${listaTratto(t)}${t.requisito ? ` · ${t.requisito}` : ''}${t.effetti.length ? ` · ${effettoTesto(t)} (già nella scheda)` : ''}${avv.length ? ` · ⚠ ${avv.join('; ')}` : ''}` : '')}">${esc(o ? t.nome : x)}${t?.categoria === 'Inconvenienti' ? ' <small>inconveniente</small>' : ''}
+        ${o ? `<select data-pf1="tratti|${i}" data-id="${id}" data-ridisegna-pf1 aria-label="Scelta del tratto ${esc(t.nome)}"><option value="${esc(t.nome)}">— scegli —</option>${Object.keys(o).map((k) => `<option value="${esc(`${t.nome}: ${k}`)}"${k === attuale ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>` : ''}
         <button class="btn-mini" data-azione="pf1-info-tratto" data-nome="${esc(t?.nome || x)}" title="Testo del tratto">i</button>
         <button class="btn-x" data-azione="pf1-tratto-togli" data-id="${id}" data-nome="${esc(x)}" title="Togli">×</button></span>`;
     };
-    const gruppi = [...new Set(TRATTI.map((t) => (t.categoria === 'Base' ? `Base · ${t.gruppo}` : t.categoria === 'Razziali' ? `Razziali · ${t.gruppo}` : t.categoria)))];
-    const opz = gruppi.map((g) => `<optgroup label="${esc(g)}">${TRATTI.filter((t) => (t.categoria === 'Base' ? `Base · ${t.gruppo}` : t.categoria === 'Razziali' ? `Razziali · ${t.gruppo}` : t.categoria) === g && !nomi.some((x) => trattoDi(x) === t))
-      .map((t) => `<option value="${esc(t.nome)}">${esc(t.nome)}${t.requisito && t.categoria !== 'Razziali' ? ` (${esc(t.requisito)})` : ''}${t.effetti.length ? ` — ${esc(effettoTesto(t))}` : ''}</option>`).join('')}</optgroup>`).join('');
+    // Regionali divisi per regione, saga per saga (quelli senza saga sono adatti a qualsiasi campagna)
+    const gruppoTr = (t) => (t.categoria === 'Saga' ? `Saga · ${t.gruppo || 'generici'}` : t.categoria === 'Regionali' ? `Regionali · ${t.requisito.split(', ')[0]}` : t.gruppo ? `${t.categoria} · ${t.gruppo}` : t.categoria);
+    const perGruppo = new Map();
+    for (const t of TRATTI) { const g = gruppoTr(t); if (!perGruppo.has(g)) perGruppo.set(g, []); perGruppo.get(g).push(t); }
+    const CAT = ['Base', 'Saga', 'Razziali', 'Regionali', 'Religiosi', 'Cavalcature', 'Inconvenienti'];
+    const presiT = new Set(nomi.map(trattoDi));
+    const gruppi = [...perGruppo.keys()].sort((a, b) => CAT.indexOf(a.split(' · ')[0]) - CAT.indexOf(b.split(' · ')[0]) || a.localeCompare(b, 'it'));
+    const opz = gruppi.map((g) => `<optgroup label="${esc(g)}">${perGruppo.get(g).filter((t) => !presiT.has(t))
+      .map((t) => `<option value="${esc(t.nome)}">${esc(t.nome)}${t.requisito && (t.categoria !== 'Razziali' || t.requisito.includes(' - ')) ? ` (${esc(t.requisito)})` : ''}${t.effetti.length ? ` — ${esc(effettoTesto(t))}` : ''}</option>`).join('')}</optgroup>`).join('');
     const avvisi = [...new Set(scelti.flatMap((t) => avvisiTratto(d, t, scelti)))];
     return `<div class="fede-righe">
         <div><span class="muto">Tratti</span> <b>${presi}</b> / ${quanti} <small class="muto">di solito 2 (decide il master)${extra ? `, +${2 * extra} da Tratti Addizionali` : ''}${inconv ? ', +1 per l’inconveniente' : ''}; non più di uno dalla stessa lista; i bonus di tratto non si sommano tra loro</small></div>
@@ -2234,7 +2266,7 @@ window.creaPF1 = function creaPF1(ctx) {
       <div class="pf-riga"><select id="pf1-tratto-${id}"><option value="">— scegli un tratto —</option>${opz}</select>
         <input id="pf1-tratto-quale-${id}" placeholder="scelta (abilità, incantesimo…), se serve">
         <button class="btn-piccolo" data-azione="pf1-tratto" data-id="${id}">+ Prendi</button></div>
-      <p class="muto pf-aiuto">Elenco di Golarion Insider (Tratti Base, Razziali, Regionali, Religiosi, Saga, Inconvenienti). I bonus fissi alle abilità, all'iniziativa e ai tiri salvezza e le abilità di classe sono già nella scheda; quelli con condizioni o a scelta vanno aggiunti a mano (riquadro Bonus). Il testo completo con il tasto «i».</p>`;
+      <p class="muto pf-aiuto">Elenco di Golarion Insider (Tratti Base, Razziali, Regionali, Religiosi, Saga, Tratti di Golarion, Inconvenienti). I bonus fissi alle abilità, all'iniziativa e ai tiri salvezza e le abilità di classe sono già nella scheda; se il tratto ha un menu, scegli lì la voce. Quelli con condizioni vanno aggiunti a mano (riquadro Bonus). Il testo completo con il tasto «i».</p>`;
   }
 
   // ---- Vigilante (Golarion Insider, pagina «Vigilante» e doti in src/pf1-vigilante.js) ----
@@ -11370,7 +11402,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const t = trattoDi(el.dataset.nome);
       if (!t) return;
       const [pagina, ancora] = t.pagina.split('#');
-      apriInfo(`Tratto: ${t.nome}`, `<div class="info-fatti">${fatto('Lista', listaTratto(t))}${fatto(t.categoria === 'Religiosi' ? 'Divinità' : t.categoria === 'Regionali' ? 'Regione' : 'Requisito', t.requisito)}${fatto('Nella scheda', t.effetti.length ? effettoTesto(t) : '')}</div>`,
+      apriInfo(`Tratto: ${t.nome}`, `<div class="info-fatti">${fatto('Lista', listaTratto(t))}${fatto('Saga', t.categoria === 'Saga' ? t.gruppo : '')}${fatto(t.categoria === 'Religiosi' ? 'Divinità' : t.categoria === 'Regionali' ? 'Regione' : 'Requisito', t.requisito)}${fatto('Nella scheda', t.effetti.length ? effettoTesto(t) : '')}</div>`,
         pagina, estraiSezione(ancora));
     },
     'pf1-ladro-dote'(el) {
