@@ -588,7 +588,7 @@
     else if (scheda === 'astronavi') corpo = schedaAstronavi(c);
     else corpo = schedaDiario(c);
     return `<div class="briciole"><a href="#/campagne">Campagne</a></div>
-      <header class="intest"><h1><span data-titolo="campagna:${c.id}">${esc(c.nome)}</span> <button class="btn-rinomina" data-azione="rinomina-campagna" data-id="${c.id}" title="Cambia il nome della campagna">✏️</button> <button class="btn-rinomina" data-azione="campagna-sfondo-apri" data-id="${c.id}" title="Immagine di sfondo della campagna" aria-label="Immagine di sfondo della campagna">🌄</button> <button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna con sessioni e personaggi">🗑</button></h1>
+      <header class="intest${scheda && scheda !== 'diario' ? ' intest-compatta' : ''}"><h1><span data-titolo="campagna:${c.id}">${esc(c.nome)}</span> <button class="btn-rinomina" data-azione="rinomina-campagna" data-id="${c.id}" title="Cambia il nome della campagna">✏️</button> <button class="btn-rinomina" data-azione="campagna-sfondo-apri" data-id="${c.id}" title="Immagine di sfondo della campagna" aria-label="Immagine di sfondo della campagna">🌄</button> <button class="btn-cestino" data-azione="elimina-campagna" data-id="${c.id}" title="Elimina la campagna con sessioni e personaggi">🗑</button></h1>
         <div class="intest-sotto">${r ? `<a href="#/regolamento/${r.id}">${esc(r.nome)}</a>` : 'Regolamento mancante'} · <span class="badge stato-${norm(c.stato).replace(/\s+/g, '-')}">${esc(c.stato)}</span>${c.master ? ` · Master: ${esc(c.master)}` : ''}${c.dalVivo && !SCHERMO ? ` · <a href="#/campagna/${c.id}/dettagli" title="Campagna online: gestisci">🌐 ${esc(c.dalVivo.codice)}</a>` : ''}</div>
       </header>
       <nav class="schede">${schede.map(([k, t, tutto = t]) => `<a href="#/campagna/${c.id}/${k}" class="${(scheda || 'diario') === k ? 'attiva' : ''}" title="${tutto}">${t}</a>`).join('')}</nav>
@@ -879,9 +879,9 @@
       if (!h) return '';
       const c = h.cloneNode(true);
       c.querySelectorAll('.blocco-comandi, button, small').forEach((x) => x.remove());
-      return c.textContent.replace(/\s+/g, ' ').trim();
+      return c.textContent.replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}]+/u, '').trim();
     };
-    const voci = b.blocchi.map((el) => ({ k: el.dataset.blocco, t: titolo(el) || (el.dataset.blocco === 'dati' ? 'Dati' : el.dataset.blocco) }));
+    const voci = b.blocchi.map((el) => ({ k: el.dataset.blocco, cat: el.dataset.cat || '', t: titolo(el) || (el.dataset.blocco === 'dati' ? 'Dati' : el.dataset.blocco) }));
     const nav = document.createElement('nav');
     nav.id = 'salti-scheda';
     nav.setAttribute('aria-label', 'Vai a una parte della scheda');
@@ -891,11 +891,17 @@
     if (aperta) nav.classList.add('aperta');
     document.body.classList.toggle('salti-aperti', aperta);
     const pid = location.hash.slice(1).split('?')[0].split('/').filter(Boolean)[1] || '';
+    // Un gruppo aperto alla volta, e si ricorda quale
+    const gruppi = window.IndiceScheda.raggruppa(voci);
+    let scelto = null;
+    try { scelto = localStorage.getItem('salti-gruppo'); } catch { /* niente */ }
+    if (scelto !== '' && !gruppi.some((x) => x.g === scelto)) scelto = gruppi[0]?.g;
     nav.innerHTML = `<button class="salti-apri" data-azione="salti-apri" title="Mostra o nascondi l'indice della scheda">☰</button>
-      <div class="salti-elenco">${voci.map((v, i) => `<div class="salto-riga" data-blocco="${esc(v.k)}">
+      <div class="salti-elenco">${gruppi.map((gr) => `<details class="salti-gruppo" name="salti-gruppo" data-gruppo="${gr.g}"${gr.g === scelto ? ' open' : ''}><summary>${esc(gr.nome)} <small>${gr.voci.length}</small></summary>${gr.voci.map((v, i) => `<div class="salto-riga" data-blocco="${esc(v.k)}">
           <button class="salto" data-azione="salta-blocco" data-vai="${esc(v.k)}" draggable="true" data-blocco-trascina="${esc(v.k)}" title="${esc(v.t)} — clic per andarci, trascina per spostarla">${esc(v.t)}</button>
-          <span class="salto-sposta"><button class="btn-mini" data-azione="blocco-sposta" data-indice data-id="${esc(pid)}" data-k="${esc(v.k)}" data-d="-1" ${i === 0 ? 'disabled' : ''} title="Sposta su">▲</button><button class="btn-mini" data-azione="blocco-sposta" data-indice data-id="${esc(pid)}" data-k="${esc(v.k)}" data-d="1" ${i === voci.length - 1 ? 'disabled' : ''} title="Sposta giù">▼</button></span></div>`).join('')}
+          <span class="salto-sposta"><button class="btn-mini" data-azione="blocco-sposta" data-indice data-id="${esc(pid)}" data-k="${esc(v.k)}" data-prima="${esc(gr.voci[i - 1]?.k || '')}" ${i === 0 ? 'disabled' : ''} title="Sposta su">▲</button><button class="btn-mini" data-azione="blocco-sposta" data-indice data-id="${esc(pid)}" data-k="${esc(v.k)}" data-dopo="${esc(gr.voci[i + 1]?.k || '')}" ${i === gr.voci.length - 1 ? 'disabled' : ''} title="Sposta giù">▼</button></span></div>`).join('')}</details>`).join('')}
         <button class="salto salto-su" data-azione="salta-blocco" data-vai="" title="Torna in cima">▲ In cima</button></div>`;
+    for (const x of nav.querySelectorAll('.salti-gruppo > summary')) x.addEventListener('click', () => { const g = x.parentElement; try { localStorage.setItem('salti-gruppo', g.open ? '' : g.dataset.gruppo); } catch { /* niente */ } });
     document.body.appendChild(nav);
     document.body.classList.add('con-salti');
     // La voce della parte che si sta leggendo resta evidenziata. Si osserva dentro #contenuto (che scorre):
@@ -903,8 +909,10 @@
     osservaSalti = new IntersectionObserver((entrate) => {
       for (const e of entrate) {
         if (!e.isIntersecting) continue;
-        nav.querySelectorAll('.salto.attuale').forEach((x) => x.classList.remove('attuale'));
-        nav.querySelector(`.salto[data-vai="${CSS.escape(e.target.dataset.blocco)}"]`)?.classList.add('attuale');
+        nav.querySelectorAll('.attuale').forEach((x) => x.classList.remove('attuale'));
+        const voce = nav.querySelector(`.salto[data-vai="${CSS.escape(e.target.dataset.blocco)}"]`);
+        voce?.classList.add('attuale');
+        voce?.closest('.salti-gruppo')?.classList.add('attuale'); // anche col gruppo chiuso si vede dove si è
       }
     }, { root: $('#contenuto'), rootMargin: '-10% 0px -80% 0px' });
     b.blocchi.forEach((el) => osservaSalti.observe(el));
@@ -917,7 +925,7 @@
     const da = ordine.indexOf(k);
     if (da < 0) return;
     ordine.splice(da, 1);
-    const a = typeof verso === 'number' ? Math.max(0, Math.min(ordine.length, da + verso)) : Math.max(0, ordine.indexOf(verso.prima) >= 0 ? ordine.indexOf(verso.prima) : ordine.length);
+    const a = verso.dopo ? ordine.indexOf(verso.dopo) + 1 : typeof verso === 'number' ? Math.max(0, Math.min(ordine.length, da + verso)) : Math.max(0, ordine.indexOf(verso.prima) >= 0 ? ordine.indexOf(verso.prima) : ordine.length);
     ordine.splice(a, 0, k);
     p.ordineBlocchi = ordine;
     p.modificato = Date.now();
@@ -3229,11 +3237,14 @@
       try { quanti = pf1.aggiungiMostro(c, p, qta, pfScritti); } catch (e) { toast(esc(e.message), 'errore'); return; }
       toast(`⚔ ${quanti > 1 ? `${quanti} × ` : ''}<b>${esc(p.nome)}</b> nello scontro · <a href="#/campagna/${c.id}/combattimento">apri il combattimento</a>`);
     },
-    'blocco-sposta'(el) { const p = personaggio(el.dataset.id); if (p) spostaBlocco(p, el.dataset.k, Number(el.dataset.d), el.dataset.indice === undefined); },
+    'blocco-sposta'(el) { const p = personaggio(el.dataset.id); if (p) spostaBlocco(p, el.dataset.k, el.dataset.prima ? { prima: el.dataset.prima } : el.dataset.dopo ? { dopo: el.dataset.dopo } : Number(el.dataset.d), el.dataset.indice === undefined); },
     // Indice laterale: apre la sezione se è chiusa e ci porta la pagina
     'salta-blocco'(el) {
       const k = el.dataset.vai ?? el.dataset.blocco;
-      const dest = k ? $(`#contenuto [data-blocco="${CSS.escape(k)}"]`) : null;
+      const cerca = () => (k ? $(`#contenuto [data-blocco="${CSS.escape(k)}"]`) : null);
+      let dest = cerca();
+      // Nascosta dalla linguetta scelta: si torna a «Tutto»
+      if (dest && !dest.offsetHeight) { $('#contenuto .pf-linguette [data-k="tutto"]')?.click(); dest = cerca(); }
       if (!k) { const c = $('#contenuto'); c.scrollTo({ top: 0, behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       if (!dest) return;
       if (dest.tagName === 'DETAILS' && !dest.open) dest.open = true;

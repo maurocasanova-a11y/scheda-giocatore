@@ -108,5 +108,11 @@
     if (h && k && !h.querySelector('.io-medaglione')) { h.classList.add('con-medaglione'); h.insertAdjacentHTML('afterbegin', medaglione(k)); }
   }
   prepara();
-  globalThis.IconeOro = { NOMI: Object.keys(N), icona, medaglione, perPagina, tracker, titolo, prepara };
+  // Altri disegni con lo stesso stile (src/icone-tasti.js)
+  function aggiungi(altri) {
+    Object.assign(N, altri);
+    doc?.getElementById?.('io-disegni')?.remove?.();
+    prepara();
+  }
+  globalThis.IconeOro = { NOMI: Object.keys(N), icona, medaglione, perPagina, tracker, titolo, prepara, aggiungi };
 })();

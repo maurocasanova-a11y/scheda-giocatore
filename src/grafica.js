@@ -73,6 +73,7 @@
     }
     globalThis.IconeOro?.tracker(radice);
     globalThis.IconeOro?.titolo(radice, globalThis.location?.hash);
+    globalThis.IconeTasti?.pagina(radice);
     for (const c of radice.querySelectorAll('.chip-cond, .sch-cond')) {
       if (c.querySelector('.gr-ic, .gr-io')) continue;
       const testo = c.firstChild?.nodeType === 3 ? c.firstChild.nodeValue : c.textContent;

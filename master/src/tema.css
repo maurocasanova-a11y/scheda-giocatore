@@ -79,8 +79,8 @@
   #nav a.attiva::before { content: '◆ '; font-size: 9px; vertical-align: 2px; color: var(--oro); }
   #barra-campagne a { border-radius: 2px; }
   #barra-campagne a.attiva { background: linear-gradient(90deg, rgba(216, 180, 106, .12), transparent); color: var(--oro-chiaro); }
-  .barra-titolo { color: var(--oro-scuro); letter-spacing: .2em; font-size: 10px; }
-  .proprietario { font-family: var(--titoli); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--oro-scuro); border-top-color: rgba(216, 180, 106, .22); text-align: center; }
+  .barra-titolo { color: var(--oro-scuro); letter-spacing: .2em; font-size: 12px; }
+  .proprietario { font-family: var(--titoli); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--oro-scuro); border-top-color: rgba(216, 180, 106, .22); text-align: center; }
   .barra-titolo::after { content: ''; display: block; height: 1px; margin-top: 6px; background: linear-gradient(90deg, var(--oro-scuro), transparent); }
 
   /* ---------- Controlli ---------- */
@@ -144,7 +144,7 @@
   .scheda-titolo { font-family: var(--titoli); font-size: 17px; letter-spacing: .03em; color: var(--oro-chiaro); }
   .voce-num { font-family: var(--titoli); }
   .pf-box, .car { background: linear-gradient(180deg, #1d1712, #120e0b); }
-  .pf-etich { color: var(--oro-scuro); letter-spacing: .1em; font-size: 11px; }
+  .pf-etich { color: var(--oro-scuro); letter-spacing: .1em; font-size: 12px; }
   .pf-valore { font-family: var(--titoli); color: var(--oro-chiaro); text-shadow: 0 0 12px rgba(216, 180, 106, .3); }
 
   /* Sezioni a fisarmonica della scheda */
@@ -166,7 +166,7 @@
   /* ---------- Chip e badge ---------- */
   .chip { border-radius: 3px; background: linear-gradient(180deg, rgba(181, 155, 224, .16), rgba(181, 155, 224, .06)); }
   .chip-pg { background: linear-gradient(180deg, rgba(216, 180, 106, .18), rgba(216, 180, 106, .05)); }
-  .badge { border-radius: 2px; font-family: var(--titoli); letter-spacing: .06em; font-size: 10px; padding: 2px 7px; }
+  .badge { border-radius: 2px; font-family: var(--titoli); letter-spacing: .06em; font-size: 12px; padding: 2px 7px; }
   .badge-pg { color: #23180a; background: var(--metallo); border-color: #f6e2ac; }
   .badge-mostro { color: #ffd2c8; background: linear-gradient(180deg, #7a2a20, #4a160f); border-color: #b2483a; }
 
@@ -269,7 +269,7 @@
     box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
   }
   .car-mod:empty { display: none; }
-  .car-nome { font-family: var(--titoli); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muto); }
+  .car-nome { font-family: var(--titoli); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muto); }
   .car { padding-top: 24px; }
   .car .btn-dado { top: 3px; right: 50%; transform: translateX(50%) scale(.85); opacity: .75; }
   .car .btn-dado:hover { opacity: 1; }
@@ -287,7 +287,7 @@
   /* ---- Righe dei campi ---- */
   .pf-riga label, .pf-mini label, .pf-piede label, .pf-abil label { font-size: 13px; color: var(--muto); }
   .pf-aiuto { font-style: italic; color: var(--muto); }
-  .modulo label { font-family: var(--titoli); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--oro-scuro); }
+  .modulo label { font-family: var(--titoli); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--oro-scuro); }
 
   /* ---- Abilità: elenco da libro ---- */
   .pf-griglia-abil { gap: 0 22px; }
