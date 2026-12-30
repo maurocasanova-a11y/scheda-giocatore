@@ -1119,7 +1119,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           ${pfTemp ? campoPfTemp(cb, i, attr) : ''}
         </div>
         <div class="comb-effetti">${condizioni}${suoiEffetti}${!aperto && cb.volo ? chipVolo(cb, inc) : ''}${condizioni || suoiEffetti || (!aperto && cb.volo) || !aperto ? '' : '<span class="muto comb-vuoto">—</span>'}
-          ${!aperto ? `<span class="comb-cond comb-cond-rapida" title="${inc.round ? 'Aggiungi una condizione (con i round di durata, se serve)' : 'Condizione già presente prima dello scontro (es. prono, invisibile, spaventato)'}"><select class="inc-cond-sel"><option value="">+ condizione…</option>${condizioniDi(inc.sistema).map((x) => `<option value="${esc(x)}" title="${esc(effettiCond(x))}">${esc(x)}</option>`).join('')}</select><input class="inc-cond-nome mini" list="pf1-condizioni" placeholder="o scrivi"><input class="inc-cond-durata mini" type="number" min="1" placeholder="round"><button class="btn-mini" data-azione="inc-cond" ${attr} data-cb="${cb.id}" title="Aggiungi la condizione">+</button></span>` : ''}</div>
+          ${!aperto ? `<button class="btn-mini comb-cond-apri${condAperte.has(cb.id) ? ' acceso' : ''}" data-azione="inc-cond-apri" ${attr} data-cb="${cb.id}" aria-expanded="${condAperte.has(cb.id)}" title="${inc.round ? 'Aggiungi una condizione (con i round di durata, se serve)' : 'Condizione già presente prima dello scontro (es. prono, invisibile, spaventato)'}">+ condizione</button>` : ''}</div>
         <div class="comb-azioni">
           <input type="text" inputmode="text" class="inc-quanti mini" placeholder="−12 / +8" aria-label="Danno o cura" title="Scrivi −12 per un danno o +8 per una cura e premi Invio (senza segno è un danno); oppure scrivi il numero e usa − o +">
           <button data-azione="inc-pf" data-segno="-1" ${attr} data-cb="${cb.id}" title="Danno: toglie i PF scritti a sinistra (tasto D per chi è di turno)" aria-label="Danno">${forza ? '− Danno' : '−'}</button>
@@ -1129,6 +1129,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         ${forza ? '' : `<button class="btn-mini comb-apri" data-azione="inc-dettagli" ${attr} data-cb="${cb.id}" aria-expanded="${aperto}" title="${aperto ? 'Chiudi i dettagli' : 'Tiri, azioni, volo e condizioni'}">${aperto ? '▴' : '▾'}</button>`}
         <button class="btn-x" data-azione="inc-rimuovi" ${attr} data-cb="${cb.id}" title="Togli dal combattimento">×</button>
         ${inc.sistema === 'sf' ? riquadroFerito(i, cb, inc, attr) : ''}
+        ${!aperto && condAperte.has(cb.id) ? `<div class="comb-cond comb-cond-rapida" data-cb="${cb.id}"><select class="inc-cond-sel"><option value="">+ condizione…</option>${condizioniDi(inc.sistema).map((x) => `<option value="${esc(x)}" title="${esc(effettiCond(x))}">${esc(x)}</option>`).join('')}</select><input class="inc-cond-nome mini" list="pf1-condizioni" placeholder="o scrivi"><input class="inc-cond-durata mini" type="number" min="1" placeholder="round"><button class="btn-piccolo" data-azione="inc-cond" ${attr} data-cb="${cb.id}" title="Aggiungi la condizione">Aggiungi</button></div>` : ''}
         ${strisciaArea}
         ${aperto ? dettagli() : ''}
       </div>`;
@@ -1545,6 +1546,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   // Plancia del tracker: dettagli (tiri, azioni, volo, condizioni) aperti a mano; quello di turno è aperto se non lo chiudi
   const dettagliAperti = new Set();
+  const condAperte = new Set(); // righe con i campi per aggiungere una condizione aperti
   const dettagliChiusi = new Set();
   // Campagne con il menu «Schermo giocatori» del tracker aperto (non si salva)
   const menuSchermo = new Set();
@@ -2757,6 +2759,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ctx.salva();
       ctx.render();
     },
+    'inc-cond-apri'(el) {
+      const id = el.dataset.cb;
+      const apri = !condAperte.has(id);
+      condAperte.clear(); // una alla volta
+      if (apri) condAperte.add(id);
+      ctx.render();
+      if (apri) globalThis.document?.querySelector(`.comb-cond-rapida[data-cb="${id}"] .inc-cond-sel`)?.focus();
+    },
     'inc-cond'(el) {
       const { cb } = cbDa(el);
       // I campi accanto al tasto premuto (nella riga prima dello scontro, o nei dettagli ▾)
@@ -2765,6 +2775,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const scelto = riga.querySelector('.inc-cond-sel')?.value || '';
       let nome = scritto || scelto;
       if (!cb || !nome) return;
+      condAperte.delete(cb.id);
       // Condizioni con un valore («Nauseato 1»): nel campo si può scrivere solo il numero
       if (scelto && /^\d+$/.test(scritto) && cbDa(el).inc.sistema !== 'sf') nome = `${scelto.replace(/\s+\d+$/, '')} ${scritto}`;
       if (cbDa(el).inc.sistema === 'sf') {

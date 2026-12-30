@@ -966,6 +966,15 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
   /* Titolo e testi fuori dai riquadri: un'ombra del colore del fondo li stacca dall'immagine */
   body.con-sfondo-campagna #contenuto { text-shadow: 0 0 4px var(--sfondo), 0 1px 2px var(--sfondo); }
   body.con-sfondo-campagna #contenuto :is(button, .bottone, .badge) { text-shadow: none; }
+  /* Quello che sta fuori dai riquadri ha un fondo suo: sopra un'immagine chiara o molto viva si legge lo stesso */
+  body.con-sfondo-campagna { --fondo-leggibile: color-mix(in srgb, var(--pannello) 88%, transparent); }
+  body.con-sfondo-campagna #contenuto :is(nav.schede, nav.sotto-schede, .piede-licenze, .lore-vuota, .vuoto, .inc-aggiungi, .comb-testa, .modulo, .zona-pericolo, .pf-linguette, .pf-da-fare, .pf-barra, .zona-pericolo) { background: var(--fondo-leggibile); backdrop-filter: blur(4px); }
+  body.con-sfondo-campagna #contenuto :is(nav.sotto-schede, .piede-licenze, .lore-vuota, .vuoto, .inc-aggiungi, .pf-linguette, .pf-barra) { padding: 8px 12px; border-radius: var(--raggio); }
+  body.con-sfondo-campagna #contenuto .comb-testa { padding-block: 5px; border-radius: var(--raggio); }
+  body.con-sfondo-campagna #contenuto .pannello :is(.modulo, .zona-pericolo, .vuoto) { background: none; backdrop-filter: none; }
+  body.con-sfondo-campagna #contenuto > :is(.modulo, .zona-pericolo) { padding: 14px; border-radius: var(--raggio); }
+  body.con-sfondo-campagna #contenuto > .briciole { width: fit-content; padding: 2px 10px; border-radius: var(--raggio); background: var(--fondo-leggibile); }
+  body.con-sfondo-campagna #contenuto > header.intest:not(.intest-ritratto) { padding-top: 8px; border-radius: var(--raggio); background: linear-gradient(90deg, var(--fondo-leggibile) 45%, transparent); }
 }
 @media print { #sfondo-campagna { display: none !important; } }
 .camp-sfondo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }

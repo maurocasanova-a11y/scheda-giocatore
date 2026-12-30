@@ -66,7 +66,7 @@ kbd, code { background: var(--pannello-2); border: 1px solid var(--bordo); borde
 .layout-scheda.sch-sotto > .colonna-app { position: static; max-height: none; }
 .sch-colonne > [data-blocco] { position: absolute; margin: 0; box-sizing: border-box; }
 .sch-colonne > [data-blocco] select { max-width: 100%; }
-@media print { .sch-colonne { padding-bottom: 0 !important; } .sch-colonne > [data-blocco] { position: static; width: auto !important; } }
+@media print { .sch-colonne { min-height: 0 !important; } .sch-colonne > [data-blocco] { position: static; width: auto !important; } }
 .intest { margin-bottom: 18px; }
 .intest-sotto { color: var(--muto); margin-top: 4px; }
 .briciole { font-size: 13px; color: var(--muto); margin-bottom: 6px; }
@@ -521,7 +521,7 @@ body #contenuto .dv-master { background: var(--barra); }
 .pf-incantesimo { border-top: 1px solid rgba(57, 51, 71, .6); }
 .pf-carico { font-size: 14px; margin: 12px 0 0; }
 .pf-barra { gap: 12px; align-items: center; flex-wrap: wrap; }
-.pf-barra > .muto { margin-right: auto; font-size: 13px; }
+.pf-barra > .muto { flex: 1 1 180px; min-width: 0; font-size: 13px; }
 .pf-attivi { color: var(--oro); font-weight: 600; }
 /* Punteggio inserito e, accanto, quello modificato dai bonus (es. "22 → 24") */
 .car-valori { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0; }
@@ -1368,8 +1368,8 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
 .cond-effetto b { color: var(--testo); font-weight: 600; }
 .chip-cond .btn-mini { margin-left: 2px; }
 .inc-cond-sel { max-width: 170px; }
-.tal-scelta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.tal-scelta select { max-width: 420px; }
+.tal-scelta { display: inline-flex; max-width: 100%; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tal-scelta select { max-width: min(420px, 100%); }
 .tal-rapida { margin-top: 10px; }
 .tal-dentro > summary { cursor: pointer; padding: 4px 0; }
 .comb-colpi { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; }
@@ -1767,7 +1767,9 @@ body.modo-giocatore .layout-scheda { grid-template-columns: minmax(0, 1fr); }
 .lista-comb { display: flex; flex-direction: column; gap: 8px; }
 .comb { display: grid; align-items: center; background: var(--pannello); border: 1px solid var(--bordo); border-radius: var(--raggio); padding: 10px 12px; }
 .comb.attivo { border-color: var(--oro); box-shadow: 0 0 0 1px var(--oro), 0 0 18px rgba(212, 173, 90, .2); }
-.comb.a-terra { opacity: .6; }
+/* A terra: ben riconoscibile ma leggibile (spenti fondo, ritratto e iniziativa, non le scritte) */
+.comb.a-terra .comb-nome-riga > a, .comb.a-terra .comb-nome-in { color: var(--muto); text-decoration: line-through; text-decoration-color: var(--rosso); }
+.comb.a-terra :is(.ritratto, .comb-iniz) { filter: grayscale(.9); opacity: .75; }
 .comb-iniz { width: 60px; font-size: 20px; font-weight: 700; text-align: center; color: var(--oro); padding: 4px; }
 .comb-nome { font-weight: 600; min-width: 0; }
 .comb-nome-in { width: 100%; font-weight: 600; }
@@ -1822,6 +1824,8 @@ input.mini { width: 54px; padding: 2px 5px; font-size: 13px; }
 .mostro-pf, .campo-pf-nuovo { width: 80px; }
 .comb.plancia .barra-pf { height: 8px; margin-bottom: 3px; }
 .comb-effetti { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.comb-cond-apri { white-space: nowrap; }
+.comb.plancia > .comb-cond-rapida { grid-column: 1 / -1; margin: 6px 0 2px; padding: 6px 8px; border: 1px dashed var(--bordo); border-radius: 6px; }
 .comb-effetti .chip { font-size: 12px; padding: 1px 7px; }
 .comb-vuoto { font-size: 13px; }
 .chip-effetto.chip-piccolo b { margin-left: 2px; }
@@ -1839,7 +1843,6 @@ input.mini { width: 54px; padding: 2px 5px; font-size: 13px; }
 .riq-ferito li:first-child { font-weight: 600; }
 .riq-ferito-tasti { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .comb.plancia > .riq-ferito { grid-area: fer; }
-.comb.a-terra:has(> .riq-ferito) { opacity: 1; }
 .comb-dettagli { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--bordo); }
 .comb-dettagli > .comb-scheda, .comb-dettagli > .comb-turno, .comb-dettagli > .comb-volo { padding: 0; border: none; margin: 0; }
 .comb-dettagli > .comb-sotto { margin: 0; }
@@ -2060,7 +2063,6 @@ input.mini { width: 54px; padding: 2px 5px; font-size: 13px; }
 .lista-comb { margin-bottom: 4px; }
 .badge-turno { background: var(--oro); color: #1b1408; font-weight: 700; }
 .comb.attivo { background: linear-gradient(90deg, rgba(212, 173, 90, .16), rgba(212, 173, 90, .04) 55%), var(--pannello); }
-.comb.a-terra { filter: grayscale(.6); }
 body .comb .barra-pf.pf-verde span { background-color: #4f9a4c; }
 body .comb .barra-pf.pf-gialla span { background-color: #c9a22c; }
 body .comb .barra-pf.pf-rossa span { background-color: #c2412f; }
@@ -2443,11 +2445,11 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .inc-grande .comb-lista .barra-pf { height: 10px; }
 
 /* ---- Scheda di Pathfinder 1: cruscotto, linguette, modalità, ricerca, promemoria ---- */
-.pf-cruscotto { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 0 0 10px; padding: 8px;
+.pf-cruscotto { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: stretch; gap: 5px; margin: 0 0 10px; padding: 6px;
   background: var(--pannello, #1d1712); border: 1px solid var(--oro-scuro, #6b5326); border-radius: 10px; box-shadow: 0 8px 18px rgba(0, 0, 0, .45); }
 .pf-cruscotto.pf-cr-libero { position: static; }
-.pf-cr-fissa { align-self: flex-end; margin-left: auto; font-size: 11px; white-space: nowrap; }
-.pf-cr-voce { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 64px; padding: 4px 8px; border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.pf-cr-fissa { flex: none; align-self: center; margin-left: auto; min-width: 28px; font-size: 13px; }
+.pf-cr-voce { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1 1 auto; min-width: 56px; padding: 3px 6px; border-radius: 8px; background: rgba(255, 255, 255, .04); }
 .pf-cr-num { font: 700 22px/1.1 var(--titoli, serif); color: var(--oro-chiaro, var(--oro, #d4a64a)); background: none; border: 0; padding: 0 4px; min-height: 0; cursor: default; }
 button.pf-cr-num { cursor: pointer; border-radius: 6px; }
 button.pf-cr-num:hover { background: rgba(212, 166, 74, .16); }
@@ -2456,7 +2458,7 @@ button.pf-cr-num:hover { background: rgba(212, 166, 74, .16); }
 .pf-cr-dett { display: none; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 30; width: max-content; max-width: 320px; padding: 8px 10px;
   font-size: 12px; line-height: 1.45; color: var(--testo, #eee); background: var(--pannello-2, #241c15); border: 1px solid var(--oro-scuro, #6b5326); border-radius: 8px; box-shadow: 0 10px 24px rgba(0, 0, 0, .55); }
 .pf-cr-voce:hover .pf-cr-dett, .pf-cr-voce:focus-within .pf-cr-dett { display: block; }
-.pf-cr-pf { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "e v" "b b" "m m"; gap: 2px 8px; align-items: center; min-width: 190px; padding: 4px 10px; border-radius: 8px; background: rgba(180, 40, 40, .12); }
+.pf-cr-pf { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "e v m" "b b b"; gap: 4px 8px; align-items: center; flex: 1 1 auto; padding: 3px 8px; border-radius: 8px; background: rgba(180, 40, 40, .12); }
 .pf-cr-pf > .pf-cr-etich { grid-area: e; }
 .pf-cr-pfval { grid-area: v; font: 700 22px/1.1 var(--titoli, serif); color: #f08a7a; text-align: right; }
 .pf-cr-pfval small { font-size: 13px; color: var(--muto, #a99); margin-left: 3px; }

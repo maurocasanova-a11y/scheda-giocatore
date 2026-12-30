@@ -349,7 +349,6 @@
   .comb { padding: 12px 14px 12px 12px; transition: box-shadow .3s, border-color .3s, filter .3s; }
   .comb.attivo { animation: bagliore-turno 2.4s ease-in-out infinite; border-color: var(--oro); background: linear-gradient(90deg, rgba(216, 180, 106, .12), transparent 40%), var(--cuoio); }
   .comb.attivo::after { content: '▶'; position: absolute; left: -15px; top: 50%; transform: translateY(-50%); color: var(--oro); font-size: 16px; text-shadow: 0 0 8px rgba(216, 180, 106, .7); }
-  .comb.a-terra { opacity: .7; filter: grayscale(.6); }
   /* Iniziativa: medaglione */
   .comb-iniz {
     width: 58px; height: 58px; padding: 0; border-radius: 50%; text-align: center;

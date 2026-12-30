@@ -2,8 +2,11 @@
 // Schermi larghi: i blocchi della scheda si dispongono su due o tre colonne invece che in una sola lunga fila.
 // L'ordine dei blocchi nella pagina non cambia (vale quello scelto dall'utente): ognuno va nella colonna più corta.
 window.ColonneScheda = (() => {
-  const MINIMA = 610, SPAZIO = 16, MASSIME = 3;
-  const quante = (larg) => Math.max(1, Math.min(MASSIME, Math.floor((larg + SPAZIO) / (MINIMA + SPAZIO))));
+  // COMODA: larghezza di una colonna quando c'è posto; STRETTA: basta per averne due sul monitor di un PC (non sul tablet)
+  const COMODA = 610, STRETTA = 520, SPAZIO = 16, MASSIME = 3;
+  const conDita = () => !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+  const comode = (larg) => Math.max(1, Math.min(MASSIME, Math.floor((larg + SPAZIO) / (COMODA + SPAZIO))));
+  const quante = (larg, dita = conDita()) => { const n = comode(larg); return n < 2 && !dita && larg >= STRETTA * 2 + SPAZIO ? 2 : n; };
   // Posizione di ogni blocco: altezze in ordine -> [{ col, y }] e altezza totale. «fisse»: colonne già assegnate (chi si apre o si chiude non salta di colonna)
   function disponi(altezze, n, fisse = null) {
     const y = Array(n).fill(0);
@@ -26,12 +29,12 @@ window.ColonneScheda = (() => {
     const applica = () => {
       if (!cont.isConnected) { oss?.disconnect(); return; }
       // Se le due colonne ci stanno solo senza le «Apparizioni nel diario» di fianco, quelle vanno in fondo alla scheda
-      if (lay) lay.classList.toggle('sch-sotto', quante(lay.clientWidth) > 1 && quante(lay.clientWidth - 360) < 2);
+      if (lay) lay.classList.toggle('sch-sotto', quante(lay.clientWidth) > 1 && comode(lay.clientWidth - 360) < 2);
       const larg = cont.clientWidth, n = quante(larg);
       if (n < 2) {
         if (!cont.classList.contains('sch-colonne')) return;
         cont.classList.remove('sch-colonne');
-        cont.style.paddingBottom = '';
+        cont.style.minHeight = '';
         for (const b of blocchi) b.style.left = b.style.top = b.style.width = '';
         return;
       }
@@ -48,12 +51,13 @@ window.ColonneScheda = (() => {
       for (const x of cont.children) if (!x.dataset.blocco && x.offsetHeight && !x.classList.contains('pf-cruscotto')) su = Math.max(su, x.getBoundingClientRect().bottom - base + SPAZIO);
       if (!su) { const c = cont.querySelector(':scope > .pf-cruscotto'); if (c) su = c.offsetHeight + SPAZIO; }
       vis.forEach((b, i) => { b.style.left = `${r.posti[i].col * (w + SPAZIO)}px`; b.style.top = `${su + r.posti[i].y}px`; });
-      cont.style.paddingBottom = `${r.alto + SPAZIO}px`;
+      // Altezza e non margine interno: la barra dei valori resta fissa in alto solo dentro il contenuto vero
+      cont.style.minHeight = `${su + r.alto + SPAZIO}px`;
     };
     applica();
     let attesa = 0;
     oss = new ResizeObserver(() => { cancelAnimationFrame(attesa); attesa = requestAnimationFrame(applica); });
     for (const x of [lay, cont, ...cont.children]) if (x) oss.observe(x, { box: 'border-box' }); // anche il cambio dei margini interni
   }
-  return { aggancia, disponi, quante };
+  return { aggancia, disponi, quante, comode };
 })();

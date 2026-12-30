@@ -9755,7 +9755,7 @@ window.creaPF1 = function creaPF1(ctx) {
   }
   // Il cruscotto resta fisso in alto o scorre con la scheda: scelta di questo dispositivo (sul telefono scorre sempre)
   const crLibero = () => leggi('pf1-cruscotto', 'fisso') === 'libero';
-  const crTasto = (libero) => ({ testo: libero ? '📌 Fissa in alto' : '↕ Fai scorrere', titolo: libero ? 'Ora la barra scorre con la scheda: clic per tenerla sempre in alto' : 'Ora la barra resta sempre in alto: clic per farla scorrere con la scheda' });
+  const crTasto = (libero) => ({ testo: libero ? '📌' : '↕', titolo: libero ? 'Ora la barra scorre con la scheda: clic per tenerla sempre in alto' : 'Ora la barra resta sempre in alto: clic per farla scorrere con la scheda' });
   // Cruscotto in cima alla scheda: i numeri che servono in gioco, sempre visibili; clic sul numero = tiro, sopra = da dove viene
   function cruscotto(p, d, c, k) {
     const id = p.id;
@@ -9780,7 +9780,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ${voce('BAB', 'bab', '', '')}
       ${voce('BMC', 'bmc', 'bmc', 'dett:bmc', ` <small>DMC ${k('dmc')}</small>`)}
       ${vel ? `<div class="pf-cr-voce"><b class="pf-cr-num">${esc(metri(vel))}</b><span class="pf-cr-etich">Velocità</span>${velPiu ? `<span class="pf-cr-dett" role="tooltip">razza ${esc(metri(velocitaRazza(d)))} ${velPiu - velTal ? ` · classe +${esc(metri(velPiu - velTal))}` : ''}${velTal ? ` · talenti +${esc(metri(velTal))}` : ''}</span>` : ''}</div>` : ''}
-      <button class="btn-mini pf-cr-fissa" data-azione="pf1-cr-fissa" title="${crTasto(crLibero()).titolo}">${crTasto(crLibero()).testo}</button>
+      <button class="btn-mini pf-cr-fissa" data-azione="pf1-cr-fissa" title="${crTasto(crLibero()).titolo}" aria-label="${crTasto(crLibero()).titolo}">${crTasto(crLibero()).testo}</button>
     </div>`;
   }
 
@@ -10879,6 +10879,7 @@ window.creaPF1 = function creaPF1(ctx) {
       el.closest('.pf-cruscotto')?.classList.toggle('pf-cr-libero', libero);
       el.textContent = crTasto(libero).testo;
       el.title = crTasto(libero).titolo;
+      el.setAttribute('aria-label', el.title);
     },
     'pf1-liv-neg'(el) {
       const p = ctx.personaggio(el.dataset.id);
