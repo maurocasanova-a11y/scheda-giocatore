@@ -2026,7 +2026,7 @@ window.creaPF1 = function creaPF1(ctx) {
     const att = livelloClasse(d, 'Attaccabrighe') ? [{ nome: 'Colpo Senz\'Armi Migliorato', fonte: 'Colpo Senz’Armi (Attaccabrighe)' }] : [];
     const intr = livelloClasse(d, 'Intrepido') ? [{ nome: 'Arma Accurata', fonte: 'Accuratezza dell’Intrepido' }] : [];
     const mon = livelloClasse(d, 'Monaco') ? [{ nome: 'Colpo Senz\'Armi Migliorato', fonte: 'Colpo Senz’Armi (Monaco)' }, ...(monacoDi(d).stordente ? [{ nome: 'Pugno Stordente', fonte: 'Monaco' }] : [])] : [];
-    return [...inq, ...talentiDoti(d), ...att, ...mon, ...talentiVigilante(d), ...talentiScelte(d), ...talentiNatura(d), ...intr, ...talentiOggetti(d), ...talentiPrestigio(d)];
+    return [...inq, ...talentiDoti(d), ...att, ...mon, ...talentiVigilante(d), ...talentiScelte(d), ...talentiNatura(d), ...intr, ...talentiOggetti(d), ...talentiPrestigio(d), ...talentiDomini(d)];
   }
   // Abilità che usano un'altra caratteristica: Conversione ed Eresia usano la SAG al posto del CAR
   const CAR_INQ = { Conversione: ['Diplomazia', 'Intimidire', 'Raggirare'], Eresia: ['Intimidire', 'Raggirare'] };
@@ -2625,7 +2625,7 @@ window.creaPF1 = function creaPF1(ctx) {
       for (const a of mis.abil) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push('Mistero ' + mis.nome); }
     }
     // Ordine del cavaliere o samurai, dote Scoprire Trappole del predatore
-    for (const [a, da] of [...abilCombattimento(d), ...abilOcculte(d), ...abilPrestigio(d)]) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push(da); }
+    for (const [a, da] of [...abilCombattimento(d), ...abilOcculte(d), ...abilPrestigio(d), ...abilDomini(d)]) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push(da); }
     // Samsaran (Frammenti del Passato): le due Conoscenze scelte sono sempre di classe
     for (const a of frammentiPassato(d)) { if (!mappa.has(a)) mappa.set(a, []); mappa.get(a).push('Frammenti del Passato'); }
     // Umani Azlanti (Linguista Dotato): Linguistica è sempre di classe
@@ -2658,7 +2658,7 @@ window.creaPF1 = function creaPF1(ctx) {
     // percorso2 / primo2: secondo percorso e suo privilegio di 1° categoria (talento Doppio Percorso)
     mitico: { grado: '', percorso: '', usati: 0, car: {}, scelte: [], primo: '', cimenti: 0, registro: [], incantesimi: [], percorso2: '', primo2: '' },
     bonus: [],
-    fede: { divinita: '', slot: [], usiBenedizioni: 0 },
+    fede: { divinita: '', slot: [], usiBenedizioni: 0, poteri: {} }, // poteri: aure dei domini accese, Tocco Resistente ceduto
     oracolo: { mistero: '', maledizione: '', rivelazioni: [], extra: '' },
     fattucchiere: { fatture: [], extra: '', filtro: 'disponibili' },
     creazioni: [], // oggetti magici creati (officina)
@@ -2800,6 +2800,7 @@ window.creaPF1 = function creaPF1(ctx) {
       ...effettiCacciatore(d),
       ...effettiFattucchiere(d, abilitaScheda(r, d)),
       ...effettiInquisitore(d),
+      ...effettiDomini(d),
       ...effettiRanger(d),
       ...effettiTratti(d),
       ...effettiVigilante(d),
@@ -2927,7 +2928,7 @@ window.creaPF1 = function creaPF1(ctx) {
       const fisso = b + m[car] + n(d.ts[k]?.varie) + grazia + ego;
       const bonus = cumula(lista);
       // Bonus situazionali: si cumulano con quelli attivi secondo le stesse regole (es. un +2 morale non si somma a un altro morale)
-      const cond = [...condRazza(d), ...condTalenti(d), ...condInvestigatore(d), ...condTreClassi(d), ...condCombattimento(d), ...condNatura(d), ...condOcculte(d), ...condPrestigio(d, m), ...(d.tsCond || [])].filter((x) => x.ts === 'tutti' || x.ts === k).map((x) => {
+      const cond = [...condRazza(d), ...condTalenti(d), ...condInvestigatore(d), ...condTreClassi(d), ...condCombattimento(d), ...condNatura(d), ...condDomini(d), ...condOcculte(d), ...condPrestigio(d, m), ...(d.tsCond || [])].filter((x) => x.ts === 'tutti' || x.ts === k).map((x) => {
         const tot = fisso + cumula([...lista, { valore: x.valore, tipo: x.tipo, fonte: x.tratto || x.testo || 'situazionale' }]);
         return { id: x.id, testo: x.testo, valore: n(x.valore), tipo: x.tipo, tratto: x.tratto || '', tot, guadagno: tot - (fisso + bonus) };
       });
@@ -3284,6 +3285,82 @@ window.creaPF1 = function creaPF1(ctx) {
     const sub = dom.sottodomini[sc.scelta.sotto];
     return dom.poteri.map((pt) => sub?.poteri.find((x) => x.sostituisce === pt.nome) || pt);
   }
+  // ---- Bonus dei domini (wiki «Dominio …», voce «Poteri Concessi») contati da soli nella scheda ----
+  // Quelli del dominio restano anche con un sottodominio; quelli legati a un potere cadono se il sottodominio lo sostituisce.
+  const ABIL_DOMINI = { Animale: ['Conoscenze (natura)'], Inganno: ['Camuffare', 'Furtività', 'Raggirare'] };
+  const TALENTI_DOMINI = { Oscurità: [['Combattere alla Cieca', 1]], Rune: [['Scrivere Pergamene', 1]], Nobiltà: [['Autorità', 8, 'Autorità']] };
+  const RES_DOMINI = { 'Resistenza al Fuoco': 'fuoco', 'Resistenza al Freddo': 'freddo', 'Resistenza ad Elettricità': 'elettricita', 'Resistenza all’Acido': 'acido' };
+  // Poteri da accendere quando si usano: [chiave, testo, effetti]
+  const AURE_DOMINI = {
+    'Aura di Protezione': { chiave: 'protezione', durata: (L) => `${L} round al giorno`, eff: (L) => [['ca', 1 + Math.floor((L - 8) / 4), 'deviazione']], res: (L) => (L >= 14 ? 10 : 5) },
+    'Aura di Deviazione': { chiave: 'deviazione', durata: (L) => `1 volta al giorno, ${L} round`, eff: () => [['ca', 2, 'deviazione']] },
+    'Aura Protettiva': { chiave: 'agathion', durata: () => '', eff: () => [['ca', 2, 'deviazione'], ['ts', 2, 'resistenza']] },
+    'Aura Distruttiva': { chiave: 'distruzione', durata: (L) => `${L} round al giorno`, eff: (L) => [['danni', Math.floor(L / 2), 'morale']] },
+    'Aura di Eroismo': { chiave: 'eroismo', durata: (L) => `${L} round al giorno`, eff: () => [['colpire', 2, 'morale'], ['ts', 2, 'morale'], ['abilita', 2, 'morale']] },
+  };
+  const resistenzaProtezione = (L) => 1 + Math.floor(L / 5);
+  const dominiScelti = (d) => (d.classi.some((cl) => CLASSI_DOMINI[nomeClasse(cl.nome)]) ? slotFede(d) : [])
+    .filter((s) => s.tipo === 'dominio' && s.livello > 0 && FEDE.domini[s.scelta.dominio])
+    .map((s) => ({ nome: s.scelta.dominio, L: s.livello, poteri: poteriSlot(s).filter((x) => x.livello <= s.livello).map((x) => x.nome) }));
+  const auraAccesa = (d, a) => !!d.fede.poteri?.[a.chiave];
+  function effettiDomini(d) {
+    const out = [];
+    for (const { nome, L, poteri } of dominiScelti(d)) {
+      const metti = (fonte, lista) => { for (const [b, v, t] of lista) out.push({ ...E(b, v, t), fonte }); };
+      // Con il Tocco Resistente il bonus passa all'alleato per 1 minuto
+      if (nome === 'Protezione' && !(poteri.includes('Tocco Resistente') && d.fede.poteri?.ceduto)) metti('Dominio della Protezione', [['ts', resistenzaProtezione(L), 'resistenza']]);
+      if (poteri.includes('Occhi di Falco')) metti('Occhi di Falco (sottodominio della Piuma)', [['abil:Percezione', Math.max(1, Math.floor(L / 2)), 'razziale']]);
+      for (const pt of poteri) if (AURE_DOMINI[pt] && auraAccesa(d, AURE_DOMINI[pt])) metti(`${pt} (dominio)`, AURE_DOMINI[pt].eff(L));
+    }
+    return out;
+  }
+  function condDomini(d) {
+    const out = [];
+    for (const { L, poteri } of dominiScelti(d)) {
+      if (poteri.includes('Mente Protetta')) out.push({ id: 'dom-mente', testo: 'contro effetti di influenza mentale', valore: 2, tipo: 'cognitivo', ts: 'tutti', tratto: 'Mente Protetta (dominio del Vuoto)' });
+      if (poteri.includes('Percepire Trappole')) out.push({ id: 'dom-trappole', testo: 'contro le trappole', valore: Math.floor(L / 3), tipo: 'senza tipo', ts: 'riflessi', tratto: 'Percepire Trappole (dominio della Giungla)' });
+    }
+    return out;
+  }
+  function resistenzeDomini(d) {
+    const out = [];
+    for (const { nome, L, poteri } of dominiScelti(d)) for (const pt of poteri) {
+      const tipo = RES_DOMINI[pt], aura = AURE_DOMINI[pt];
+      if (tipo) out.push({ id: `auto-dominio-${tipo}`, nome: `Dominio ${nome}`, tipo, valore: L >= 12 ? 20 : 10, immune: L >= 20, auto: true });
+      if (aura?.res && auraAccesa(d, aura)) for (const [k] of ENERGIE) out.push({ id: `auto-aura-${k}`, nome: pt, tipo: k, valore: aura.res(L), auto: true });
+    }
+    return out;
+  }
+  const talentiDomini = (d) => dominiScelti(d).flatMap((x) => (TALENTI_DOMINI[x.nome] || []).filter(([, l, potere]) => x.L >= l && (!potere || x.poteri.includes(potere))).map(([nome]) => ({ nome, fonte: `Dominio ${x.nome}` })));
+  const abilDomini = (d) => dominiScelti(d).flatMap((x) => (x.nome === 'Conoscenza' ? CONOSCENZE : ABIL_DOMINI[x.nome] || []).map((a) => [a, `Dominio ${x.nome}`]));
+  const velocitaDomini = (d) => (dominiScelti(d).some((x) => x.nome === 'Viaggio') ? 3 : 0);
+  // Che cosa sta contando la scheda per un dominio, con le caselle dei poteri da accendere
+  function bonusDominio(p, d, c, sc) {
+    const x = dominiScelti(d).find((y) => y.nome === sc.scelta.dominio && y.L === sc.livello);
+    if (!x) return '';
+    const { nome, L, poteri } = x;
+    const voci = [];
+    if (nome === 'Protezione') voci.push(`+${resistenzaProtezione(L)} di resistenza a tutti i tiri salvezza`);
+    if (nome === 'Viaggio') voci.push('+3 m alla velocità base');
+    if (nome === 'Conoscenza') voci.push('tutte le Conoscenze sono abilità di classe');
+    if (ABIL_DOMINI[nome]) voci.push(`di classe: ${ABIL_DOMINI[nome].join(', ')}`);
+    for (const t of talentiDomini(d).filter((t) => t.fonte === `Dominio ${nome}`)) voci.push(`talento bonus ${t.nome}`);
+    for (const pt of poteri) if (RES_DOMINI[pt]) voci.push(L >= 20 ? `immunità: ${RES_DOMINI[pt].replace('elettricita', 'elettricità')}` : `resistenza ${RES_DOMINI[pt].replace('elettricita', 'elettricità')} ${L >= 12 ? 20 : 10}`);
+    if (poteri.includes('Occhi di Falco')) voci.push(`+${Math.max(1, Math.floor(L / 2))} razziale a Percezione`);
+    if (poteri.includes('Mente Protetta')) voci.push('+2 cognitivo ai TS contro influenza mentale');
+    if (nome === 'Gloria') voci.push('CD +2 per l’energia positiva che ferisce i non morti (da aggiungere al tiro)');
+    if (poteri.includes('Benedizione del Sole')) voci.push(`+${L} ai danni dell’energia positiva contro i non morti (da aggiungere al tiro)`);
+    const casella = (k, testo) => `<label class="pf-chk"><input type="checkbox" data-pf1="fede|poteri|${k}" data-id="${p.id}" ${d.fede.poteri?.[k] ? 'checked' : ''} data-ridisegna-pf1> ${esc(testo)}</label>`;
+    const scritta = { ca: 'CA', ts: 'tiri salvezza', danni: 'danni', colpire: 'colpire', abilita: 'abilità' };
+    const caselle = [
+      ...(nome === 'Protezione' && poteri.includes('Tocco Resistente') ? [casella('ceduto', `Tocco Resistente: bonus ceduto a un alleato per 1 minuto (${Math.max(0, 3 + c.m.SAG)} volte al giorno)`)] : []),
+      ...poteri.filter((pt) => AURE_DOMINI[pt]).map((pt) => {
+        const a = AURE_DOMINI[pt];
+        return casella(a.chiave, `${pt} attiva: ${a.eff(L).map(([b, v, t]) => `+${v} ${t} a ${scritta[b]}`).join(', ')}${a.res ? `, resistenza ${a.res(L)} a tutte le energie` : ''}${a.durata(L) ? ` (${a.durata(L)})` : ''}`);
+      }),
+    ];
+    return `${voci.length ? `<p class="pf-aiuto"><b>Bonus del dominio:</b> ${esc(voci.join(' · '))}</p>` : ''}${caselle.length ? `<div class="pf-riga">${caselle.join('')}</div>` : ''}`;
+  }
   function incantesimiSlot(sc) {
     if (inquisizioneDi(sc.scelta.dominio)) return [];
     const dom = FEDE.domini[sc.scelta.dominio];
@@ -3451,7 +3528,7 @@ window.creaPF1 = function creaPF1(ctx) {
       }).join('');
       return `<div class="fede-slot">${testa}
         ${inqScelta ? `<p class="muto pf-aiuto">Inquisizione al posto del dominio: niente incantesimi di dominio. CD dei poteri 10 + ½ livello da inquisitore + mod. SAG; LI delle capacità magiche pari al livello da inquisitore. Divinità: ${esc(INQUISIZIONI[inqScelta]?.divinita || '')}.</p>` : ''}
-        <ul class="fede-poteri">${poteri}</ul>
+        <ul class="fede-poteri">${poteri}</ul>${bonusDominio(p, d, c, sc)}
         ${incantesimi ? `<div class="fede-inc-lista"><span class="muto">Incantesimi di dominio${caster ? ' (+ li aggiunge agli incantesimi)' : ''}:</span>${incantesimi}</div>` : ''}
       </div>`;
     }).join('');
@@ -5766,7 +5843,7 @@ window.creaPF1 = function creaPF1(ctx) {
       talenti: Math.max(0, (L >= 2 ? 2 + Math.floor((L - 2) / 4) : L) - toltiAlLivello(d, 'Monaco', 'Talento Bonus', L)),
     };
   }
-  const velocitaClasse = (d) => (livelloClasse(d, 'Barbaro') ? barbaroDi(d).velocita : 0) + (livelloClasse(d, 'Monaco') ? monacoDi(d).velocita : 0) + (livelloClasse(d, 'Morfico') ? velocitaMorfico(d) : 0) + velocitaNatura(d) + velocitaPrestigio(d);
+  const velocitaClasse = (d) => (livelloClasse(d, 'Barbaro') ? barbaroDi(d).velocita : 0) + (livelloClasse(d, 'Monaco') ? monacoDi(d).velocita : 0) + (livelloClasse(d, 'Morfico') ? velocitaMorfico(d) : 0) + velocitaNatura(d) + velocitaPrestigio(d) + velocitaDomini(d);
 
   function effettiTreClassi(d) {
     const out = [];
@@ -8260,7 +8337,7 @@ window.creaPF1 = function creaPF1(ctx) {
     for (const [tipo, valore, tratto] of razzaDi(d)?.resistenze || []) if (!viaTratti.has(chiaveTratto(tratto))) out.push({ id: `auto-razza-${tipo}`, nome: `${tratto} (razza)`, tipo, valore, auto: true });
     for (const a of alternativiScelti(d)) for (const [tipo, valore] of a.resistenze || []) out.push({ id: `auto-razza-${tipo}`, nome: `${a.nome} (razza)`, tipo, valore, auto: true });
     const riMon = livelloClasse(d, 'Monaco') >= 13 ? monacoDi(d).ri : 0; // Anima Adamantina
-    out.push(...resistenzeNatura(d), ...resistenzeOcculte(d), ...resistenzePrestigio(d));
+    out.push(...resistenzeNatura(d), ...resistenzeOcculte(d), ...resistenzePrestigio(d), ...resistenzeDomini(d));
     if (riMon) out.push({ id: 'auto-monaco-ri', nome: 'Anima Adamantina (Monaco)', tipo: 'ri', valore: riMon, auto: true });
     // Mastro Chimico con Mutageno Draconico, in forma mutagena: resistenza 20 all'energia del drago scelto
     const drago = livMC(d) && d.alchimista?.mutageno?.attivo && avanzatoMC(d, 'Mutageno Draconico') ? DRAGHI_MC.find((x) => x[0] === d.chimico?.drago) : null;
@@ -8336,7 +8413,7 @@ window.creaPF1 = function creaPF1(ctx) {
       <p class="muto pf-aiuto">Resistenza all'energia: ignora quel numero di danni del tipo per ogni attacco. RI: chi lancia un incantesimo su di te deve fare 1d20 + livello dell'incantatore almeno pari alla RI${R.ri.valore ? ` (${R.ri.valore})` : ''}. Fonti dello stesso tipo non si sommano: vale la più alta.</p>`;
     const auto = R.fonti.filter((f) => f.auto).map((f) => `<div class="pf-riga res-fonte auto">
         <span class="res-auto">automatica</span><b>${esc(f.nome)}</b>
-        <span>${f.tipo === 'fortificazione' ? `Fortificazione ${f.valore}%` : f.tipo === 'ri' ? `RI ${f.valore}` : `Resistenza all'energia ${f.valore}`}</span>
+        <span>${f.tipo === 'fortificazione' ? `Fortificazione ${f.valore}%` : f.tipo === 'ri' ? `RI ${f.valore}` : f.immune ? 'Immunità' : `Resistenza all'energia ${f.valore}`}</span>
         ${f.creazione ? `<label>tipo <select data-pf1="creazioni#${f.creazione}|energia" data-id="${id}" data-ridisegna-pf1>${opz([['', '— quale energia? —'], ...ENERGIE.map(([k, nome]) => [k, nome])], f.tipo)}</select></label>${!f.tipo ? '<span class="oltre">⚠ scegli il tipo</span>' : ''}` : ''}
       </div>`).join('');
     const nomeTipoRes = (t) => TIPI_RES.find((y) => y[0] === t)?.[1] || t || '';
@@ -8356,7 +8433,7 @@ window.creaPF1 = function creaPF1(ctx) {
         <button class="btn-x" data-azione="pf1-rimuovi" data-id="${id}" data-lista="resistenze|fonti" data-elem="${f.id}" title="Togli">×</button></div>` });
     }).join('');
     return `${riassunto}
-      ${auto ? `<h4>Dall'equipaggiamento indossato</h4>${auto}` : ''}
+      ${auto ? `<h4>Contate da sole (razza, classe, domini, equipaggiamento)</h4>${auto}` : ''}
       <h4>Altre fonti</h4>${manuali || '<p class="muto">Nessuna: aggiungi razza, incantesimi (es. Resistere all\'Energia), oggetti, capacità di classe…</p>'}
       <div class="pf-piede"><button class="btn-piccolo" data-azione="pf1-res-aggiungi" data-id="${id}">+ Resistenza</button>
         <span class="muto">Le armature e gli scudi indossati con Fortificazione, Resistenza agli Incantesimi o Resistenza all'Energia (creati nell'officina o con la capacità nel nome) si contano da soli.</span></div>`;
@@ -13217,6 +13294,7 @@ window.creaPF1 = function creaPF1(ctx) {
     attacchiCineta: (p) => attacchiCineta(dati(p), calcola(p, ctx.regDi(p))), bruciaCineta,
     attacchiDruido: (p) => attacchiDruido(dati(p), calcola(p, ctx.regDi(p))), formeDruido, attacchiMostro,
     attacchiForma: (p) => attacchiForma(dati(p), calcola(p, ctx.regDi(p))), scelteCombattimento: () => SCELTE,
+    resistenzeDi: (p) => resistenzeDi(dati(p)),
     velocitaClasse: (p) => velocitaClasse(dati(p)) + velocitaTalenti(dati(p)),
     rangerDi: (p) => rangerDi(dati(p)),
     convocatoreDi: (p) => convocatoreDi(dati(p), calcola(p, ctx.regDi(p)).m),
