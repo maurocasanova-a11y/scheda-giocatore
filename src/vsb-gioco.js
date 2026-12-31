@@ -119,7 +119,8 @@ window.creaVSBGioco = function creaVSBGioco(ctx, api) {
       if (r.dadi <= 0) return errore('Riserva di dadi vuota: niente da tirare');
       fissa = Math.max(2, Math.min(10, (n(diff) || (typeof x.diff === 'number' ? x.diff : 6)) + r.piu));
     }
-    const e = spendi(p, costo);
+    // I rituali si preparano con calma: il loro sangue non conta nel limite del turno
+    const e = spendi(p, { ...costo, lento: !!x.rituale });
     if (e) return errore(esc(e));
     const speso = [costo.s ? `${costo.s} Sangue` : '', costo.v ? `${costo.v} Volontà` : '', costo.V ? '1 pallino di Volontà' : ''].filter(Boolean).join(', ');
     let esito = true;

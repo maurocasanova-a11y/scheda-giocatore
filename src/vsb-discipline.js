@@ -349,38 +349,38 @@
 1|Risveglio con la Freschezza della Sera|In caso di pericolo ti svegli di giorno, senza il limite del Sentiero.|304
 1|Scudo di Ambrus Kelemen|Un ciondolo con tante cariche quanta è la tua Taumaturgia: dadi per non farsi sorprendere o per assorbire.|304
 1|Rito d’Introduzione|(Tremere) Ti presenti al reggente e al clan della città con il pensiero.|312
-2|Arma Infuocata|3 Punti Sangue e 1 danno: l’arma fa danni aggravati per tanti colpi quanti i successi.|304
-2|Cammino del Sangue|Scopri generazione, clan, antenati e vincoli di chi ha dato il sangue.|305
+2|Arma Infuocata|3 Punti Sangue e 1 danno: l’arma fa danni aggravati per tanti colpi quanti i successi.|304|||s3
+2|Cammino del Sangue|Con 1 Punto Sangue del soggetto scopri la sua generazione, il clan e un antenato per successo; con 3 successi anche i Vincoli di Sangue.|305
 2|Comunione con il Cainita|Parli col pensiero con un altro vampiro a qualsiasi distanza.|305
 2|Estinguere|Per la notte spegni con una parola tanti fuochi quanti i successi.|305
 2|Evoca Spirito Guardiano|Uno spirito ti avverte dei pericoli per 24 ore.|305
-2|Sollievo della Terra Natale|Terra natia e 2 Punti Sangue: un unguento che guarisce 1 danno aggravato a notte.|305
-2|Testimone dei Sussurri|Un occhio o un orecchio che spia per te da lontano.|305
-2|Indossare la Maschera delle Ombre|Tu e i tuoi compagni diventate trasparenti e silenziosi, un’ora per successo.|305
-2|Tutela|Un sigillo che ferma chi non ha abbastanza pallini nell’Attributo che hai scelto.|305
-3|Assistenti Animati|Gli oggetti di una stanza lavorano per te, una notte per successo.|306
-3|Asta della Quiete Tardiva|Un paletto di sorbo che, spezzandosi, striscia da solo verso il cuore.|306
-3|Kihanah di Samira|Un genio risponde a tre domande di cui nessuno sa la risposta.|306
+2|Sollievo della Terra Natale|Terra natia e 2 Punti Sangue: un unguento che guarisce 1 danno aggravato a notte.|305|||s2
+2|Testimone dei Sussurri|Un occhio o un orecchio che spia per te da lontano: pronto dopo una settimana, poi 1 Punto Sangue ogni volta che lo usi.|305|||s3
+2|Indossare la Maschera delle Ombre|Tu e al massimo tanti compagni quanta è la tua Prontezza diventate trasparenti e silenziosi, un’ora per successo.|305
+2|Tutela|Un sigillo che ferma chi, nell’Attributo che hai scelto, ha meno pallini del livello del rituale (almeno 2). Dura una settimana per successo.|305
+3|Assistenti Animati|Gli oggetti di una stanza lavorano per te, una notte per successo: 1 Punto Sangue ogni 3 metri.|306|||s1+
+3|Asta della Quiete Tardiva|Un paletto di sorbo che, spezzandosi, striscia da solo verso il cuore: lo raggiunge con 15 successi. Incantato una notte per successo.|306|||s3
+3|Kihanah di Samira|Un genio risponde a tre domande di cui nessuno sa la risposta.|306|||s3
 3|Passaggio Incorporeo|Attraverso uno specchio diventi incorporeo fino all’alba o finché non lo riattraversi.|307
-3|Scrutare il Focolare|Senti chi si trova nel rifugio, una settimana per successo.|307
-3|Specchio della Seconda Vista|Lo specchio mostra la vera forma di ogni creatura.|307
+3|Scrutare il Focolare|Senti chi si trova nel rifugio, una settimana per successo (Percezione + Sesto Senso, diff. 6, per sapere dove).|307|||v1
+3|Specchio della Seconda Vista|Lo specchio mostra la vera forma di ogni creatura, una notte per successo.|307
 3|Vincolare il Famiglio|Uno spirito prende il corpo di un animale e ti serve.|307
 3|Spostamento dello Pneuma|(Setiti) Trasferisci l’anima di un mortale in un animale.|310
 4|Arma Animata|Un’arma combatte da sola, cinque turni per successo.|308
 4|Camminare nel Fuoco|Per una notte niente Rötschreck per le fiamme e +5 dadi per assorbirle.|308
-4|Candela del Tormento|Una candela manda un poltergeist contro la vittima.|308
+4|Candela del Tormento|Una candela manda un poltergeist contro la vittima, per 24 ore ogni 20 minuti in cui brucia: 1 Punto Sangue ciascuno, al massimo uno per successo.|308|||s1+
 4|Cuore di Pietra|Il cuore diventa roccia: quasi impossibile impalarti, ma i sentimenti si spengono.|308
 4|Invisibili Catene del Vincolo|Catene invisibili bloccano tanti bersagli quanto il tuo Occulto (Forza, 2 successi a diff. 8, per liberarsi).|309
 4|Scrutare|In uno specchio nero vedi e senti a distanza, un’ora per successo.|309
-4|Anima dell’Omuncolo|(Tremere) Dalla tua carne nasce un omuncolo che ti obbedisce.|312
+4|Anima dell’Omuncolo|(Tremere) Dalla tua carne nasce un omuncolo che ti obbedisce: ti costa 2 danni aggravati e un tiro di Volontà (diff. 6), poi 1 Punto Sangue a settimana.|312
 5|Consacrare il Rifugio|I Rituali del Rifugio lanciati qui sono permanenti e a −3 di difficoltà.|309
-5|Fuga verso un Vero Rifugio|Con 1 Volontà ti teletrasporti nel cerchio preparato nel tuo rifugio.|309
-5|Incantare Talismano|Un oggetto che potenzia la tua magia: +2 dadi alla Via principale, +1 ai rituali.|309
+5|Fuga verso un Vero Rifugio|Con 1 Volontà ti teletrasporti nel cerchio del tuo rifugio. Prepararlo richiede 6 notti da 3 Punti Sangue (una in meno ogni 2 successi).|309
+5|Incantare Talismano|Un oggetto che potenzia la tua magia: +2 dadi alla Via principale, +1 ai rituali. Una prova ogni settimana per un mese (1 Volontà ciascuna): servono 20 successi.|309|INT+Occulto|8
 5|Liberarsi dalle Catene|Togli un Vincolo di Sangue: 5 danni aggravati e un pallino di Volontà a chi si libera.|310
 5|Sonno di Pietra|Di giorno sei pietra indistruttibile.|310
 5|Riconsegnare il Cuore|(Assamiti) Per un’ora per successo il bersaglio sente le colpe come se avesse Umanità 9.|310
-5|Rito di Marduk Ucciso e Risorto|(Assamiti) L’amaranto della vittima ferisce anche il sire e la sua stirpe.|310
-5|Ingannare la Bilancia di Ade|(Setiti) Togli il cuore dal corpo: niente paletti né amaranto, ma il cuore va nascosto.|311`,
+5|Rito di Marduk Ucciso e Risorto|(Assamiti) Se l’amaranto riesce prima dell’alba, anche il sire della vittima e i loro infanti perdono 1 Punto Sangue e 3 Volontà, che vanno all’uccisore.|310
+5|Ingannare la Bilancia di Ade|(Setiti) Togli il cuore dal corpo: niente paletti né amaranto, −2 alla difficoltà contro la frenesia, ma il cuore va nascosto. Prova prolungata: 5 successi per il cuore, 12 per la mummia.|311|DES+Medicina|7`,
     },
     Necromanzia: {
       nota: 'Costo e tiro cambiano da potere a potere. Rituali: Intelligenza + Occulto, difficoltà livello + 3 (massimo 9).',
@@ -441,22 +441,25 @@
 5|Grido nella Notte|v1|PER+Occulto|6|Alleati: −1 alla difficoltà per successo; nemici: 1 danno aggravato. 1 Punto Sangue per ogni bersaglio in più.|288` },
       },
       rituali: `
-1|Fuoco Fatuo|Il bersaglio brilla negli Inferi: −1 di difficoltà per i fantasmi contro di lui.|288
+1|Fuoco Fatuo|Il bersaglio brilla negli Inferi: −1 di difficoltà per la magia dei fantasmi contro di lui, un’ora per successo.|288
 1|Pietra della Conoscenza|Una pietra che indica dove si trova una persona, viva o morta.|288
 1|Richiamo dei Morti Famelici|Il bersaglio sente le voci dei morti: +2 alla difficoltà di udito.|289
 1|Vista Finale|Dagli occhi di un cadavere vedi i suoi ultimi momenti.|289
 2|La Mano della Gloria|Una mano-candela che addormenta i mortali di una casa.|289
 2|Memento Mori|Per una settimana la vittima ha visioni della propria morte (Coraggio, diff. 7).|289
-2|Occhio della Strega|L’occhio di un morto al posto del tuo: vedi per sempre come i fantasmi, −1 ad Aspetto.|289
-2|Preparare il Recipiente|Fino all’alba è facile per uno spirito possedere il soggetto.|290
-2|Rifiuto di Antonio|La vittima non può morire: guadagna livelli di salute fantasma.|290
-3|Scudo della Tempesta|Un cerchio che i fantasmi non possono varcare.|290
+2|Occhio della Strega|L’occhio di un morto al posto del tuo: vedi per sempre come i fantasmi; −1 ad Aspetto, +1 alla difficoltà della vista e delle Discipline che usano lo sguardo.|289
+2|Preparare il Recipiente|Fino all’alba chi prova a possedere il soggetto ha 2 successi automatici.|290
+2|Rifiuto di Antonio|La vittima guadagna un livello di salute fantasma per successo e non muore; alla fine quei danni diventano aggravati. Ti toglie 1 pallino di Volontà finché dura.|290
+2|Totenpass|(Impundulu) Un mortale «muore» per finta: la sua anima vede gli Inferi e parla con i fantasmi, senza poterli toccare.|290
+3|Scudo della Tempesta|Un cerchio che per 15 minuti i fantasmi non possono varcare (+2 alla loro magia contro chi è dentro). Prima una danza: Destrezza + Espressione Artistica, diff. 6 (7 in combattimento), e 1 danno contundente.|290|||s1
 3|Strepito dei Dannati|Nessuno può origliare oltre una linea di cenere.|290
 3|Tamburi dell’Incubo|I fantasmi tormentano i sogni di un nemico.|290
 4|Bastone del Diavolo|Un’arma che ferisce i fantasmi; 1 Volontà per attivarla una scena.|291
+4|Visione di Sant’Antonio|Tre dosi di grano per successo: chi le mangia ha la Visione del Sudario per tante ore quanta è la tua Costituzione.|291
 5|Gelo dell’Oblio|Dal fuoco solo danni letali e niente Rötschreck, per tante notti quanto il tuo Occulto.|291
-5|Mano del Morto|Il bersaglio marcisce insieme a una mano mozzata.|292
-5|Soggiorno Orfico|La tua anima vaga negli Inferi un’ora per successo.|292`,
+5|Mano del Morto|Il bersaglio marcisce insieme a una mano mozzata e perde via via tutti i livelli di salute. Costa 2 Punti Sangue per ogni suo pallino di Costituzione e Robustezza.|292|||s2+
+5|Soggiorno Orfico|La tua anima vaga negli Inferi un’ora per successo.|292
+5|Tesori dell’Ade|In 6 ore, bruciandone una copia, porti qui dagli Inferi una reliquia che hai già visto: resta fino alla vigilia di Ognissanti. Ognuna una volta ogni cento anni.|292`,
     },
     'Misticismo Abissale': {
       nota: 'Solo rituali: si imparano fino al livello di Misticismo Abissale. Senza altra indicazione si tira Intelligenza + Occulto.',
@@ -464,14 +467,14 @@
       rituali: `
 1|Occhi dell’Abisso|Evochi piccole spie d’ombra (diff. 6), dopo un danno aggravato e una prova di Rötschreck (diff. 4).|272|INT+Occulto|6
 1|Penetrare il Velo|Ottieni per sempre il Pregio Scurovisione.|272|PCZ+Occulto|8
-2|Comunione di Tenebre|1 Volontà: ogni successo guarisce con 1 Punto Sangue 2 danni letali o 4 contundenti.|272|COS+Occulto|8
-3|Il Terzo Occhio di Riccardo Argentis|Un occhio d’ombra sulla fronte ti protegge dai danni.|272
+2|Comunione di Tenebre|1 Volontà: ogni successo guarisce con 1 Punto Sangue 2 danni letali o 4 contundenti.|272|COS+Occulto|8|v1 s1+
+3|Il Terzo Occhio di Riccardo Argentis|Un occhio d’ombra sulla fronte: se ti colgono di sorpresa reagisci e un braccio d’ombra attacca, 1 dei Punti Sangue investiti ogni volta.|272|||s1+
 3|Richiamare l’Ombra Affamata|Evochi un soldato dell’Abisso, affamato e poco obbediente.|273|INT+Occulto|9
 3|Rivelazione di Baldassarre|Una moneta che fa impazzire chi la possiede.|273
 4|Riflessi della Rivelazione Cava|In una sfera d’ombra vedi luoghi e persone lontani.|273|PCZ+Occulto|7
-5|Conoscenza dell’Abisso|Poni una domanda all’Abisso: più conta la risposta, più è rischioso.|273|INT+Occulto|8
-6|Nel Baratro|Attraversi l’Abisso per arrivare in un luogo dove sei già stato (3 Punti Sangue).|274
-7|Invocazione della Segreta|Le ombre inghiottono una vittima che vedi (3 Punti Sangue).|274|PCZ+Occulto|6
+5|Sussurri al Buio|Poni una domanda all’Abisso: più conta la risposta, più è rischioso.|273|INT+Occulto|8
+6|Nel Baratro|Attraversi l’Abisso per arrivare in un luogo dove sei già stato (3 Punti Sangue). Per uscirne Prontezza + Ottenebramento, diff. 6.|274|||s3
+7|Invocazione della Segreta|Le ombre inghiottono una vittima che vedi (3 Punti Sangue), per tante notti quanto il tuo Ottenebramento.|274|PCZ+Occulto|6|s3
 8|Rivendicazione di Lord Aludian|Prova prolungata: un’area diventa Abisso, 5 metri ogni 5 successi.|274|PER+Occulto|8
 9|Urlo che Annichilisce la Luce|L’Abisso copre il cielo. Prima serve una settimana di silenzio assoluto.|275|INT+Occulto|8`,
     },
@@ -497,8 +500,8 @@
     },
   };
   const rituali = (testo) => testo.trim().split('\n').filter(Boolean).map((r) => {
-    const [liv, nome, effetto, pag, tiro, diff] = r.split('|');
-    return { liv: Number(liv), nome, effetto, pag: Number(pag), costo: '', tiro: tiro || 'INT+Occulto', diff: diff ? Number(diff) : Math.min(9, Number(liv) + 3), rituale: true };
+    const [liv, nome, effetto, pag, tiro, diff, costo] = r.split('|');
+    return { liv: Number(liv), nome, effetto, pag: Number(pag), costo: costo || '', tiro: tiro || 'INT+Occulto', diff: diff ? Number(diff) : Math.min(9, Number(liv) + 3), rituale: true };
   });
   for (const s of Object.values(STREGONERIE)) {
     s.rituali = rituali(s.rituali);

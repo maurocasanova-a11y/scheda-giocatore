@@ -48,6 +48,7 @@ window.creaVSB = function creaVSB(ctx) {
     for (const k of Object.keys(base)) if (d[k] === undefined) d[k] = base[k];
     for (const s of ['crea', 'liberi', 'px']) for (const k of Object.keys(base[s])) if (d[s][k] === undefined) d[s][k] = base[s][k];
     if (d.via === 'Via Caeli') d.via = 'Via di Cristo'; // nome delle versioni precedenti
+    for (const r of d.rituali) if (r.nome === 'Conoscenza dell’Abisso') r.nome = 'Sussurri al Buio'; // idem
     const L = livelli(d).length;
     if (!Array.isArray(d.salute) || d.salute.length !== L) d.salute = [...(d.salute || []).filter(Boolean), ...Array(L).fill('')].slice(0, L);
     return d;
