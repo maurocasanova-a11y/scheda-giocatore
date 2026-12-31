@@ -10372,27 +10372,27 @@ window.creaPF1 = function creaPF1(ctx) {
       ${cruscotto(p, d, c, k)}
       <nav class="pf-linguette" aria-label="Parti della scheda">
         ${CATEGORIE_SCHEDA.map(([k2, t, ic]) => `<button class="${catScheda === k2 ? 'attiva' : ''}" data-azione="pf1-categoria" data-k="${k2}" aria-pressed="${catScheda === k2}"><span aria-hidden="true">${ic}</span> ${t}</button>`).join('')}
-        <span class="pf-ling-destra">
-          <span class="pf-modo" role="group" aria-label="Modalità della scheda">
-            <button class="${modoScheda !== 'tavolo' ? 'attiva' : ''}" data-azione="pf1-modo" data-k="costruzione" title="Tutte le sezioni, anche quelle per costruire il personaggio">🔨 Costruzione</button>
-            <button class="${modoScheda === 'tavolo' ? 'attiva' : ''}" data-azione="pf1-modo" data-k="tavolo" title="Solo quello che si usa in partita: razza, classi, avanzamento, tratti e officina si nascondono">🎲 Al tavolo</button>
+      </nav>
+      <div class="pf-barra pf-comandi">
+        <span class="pf-modo" role="group" aria-label="Modalità della scheda">
+            <button class="${modoScheda !== 'tavolo' ? 'attiva' : ''}" data-azione="pf1-modo" data-k="costruzione" title="Tutte le sezioni, anche quelle per costruire il personaggio" aria-label="Costruzione">🔨 <span class="testo-medio">Costruzione</span></button>
+            <button class="${modoScheda === 'tavolo' ? 'attiva' : ''}" data-azione="pf1-modo" data-k="tavolo" title="Solo quello che si usa in partita: razza, classi, avanzamento, tratti e officina si nascondono" aria-label="Al tavolo">🎲 <span class="testo-medio">Al tavolo</span></button>
           </span>
           <label class="pf-cerca"><span aria-hidden="true">🔍</span><input id="pf1-cerca" type="search" value="${esc(cercaScheda)}" placeholder="Cerca nella scheda…" aria-label="Cerca nella scheda"><small class="pf-cerca-conto muto"></small></label>
-        </span>
-      </nav>
-      ${fare.length ? `<div class="pf-da-fare"><b>📌 Da fare:</b>${fare.map((x) => `<button class="pf-fare" ${x.sez ? `data-azione="pf1-vai" data-sez="${x.sez}"` : 'disabled'}>${esc(x.testo)}</button>`).join('')}</div>` : ''}
-      <div class="pf-barra">
-        <span class="muto">Bonus attivi: <b class="pf-attivi">${k('bonusAttivi')}</b></span>
-        <a class="bottone" href="#/personaggio/${id}/tavolo">📋 Vista da tavolo</a>
-        <button data-azione="pf1-riposo" data-id="${id}" title="Recupera PF pari al livello, slot di incantesimo e potere mitico">🌙 Riposo (8 ore)</button>
-        <button data-azione="scrittura-apri" title="Sfondo di Pathfinder 1, carattere e grandezza dei testi">🎨 Sfondo</button>
+        <button data-azione="pf1-riposo" data-id="${id}" title="Riposo di 8 ore: recupera PF pari al livello, slot di incantesimo e potere mitico" aria-label="Riposo (8 ore)">🌙 Riposo <span class="testo-medio">(8 ore)</span></button>
         ${(() => {
-          if (!GIOCATORE) return `<button class="primario" data-azione="pf1-livello-apri" data-id="${id}" title="Avanzamento guidato al livello successivo">⬆ Sali di livello</button>`;
+          if (!GIOCATORE) return `<button class="primario" data-azione="pf1-livello-apri" data-id="${id}" title="Avanzamento guidato al livello successivo">⬆ Sali <span class="testo-stretto">di livello</span></button>`;
           const manca = mancaPerSalire(p, d, c);
-          return manca.length ? `<button class="primario" disabled title="Completa prima il livello attuale">⬆ Sali di livello</button>`
-            : `<button class="primario" data-azione="pf1-livello-apri" data-id="${id}" title="Avanzamento guidato al livello successivo">⬆ Sali di livello</button>`;
+          return manca.length ? `<button class="primario" disabled title="Completa prima il livello attuale">⬆ Sali <span class="testo-stretto">di livello</span></button>`
+            : `<button class="primario" data-azione="pf1-livello-apri" data-id="${id}" title="Avanzamento guidato al livello successivo">⬆ Sali <span class="testo-stretto">di livello</span></button>`;
         })()}
+        <details class="menu-altro"><summary title="Vista da tavolo e sfondo" aria-label="Altri comandi della scheda">⋯</summary><div>
+          <a class="bottone" href="#/personaggio/${id}/tavolo" title="Riepilogo compatto, da stampare o esportare">📋 Vista da tavolo e stampa</a>
+          <button data-azione="scrittura-apri" title="Sfondo di Pathfinder 1, carattere e grandezza dei testi">🎨 Sfondo e caratteri</button>
+        </div></details>
       </div>
+      ${fare.length ? `<div class="pf-da-fare"><b>📌 Da fare:</b>${fare.map((x) => `<button class="pf-fare" ${x.sez ? `data-azione="pf1-vai" data-sez="${x.sez}"` : 'disabled'}>${esc(x.testo)}</button>`).join('')}</div>` : ''}
+      <p class="muto pf-riga-bonus">Bonus attivi: <b class="pf-attivi">${k('bonusAttivi')}</b></p>
       ${GIOCATORE && salita?.pgId !== id ? (() => { const manca = mancaPerSalire(p, d, c); return manca.length ? `<div class="pannello pf-da-completare"><b>${d.classi.length ? `Per completare il ${c.liv}° livello` : 'Per iniziare'}</b>${d.classi.length ? ' (poi potrai salire al successivo)' : ''}:<ul>${manca.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; })() : ''}
       ${salita?.pgId === id ? sezioneSalita(p, d, c, r) : ''}
       ${sezione('razza', 'Razza', sezioneRazza(p, d, c))}

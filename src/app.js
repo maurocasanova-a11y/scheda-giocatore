@@ -2349,15 +2349,29 @@
   }
 
   // Barra laterale ridotta alle icone: preferenza di questo dispositivo. Le campagne diventano due lettere
+  // Sui tablet (finestra stretta) è sempre ridotta: aperta sta sopra la pagina e si richiude da sola
+  const barraStretta = window.matchMedia?.('(max-width: 1000px)');
+  let barraSopra = false;
   function barraRidotta(cambia) {
-    const h = document.documentElement;
+    const h = document.documentElement, stretta = !!barraStretta?.matches && !GIOCATORE;
     let si = false;
-    try { if (cambia) localStorage.setItem('barra-ridotta', localStorage.getItem('barra-ridotta') === '1' ? '0' : '1'); si = localStorage.getItem('barra-ridotta') === '1'; } catch { si = !!cambia && !h.classList.contains('barra-ridotta'); }
+    if (stretta) { if (cambia) barraSopra = !barraSopra; si = !barraSopra; } else barraSopra = false;
+    h.classList?.toggle?.('barra-sopra', stretta && barraSopra);
+    if (!stretta) try { if (cambia) localStorage.setItem('barra-ridotta', localStorage.getItem('barra-ridotta') === '1' ? '0' : '1'); si = localStorage.getItem('barra-ridotta') === '1'; } catch { si = !!cambia && !h.classList.contains('barra-ridotta'); }
     h.classList?.toggle?.('barra-ridotta', si);
     const b = $('#barra-riduci');
-    if (b) { b.textContent = si ? '»' : '«'; b.title = si ? 'Allarga la barra laterale' : 'Riduci la barra laterale alle icone'; }
+    if (b) { b.setAttribute('aria-expanded', String(!si)); b.textContent = si ? '»' : '«'; b.title = si ? 'Allarga la barra laterale' : 'Riduci la barra laterale alle icone'; }
     for (const a of document.querySelectorAll('#nav a')) a.title = si ? a.textContent.trim() : '';
   }
+  const chiudiBarraSopra = () => { if (barraSopra) { barraSopra = false; barraRidotta(); } };
+  if (!GIOCATORE) {
+    barraStretta?.addEventListener?.('change', () => barraRidotta());
+    window.addEventListener('hashchange', chiudiBarraSopra);
+    document.addEventListener('click', (e) => { if (!e.target.closest?.('#barra') || e.target.closest('#barra a')) chiudiBarraSopra(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') chiudiBarraSopra(); });
+  }
+  // I menu «⋯» delle schede si chiudono toccando altrove o scegliendo una voce
+  document.addEventListener('click', (e) => { for (const m of document.querySelectorAll?.('details.menu-altro[open]') || []) if (!e.target.closest?.('summary') || !m.contains(e.target)) m.open = false; });
   // L'emblema in fondo alla barra si vede solo se sotto le campagne resta posto
   function spazioEmblema() {
     const b = $('#barra'), c = $('#barra-campagne');

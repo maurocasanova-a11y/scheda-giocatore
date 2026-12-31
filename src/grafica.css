@@ -728,8 +728,7 @@ body.tema-sf .dadi3d-posto { background: radial-gradient(ellipse at 50% 40%, #16
 @container riga (max-width: 1000px) { .comb-ca::before { content: 'CA'; display: block; font-size: 10px; letter-spacing: .1em; color: var(--muto); } }
 /* Con un po' di larghezza vita e danno/cura stanno affiancati: la riga è più bassa */
 @container riga (min-width: 560px) and (max-width: 1000px) {
-  .lista-comb:not(.due-colonne) .comb.plancia, .inc-dettaglio .comb.plancia { grid-template-columns: 48px minmax(0, 1fr) auto auto 30px 30px; grid-template-areas: "iniz nome nome ca apri x" "pf pf azioni azioni azioni azioni" "eff eff eff eff eff eff" "fer fer fer fer fer fer" "det det det det det det"; }
-  .lista-comb:not(.due-colonne) .comb.plancia > .comb-azioni { justify-self: end; }
+  .inc-dettaglio .comb.plancia { grid-template-columns: 48px minmax(0, 1fr) auto auto 30px 30px; grid-template-areas: "iniz nome nome ca apri x" "pf pf azioni azioni azioni azioni" "eff eff eff eff eff eff" "fer fer fer fer fer fer" "det det det det det det"; }
 }
 /* Scheda a destra nella vista a pannello: niente ▾, il × prende il suo posto */
 .inc-dettaglio .comb.plancia.comb-pannello { grid-template-columns: 48px minmax(0, 1fr) auto 30px; grid-template-areas: "iniz nome ca x" "pf pf pf pf" "eff eff eff eff" "azioni azioni azioni azioni" "fer fer fer fer" "det det det det"; }
@@ -770,7 +769,7 @@ body.modo-giocatore #barra-riduci { display: none; }
 @media not print {
   html.barra-ridotta body:not(.modo-giocatore) { grid-template-columns: 64px minmax(0, 1fr); }
   html.barra-ridotta body:not(.modo-giocatore)::after { left: 74px !important; }
-  html.barra-ridotta #barra { padding: 30px 8px 12px; overflow-x: hidden; }
+  html.barra-ridotta #barra { padding: 30px 8px 12px; overflow-x: hidden; background-size: 0 0, auto, auto !important; }
   html.barra-ridotta #barra :is(.logo-testo, #form-cerca, .barra-titolo, .proprietario, .solo-larga, .camp-nome) { display: none; }
   html.barra-ridotta #barra #barra-riduci { right: 19px; }
   html.barra-ridotta #barra .logo { justify-content: center; padding: 2px 0 10px; }
@@ -1113,9 +1112,6 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
   #contenuto > .intest-ritratto > .ritratto-box { grid-area: 3 / 1 / 4 / 2; }
   #contenuto > .intest-ritratto > .intest-compagni { grid-area: 3 / 2 / 4 / 3; }
   #contenuto > .intest-ritratto > .intest-iniz { grid-area: 3 / 3 / 4 / 4; justify-self: end; }
-  /* Telefono con la barra laterale aperta: non c'è posto per la griglia, si va a capo */
-  html:not(.barra-ridotta) body:not(.modo-giocatore) #contenuto > .intest.intest-ritratto { display: flex; flex-wrap: wrap; }
-  html:not(.barra-ridotta) body:not(.modo-giocatore) #contenuto > .intest-ritratto > .intest-nome { display: block; flex: 1 1 100px; }
 }
 @container testata (max-width: 900px) {
   .testo-medio { display: none; }
@@ -1141,3 +1137,52 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
 .sch-scala .cursore-turno-et { display: none; }
 .sch-scala .cursore-turno input[type=range] { width: 80px; }
 .sch-scala:focus-within { opacity: 1; }
+
+/* ---- Tablet: barra laterale a icone che si apre sopra la pagina ---- */
+@media screen and (max-width: 1000px) {
+  html.barra-sopra body:not(.modo-giocatore) { grid-template-columns: 64px minmax(0, 1fr); }
+  html.barra-sopra body:not(.modo-giocatore) #barra { width: 250px; z-index: 70; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .45); }
+  body:not(.modo-giocatore) #barra #barra-riduci { width: 44px; height: 34px; top: 4px; font-size: 20px; }
+  html.barra-ridotta body:not(.modo-giocatore) #barra { padding-top: 42px; }
+  html.barra-ridotta body:not(.modo-giocatore) #barra #barra-riduci { right: 9px; }
+}
+/* ---- Righe del combattimento: vita, condizioni e danno/cura su una riga sola ---- */
+@container riga (min-width: 500px) and (max-width: 1000px) {
+  .lista-comb:not(.due-colonne) .comb.plancia { grid-template-columns: 48px 108px minmax(0, 1fr) auto 30px 30px; grid-template-areas: "iniz nome nome ca apri x" "pf pf eff azioni azioni azioni" "fer fer fer fer fer fer" "det det det det det det"; gap: 4px 10px; }
+  .lista-comb:not(.due-colonne) .comb.plancia > .comb-azioni { justify-self: end; }
+}
+/* ---- Scheda di Pathfinder 1: linguette, comandi su una riga, bonus attivi ---- */
+.pf-comandi { position: relative; z-index: 12; justify-content: flex-start; gap: 8px; margin: 0 0 8px; }
+.pf-comandi:has(.menu-altro[open]) { z-index: 45; }
+body.con-sfondo-campagna #contenuto .pf-riga-bonus { padding: 6px 12px; border-radius: var(--raggio); background: var(--fondo-leggibile); }
+.pf-comandi .pf-cerca { flex: 1 1 150px; min-width: 0; }
+.pf-comandi .pf-cerca input { width: 100%; max-width: 280px; min-width: 0; }
+.pf-riga-bonus { margin: 0 0 10px; font-size: 13px; }
+.menu-altro { position: relative; }
+.menu-altro > summary { list-style: none; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 36px; border: 1px solid var(--bordo); border-radius: var(--raggio); color: var(--oro); font-size: 20px; font-weight: 700; line-height: 1; cursor: pointer; }
+.menu-altro > summary::-webkit-details-marker { display: none; }
+.menu-altro > summary:hover, .menu-altro[open] > summary { border-color: var(--oro); }
+.menu-altro > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 45; display: flex; flex-direction: column; gap: 6px; width: max-content; padding: 8px; border: 1px solid var(--oro-scuro); border-radius: var(--raggio); background: var(--barra); box-shadow: 0 8px 24px rgba(0, 0, 0, .55); }
+@media print { .pf-comandi, .pf-riga-bonus { display: none !important; } }
+.pf-scheda { container: scheda / inline-size; }
+@container scheda (max-width: 760px) {
+  .pf-linguette > button { padding: 5px 8px; font-size: 12.5px; }
+  .pf-linguette { gap: 4px; }
+  .pf-linguette > button > :is(span[aria-hidden], .gr-ic, .gr-io) { display: none; }
+  .pf-comandi { gap: 6px; }
+  .pf-comandi .testo-medio { display: none; }
+}
+@container scheda (max-width: 580px) {
+  .pf-linguette { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .pf-linguette > button { flex: none; }
+  .pf-comandi .pf-cerca { flex-basis: 90px; }
+  .pf-comandi .testo-stretto { display: none; }
+  .pf-comandi > button { padding-left: 10px; padding-right: 10px; }
+}
+/* ---- ☰ dell'indice: posto fisso in alto a destra, nella riga delle linguette ---- */
+@media screen and (max-width: 1299px) {
+  body:not(.modo-giocatore).con-linguette #salti-scheda { top: 3px; right: 8px; transform: none; z-index: 60; }
+  body:not(.modo-giocatore).con-linguette .salti-apri { width: 36px; height: 34px; border-radius: 6px; }
+  body:not(.modo-giocatore).con-linguette.con-salti #linguette { padding-right: 54px; }
+  body.modo-giocatore #salti-scheda { right: 8px; top: auto; bottom: calc(14px + env(safe-area-inset-bottom)); transform: none; }
+}

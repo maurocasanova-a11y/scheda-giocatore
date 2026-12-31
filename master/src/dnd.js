@@ -834,7 +834,7 @@ window.creaDND = function creaDND(ctx) {
         const riga = rigaClasse(cl) || [];
         const col = (re) => { const i = (k.colonne || []).findIndex((x) => re.test(x)); return i >= 0 ? n(String(riga[i]).replace(/[^\d]/g, '')) : null; };
         // paladino: metà livello per difetto; artefice: metà livello per eccesso
-        const prep = PREPARANO[k.nome] ? Math.max(1, m[car] + (k.nome === 'Artefice' ? Math.ceil(L / 2) : Math.floor(L * PREPARANO[k.nome]))) : null;
+        const prep = PREPARANO[k.nome] ? Math.max(1, m[car] + Math.floor(L * PREPARANO[k.nome])) : null;
         const st = sottoDiClasse(cl);
         // Cavaliere Mistico e Mistificatore Arcano hanno la loro tabella; Circolo della Terra un trucchetto in più, Collegio della Sapienza due incantesimi
         const terzo = !k.inc && PRIV.TERZO && L >= 3 ? { trucchetti: PRIV.TERZO.trucchetti[k.nome]?.[L >= 10 ? 1 : 0] ?? null, conosciuti: PRIV.TERZO.conosciuti[Math.min(20, L) - 3] } : null;
