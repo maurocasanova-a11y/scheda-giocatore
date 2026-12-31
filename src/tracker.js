@@ -192,6 +192,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     const a = lettore();
     suono.campagna = c.id;
     suono.brano = b.id;
+    clearTimeout(musicaBassa);
     // I file copiati nella cartella dati si salvano per nome: l'indirizzo si ricostruisce su ogni PC
     a.src = ctx.urlMusica ? ctx.urlMusica(b) : b.url;
     a.volume = Math.max(0, Math.min(1, Number(musicaDi(c).volume ?? 0.6)));
@@ -427,9 +428,24 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   function volumeTurno() { try { const v = localStorage.getItem('schermo-volume'); return v == null || v === '' || !Number.isFinite(Number(v)) ? 50 : Math.min(100, Math.max(0, Number(v))); } catch { return 50; } }
   const guadagnoTurno = (v) => Math.min(0.95, 0.25 * (v / 50) ** 2); // a metà corsa il suono di sempre, al massimo quasi quattro volte più forte
   const cursoreTurno = () => { const v = volumeTurno(); return `<label class="cursore-turno" title="Volume del suono di cambio turno, su questo dispositivo (tutto a sinistra: muto)">🔔 <span class="cursore-turno-et">Suono del turno</span> <input type="range" min="0" max="100" step="5" value="${v}" data-volume-turno aria-label="Volume del suono di cambio turno"></label><button class="btn-mini" data-azione="sch-suono-prova" title="Fa sentire il suono di cambio turno">Prova</button>`; };
+  // Musica più bassa mentre suona il cambio turno, poi torna com'era. Il suono parte di solito dalla finestra dei giocatori:
+  // la finestra del master, dove sta la musica, lo sa dalla memoria comune (evento «storage», in app.js)
+  let musicaBassa = null;
+  function abbassaMusica() {
+    window.Forge?.abbassa?.();
+    const a = suono.audio;
+    if (!a || a.paused || !suono.brano) return;
+    clearTimeout(musicaBassa);
+    const pieno = () => { const c = ctx.campagna(suono.campagna); return c ? Math.max(0, Math.min(1, Number(musicaDi(c).volume ?? 0.6))) : a.volume; };
+    a.volume = pieno() * 0.25;
+    const sali = (k) => { a.volume = pieno() * k; musicaBassa = k < 1 ? setTimeout(sali, 80, Math.min(1, k + 0.15)) : null; };
+    musicaBassa = setTimeout(sali, 900, 0.4);
+  }
   function suonoTurno() {
     const forza = guadagnoTurno(volumeTurno());
     if (!forza) return;
+    abbassaMusica();
+    try { localStorage.setItem('schermo-suono', String(Date.now())); } catch { /* niente */ }
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       const ac = new Ctx();
@@ -3255,7 +3271,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       tastiera,
       vistaSchermo,
       // Schermo dei giocatori: dati (anche per la sessione dal vivo), disegno, tiri pubblici
-      datiSchermo, renderSchermo, riduciDataUrl, tiroSulloSchermo,
+      datiSchermo, renderSchermo, riduciDataUrl, tiroSulloSchermo, abbassaMusica,
       nomeCombattente: (cb) => nomeCb(cb),
       // Pagina «Prima della sessione» (src/prima.js)
       infoPersonaggio: (p) => { try { return info({ pgId: p.id }); } catch { return null; } },
@@ -3289,6 +3305,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       if (el.dataset.musicaVolume) {
         const c = ctx.campagna(el.dataset.musicaVolume);
         musicaDi(c).volume = Number(el.value);
+        clearTimeout(musicaBassa);
         if (suono.audio && suono.campagna === c.id) suono.audio.volume = Number(el.value);
         ctx.salva();
         return true;

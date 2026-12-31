@@ -1007,6 +1007,9 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
 .forge-scelta { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 16px; }
 .forge-scelta label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .forge-porta { width: 90px; }
+.forge-codice { width: 230px; max-width: 100%; text-transform: uppercase; letter-spacing: .04em; }
+.forge-codice::placeholder { opacity: .6; }
+.forge-codice-vero { font-size: 1.15em; letter-spacing: .05em; user-select: all; white-space: nowrap; }
 @media (max-width: 760px) { .forge-riga { grid-template-columns: 1fr; } }
 
 /* Barre del tracker nell'ordine scelto (src/fasce.js) */

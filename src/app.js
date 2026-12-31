@@ -2921,7 +2921,7 @@
   const allegati = window.creaAllegati({ esc, uid, sessione, riduciImmagine, salva: () => salva(), toast: (h, t) => toast(h, t) });
   // Pagina «Prima della sessione» (src/prima.js)
   window.Fasce.inizia(() => render()); // ordine delle barre del tracker (src/fasce.js)
-  window.Forge.inizia({ esc, campagna, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t) }); // pulsanti di Audio Forge (src/forge.js)
+  window.Forge.inizia({ esc, campagna, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t), identita: () => window.DalVivo?.usaIdentita(S.identitaOnline) }); // pulsanti di Audio Forge (src/forge.js)
   // Più immagini per ogni personaggio (src/galleria.js)
   const gal = window.creaGalleria({ esc, uid, personaggio, salva: () => salva(), render: () => render(), toast: (h, t) => toast(h, t), riduci: riduciImmagine,
     ritaglia: (url) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(regolaRitratto(i)); i.onerror = () => ko(new Error('Immagine non leggibile')); i.src = url; }) });
@@ -5359,5 +5359,7 @@
     else if (!window.gdr) avvisoGrave('Collegamento al disco non disponibile: i dati restano solo in questa finestra. Avvia l\'app dal collegamento "Cronache del Master 2.0".');
     if (erroreLettura) toast('Impossibile leggere i dati salvati: le modifiche di questa sessione potrebbero sovrascriverli. Chiudi l\'app e controlla la cartella dati.', 'errore');
     render();
+    window.addEventListener('storage', (e) => { if (e.key === 'schermo-suono' && e.newValue) pf1.abbassaMusica(); }); // il cambio turno suona nella finestra dei giocatori
+    window.Forge.avviaServizio(); // Audio Forge comandato dal tablet, se acceso
   })();
 })();

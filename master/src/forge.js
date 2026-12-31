@@ -1,13 +1,79 @@
 'use strict';
 // Pulsanti di Audio Forge nel tracker: musica, ambiente ed effetti dalle categorie del programma, che deve essere aperto sullo stesso PC.
-// Le richieste passano dal processo principale (audio-forge.js); su tablet e browser il riquadro non compare.
+// Le richieste passano dal processo principale (audio-forge.js); da tablet e browser si comanda quello del PC con un codice (src/forge-remoto.js).
 // Per campagna si salva solo c.forge = { aperto, uso: { uuid: 'effetto' | 'no' | 'normale' } } (senza scelta: i suoni brevi sono effetti); negli scontri preparati forgeMusica e forgeAmbiente = 'uuid|nome'.
 window.Forge = (() => {
   const SITO = 'https://slashpaf.com/audioforge/';
   const SEZ = { music: 'Music', ambiance: 'Ambiance' };
   let ctx = null, giro = null, sceglie = false, occupato = false;
   let vivo = { ok: null, stato: null, catalogo: null, errore: '' }; // ok: null = non ancora chiesto
-  const ponte = () => window.gdr?.forge || null;
+  const mem = { get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* vale per ora */ } } };
+  const SUONI = { Music: ['musicPlaying', 'musicVolume'], Ambiance: ['ambiancePlaying', 'ambianceVolume'] };
+
+  // ---- Audio Forge di questo PC ----
+  // Mentre suona il cambio turno musica e ambiente sono abbassati: i volumi veri stanno in basso.vol
+  let basso = null;
+  const diQui = () => window.gdr?.forge || null;
+  const qui = {
+    async leggi(p, conCatalogo) {
+      const r = await diQui().leggi(p, conCatalogo);
+      if (r.ok && r.stato && basso) for (const [z, v] of Object.entries(basso.vol)) r.stato[SUONI[z][1]] = v;
+      return r;
+    },
+    async comando(p, c) {
+      if (c?.command === 'setVolume' && basso && c.section in basso.vol) { basso.vol[c.section] = c.value; return { ok: true }; } // ci torna fra un attimo
+      return diQui().comando(p, c);
+    },
+  };
+  async function abbassa(durata = 900) {
+    if (!diQui() || vivo.ok !== true) return;
+    if (basso) { if (basso.pronto) { clearTimeout(basso.timer); basso.timer = setTimeout(rialza, durata); } return; }
+    const b = { vol: {}, pronto: false, timer: 0 };
+    basso = b;
+    const r = await diQui().leggi(porta(), false).catch(() => ({ ok: false }));
+    const accesi = r.ok ? Object.entries(SUONI).filter(([, [va, v]]) => r.stato?.[va] && Number(r.stato[v]) > 0) : [];
+    if (!accesi.length) { basso = null; return; }
+    for (const [z, [, v]] of accesi) b.vol[z] = Number(r.stato[v]);
+    await Promise.all(Object.entries(b.vol).map(([z, v]) => diQui().comando(porta(), { command: 'setVolume', section: z, value: v * 0.25 }).catch(() => {})));
+    b.pronto = true;
+    b.timer = setTimeout(rialza, durata);
+  }
+  async function rialza() {
+    const vol = basso?.vol || {};
+    basso = null;
+    for (const [section, value] of Object.entries(vol)) {
+      const c = { command: 'setVolume', section, value }, prova = () => diQui().comando(porta(), c).catch(() => ({ ok: false }));
+      if (!(await prova()).ok) setTimeout(prova, 1500); // il volume non deve restare basso
+    }
+  }
+
+  // ---- Da un altro dispositivo ----
+  const FR = () => window.ForgeRemoto, DV = () => window.DalVivo;
+  let remoto = null, servizio = null, mostraCodice = false;
+  const online = () => !!(FR() && DV()?.configurato());
+  function collegato() {
+    const codice = FR()?.normCodice(mem.get('forge-codice'));
+    if (!codice || !online()) return null;
+    if (!remoto) remoto = FR().collega({ DV: DV(), codice, alCambio: () => aggiorna(false) });
+    return remoto;
+  }
+  const ponte = () => (diQui() ? qui : collegato());
+  // Sul PC: se il collegamento è acceso resta acceso a ogni avvio
+  function avviaServizio() {
+    const codice = FR()?.normCodice(mem.get('forge-remoto'));
+    if (servizio || !codice || !diQui() || !online()) return;
+    ctx.identita?.();
+    const mio = servizio = FR().servi({ DV: DV(), codice, leggi: (k) => qui.leggi(porta(), k), esegui: async (c) => { const r = await qui.comando(porta(), c); aggiorna(false); return r; },
+      alNegato: () => {
+        if (servizio !== mio) return;
+        servizio = null;
+        // La stanza è di un'altra identità (dati cambiati): serve un codice nuovo
+        mem.set('forge-remoto', FR().nuovoCodice());
+        ctx.toast('📱 Audio Forge dal tablet: il codice è cambiato, riscrivilo sull\'altro dispositivo', 'errore');
+        ridisegna(true);
+        setTimeout(avviaServizio, 10000);
+      } });
+  }
   const porta = () => { try { return Number(localStorage.getItem('forge-porta')) || 8329; } catch { return 8329; } };
   const inizia = (c) => { ctx = c; };
   const forgeDi = (c) => (c.forge = c.forge || {});
@@ -67,14 +133,25 @@ window.Forge = (() => {
   }
 
   function sezione(c) {
-    if (!ponte()) return '';
+    const lontano = !diQui();
+    if (lontano && !online()) return '';
     const { esc } = ctx, f = c.forge || {}, a = `data-camp="${c.id}"`;
     if (f.aperto) setTimeout(segui, 0);
     const testa = `<button class="btn-mini" data-azione="forge-apri" ${a} aria-expanded="${!!f.aperto}" title="${f.aperto ? 'Chiudi la casella (i suoni continuano)' : 'Apri i pulsanti di Audio Forge'}">${f.aperto ? '▴' : '▾'}</button><b>🔥 Audio Forge</b>`;
     const box = (dentro) => `<div class="inc-musica forge" id="box-forge" data-camp="${c.id}" data-aperto="${f.aperto ? 1 : 0}">${dentro}</div>`;
-    if (!f.aperto) return box(`<div class="pf-riga">${testa} <span class="muto">musiche, ambienti ed effetti dal programma Audio Forge</span></div>`);
+    if (!f.aperto) return box(`<div class="pf-riga">${testa} <span class="muto">musiche, ambienti ed effetti dal programma Audio Forge${lontano ? ' aperto sul PC' : ''}</span></div>`);
+    if (!ponte()) return box(`<div class="pf-riga">${testa} <span class="muto">comanda da qui quello aperto sul PC</span></div>
+      <div class="pf-riga"><label class="pf-mini">Codice <input type="text" class="forge-codice" id="forge-codice" placeholder="FRG-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></label> <button class="btn-piccolo" data-azione="forge-collega" ${a}>🔗 Collega</button></div>
+      <p class="muto pf-mini">Il codice è sul PC, nell'app Cronache del Master: Combattimento → 🔥 Audio Forge → 📱 Tablet. Basta scriverlo una volta. I suoni escono dal PC.</p>`);
+    const stacca = `<button class="btn-piccolo" data-azione="forge-scollega" ${a} title="Dimentica il codice su questo dispositivo">✂ Scollega</button>`;
+    const codice = mem.get('forge-remoto');
+    const tablet = lontano ? stacca : online() ? `<button class="btn-piccolo${mostraCodice ? ' acceso' : ''}" data-azione="forge-tablet" ${a} aria-expanded="${mostraCodice}" title="Comanda Audio Forge da un tablet, un telefono o un altro computer">📱 Tablet${codice ? ' ✓' : ''}</button>` : '';
+    const rigaTablet = lontano || !mostraCodice ? '' : codice ? `<div class="pf-riga forge-tablet"><span>Codice: <b class="forge-codice-vero">${esc(codice)}</b></span> <button class="btn-mini" data-azione="forge-copia" ${a}>📋 Copia</button> <button class="btn-piccolo" data-azione="forge-tablet-spegni" ${a}>Spegni</button>
+      <span class="muto pf-mini">Sul tablet: Combattimento → 🔥 Audio Forge, e scrivi questo codice una volta. Questo PC deve restare con l'app aperta.</span></div>`
+      : `<div class="pf-riga forge-tablet"><button class="btn-piccolo" data-azione="forge-tablet-accendi" ${a}>Accendi il collegamento</button> <span class="muto pf-mini">Passa da Internet: online vanno solo i nomi delle categorie e cosa sta suonando, mai i file audio.</span></div>`;
     if (vivo.ok === null) return box(`<div class="pf-riga">${testa} <span class="muto">collegamento…</span></div>`);
-    if (!vivo.ok) return box(`<div class="pf-riga">${testa} <span class="muto">non collegato</span> <button class="btn-piccolo" data-azione="forge-riprova" ${a}>↻ Riprova</button></div>
+    if (!vivo.ok && lontano) return box(`<div class="pf-riga">${testa} <span class="muto">${vivo.errore ? esc(vivo.errore) : 'Audio Forge non è aperto sul PC'}</span> <button class="btn-piccolo" data-azione="forge-riprova" ${a}>↻ Riprova</button> ${stacca}</div>`);
+    if (!vivo.ok) return box(`<div class="pf-riga">${testa} <span class="muto">non collegato</span> <button class="btn-piccolo" data-azione="forge-riprova" ${a}>↻ Riprova</button> ${tablet}</div>${rigaTablet}
       <p class="muto pf-mini">${vivo.errore ? `Audio Forge: ${esc(vivo.errore)}. ` : ''}Apri Audio Forge su questo PC e controlla che in Settings → External Control → Local API sia attivo. <a href="${SITO}" target="_blank" rel="noopener">Sito del programma</a></p>
       <div class="pf-riga"><label class="pf-mini">Porta <input type="number" class="mini forge-porta" min="1" max="65535" value="${porta()}" data-forge-porta="1"></label></div>`);
     const s = vivo.stato, tutte = categorie(), ll = vivo.catalogo?.libraries || [];
@@ -87,7 +164,7 @@ window.Forge = (() => {
     return box(`<div class="pf-riga">${testa}
         ${ll.length > 1 ? `<label class="pf-mini">Libreria <select data-forge-libreria="1">${ll.map((l) => `<option value="${esc(l.uuid)}" ${attive()[0]?.uuid === l.uuid ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
         <button class="btn-piccolo" data-azione="forge-tutto-stop" ${a} title="Ferma musica, ambiente ed effetti">⏹ Ferma tutto</button>
-        <button class="btn-piccolo${sceglie ? ' acceso' : ''}" data-azione="forge-scegli" ${a} title="Quali categorie mostrare e quali usare come effetti">⚙ ${sceglie ? 'Fatto' : 'Pulsanti'}</button></div>
+        <button class="btn-piccolo${sceglie ? ' acceso' : ''}" data-azione="forge-scegli" ${a} title="Quali categorie mostrare e quali usare come effetti">⚙ ${sceglie ? 'Fatto' : 'Pulsanti'}</button> ${tablet}</div>${rigaTablet}
       ${sceglie ? `<div class="forge-scelta">${tutte.map((x) => `<label><span>${x.sez === 'music' ? '🎵' : '🌧'} ${esc(x.nome)}</span><select data-forge-uso="${esc(x.uuid)}">${[['normale', x.sez === 'music' ? 'Musica' : 'Ambiente'], ['effetto', 'Effetto (una volta)'], ['no', 'Non mostrare']].map(([k, t]) => `<option value="${k}" ${(usoDi(c, x) || 'normale') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('') || '<p class="muto">Audio Forge non ha ancora categorie.</p>'}</div>`
       : `${riga('🎵', 'Musica', 'Music', norm('music'), false, cmd('forge-succ', 'Music', '⏭', 'Brano successivo') + pausa('Music', s.musicPlaying), s.musicVolume)}
       ${riga('🌧', 'Ambiente', 'Ambiance', norm('ambiance'), false, pausa('Ambiance', s.ambiancePlaying), s.ambianceVolume)}
@@ -98,14 +175,27 @@ window.Forge = (() => {
     const p = ponte();
     if (!p) return false;
     const r = await p.comando(porta(), comando).catch((e) => ({ ok: false, errore: e.message }));
-    if (!r.ok) ctx.toast(r.assente ? '🔥 Audio Forge non è aperto su questo PC' : `🔥 Audio Forge: ${ctx.esc(r.errore || 'comando non riuscito')}`, 'errore');
+    if (!r.ok) ctx.toast(r.assente ? `🔥 Audio Forge non è aperto su${diQui() ? ' questo' : 'l'} PC` : `🔥 Audio Forge: ${ctx.esc(r.errore || 'comando non riuscito')}`, 'errore');
     return r.ok;
   }
   const poi = async (comando) => { await manda(comando); await new Promise((r) => setTimeout(r, 250)); return aggiorna(false); };
   const cat = (el) => categorie().find((x) => x.uuid === el.dataset.cat);
   const azioni = {
     'forge-apri'(el) { const c = ctx.campagna(el.dataset.camp); if (!c) return; const f = forgeDi(c); f.aperto = !f.aperto; if (!f.aperto) sceglie = false; ctx.salva(); ridisegna(true); if (f.aperto) segui(); },
-    'forge-riprova'() { vivo.ok = null; ridisegna(true); aggiorna(); },
+    'forge-riprova'() { if (remoto) { remoto.stacca(); remoto = null; } vivo.ok = null; ridisegna(true); aggiorna(); },
+    'forge-collega'() {
+      const codice = FR().normCodice(document.getElementById('forge-codice')?.value);
+      if (!codice) { ctx.toast('📱 Codice non valido: sono 12 lettere e numeri dopo FRG', 'errore'); return null; }
+      mem.set('forge-codice', codice);
+      vivo = { ok: null, stato: null, catalogo: null, errore: '' };
+      ridisegna(true);
+      return aggiorna();
+    },
+    'forge-scollega'() { remoto?.stacca(); remoto = null; mem.set('forge-codice', ''); vivo = { ok: null, stato: null, catalogo: null, errore: '' }; ridisegna(true); },
+    'forge-tablet'() { mostraCodice = !mostraCodice; ridisegna(true); },
+    'forge-tablet-accendi'() { mem.set('forge-remoto', FR().nuovoCodice()); avviaServizio(); ridisegna(true); },
+    'forge-tablet-spegni'() { servizio?.ferma(); servizio = null; mem.set('forge-remoto', ''); ridisegna(true); },
+    async 'forge-copia'() { try { await navigator.clipboard.writeText(mem.get('forge-remoto')); ctx.toast('📋 Codice copiato'); } catch { ctx.toast('Copia non riuscita: selezionalo e copialo a mano', 'errore'); } },
     'forge-scegli'() { sceglie = !sceglie; ridisegna(true); },
     // La musica già accesa si ferma; per l'ambiente «play» su una categoria accesa la spegne già da sé
     'forge-suona'(el) { const x = cat(el); if (!x) return null; return poi(x.sez === 'music' && suona(x) ? { command: 'stop', section: 'Music' } : { command: 'play', section: SEZ[x.sez], categoryUuid: x.uuid }); },
@@ -158,5 +248,5 @@ window.Forge = (() => {
     }
     setTimeout(() => aggiorna(false), 300);
   }
-  return { inizia, sezione, azioni, input, campiScontro, avvia, aggiorna };
+  return { inizia, sezione, azioni, input, campiScontro, avvia, aggiorna, abbassa, avviaServizio };
 })();
