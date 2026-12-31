@@ -913,7 +913,7 @@ window.creaSF = function creaSF(ctx) {
         ${voce(L >= 3, 'Movimento Svelto', svelto ? `<b>+${svelto} m</b> alla velocità sul terreno ${pesante || c.carico ? '<span class="oltre">— ora non vale (armatura non leggera o ingombrato)</span>' : '(armatura leggera o nessuna, non ingombrato)'}` : '+3 m dal 3°, +6 m dal 9°, +9 m dal 15°')}
         ${voce(L >= 3, 'Arma Specializzata', 'talento bonus per le armi della classe (danni già nella scheda)')}
         ${voce(L >= 4, 'Inganno Debilitante', 'se riescono prova e attacco ingannevole: il bersaglio è impreparato o deconcentrato fino al tuo prossimo turno')}
-        ${voce(L >= 7, 'Agilità Prodigiosa', 'immune a impreparato; nessun bonus a chi ti attacca ai fianchi o quando sei prono')}
+        ${voce(L >= 7, 'Agilità Prodigiosa', 'immune a impreparato; nessun bonus a chi ti attacca ai fianchi, quando sei prono o con il fuoco di copertura o di disturbo')}
         ${voce(L >= 7, "Padronanza dell'Abilità della Specializzazione", 'prendere 10 anche sotto stress con le abilità di Abilità Focalizzata')}
         ${voce(L >= 8, L >= 13 ? 'Quadruplo Attacco' : 'Triplo Attacco', `attacco completo con armi piccole o da mischia Operativo: fino a ${L >= 13 ? 4 : 3} attacchi`)}
         ${voce(L >= 11, 'Potere della Specializzazione', sp ? esc(sp.potere) : '')}

@@ -28,14 +28,14 @@
     Dominatore: [
       () => 'Quando finisce un tuo effetto di influenza mentale, charme o compulsione, il bersaglio non ricorda di essere stato controllato (ricorda però cosa ha fatto).',
       (v) => `Azione standard, 1 PR: un umanoide ti diventa amichevole, come Charme su Persone (CD ${v.cd}).`,
-      () => 'Chi supera il tiro salvezza contro un tuo effetto di influenza mentale, charme o compulsione ha −1 a CA, prove di abilità e tiri per colpire fino all\'inizio del suo prossimo turno.',
+      () => 'Chi supera il tiro salvezza contro un tuo effetto di influenza mentale, charme o compulsione ha −1 a CA, prove di abilità e tiri per colpire fino all\'inizio del tuo prossimo turno.',
       () => 'Pace Forzata funziona come Charme sui Mostri: non è più limitata agli umanoidi.',
       () => 'Reazione: se un alleato del Legame Telepatico riceve ordini da un effetto mentale, fai una prova di Carisma contrapposta; se vinci, agisce normalmente.',
       () => 'Quando influenzi la mente di un bersaglio ti accorgi delle magie che lo proteggono. Con 1 PR provi a dissolvere la più alta, come Dissolvi Magie.',
       () => '1 PR: una creatura che hai dominato non fa un nuovo tiro salvezza quando le dai un ordine contro la sua natura (mai uno palesemente suicida).',
     ],
     Empate: [
-      () => 'Azione completa, prova di Intuizione (CD 20, o 10 + Raggirare del bersaglio se è più alta): capisci il suo atteggiamento verso chi gli è vicino e hai +2 di circostanza a Diplomazia, Intuizione e Raggirare con lui per 1 ora. Riuscita o no, −2 ai tiri salvezza contro influenza mentale per 1 minuto.',
+      () => 'Azione completa, prova di Intuizione (CD 20, o 10 + Raggirare del bersaglio se è più alta): capisci il suo atteggiamento verso chi gli è vicino e hai +2 di circostanza a Diplomazia, Intimidire, Intuizione e Raggirare con lui per 1 ora. Riuscita o no, −2 ai tiri salvezza contro influenza mentale per 1 minuto.',
       () => 'Collegamento Mentale senza limiti sulla stessa creatura, e può risponderti.',
       (v) => `Individui e localizzi chi prova emozioni entro 18 m. Può nascondersi con Raggirare (CD 10 + la tua Intuizione). Non funziona su costrutti e creature con Intelligenza 2 o meno.`,
       (v) => `Rivela Bugie su una creatura per 1 round, ${v.L} volte al giorno (CD ${v.cd}). Chi supera il tiro salvezza è immune per 24 ore.`,
@@ -73,14 +73,14 @@
     Guerrafondaio: [
       (v) => `Azione di movimento, uno slot da mistico: ${v.L > v.bab ? `+${v.L - v.bab}` : 'nessun bonus ora (il BAB è già pari al livello)'} cognitivo ai tiri per colpire per tanti round quanto il livello dello slot. Il tuo livello da mistico (${v.L}) vale sempre come BAB per i prerequisiti dei talenti.`,
       () => 'Se con Convocare Creatura evochi più creature, hanno +1 morale a CA, tiri per colpire e tiri salvezza. 1 PR: lo lanci come azione standard.',
-      () => 'Azione completa, uno slot: un\'armatura planare che dura 1 + livello dello slot colpi. Dà +1 di potenziamento alla CA, +2 ai tiri salvezza, resistenza a un\'energia pari al doppio del livello dello slot, e scavare 6 m, volare 9 m o nuotare 9 m.',
+      () => 'Azione completa, uno slot: un\'armatura planare che dura 1 + livello dello slot round. Dà +1 di potenziamento alla CA, +2 ai tiri salvezza, resistenza a un\'energia pari al doppio del livello dello slot, e scavare 6 m, volare 9 m o nuotare 9 m.',
       () => 'Ogni giorno scegli un tuo talento di combattimento: lo hanno tutte le creature che evochi con Convocare Creatura.',
       (v) => `Azione di movimento, 1 PR: per 1 minuto un alleato entro 9 m ha un passo difensivo gratuito a inizio o fine turno, +4 alla CAC contro le manovre e ${v.L} PF temporanei.`,
       (v) => `Indossare l'Armatura vale per te e fino a 3 alleati e dura ${v.L} round, con i benefici di uno slot di 1 livello più basso.`,
       () => 'Concedere Tattiche vale per tutti gli alleati entro 9 m, oppure per uno solo come parte di un\'altra azione.',
     ],
     Melofilo: [
-      (v) => `Azione di movimento, uno slot o 1 PR: gli alleati entro 18 m hanno +1 morale a colpire, ai danni delle armi e ai tiri salvezza contro ammaliamento. Dura tanti round quanto il livello dello slot, o ${v.S} con il PR.`,
+      (v) => `Azione di movimento, uno slot o 1 PR: gli alleati entro 18 m hanno +1 morale a colpire, ai danni delle armi e ai tiri salvezza contro charme, compulsione e paura. Dura tanti round quanto il livello dello slot, o ${v.S} con il PR.`,
       () => 'Chi è sotto un tuo incantesimo con tiro salvezza su Volontà ti capisce e tu capisci lui, come con Linguaggi, finché l\'incantesimo dura.',
       (v) => `Il Canto delle Sfere dà anche guarigione rapida pari a metà del livello dello slot (minimo 1), o ${meta(v.S)} con il PR.`,
       () => '1 PR in più: il Canto delle Sfere dà anche i benefici di Velocità.',

@@ -14,7 +14,7 @@
 
   const POTERI = {
     Abombwe: `
-1|Comunione del Predatore|s1|||Per la scena percepisci predatori e rivali soprannaturali nei dintorni.|189
+1|Comunione del Predatore|s1|||Per la scena percepisci predatori e rivali soprannaturali nei dintorni. Per sapere dove sono di preciso: Percezione + Sopravvivenza (diff. 6).|189
 2|Invocare il Predatore|s1|||In un turno prendi un tratto animale: artigli da Forza + 1 letali, una coda per l’equilibrio… I tratti più strani chiedono Intelligenza + Sopravvivenza (diff. 7).|189
 3|Ibernazione Impercettibile|s1|||In un turno ti fondi con terra, piante o rocce e riposi appena sopra il torpore; chi ti cerca ha +2 alla difficoltà. Sentiero (diff. 6) per alzarti prima.|189
 4|Potere dalla Tenebra|s2|||La tenebra ti ricopre per la scena e ti dà un potere (es. pugni da Forza + 1 aggravati). Uno alla volta; +1 alla difficoltà contro il Rötschreck.|190
@@ -178,7 +178,7 @@
 8|Purificazione della Bestia Impalata|s1|VOL|8|Espelli dal corpo ogni oggetto estraneo, anche il paletto.|240
 9|Estratto di Sangue di Fenice||||Distrutto, rinasci dalle ceneri dopo tante notti quanta è la tua Generazione.|240`,
     'Quietus · Cruscitus': `
-1|Essenza Sanguinea|s1|VOL|6|Marchi la vittima dissanguata e ne intrappoli l’essenza, come prova della sua fine.|241
+1|Essenza Sanguinea|s1|VOL|9|Prova prolungata sulla vittima dissanguata: 1 danno aggravato non assorbibile per successo. Alla fine ne estrai il cuore, che conserva l’essenza.|241
 2|Tocco dello Scorpione|s1+|VOL|6|Trasformi sangue in veleno, su un’arma, nella saliva o al tocco: ogni punto indebolisce la Costituzione della vittima.|241
 3|Richiamo di Dagon|v1|PCZ+Sesto Senso|6 entro un’ora o pochi metri, 7 un giorno, 8 una settimana, 9 un mese, 10 oltre|Fai scoppiare i vasi di chi hai toccato, anche da lontano; poi Costituzione contro Costituzione per i danni letali.|243
 4|Carezza di Baal|s1+|VOL|6|Il tuo sangue diventa acido: 1 danno aggravato per successo a chi lo tocca, anche sulle lame.|243
@@ -189,7 +189,7 @@
 9|Indebolire il Sangue degli Antichi||VOL|Costituzione della vittima (vedi manuale)|Rubi la potenza del sangue di un altro vampiro per abbassare la tua Generazione.|244`,
     'Quietus · Hematus': `
 1|Temperamento del Sangue|s1+|INT+Manualità|6|Rendi un oggetto resistente come un vampiro: 1 Punto Sangue e un turno per ogni cubo di 30 cm.|245
-2|Verità del Sangue||||Con 1 Punto Sangue dell’interrogato in una ciotola capisci se dice il vero, per la scena.|245
+2|Verità del Sangue|v1|PCZ+Sotterfugio|${VB}|Con 1 Punto Sangue dell’interrogato in una ciotola, per la scena tiri a ogni sua dichiarazione: più successi, più capisci quanto è vera e perché.|245
 3|Purificato nel Sangue|v1 s1|VOL|livello del potere da togliere + 4|Un’ora per potere: liberi il soggetto da condizionamenti e incanti; lui spende sangue pari al livello.|246
 4|Onde nel Cuore|s1|CAR+Empatia|7 (5 se provi quell’emozione, 9 se ne provi una opposta)|Imprimi un’emozione nel sangue: la proverà chi lo beve.|246
 5|Sudore Sanguigno|v1|PER+Intimidire|${VB}|Con una goccia del suo sangue e tre turni, la vittima suda 1 Punto Sangue per successo e confessa le colpe.|247
@@ -235,7 +235,7 @@
 3|Tocco del Guaritore|s1+|||Curi un altro come te stesso: 1 Punto Sangue per livello, 3 per un livello aggravato, 2 per una malattia.|258
 4|Veglia del Pastore|v2|||Barriera di 3 metri attorno a te: chi vuole entrare deve vincere una prova di Volontà.|259
 5|Alleggerire l’Anima Bestiale|v2|COS+Empatia|10 meno il Sentiero del soggetto|Tiri fuori l’anima e la curi: recupera Sentiero e Virtù. Non funziona con Sentiero 0.|259
-6|Giudizio del Padre|v1|PER+Medicina|7 (contro la Volontà, diff. 9)|Ogni successo rende inutilizzabile 1 Punto Sangue del bersaglio.|259
+6|Giudizio del Padre|v1|PER+Medicina|7 (contro la Volontà, diff. 9)|Ogni successo rende inutilizzabile 1 Punto Sangue del bersaglio, che lo libera con 1 Volontà ciascuno. Anche con Empatia.|259
 7|Sguardo di Beatitudine||||Dono del Sonno e Tocco del Guaritore funzionano a vista, senza contatto.|259
 8|Canto di Raziel|v1|CAR+Espressione Artistica|7|1 Volontà per ascoltatore: il canto ne placa la frenesia e ne guarisce l’animo.|260
 9|Porta del Paradiso||||Riporti in vita chi è morto da meno di una settimana, non per vecchiaia (vedi manuale per il costo).|260`,
@@ -244,13 +244,13 @@
 2|Colpo Anestetico||VOL|6|Come Dono del Sonno, anche insieme a un attacco di Rissa.|260
 3|Tocco Ardente|s1+|DES+Rissa|6|Mentre lo tieni, −2 dadi al bersaglio per Punto Sangue e 1 danno contundente; i vampiri rischiano la frenesia.|260
 4|Corazza della Furia di Caino|s1|COS+Armi da Mischia|7|Per la scena 1 punto d’armatura per successo (massimo 5); ogni 2 successi +1 dado contro il Rötschreck.|261
-5|Fine della Veglia|v1|||Uccidi senza dolore chi è pronto a morire, toccandogli il cuore.|261
+5|Fine della Veglia|v1|||Uccidi senza dolore chi è pronto a morire, toccandogli il cuore. Percezione + Empatia (diff. 7) per assorbirne l’anima.|261
 6|Combattimento nei Sogni||VOL|7 (contro la Volontà, diff. 7)|Combatti nei sogni del bersaglio; contano gli Attributi Mentali e Sociali.|262
 6|Vendetta di Samael|s3|||Il prossimo attacco in mischia riesce con tutti i dadi e fa 2 dadi di danno in più.|262
 7|Infuocata Agonia||||Tocco Ardente continua anche a distanza e riduce pure la resistenza.|263
 8|Canto dell’Insanguinato|v3 s5|CAR+Espressione Artistica|7|Confessi i tuoi dubbi e te ne liberi. La prima volta in un capitolo non costa e non si tira.|263`,
     'Valeren · Osservatore': `
-1|Percepire Corso della Vita||||Senti quando una persona o un fatto conterà nel tuo futuro. Con 1 Volontà e un tiro ne sai di più.|263
+1|Percepire Corso della Vita||||Senti quando una persona o un fatto conterà nel tuo futuro. Con 1 Volontà e Percezione + Enigmi o Empatia (diff. 7) fai una domanda per successo.|263
 2|Tocco Pacificante|s1 v1|||Per tre turni chi ti è ostile ha +2 per colpirti e −2 alla difficoltà contro la frenesia.|263
 3|Carezza del Reietto|s1|PER+Empatia|7|Una notte per successo gli altri respingono la vittima: +1 alla difficoltà dei suoi tiri Sociali.|264
 4|Latore di Pace|v2|||Un’aura di pace in una sala, per tanti turni quanto il tuo Sentiero: chi vuole attaccare deve prima riuscire a volerlo.|264
@@ -422,7 +422,7 @@
 4|Malefico Esorcismo|v1|VOL|6 (contro la Volontà del bersaglio)|Scacci l’anima di un mortale dal corpo per un’ora per successo netto.|282
 5|Possessione Demoniaca||||Metti un’anima in un corpo appena morto.|282` },
         'Via dei Quattro Umori': { pag: 282, righe: `
-1|Bisbigliare all’Anima||||La vittima (entro 100 passi) tira la Volontà a difficoltà 8 o ha incubi per tanti giorni quanta è la tua Persuasione.|282
+1|Bisbigliare all’Anima||||La vittima (entro 100 passi) tira la Volontà a difficoltà 8 o ha incubi e −2 dadi a tutto per tanti giorni quanta è la tua Persuasione.|282
 2|Bacio della Madre Oscura|s1|||Il prossimo morso fa danni doppi.|282
 3|Umori Oscuri|s2|||Trasformi il sangue in un umore che, al tocco, toglie forze o senno.|282
 4|Omento del Mai Nato|s5|PCZ+Occulto|7|Dopo aver bevuto da un cadavere: +2 dadi d’assorbimento e niente penalità per la scena. Il tiro fa vedere gli Inferi.|283
@@ -473,7 +473,7 @@
 6|Nel Baratro|Attraversi l’Abisso per arrivare in un luogo dove sei già stato (3 Punti Sangue).|274
 7|Invocazione della Segreta|Le ombre inghiottono una vittima che vedi (3 Punti Sangue).|274|PCZ+Occulto|6
 8|Rivendicazione di Lord Aludian|Prova prolungata: un’area diventa Abisso, 5 metri ogni 5 successi.|274|PER+Occulto|8
-9|Urlo che Annichilisce la Luce|L’Abisso copre il cielo.|275`,
+9|Urlo che Annichilisce la Luce|L’Abisso copre il cielo. Prima serve una settimana di silenzio assoluto.|275|INT+Occulto|8`,
     },
     'Stregoneria Koldunica': {
       nota: '1 Punto Sangue e Attributo + Occulto, difficoltà livello + 4 (−2 nella kraina principale). Niente sangue nei luoghi della kraina.',

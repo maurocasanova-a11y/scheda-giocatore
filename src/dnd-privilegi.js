@@ -202,7 +202,7 @@
       'Dominio della Conoscenza': { re: /conoscenza/i, inc: { 1: ['Comando', 'Identificare'], 3: ['Presagio', 'Suggestione'], 5: ['Anti-Individuazione', 'Parlare con i Morti'], 7: ['Confusione', 'Occhio Arcano'], 9: ['Conoscenza delle Leggende', 'Scrutare'] }, priv: [
         { l: 1, n: 'Benedizioni della Conoscenza', r: 'Due linguaggi; competenza doppia in due abilità.', scelta: { k: 'conoscenza', et: 'Abilità', quante: 2, da: ['Arcano', 'Natura', 'Religione', 'Storia'], abil: 2 } },
         { l: 2, n: 'Conoscenze Secolari', r: 'Azione: per 10 minuti competenza in un\'abilità o uno strumento.', usa: [INC_CH, 1] },
-        { l: 6, n: 'Lettura del Pensiero', r: (x) => `Azione, entro 18 m: TS Saggezza CD ${x.cdInc} o per 1 minuto ne leggi i pensieri; puoi chiudere l'effetto lanciando suggestione senza slot (fallisce il TS).`, usa: [INC_CH, 1] },
+        { l: 6, n: 'Lettura del Pensiero', r: (x) => `Azione, entro 18 m: TS Saggezza CD ${x.cdInc} o per 1 minuto ne leggi i pensieri; puoi chiudere l'effetto lanciando suggestione senza slot (fallisce il TS). Se lo supera, non puoi ritentare con lei fino al tuo riposo lungo.`, usa: [INC_CH, 1] },
         potenti,
         { l: 17, n: 'Visioni del Passato', r: 'Meditando vedi eventi legati a un oggetto o a un luogo, fino a tanti giorni quanto la tua Saggezza.', ris: { k: 'visioni', max: 1, riposo: 'breve' } },
       ] },
@@ -216,7 +216,7 @@
       ] },
       'Dominio dell\'Inganno': { re: /inganno/i, inc: { 1: ['Camuffare Se Stesso', 'Charme su Persone'], 3: ['Immagine Speculare', 'Passare Senza Tracce'], 5: ['Dissolvi Magie', 'Intermittenza'], 7: ['Metamorfosi', 'Porta Dimensionale'], 9: ['Dominare Persone', 'Modificare Memoria'] }, priv: [
         { l: 1, n: 'Benedizione dell\'Ingannatore', r: 'Azione: tocchi un altro, che per 1 ora ha vantaggio a Furtività.' },
-        { l: 2, n: 'Invocare Duplicato', r: 'Azione: un duplicato illusorio entro 9 m per 1 minuto (concentrazione); lanci da lì e hai vantaggio a colpire chi siete entrambi entro 1,5 m.', usa: [INC_CH, 1] },
+        { l: 2, n: 'Invocare Duplicato', r: 'Azione: un duplicato illusorio entro 9 m per 1 minuto (concentrazione); lanci da lì e hai vantaggio a colpire chi siete entrambi entro 1,5 m. Con un\'azione bonus lo sposti fino a 9 m, restando entro 36 m da te.', usa: [INC_CH, 1] },
         { l: 6, n: 'Manto di Ombre', r: 'Azione: invisibile fino alla fine del tuo prossimo turno, se non attacchi e non lanci.', usa: [INC_CH, 1] },
         colpoDivino('da veleno', 'divino'),
         { l: 17, n: 'Duplicato Migliorato', r: 'Fino a quattro duplicati; con un\'azione bonus ne muovi quanti vuoi.' },
@@ -270,7 +270,7 @@
         { l: 3, n: 'Incantesimi del Circolo', r: 'Secondo il territorio: sempre preparati, fuori dal conteggio.', scelta: { k: 'terra', et: 'Territorio', quante: 1, da: ['Artico', 'Costa', 'Deserto', 'Foresta', 'Montagna', 'Palude', 'Prateria', 'Underdark'] } },
         { l: 6, n: 'Andatura sul Territorio', r: 'Il terreno difficile non magico e i vegetali non ti rallentano; vantaggio ai TS contro i vegetali magici che ostacolano.' },
         { l: 10, n: 'Interdizione della Natura', r: 'Elementali e folletti non possono affascinarti o spaventarti; immune a veleni e malattie.' },
-        { l: 14, n: 'Rifugio della Natura', r: (x) => `Bestie e vegetali che ti attaccano: TS Saggezza CD ${x.cdInc} o cambiano bersaglio (o mancano).` },
+        { l: 14, n: 'Rifugio della Natura', r: (x) => `Bestie e vegetali che ti attaccano: TS Saggezza CD ${x.cdInc} o cambiano bersaglio (o mancano). Chi lo supera è immune per 24 ore.` },
       ] },
       'Circolo della Luna': { re: /luna/i, priv: [
         { l: 2, n: 'Forma Selvatica da Combattimento', r: 'Forma Selvatica come azione bonus; trasformato, azione bonus e uno slot per recuperare 1d8 PF per livello dello slot.' },
@@ -338,8 +338,8 @@
       ] },
       'Scuola di Ammaliamento': { re: /ammaliamento/i, priv: [
         sapiente('Ammaliatore Sapiente', 'ammaliamento'),
-        { l: 2, n: 'Sguardo Ipnotico', r: (x) => `Azione, entro 1,5 m: TS Saggezza CD ${x.cdInc} o è affascinato, incapacitato e fermo fino alla fine del tuo prossimo turno (si prolunga con altre azioni).` },
-        { l: 6, n: 'Fascino Istintivo', r: (x) => `Reazione a un attacco entro 9 m contro di te: TS Saggezza CD ${x.cdInc} o colpisce la creatura a lui più vicina.` },
+        { l: 2, n: 'Sguardo Ipnotico', r: (x) => `Azione, entro 1,5 m: TS Saggezza CD ${x.cdInc} o è affascinato, incapacitato e fermo fino alla fine del tuo prossimo turno (si prolunga con altre azioni; finisce se subisce danni o vi allontanate). Poi non funziona più su di lui fino al tuo riposo lungo.` },
+        { l: 6, n: 'Fascino Istintivo', r: (x) => `Reazione a un attacco entro 9 m contro di te: TS Saggezza CD ${x.cdInc} o colpisce la creatura a lui più vicina. Se lo supera, non puoi ritentare con lui fino al tuo riposo lungo.` },
         { l: 10, n: 'Ammaliamento Condiviso', r: 'Un incantesimo di ammaliamento di 1° o più con un solo bersaglio ne prende due.' },
         { l: 14, n: 'Alterare Ricordi', r: (x) => `Chi affascini può non accorgersene; con un'azione: TS Intelligenza CD ${x.cdInc} o dimentica fino a ${Math.max(1, 1 + x.m.CAR)} ore.` },
       ] },
@@ -448,7 +448,7 @@
         { l: 1, n: 'Resilienza Draconica', r: '+1 PF per livello da stregone; senza armatura CA 13 + Destrezza (già contati).' },
         { l: 6, n: 'Affinità Elementale', r: (x) => `+${Math.max(0, x.m.CAR)} (Carisma) a un tiro per i danni del tipo del tuo antenato: già nei tiri. Con 1 punto stregoneria, resistenza a quel danno per 1 ora.`, usa: ['stregoneria', 1] },
         { l: 14, n: 'Ali di Drago', r: 'Azione bonus: voli alla tua velocità (non con un\'armatura non adatta).' },
-        { l: 18, n: 'Presenza Draconica', r: (x) => `Azione, per 1 minuto (concentrazione): i nemici che iniziano il turno entro 18 m, TS Saggezza CD ${x.cdInc} o affascinati o spaventati, a tua scelta.`, usa: ['stregoneria', 5] },
+        { l: 18, n: 'Presenza Draconica', r: (x) => `Azione, per 1 minuto (concentrazione): i nemici che iniziano il turno entro 18 m, TS Saggezza CD ${x.cdInc} o affascinati o spaventati, a tua scelta. Chi lo supera è immune per 24 ore.`, usa: ['stregoneria', 5] },
       ] },
       'Magia Selvaggia': { re: /selvaggia/i, priv: [
         { l: 1, n: 'Impulso di Magia Selvaggia', r: 'Dopo un incantesimo da stregone di 1° o più il DM può farti tirare un d20: con 1, un d100 sulla tabella degli impulsi.', dadi: '1d20', et: 'impulso selvaggio con 1' },

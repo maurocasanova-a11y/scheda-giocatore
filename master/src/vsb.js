@@ -226,6 +226,7 @@ window.creaVSB = function creaVSB(ctx) {
       const pregio = m.tipo === 'A' ? m.pregioSe(c.sentiero) : m.tipo === 'P';
       if (pregio !== (lista === 'pregi')) out.push(`${m.nome} ${m.tipo === 'A' ? `con Sentiero ${c.sentiero} ` : ''}è un ${pregio ? 'Pregio' : 'Difetto'}`);
       if (!m.punti.includes(n(x.punti))) out.push(`${m.nome} vale ${m.punti.join(' o ')} punt${m.punti.length === 1 && m.punti[0] === 1 ? 'o' : 'i'}`);
+      if (x.nome === 'Sporco' && (n(x.punti) === 1) !== (d.clan || '').startsWith('Nosferatu')) out.push((d.clan || '').startsWith('Nosferatu') ? 'Sporco dà solo 1 punto ai Nosferatu' : 'Sporco vale 2 o 3 punti (1 solo per i Nosferatu)');
       if (m.soloClan && !m.soloClan.some((k) => (d.clan || '').startsWith(k))) out.push(`${m.nome} è solo per ${m.soloClan.join(' e ')}`);
       if (m.vietato && m.vietato.some((k) => (d.clan || '').startsWith(k))) out.push(`${m.nome} non è permesso ai ${m.vietato.join(', ')}`);
       for (const k of m.esclude || []) if (ha(d, k)) out.push(`${m.nome} comprende già ${k}: togli ${k}`);
