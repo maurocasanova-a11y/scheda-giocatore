@@ -411,7 +411,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
           ${s.prossimo ? `<div class="muto">poi ${esc(s.prossimo)}</div>` : ''}
           <div class="sch-azioni">${(a.azioni || []).map(([nome, usata]) => `<span class="sch-azione${usata ? ' usata' : ''}">${esc(nome)}</span>`).join('')}</div></div></div>` : ''}
         ${scenaGrande ? '' : `<div class="muto sch-camp">${esc(s.campagna)}</div>`}
-        <div class="sch-scala"><button class="btn-mini" data-azione="sch-scala" data-d="-1" title="Testo più piccolo">A−</button><button class="btn-mini" data-azione="sch-scala" data-d="1" title="Testo più grande">A+</button></div>
+        <div class="sch-scala">${cursoreTurno()}<button class="btn-mini" data-azione="sch-scala" data-d="-1" title="Testo più piccolo">A−</button><button class="btn-mini" data-azione="sch-scala" data-d="1" title="Testo più grande">A+</button></div>
       </header>
       ${METEO.some(([k]) => k && k === s.meteo) ? `<div class="gr-meteo gr-meteo-${s.meteo}" aria-hidden="true"><i></i><i></i><i></i></div>` : ''}
       ${s.messaggio ? `<div class="sch-messaggio">📢 ${esc(s.messaggio)}</div>` : ''}
@@ -423,15 +423,13 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   }
   // Grandezza del testo dello schermo (per la TV): resta in questo dispositivo
   function scalaSchermo() { try { return Math.min(2, Math.max(0.7, Number(localStorage.getItem('schermo-scala')) || 1)); } catch { return 1; } }
-  // «Tocca a…» a tutto schermo per qualche secondo, con un breve suono
-  function annunciaTurno(testo, suona) {
-    document.getElementById('sch-annuncio')?.remove();
-    const el = document.createElement('div');
-    el.id = 'sch-annuncio';
-    el.textContent = testo;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
-    if (!suona) return;
+  // Volume del suono di cambio turno, da 0 (muto) a 100: resta in questo dispositivo (la finestra dei giocatori sullo stesso PC usa lo stesso)
+  function volumeTurno() { try { const v = localStorage.getItem('schermo-volume'); return v == null || v === '' || !Number.isFinite(Number(v)) ? 50 : Math.min(100, Math.max(0, Number(v))); } catch { return 50; } }
+  const guadagnoTurno = (v) => Math.min(0.95, 0.25 * (v / 50) ** 2); // a metà corsa il suono di sempre, al massimo quasi quattro volte più forte
+  const cursoreTurno = () => { const v = volumeTurno(); return `<label class="cursore-turno" title="Volume del suono di cambio turno, su questo dispositivo (tutto a sinistra: muto)">🔔 <span class="cursore-turno-et">Suono del turno</span> <input type="range" min="0" max="100" step="5" value="${v}" data-volume-turno aria-label="Volume del suono di cambio turno"></label><button class="btn-mini" data-azione="sch-suono-prova" title="Fa sentire il suono di cambio turno">Prova</button>`; };
+  function suonoTurno() {
+    const forza = guadagnoTurno(volumeTurno());
+    if (!forza) return;
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       const ac = new Ctx();
@@ -441,7 +439,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         const g = ac.createGain();
         o.frequency.value = f;
         g.gain.setValueAtTime(0.0001, ac.currentTime + t);
-        g.gain.exponentialRampToValueAtTime(0.25, ac.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(forza, ac.currentTime + t + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.35);
         o.connect(g).connect(ac.destination);
         o.start(ac.currentTime + t);
@@ -449,6 +447,16 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       });
       setTimeout(() => ac.close(), 1000);
     } catch { /* audio non disponibile */ }
+  }
+  // «Tocca a…» a tutto schermo per qualche secondo, con un breve suono
+  function annunciaTurno(testo, suona) {
+    document.getElementById('sch-annuncio')?.remove();
+    const el = document.createElement('div');
+    el.id = 'sch-annuncio';
+    el.textContent = testo;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+    if (suona) suonoTurno();
   }
   function vistaSchermo(c) {
     if (!c) return '<p class="vuoto">Campagna non trovata.</p>';
@@ -1291,6 +1299,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
         <button class="btn-piccolo${inc.vitaNascosta ? '' : ' acceso'}" data-azione="inc-vita-schermo" ${attr} title="Barre della vita sullo schermo dei giocatori: spegnile per tutti. Di base quelle dei nemici sono nascoste: le mostri (o nascondi) una per una dai dettagli (▾) di ogni riga">❤ Salute sullo schermo: <b>${inc.vitaNascosta ? 'no' : 'sì'}</b></button>
         <button class="btn-piccolo${inc.tiriPubblici ? ' acceso' : ''}" data-azione="inc-tiri-pubblici" ${attr} title="Durante lo scontro i tiri che fai (anche dei mostri) compaiono sullo schermo dei giocatori">🎲 Tiri sullo schermo: <b>${inc.tiriPubblici ? 'sì' : 'no'}</b></button>
         ${pannelloScene(c, inc, attr)}
+        <span class="inc-suono-turno">${cursoreTurno()}</span>
         <span class="inc-msg-campo"><input id="inc-msg-${c.id}" class="pf-largo" value="${esc(inc.messaggio || '')}" placeholder="Messaggio da mostrare (es. «Il ponte crolla tra 2 round!»)">
         <button class="btn-piccolo" data-azione="inc-messaggio" ${attr}>📢 Mostra</button></span>
       </div>`;
@@ -1302,19 +1311,19 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ${inc.fase ? '</details>' : ''}
       ${scena_.nelTracker(c)}
       ${scontri.mappaInCampo(c, inc)}`;
-    const tastoTermina = `<button class="pericolo inc-termina" data-azione="inc-termina" ${attr} title="Chiude lo scontro e prepara il riassunto" aria-label="Termina incontro">Termina</button>`;
-    const tastoTurno = `${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr} title="Passa a chi viene dopo (Spazio o N)">Turno successivo →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr}>⚔ Inizia lo scontro</button>`}`;
+    const tastoTermina = `<button class="pericolo inc-termina" data-azione="inc-termina" ${attr} title="Chiude lo scontro e prepara il riassunto" aria-label="Termina incontro"><span class="testo-medio">Termina</span></button>`;
+    const tastoTurno = `${inc.fase ? `<button class="primario" data-azione="inc-turno" ${attr} title="Passa a chi viene dopo (Spazio o N)" aria-label="Turno successivo">Turno <span class="testo-medio">successivo</span> →</button>` : `<button class="primario" data-azione="inc-prepara" ${attr} aria-label="Inizia lo scontro">⚔ Inizia <span class="testo-medio">lo scontro</span></button>`}`;
     return `${notaBozza}<div class="inc-testata"><div class="inc-barra inc-barra-turno${pannello ? ' inc-barra-unica' : ''}">
         ${inc.fase && attivo ? `<div class="gr-ritratto-turno gr-parte-${parteDi(attivo) === 'mostro' ? 'nemico' : 'alleato'}" title="Di turno: ${esc(nomeCb(attivo))}">${immagineCb(attivo, info(attivo))}</div>` : ''}
         <div class="inc-round">${inc.fase === 'sorpresa' ? '<b>Round di sorpresa</b>' : `Round <b>${inc.round || '—'}</b>`}${attivo ? `<div class="muto inc-turno-di">turno di <b>${esc(nomeCb(attivo))}</b></div>` : ''}${inc.fase && attivo ? (() => { const p = prossimi(inc); return p.length ? `<div class="muto inc-poi" title="Chi viene dopo, in ordine di iniziativa (saltando chi ritarda o è fuori combattimento)">poi ${p.map((x) => `<span class="inc-poi-nome">${esc(nomeCb(x))}</span>`).join(' · ')}</div>` : ''; })() : ''}</div>
         ${pannello ? '' : tastoTurno}
-        ${mancaIniz ? `<button data-azione="inc-iniziativa" ${attr} title="Tira l’iniziativa di chi non ce l’ha ancora (I)">🎲 Tira iniziativa</button>` : ''}
-        ${(() => { const da = ctx.daAnnullare?.(c.id) || ''; return `<button data-azione="inc-annulla" ${attr} title="${da ? `Annulla: ${esc(da)} (Ctrl+Z)` : 'Niente da annullare'}" ${da ? '' : 'disabled'}>↩ Annulla</button>`; })()}
-        <button class="${area?.camp === c.id && !area.cura ? 'acceso' : ''}" data-azione="inc-area" ${attr} aria-pressed="${area?.camp === c.id && !area.cura}" title="Danno ad area: scegli chi è colpito, scrivi il danno una volta e applicalo a tutti (tasto A)">💥 Area</button>
-        <button class="${area?.camp === c.id && area.cura ? 'acceso' : ''}" data-azione="inc-area-cura" ${attr} aria-pressed="${!!(area?.camp === c.id && area.cura)}" title="Cura ad area: scegli chi curare, scrivi i PF una volta e applicali a tutti (tasto G)">💚 Cura</button>
+        ${mancaIniz ? `<button data-azione="inc-iniziativa" ${attr} title="Tira l’iniziativa di chi non ce l’ha ancora (I)" aria-label="Tira iniziativa">🎲 <span class="testo-stretto">Tira iniziativa</span></button>` : ''}
+        ${(() => { const da = ctx.daAnnullare?.(c.id) || ''; return `<button data-azione="inc-annulla" ${attr} title="${da ? `Annulla: ${esc(da)} (Ctrl+Z)` : 'Niente da annullare'}" aria-label="Annulla" ${da ? '' : 'disabled'}>↩ <span class="testo-medio">Annulla</span></button>`; })()}
+        <button class="${area?.camp === c.id && !area.cura ? 'acceso' : ''}" data-azione="inc-area" ${attr} aria-pressed="${area?.camp === c.id && !area.cura}" title="Danno ad area: scegli chi è colpito, scrivi il danno una volta e applicalo a tutti (tasto A)" aria-label="Danno ad area">💥 <span class="testo-stretto">Area</span></button>
+        <button class="${area?.camp === c.id && area.cura ? 'acceso' : ''}" data-azione="inc-area-cura" ${attr} aria-pressed="${!!(area?.camp === c.id && area.cura)}" title="Cura ad area: scegli chi curare, scrivi i PF una volta e applicali a tutti (tasto G)" aria-label="Cura ad area">💚 <span class="testo-stretto">Cura</span></button>
         <span class="inc-barra-spazio"></span>
-        ${pannello ? '' : `<button class="${vistaAperta ? 'acceso' : ''}" data-azione="inc-menu-vista" ${attr} aria-expanded="${vistaAperta}" title="Come si vede il tracker: ordine, colonne, pannello, tasti grandi, scorciatoie">⚙ Vista ${vistaAperta ? '▴' : '▾'}</button>
-        <button class="${menuAperto ? 'acceso' : ''}" data-azione="inc-menu-schermo" ${attr} aria-expanded="${menuAperto}" title="Finestra per i giocatori, scena, sfondo, messaggio, salute e tiri sullo schermo" aria-label="Schermo giocatori">🖥 <span class="testo-largo">Schermo giocatori</span> ${menuAperto ? '▴' : '▾'}</button>`}
+        ${pannello ? '' : `<button class="${vistaAperta ? 'acceso' : ''}" data-azione="inc-menu-vista" ${attr} aria-expanded="${vistaAperta}" title="Come si vede il tracker: ordine, colonne, pannello, tasti grandi, scorciatoie" aria-label="Vista">⚙ <span class="testo-medio">Vista</span> <span class="testo-stretto">${vistaAperta ? '▴' : '▾'}</span></button>
+        <button class="${menuAperto ? 'acceso' : ''}" data-azione="inc-menu-schermo" ${attr} aria-expanded="${menuAperto}" title="Finestra per i giocatori, scena, sfondo, messaggio, salute e tiri sullo schermo" aria-label="Schermo giocatori">🖥 <span class="testo-largo">Schermo giocatori</span> <span class="testo-stretto">${menuAperto ? '▴' : '▾'}</span></button>`}
         ${inc.messaggio ? `<span class="chip inc-msg-ora" title="Messaggio sullo schermo dei giocatori">📢 ${esc(inc.messaggio)}<button class="chip-x" data-azione="inc-messaggio-x" ${attr} title="Togli il messaggio">×</button></span>` : ''}
         ${nascosti ? `<button class="btn-piccolo acceso" data-azione="inc-rivela" ${attr} title="Compaiono tutti sullo schermo dei giocatori">👁 Rivela i nascosti (${nascosti})</button>` : ''}
         ${pannello ? `${tastoTurno}
@@ -2411,6 +2420,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       ctx.salva();
       ctx.render();
     },
+    'sch-suono-prova'() {
+      if (!volumeTurno()) ctx.toast('Il suono di cambio turno è a zero: alza il volume per sentirlo');
+      suonoTurno();
+    },
     'sch-scala'(el) {
       const v = Math.round(Math.min(2, Math.max(0.7, scalaSchermo() + 0.1 * Number(el.dataset.d))) * 10) / 10;
       try { localStorage.setItem('schermo-scala', String(v)); } catch { /* niente */ }
@@ -3269,6 +3282,10 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     // Campi della pagina del combattimento: restituiscono true se l'evento riguardava il tracker
     input(el) {
       if (scena_.input(el) || scontri.input(el) || fine.input(el)) return true;
+      if (el.dataset.volumeTurno !== undefined) {
+        try { localStorage.setItem('schermo-volume', String(Number(el.value) || 0)); } catch { /* niente */ }
+        return true;
+      }
       if (el.dataset.musicaVolume) {
         const c = ctx.campagna(el.dataset.musicaVolume);
         musicaDi(c).volume = Number(el.value);
@@ -3290,7 +3307,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     },
     change(el) {
       if (scena_.change(el) || scontri.change(el) || fine.change(el)) return true;
-      if (el.dataset.musicaVolume || el.dataset.musicaRipeti) return true;
+      if (el.dataset.musicaVolume || el.dataset.musicaRipeti || el.dataset.volumeTurno !== undefined) return true;
       if (el.dataset.pfPng && el.dataset.camp) {
         const cb = incontroDi(ctx.campagna(el.dataset.camp)).combattenti.find((x) => x.id === el.dataset.cb);
         if (cb && impostaPfPng(cb, el.dataset.pfPng, el.value)) ctx.salva();

@@ -21,6 +21,7 @@ window.PF1_PRIVILEGI_PRESTIGIO = (() => {
   const schivareProd = (l) => ['Schivare Prodigioso', l, () => 'mai impreparato e tiene la DES alla CA anche contro chi non vede; se lo ha già da un’altra classe ottiene subito quello Migliorato'];
   const schivareMigl = (l) => ['Schivare Prodigioso Migliorato', l, (L) => `non può essere attaccato ai fianchi, salvo da un ladro di almeno ${L + 4}° livello (i livelli delle classi che danno Schivare Prodigioso si sommano)`];
   const attaccoMortale = (L, x) => `dopo 3 round di studio, un attacco furtivo in mischia che ferisce può uccidere o paralizzare (1d6+${L} round): Tempra CD <b>${cd(L, x.INT)}</b>`;
+  const CONOSCIUTI_MANTIDE = [[2], [3], [4], [4, 2], [4, 3], [4, 4], [5, 4, 2], [5, 4, 3], [5, 4, 4], [5, 5, 4, 2]]; // incantesimi conosciuti dell'Assassino della Mantide Rossa
   const nemicoSchiavisti = (v, conAbilita) => [...colpoDanni(v), ...(conAbilita ? abil([...KT, 'Intuizione', 'Percezione', 'Raggirare', 'Sopravvivenza'], v) : [])];
 
   return {
@@ -126,7 +127,7 @@ window.PF1_PRIVILEGI_PRESTIGIO = (() => {
         ['Combattente Vigile', 4, (L) => `<b>+${giu(L / 2)}</b> all’iniziativa, già nella scheda`], ['Disattivatore Intraprendente', 4, () => 'usa Disattivare Congegni senza arnesi e senza penalità'],
         ['Scansare la Morte', 5, () => 'un colpo o un effetto con TS che lo ucciderebbe lo lascia a −1 PF, stabile; sembra morto (Guarire CD 25) e si riprende dopo 1 minuto', () => 1],
         ['Anima Fortunata', 6, () => 'ritira un TS prima di conoscerne l’esito, tiene il secondo', (L) => (L >= 10 ? 2 : 1)],
-        ['Visione del Vero', 9, (L) => `LI ${L}`, () => 1], ['All’Ultimo Secondo', 10, () => 'un’azione standard al posto di un’azione immediata', () => 1],
+        ['Visione del Vero', 9, (L) => `LI ${L}`, () => 1], ['All’Ultimo Secondo', 10, () => 'spende la sua azione immediata, anche fuori dal suo turno, per fare subito qualcosa che chiede un’azione standard', () => 1],
       ],
     },
     'Teurgo Mistico': {
@@ -190,7 +191,7 @@ window.PF1_PRIVILEGI_PRESTIGIO = (() => {
         ['Marcia Agevolata', 2, (L, x) => `gli alleati accelerano o forzano la marcia ${vol(x.b, 'ora', 'ore')} al giorno senza danni`],
         ['Ispirare Grandezza', 4, (L) => `su ${vol(L >= 10 ? 3 : L >= 7 ? 2 : 1, 'creatura', 'creature')}: +2 DV (2d10 PF temporanei), +2 a colpire, +1 a Tempra`],
         ['Stendardo', 5, (L, x) => { const c = L + x.in('Cavaliere'); return `come quello del cavaliere di ${c}° livello: alleati +${2 + giu(pos(c - 5) / 5)} contro la paura e +${1 + giu(pos(c - 5) / 5)} a colpire in carica`; }],
-        ['Talento di Squadra', 6, () => 'uno in più; con il tattico del cavaliere lo concede agli alleati con un’azione di movimento'], ['Sfida Impegnativa', 7, () => 'come la capacità del cavaliere di 12° livello'],
+        ['Talento di Squadra', 6, () => 'uno in più; con il tattico del cavaliere (livelli sommati) lo concede agli alleati con un’azione di movimento'], ['Sfida Impegnativa', 7, () => 'come la capacità del cavaliere di 12° livello'],
         ['Comandi Persistenti', 8, (L, x) => `se viene messo fuori gioco i comandi durano ancora <b>${pos(x.CAR)}</b> round`], ['Ispirare Salvezza', 9, () => 'lui e gli alleati entro 9 m hanno Duro a Morire'],
       ],
     },
@@ -386,7 +387,7 @@ window.PF1_PRIVILEGI_PRESTIGIO = (() => {
       danni: (a, L, x) => (/sciabola dentata/i.test(a.nome) ? (x.talento('Arma Specializzata') ? 0 : 2) + (L >= 7 && !x.talento('Arma Specializzata Superiore') ? 2 : 0) : 0),
       attivi: [{ k: 'sudario', nome: 'Sudario Rosso', liv: 3, eff: () => [['ca', 1, 'schivare']], nota: (L, x) => `azione di movimento, ${L} round: +1 schivare e guarigione rapida ${Math.max(1, x.COS)}` }],
       cap: [
-        ['Incantesimi', 1, (L, x) => `arcani, con armatura leggera senza fallimento; al giorno dalla tabella: ${x.slot()} (più i bonus di caratteristica)`],
+        ['Incantesimi', 1, (L, x) => `arcani, con armatura leggera senza fallimento; al giorno dalla tabella: ${x.slot()} (più i bonus di caratteristica); ne conosce ${CONOSCIUTI_MANTIDE[L - 1].map((n, i) => `${n} di ${i + 1}°`).join(', ')}, da illusione e trasmutazione${L >= 2 ? ` più ${['Foschia Occultante e Colpo Accurato', 'Oscurità ed Evoca Sciame', 'Nube di Nebbia e Vedere Invisibilità', 'Chiaroudienza/Chiaroveggenza e Blocca Persone', 'Porta Dimensionale e Modificare Memoria'].slice(0, giu(L / 2)).join(', ')}` : ''}`],
         ['Combattere con la Sciabola', 1, (L) => `con la sciabola dentata: Arma Specializzata${L >= 5 ? ', Arma Focalizzata Superiore' : ''}${L >= 7 ? ', Arma Specializzata Superiore' : ''} (già negli Attacchi con «sciabola dentata»)`],
         ['Attacco Preghiera', 2, (L, x) => `azione standard, vittima entro 9 m: Volontà CD <b>${cd(L, x.CAR)}</b> (+2 con due sciabole) o affascinata; dopo 3 round può darle il colpo di grazia`],
         ['Sudario Rosso', 3, () => 'usi del velo di nebbia rossa', (L, x) => Math.max(1, x.COS)], ['Evoca Mantide', 4, () => 'una mantide gigante avanzata immonda, 1d3 immonde o 1d4+1 normali, come Evoca Mostri V', () => 1],
@@ -536,7 +537,7 @@ window.PF1_PRIVILEGI_PRESTIGIO = (() => {
     'Legionario Dorato': {
       comp: 'sgLMPST', talenti: [['Immobile', 2], ['Guardia del Corpo', 4], ['Frapporsi', 6], ['Aiutare Rapido', 8]],
       attivi: [
-        { k: 'comando', nome: 'Comando Autoritario', liv: 1, eff: (L) => { const v = L >= 6 ? 2 : 1; return [...colpoDanni(v, 'competenza'), ['ts', v, 'competenza'], ['ca', v, 'competenza']]; }, nota: (L) => `azione ${L >= 8 ? 'veloce' : 'di movimento'}: fino a ${giu(L / 2)} alleati entro 9 m, +${L >= 6 ? 2 : 1} a colpire, danni, TS e CA per 1 round a chi obbedisce e a lui` },
+        { k: 'comando', nome: 'Comando Autoritario', liv: 1, eff: (L) => { const v = L >= 6 ? 2 : 1; return [...colpoDanni(v, 'competenza'), ['ts', v, 'competenza'], ['ca', v, 'competenza']]; }, nota: (L) => `azione ${L >= 8 ? 'veloce' : 'di movimento'}: ${Math.max(1, giu(L / 2)) > 1 ? `fino a ${giu(L / 2)} alleati` : 'un alleato'} entro 9 m, +${L >= 6 ? 2 : 1} a colpire, danni, TS e CA per 1 round a chi obbedisce e a lui` },
         { k: 'castigo', nome: 'Castigo per l’Alleato', liv: 3, eff: (L) => colpoDanni(L >= 7 ? 2 : 1, 'morale'), nota: (L) => `contro chi ha attaccato un alleato entro 18 m: +${L >= 7 ? 2 : 1} a colpire e danni per ${L} round, fino a ${giu(L / 3)} avversari` },
         { k: 'difesa', nome: 'Difesa Unita', liv: 2, eff: (L) => [['ca', -da(L, 2, 4, 3)]], nota: (L) => `azione veloce: un alleato adiacente ha +${2 * da(L, 2, 4, 3)} schivare, lui −${da(L, 2, 4, 3)} alla CA per 1 round` }],
       scelte: [{ k: 'pericoli', titolo: 'Sfidare il Pericolo (+2 ciascuna, anche ripetuta)', n: (L) => da(L, 1, 4, 3), piu: true, voci: ['charme e compulsione', 'maledizioni', 'malattie', 'paura', 'veleni', 'trappole', 'poteri innati di un tipo di creatura'].map((v) => [v, '']) }],

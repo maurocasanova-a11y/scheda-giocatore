@@ -1066,3 +1066,78 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
   #contenuto .chip-x { min-width: 20px; min-height: 24px; }
 }
 @media screen and (pointer: coarse) { #contenuto .chip-x { min-width: 30px; min-height: 30px; } }
+
+/* ================= Tablet: testata della scheda e barra del combattimento compatte ================= */
+@media screen and (max-width: 1240px) {
+  #contenuto > .intest.intest-ritratto { gap: 10px 16px; padding: 14px 18px 16px; margin-bottom: 14px; }
+  #contenuto > .intest-ritratto .ritratto-grande { width: 92px; height: 92px; font-size: 32px; }
+  #contenuto > .intest-ritratto .intest-nome h1 { font-size: 28px; gap: 4px 8px; }
+  #contenuto > .intest-ritratto .intest-nome h1 .btn-cestino { padding: 3px 5px; margin: 0; }
+  #contenuto > .intest-ritratto .intest-nome h1 .btn-cestino .gr-io { width: 20px; height: 20px; margin: 0; }
+  #contenuto > .intest-ritratto .intest-identita { font-size: 15px; margin-top: 3px; }
+  #contenuto > .intest-ritratto .intest-pe { gap: 4px 10px; font-size: 13px; }
+  #contenuto > .intest-ritratto .intest-pe input { width: 82px; padding: 4px 8px; }
+  #contenuto > .intest-ritratto .intest-pe select { width: auto; padding: 4px 6px; }
+  #contenuto > .intest-ritratto .intest-sotto { font-size: 13px; }
+  #contenuto > .intest-ritratto .intest-compagni { max-width: 66px; }
+  #contenuto > .intest-ritratto > .intest-iniz { min-width: 0; padding: 6px 10px 8px; }
+  #contenuto > .intest-ritratto .intest-iniz-et { font-size: 12px; letter-spacing: .04em; }
+  #contenuto > .intest-ritratto .intest-iniz-val { font-size: 26px; }
+}
+/* Ritratto, nome e iniziativa sulla stessa riga; esperienza e note sotto, su tutta la larghezza */
+@media screen and (max-width: 1240px) {
+  #contenuto > .intest.intest-ritratto { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-rows: auto auto; }
+  #contenuto > .intest-ritratto > .intest-nome { display: contents; }
+  #contenuto > .intest-ritratto > .ritratto-box { grid-area: 1 / 1 / 3 / 2; align-self: center; }
+  #contenuto > .intest-ritratto > .intest-compagni { grid-area: 1 / 2 / 3 / 3; align-self: end; margin-left: -6px; }
+  #contenuto > .intest-ritratto > .intest-iniz { grid-area: 1 / 4 / 3 / 5; align-self: center; }
+  #contenuto > .intest-ritratto .intest-nome h1 { grid-column: 3; grid-row: 1; align-self: end; margin: 0; overflow-wrap: anywhere; }
+  #contenuto > .intest-ritratto .intest-nome h1:not(:has(~ .intest-identita)) { grid-row: 1 / 3; align-self: center; }
+  #contenuto > .intest-ritratto .intest-identita { grid-column: 3; grid-row: 2; align-self: start; margin: 0; }
+  #contenuto > .intest-ritratto :is(.intest-pe, .intest-sotto) { grid-column: 1 / -1; margin: 0; }
+  #contenuto > .intest-ritratto .intest-sotto .btn-piccolo { float: right; }
+}
+@media screen and (max-width: 620px) {
+  #contenuto > .intest.intest-ritratto { gap: 8px 10px; padding: 12px 12px 14px; }
+  #contenuto > .intest-ritratto .ritratto-grande { width: 68px; height: 68px; font-size: 24px; }
+  #contenuto > .intest-ritratto .intest-nome h1 { font-size: 21px; }
+  #contenuto > .intest-ritratto .intest-identita { font-size: 13px; letter-spacing: .02em; }
+  #contenuto > .intest-ritratto > .intest-iniz { padding: 4px 6px 6px; }
+  #contenuto > .intest-ritratto .intest-iniz-et { font-size: 11px; letter-spacing: 0; }
+  #contenuto > .intest-ritratto .intest-compagni, #contenuto > .intest-ritratto .intest-comp { width: 46px; }
+  #contenuto > .intest-ritratto .intest-comp .ritratto { width: 42px; height: 42px; }
+  /* Telefono: il nome in cima da solo, sotto ritratto e iniziativa */
+  #contenuto > .intest.intest-ritratto { grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: none; }
+  #contenuto > .intest-ritratto .intest-nome h1, #contenuto > .intest-ritratto .intest-nome h1:not(:has(~ .intest-identita)) { grid-area: 1 / 1 / 2 / -1; }
+  #contenuto > .intest-ritratto .intest-identita { grid-area: 2 / 1 / 3 / -1; }
+  #contenuto > .intest-ritratto > .ritratto-box { grid-area: 3 / 1 / 4 / 2; }
+  #contenuto > .intest-ritratto > .intest-compagni { grid-area: 3 / 2 / 4 / 3; }
+  #contenuto > .intest-ritratto > .intest-iniz { grid-area: 3 / 3 / 4 / 4; justify-self: end; }
+  /* Telefono con la barra laterale aperta: non c'è posto per la griglia, si va a capo */
+  html:not(.barra-ridotta) body:not(.modo-giocatore) #contenuto > .intest.intest-ritratto { display: flex; flex-wrap: wrap; }
+  html:not(.barra-ridotta) body:not(.modo-giocatore) #contenuto > .intest-ritratto > .intest-nome { display: block; flex: 1 1 100px; }
+}
+@container testata (max-width: 900px) {
+  .testo-medio { display: none; }
+  .inc-testata .inc-round { flex-basis: 110px; min-width: 110px; }
+  #contenuto .inc-testata > .inc-barra-turno.inc-barra-turno > button { padding: 6px 9px; }
+  .inc-testata .inc-barra-turno > button:has(> .testo-medio:only-of-type) .gr-io { margin-inline: 0; }
+}
+@container testata (max-width: 700px) {
+  .testo-stretto { display: none; }
+  .inc-testata .inc-barra-turno > button .gr-io { margin-inline: 0; }
+  .inc-testata .inc-barra-turno > .primario .gr-io { margin-right: 4px; }
+  .inc-tracker .inc-barra-turno > .gr-ritratto-turno { width: 38px; height: 38px; }
+  .inc-testata .inc-round { flex-basis: 84px; min-width: 84px; margin-right: 0; }
+  #contenuto .inc-testata > .inc-barra-turno.inc-barra-turno { gap: 5px; padding: 8px; }
+  #contenuto .inc-testata > .inc-barra-turno.inc-barra-turno > button { padding: 6px 8px; min-width: 36px; min-height: 36px; justify-content: center; }
+  .inc-barra-turno > .inc-termina.inc-termina { margin-left: 2px !important; }
+}
+/* Suono di cambio turno: volume e prova */
+.cursore-turno { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.cursore-turno input[type=range] { width: 110px; min-width: 0; padding: 0; }
+.inc-suono-turno { display: inline-flex; align-items: center; gap: 8px; }
+.sch-scala { align-items: center; }
+.sch-scala .cursore-turno-et { display: none; }
+.sch-scala .cursore-turno input[type=range] { width: 80px; }
+.sch-scala:focus-within { opacity: 1; }
