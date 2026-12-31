@@ -1,5 +1,6 @@
 'use strict';
 // Scena: la mappa (o una sua porzione) che i giocatori vedono sul loro schermo, con le pedine di personaggi, mostri, oggetti e trappole.
+// Griglia, righello, sagome e nebbia: src/scena-tattica.js.
 // Serve a raccontare fuori dal combattimento e resta la stessa mappa durante lo scontro: le pedine sono legate ai combattenti del tracker.
 // Sta nella campagna: c.tavolo = { elenco: [{ id, nome (solo master), titolo (giocatori), img, rapporto, zona: null | { x, y, w, h }, grandezza, nomi, segni }],
 // aperta, mostrata, durante, fogli, foglio (immagini e documenti da mostrare: src/fogli.js) }. Segno: { id, tipo, x, y, visto, taglia, nome, testo (solo master), pg | mostro, scheda, cb | icona, img, terra }.
@@ -91,10 +92,11 @@ window.creaScena = function creaScena(ctx, t) {
     return {
       ...(s.foglio ? { foglio: true } : {}),
       titolo: String(s.titolo || ''), rapporto: arr((r * z.w) / z.h), grandezza: arr(fra(s.grandezza, 1, 30, 5) / z.w),
-      ...(immagini ? { img: s.img, zona: z } : {}),
+      ...(immagini ? { img: s.img, zona: z } : {}), ...tattica.perSchermo(s, z, immagini),
       pedine: (s.segni || []).map((g) => {
         const k = chi(c, g), x = (dentro(g.x) - z.x) / z.w, y = (dentro(g.y) - z.y) / z.h;
         if (!k.visto || k.manca || x < 0 || x > 1 || y < 0 || y > 1) return null;
+        if (g.tipo !== 'pg' && tattica.coperto(s, dentro(g.x), dentro(g.y))) return null; // sotto la nebbia si vedono solo i personaggi
         const volto = k.ignoto ? '?' : ['pg', 'png', 'mostro'].includes(g.tipo) ? sigla(k.nome) : k.icona;
         return { id: g.id, tipo: g.tipo, x: arr(x), y: arr(y), taglia: fra(g.taglia, 0.5, 6, 1), volto, nome: s.nomi && !k.ignoto ? k.nomeVisto : '', turno: k.turno, terra: k.terra,
           ...(immagini && k.img && !k.ignoto ? { img: k.img } : {}), ...(figura && k.img && !k.ignoto ? { fig: figura(k.img) } : {}) };
@@ -132,14 +134,14 @@ window.creaScena = function creaScena(ctx, t) {
     if (typeof document !== 'undefined') setTimeout(scivola, 0);
     const titolo = String(d.titolo || '');
     return `<div class="sch-scena sn-cornice${grande ? ' grande' : ''}"><figure><div class="sn-schermo" data-sn-quadro="${src.length}:${z.x},${z.y},${z.w},${z.h}:${r}" style="--sn-r:${r};--sn-g:${fra(d.grandezza, 0.5, 100, 5)}">
-      ${src ? `<img class="sn-fondo" src="${src}" alt="${esc(titolo || 'Scena')}" style="width:${100 / z.w}%;height:${100 / z.h}%;left:${(-z.x / z.w) * 100}%;top:${(-z.y / z.h) * 100}%">` : `<span class="sn-attesa">${d.foglio ? '📜 Sta arrivando…' : '🗺 La mappa sta arrivando…'}</span>`}
+      ${src ? `<img class="sn-fondo" src="${src}" alt="${esc(titolo || 'Scena')}" style="width:${100 / z.w}%;height:${100 / z.h}%;left:${(-z.x / z.w) * 100}%;top:${(-z.y / z.h) * 100}%">` : `<span class="sn-attesa">${d.foglio ? '📜 Sta arrivando…' : '🗺 La mappa sta arrivando…'}</span>`}${tattica.disegnaSchermo(d, r, z, fidato)}
       ${pedine.map((p) => `<span class="sn-pedina sn-${TIPO_OK(p.tipo)}${p.turno ? ' turno' : ''}${p.terra ? ' terra' : ''}" data-sn-id="${esc(p.id)}" style="${stilePedina(p)}">${faccia(String(p.volto || '?').slice(0, 6), immagineOk(fidato ? p.img : figuraDi(p)))}${p.nome ? `<span class="sn-nome">${esc(p.nome)}</span>` : ''}</span>`).join('')}
     </div>${titolo ? `<figcaption>${esc(titolo)}</figcaption>` : ''}</figure></div>`;
   }
 
   // ---- Telefoni collegati dal vivo: parte solo il ritaglio, così il resto della mappa non esce dal computer del master ----
   const PESO = 850000;
-  const ritagli = new Map(); // solo l'ultimo
+  let ritaglio = { base: '', nebbia: null, url: '', attesa: 0 }; // solo l'ultimo
   const carica = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('immagine non leggibile')); i.src = src; });
   async function ritaglia(s) {
     const i = await carica(s.img), z = zonaDi(s);
@@ -150,6 +152,7 @@ window.creaScena = function creaScena(ctx, t) {
       const p = k.getContext('2d');
       p.fillStyle = '#000'; p.fillRect(0, 0, k.width, k.height);
       p.drawImage(i, i.naturalWidth * z.x, i.naturalHeight * z.y, w, h, 0, 0, k.width, k.height);
+      tattica.dipingi(p, s, z, k.width, k.height);
       const url = k.toDataURL('image/jpeg', q);
       if (url.length < PESO) return url;
     }
@@ -159,18 +162,23 @@ window.creaScena = function creaScena(ctx, t) {
     const s = inVista(c);
     if (!s) return null; // niente scena: vale l'immagine del tracker
     const chiave = `${s.id}:${s.img.length}:${s.img.slice(-24)}:${JSON.stringify(zonaDi(s))}`;
-    if (ritagli.has(chiave)) return ritagli.get(chiave);
-    ritagli.clear();
-    ritagli.set(chiave, '');
-    if (typeof Image === 'undefined') return '';
-    ritaglia(s).then((url) => { if (!url) throw new Error('immagine troppo grande'); if (ritagli.has(chiave)) { ritagli.set(chiave, url); ctx.salva(); } }) // il salvataggio fa ripartire l'invio
+    // Scoprendo la nebbia resta l'immagine di prima finché non è pronta quella nuova, che parte quando ci si ferma un momento
+    const nebbia = s.nebbia?.on ? `${s.nebbia.col}:${s.nebbia.righe}:${s.nebbia.dati}` : '', stessa = ritaglio.base === chiave;
+    if (!stessa) { clearTimeout(ritaglio.attesa); ritaglio = { base: chiave, nebbia: null, url: '', attesa: 0 }; }
+    if (ritaglio.nebbia === nebbia) return ritaglio.url;
+    const mio = ritaglio;
+    mio.nebbia = nebbia;
+    clearTimeout(mio.attesa);
+    if (typeof Image === 'undefined') return mio.url;
+    const pronto = () => ritaglia(s).then((url) => { if (!url) throw new Error('immagine troppo grande'); if (ritaglio === mio && mio.nebbia === nebbia) { mio.url = url; ctx.salva(); } }) // il salvataggio fa ripartire l'invio
       .catch((e) => ctx.toast(`${s.foglio ? 'Il foglio' : 'La mappa'} non arriva ai telefoni collegati: ${esc(e.message)}`, 'errore'));
-    return '';
+    if (stessa) mio.attesa = setTimeout(pronto, 1500); else pronto();
+    return mio.url;
   }
 
   // ---- Banco del master: mappa intera con le pedine, la porzione mostrata e gli strumenti ----
   const stati = new Map();
-  const st = (id) => { if (!stati.has(id)) stati.set(id, { zoom: 100, mano: null, segno: '', zona: false }); return stati.get(id); };
+  const st = (id) => { if (!stati.has(id)) stati.set(id, { zoom: 100, mano: null, segno: '', zona: false, str: '' }); return stati.get(id); };
   const chiusi = new Set(); // campagne con la scena chiusa nel tracker
   const attr = (c, s) => `data-camp="${c.id}" data-sn="${s ? s.id : ''}"`;
   const pgDi = (c) => ctx.personaggiDi(c.id).filter((p) => p.tipo === 'PG');
@@ -179,10 +187,10 @@ window.creaScena = function creaScena(ctx, t) {
 
   function disegnaSegni(c, s) {
     const q = st(s.id), z = zonaDi(s);
-    return `${s.zona || q.zona ? `<div class="sn-zona${q.zona ? ' sn-attiva' : ''}" style="left:${z.x * 100}%;top:${z.y * 100}%;width:${z.w * 100}%;height:${z.h * 100}%"></div>` : ''}${(s.segni || []).map((g) => {
+    return `${tattica.strato(c, s)}${s.zona || q.zona ? `<div class="sn-zona${q.zona ? ' sn-attiva' : ''}" style="left:${z.x * 100}%;top:${z.y * 100}%;width:${z.w * 100}%;height:${z.h * 100}%"></div>` : ''}${(s.segni || []).map((g) => {
       const k = chi(c, g), nome = k.manca ? 'non c’è più' : k.nomeVisto;
       const volto = ['pg', 'png', 'mostro'].includes(g.tipo) ? sigla(k.nome) : k.icona;
-      return `<button type="button" class="sn-pedina sn-${TIPO_OK(g.tipo)}${k.visto ? '' : ' sn-nascosta'}${k.turno ? ' turno' : ''}${k.terra ? ' terra' : ''}${q.segno === g.id ? ' sn-scelta' : ''}" data-azione="sn-segno" ${attr(c, s)} data-segno="${g.id}" style="${stilePedina(g)}" title="${esc([nome, g.testo].filter(Boolean).join(': '))} (${k.visto ? 'la vedono i giocatori' : 'la vedi solo tu'}; trascinala per spostarla)">${faccia(volto, k.img)}<span class="sn-nome">${k.visto ? '' : '🙈 '}${esc(nome)}</span></button>`;
+      return `<button type="button" class="sn-pedina sn-${TIPO_OK(g.tipo)}${k.visto ? '' : ' sn-nascosta'}${k.turno ? ' turno' : ''}${k.terra ? ' terra' : ''}${q.segno === g.id ? ' sn-scelta' : ''}${g.tipo !== 'pg' && tattica.coperto(s, g.x, g.y) ? ' sn-velata' : ''}" data-azione="sn-segno" ${attr(c, s)} data-segno="${g.id}" style="${stilePedina(g)}" title="${esc([nome, g.testo].filter(Boolean).join(': '))} (${k.visto ? 'la vedono i giocatori' : 'la vedi solo tu'}; trascinala per spostarla)">${faccia(volto, k.img)}<span class="sn-nome">${k.visto ? '' : '🙈 '}${esc(nome)}</span></button>`;
     }).join('')}`;
   }
   const tasto = (az, testo, a, titolo, acceso = null, extra = '') => `<button type="button" class="btn-piccolo${acceso ? ' acceso' : ''}" data-azione="${az}" ${a}${acceso === null ? '' : ` aria-pressed="${!!acceso}"`} title="${esc(titolo)}"${extra}>${testo}</button>`;
@@ -197,7 +205,7 @@ window.creaScena = function creaScena(ctx, t) {
         ${nascoste ? tasto('sn-rivela', `👁 Rivela tutto (${nascoste})`, a, 'Mostra ai giocatori tutte le pedine nascoste dentro la porzione (gli appunti restano tuoi)') : ''}
         ${tasto('sn-combatti', incDi(c).fase ? '⚔ Porta nello scontro' : '⚔ Combattimento', a, 'Mette nel tracker i personaggi, i PNG e i mostri che sono dentro la porzione mostrata. La mappa resta questa')}</div>
       ${q.zona ? '<div class="muto">Trascina sulla mappa per disegnare la porzione che vedono i giocatori; dentro il rettangolo lo sposti. Ripremi «▭ Porzione» quando hai finito.</div>'
-        : q.mano ? `<div class="sn-aiuto">Clicca sulla mappa dove mettere <b>${esc(q.mano.etichetta)}</b>${q.mano.restano > 1 ? ` (ancora ${q.mano.restano})` : ''}. <button type="button" class="btn-mini" data-azione="sn-lascia" ${a}>Lascia stare</button></div>` : ''}`;
+        : q.mano ? `<div class="sn-aiuto">Clicca sulla mappa dove mettere <b>${esc(q.mano.etichetta)}</b>${q.mano.restano > 1 ? ` (ancora ${q.mano.restano})` : ''}. <button type="button" class="btn-mini" data-azione="sn-lascia" ${a}>Lascia stare</button></div>` : ''}${tattica.comandi(c, s)}`;
   }
   function disegnaPalette(c, s, elenco) {
     const a = attr(c, s), q = st(s.id), sul = new Set(s.segni.map((g) => g.pg).filter(Boolean)), legati = new Set(s.segni.map((g) => g.cb).filter(Boolean));
@@ -245,7 +253,7 @@ window.creaScena = function creaScena(ctx, t) {
         <label class="sn-cursore">Pedine <input type="range" min="1.5" max="15" step="0.5" value="${fra(s.grandezza, 1, 30, 5)}" data-sn-campo="grandezza" ${a} aria-label="Grandezza delle pedine"></label>
         <label class="pf-chk" title="Scrive il nome sotto ogni pedina anche sullo schermo dei giocatori"><input type="checkbox" data-sn-campo="nomi" ${a}${s.nomi ? ' checked' : ''}> nomi ai giocatori</label>
         <label class="pf-chk" title="Se la togli, quando inizia lo scontro i giocatori vedono le immagini di scena del tracker"><input type="checkbox" data-sn-campo="durante" ${a}${leggi(c).durante === false ? '' : ' checked'}> anche durante il combattimento</label></div>
-      <div class="sn-vista" data-sn-vista="${s.id}"><div class="sn-foglio${q.zona ? ' sn-disegna' : ''}${q.mano ? ' sn-metti' : ''}" style="width:${q.zoom}%;aspect-ratio:${fra(s.rapporto, 0.1, 10, 1.5)};--sn-g:${fra(s.grandezza, 1, 30, 5)}" data-azione="sn-metti" ${a}><img class="sn-fondo" src="${s.img}" alt="Mappa della scena" draggable="false"><div class="sn-segni">${disegnaSegni(c, s)}</div></div></div>
+      <div class="sn-vista" data-sn-vista="${s.id}"><div class="sn-foglio${q.zona || q.str ? ' sn-disegna' : ''}${q.mano ? ' sn-metti' : ''}" style="width:${q.zoom}%;aspect-ratio:${fra(s.rapporto, 0.1, 10, 1.5)};--sn-g:${fra(s.grandezza, 1, 30, 5)}" data-azione="sn-metti" ${a}><img class="sn-fondo" src="${s.img}" alt="Mappa della scena" draggable="false"><div class="sn-segni">${disegnaSegni(c, s)}</div></div></div>
       <div class="sn-scelta-box">${disegnaScelta(c, s)}</div></div>`;
   }
   const box = (id) => (typeof document === 'undefined' || !document.querySelectorAll ? null : [...document.querySelectorAll('[data-sn-box]')].find((x) => x.dataset.snBox === id));
@@ -255,7 +263,7 @@ window.creaScena = function creaScena(ctx, t) {
     if (!b) { ctx.render(); return; }
     const q = st(s.id), f = b.querySelector('.sn-foglio');
     b.querySelector('.sn-segni').innerHTML = disegnaSegni(c, s);
-    f.classList.toggle('sn-disegna', !!q.zona);
+    f.classList.toggle('sn-disegna', !!(q.zona || q.str));
     f.classList.toggle('sn-metti', !!q.mano);
     if (solo === 'segni') return;
     b.querySelector('.sn-comandi').innerHTML = disegnaComandi(c, s);
@@ -308,12 +316,13 @@ window.creaScena = function creaScena(ctx, t) {
     const { etichetta, restano, base, ...dati } = m;
     const g = { id: uid(), nome: '', testo: '', taglia: 1, visto: ['pg', 'png', 'oggetto'].includes(m.tipo), ...dati, x: dentro(x), y: dentro(y) };
     if (base) { const k = numerato(s, base); g.nome = k ? `${base} ${k}` : restano > 1 ? `${base} 1` : base; }
+    tattica.aggancia(s, g);
     s.segni.push(g);
     q.segno = g.id;
     if (restano > 1) m.restano--; else q.mano = null;
     return g;
   }
-  function prendi(c, s, mano) { const q = st(s.id); q.mano = mano; q.zona = false; q.segno = ''; aggiorna(c, s); }
+  function prendi(c, s, mano) { const q = st(s.id); tattica.lascia(s); q.mano = mano; q.zona = false; q.segno = ''; aggiorna(c, s); }
   // Mostro scritto a mano: se nella campagna c'è una scheda con quel nome, porta con sé la sua immagine e i suoi dati
   function manoMostro(c, scritto, qta) {
     const sch = t.schedeMostro(c, scritto)[0], m = sch ? null : t.mostroDi(scritto, t.sistemaDi(c));
@@ -403,7 +412,7 @@ window.creaScena = function creaScena(ctx, t) {
       if (!viva) finestra(c);
       if (!viva) ctx.toast(`📺 I giocatori vedono ${s.zona ? 'la porzione scelta' : 'tutta la mappa'}${incDi(c).fase && c.tavolo.durante === false ? ', ma solo a scontro finito: «anche durante il combattimento» è spento' : ''}`);
     },
-    'sn-zona'(el) { const { c, s } = daEl(el); if (!s) return; const q = st(s.id); q.zona = !q.zona; q.mano = null; aggiorna(c, s); },
+    'sn-zona'(el) { const { c, s } = daEl(el); if (!s) return; const q = st(s.id); tattica.lascia(s); q.zona = !q.zona; q.mano = null; aggiorna(c, s); },
     'sn-intera'(el) { const { c, s } = daEl(el); if (!s) return; s.zona = null; st(s.id).zona = false; fatto(c, s); },
     'sn-rivela'(el) {
       const { c, s } = daEl(el);
@@ -441,8 +450,8 @@ window.creaScena = function creaScena(ctx, t) {
       if (!s) return;
       const sul = new Set(s.segni.map((g) => g.pg)), l = pgDi(c).filter((p) => !sul.has(p.id));
       const z = zonaDi(s), passo = (fra(s.grandezza, 1, 30, 5) / 100) * 1.25, r = fra(s.rapporto, 0.1, 10, 1.5), col = Math.ceil(Math.sqrt(l.length)), righe = Math.ceil(l.length / col);
-      l.forEach((p, i) => s.segni.push({ id: uid(), tipo: 'pg', pg: p.id, nome: '', testo: '', taglia: 1, visto: true,
-        x: dentro(z.x + z.w / 2 + ((i % col) - (col - 1) / 2) * passo), y: dentro(z.y + z.h / 2 + (Math.floor(i / col) - (righe - 1) / 2) * passo * r) }));
+      l.forEach((p, i) => s.segni.push(tattica.aggancia(s, { id: uid(), tipo: 'pg', pg: p.id, nome: '', testo: '', taglia: 1, visto: true,
+        x: dentro(z.x + z.w / 2 + ((i % col) - (col - 1) / 2) * passo), y: dentro(z.y + z.h / 2 + (Math.floor(i / col) - (righe - 1) / 2) * passo * r) })));
       st(s.id).mano = null;
       fatto(c, s);
     },
@@ -450,7 +459,7 @@ window.creaScena = function creaScena(ctx, t) {
       const { c, s } = daEl(el);
       if (!s || spostato) return;
       const q = st(s.id);
-      if (q.zona) return;
+      if (q.zona || q.str) return;
       if (!q.mano) { if (q.segno) { q.segno = ''; aggiorna(c, s); } return; }
       const r = el.getBoundingClientRect();
       metti(c, s, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
@@ -536,7 +545,7 @@ window.creaScena = function creaScena(ctx, t) {
 
   // Campi: restituiscono true se l'evento riguardava la scena
   function input(el) {
-    if (fogli.input(el)) return true;
+    if (fogli.input(el) || tattica.input(el)) return true;
     const k = el.dataset.snCampo;
     if (!k) return el.dataset.snScegli !== undefined || el.dataset.snOggetto !== undefined || el.dataset.snImporta !== undefined;
     const { c, s, g } = segnoDi(el);
@@ -554,7 +563,7 @@ window.creaScena = function creaScena(ctx, t) {
     return true;
   }
   function change(el) {
-    if (fogli.change(el)) return true;
+    if (fogli.change(el) || tattica.input(el, true)) return true;
     if (el.dataset.snImporta !== undefined) { const c = ctx.campagna(el.dataset.camp); if (c && el.value) importa(c, el.value).catch(errore); return true; }
     if (el.dataset.snOggetto !== undefined || el.dataset.snScegli !== undefined) {
       const { c, s } = daEl(el), v = String(el.value || '');
@@ -613,6 +622,7 @@ window.creaScena = function creaScena(ctx, t) {
         }, () => { if (spostato) { s.zona = nuova; fatto(c, s); } });
         return;
       }
+      if (tattica.giu(f, e, c, s, punto, lontano)) return;
       const el = e.target.closest('.sn-pedina'), g = el && s.segni.find((x) => x.id === el.dataset.segno);
       if (!g) return;
       const da = { x: g.x, y: g.y };
@@ -621,7 +631,8 @@ window.creaScena = function creaScena(ctx, t) {
         spostato = true;
         g.x = dentro(da.x + (ev.clientX - e.clientX) / r.width); g.y = dentro(da.y + (ev.clientY - e.clientY) / r.height);
         el.style.left = `${g.x * 100}%`; el.style.top = `${g.y * 100}%`;
-      }, () => { if (spostato) ctx.salva(); });
+        tattica.muove(f, c, s, da, g);
+      }, () => { if (!spostato) return; tattica.aggancia(s, g); fatto(c, s); });
     });
     document.addEventListener('keydown', (e) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -630,12 +641,13 @@ window.creaScena = function creaScena(ctx, t) {
       const f = b.querySelector('.sn-foglio'), { c, s } = daEl(f);
       if (!s) return;
       const q = st(s.id);
-      if (e.key === 'Escape' && (q.mano || q.zona)) { q.zona = false; prendi(c, s, null); return; }
+      if (e.key === 'Escape' && (q.mano || q.zona || q.str)) { q.zona = false; prendi(c, s, null); return; }
       const passo = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       const g = passo && ultima === s.id && s.segni.find((x) => x.id === q.segno);
       if (!g) return;
       e.preventDefault();
-      g.x = dentro(g.x + (passo[0] * (e.shiftKey ? 10 : 1)) / Math.max(1, f.offsetWidth)); g.y = dentro(g.y + (passo[1] * (e.shiftKey ? 10 : 1)) / Math.max(1, f.offsetHeight));
+      const k = s.griglia?.on && s.griglia.aggancia !== false ? tattica.cella(s) : null; // con la griglia: una casella alla volta
+      g.x = dentro(g.x + passo[0] * (k ? k.w : (e.shiftKey ? 10 : 1) / Math.max(1, f.offsetWidth))); g.y = dentro(g.y + passo[1] * (k ? k.h : (e.shiftKey ? 10 : 1) / Math.max(1, f.offsetHeight)));
       const el = f.querySelector(`.sn-pedina[data-segno="${g.id}"]`);
       if (el) { el.style.left = `${g.x * 100}%`; el.style.top = `${g.y * 100}%`; }
       ctx.salva();
@@ -643,8 +655,11 @@ window.creaScena = function creaScena(ctx, t) {
     document.addEventListener('scroll', (e) => { const k = e.target.dataset?.snVista; if (k) { const q = st(k); q.su = e.target.scrollTop; q.sx = e.target.scrollLeft; } }, true);
   }
 
+  const tattica = window.creaTattica(ctx, { fra, st, attr, tasto, fatto, aggiorna, daEl, chi, segui, cb: combattenteDi, sistemaDi: t.sistemaDi, spostato: () => spostato, mosso: () => { spostato = true; },
+    area(c, ids, cura) { t.areaDaMappa(c.id, ids, cura); if (typeof location !== 'undefined' && !String(location.hash).endsWith('/combattimento')) location.hash = `#/campagna/${c.id}/combattimento`; } });
+  Object.assign(azioni, tattica.azioni);
   const fogli = window.creaFogli(ctx, { immagineOk, zonaDi, zonaTrascinata, tasto, tavolo, leggi, finestra });
   Object.assign(azioni, fogli.azioni);
   Object.assign(moduli, fogli.moduli);
-  return { fogli, azioni, moduli, vista, nelTracker, perSchermo, perTelefoni, disegnaSchermo, togli, input, change, sincronizza, metti, porta, prendi, importa, zonaTrascinata, sigla };
+  return { fogli, tattica, azioni, moduli, vista, nelTracker, perSchermo, perTelefoni, disegnaSchermo, togli, input, change, sincronizza, metti, porta, prendi, importa, zonaTrascinata, sigla };
 };

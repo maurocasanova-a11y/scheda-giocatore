@@ -617,7 +617,8 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   // PE di un gruppo di mostri (nomi del bestiario) per i personaggi indicati
   function testoPe(sistema, mostri, pers, titolo = 'PE dei mostri in combattimento') {
     const pe = peDi(sistema, mostri, pers);
-    return pe ? `<p class="muto inc-pe">${titolo}: <b>${pe.toLocaleString('it-IT')}</b>${pers.length ? ` · a testa (${pers.length} PG): <b>${Math.floor(pe / pers.length).toLocaleString('it-IT')}</b>` : ''}</p>` : '';
+    const dif = pe && window.Difficolta ? window.Difficolta.html(sistema, mostri.map((x) => n(mostroDi(x, sistema)?.[2])), pers) : '';
+    return pe ? `<p class="muto inc-pe">${titolo}: <b>${pe.toLocaleString('it-IT')}</b>${pers.length ? ` · a testa (${pers.length} PG): <b>${Math.floor(pe / pers.length).toLocaleString('it-IT')}</b>` : ''}${dif}</p>` : '';
   }
   // Vampiri: Secoli Bui nel tracker: livello di salute e penalità, tipo del prossimo danno, Volontà, sangue, tiri
   function schedaVsbCombattimento(i, cb, attr) {
@@ -1600,6 +1601,12 @@ window.creaTracker = function creaTracker(ctx, scheda) {
     area = area?.camp === id && !!area.cura === cura ? null : { camp: id, cura, danno: '', tiri: new Map() };
     ctx.render();
     if (area) setTimeout(() => document.getElementById(`inc-area-danno-${id}`)?.focus?.(), 0);
+  }
+  // Da una sagoma sulla mappa (src/scena-tattica.js): bersagli già scelti, resta da scrivere il danno
+  function areaDaMappa(id, ids, cura) {
+    area = { camp: id, cura, danno: '', tiri: new Map(ids.map((x) => [x, 'fallito'])) };
+    ctx.render();
+    setTimeout(() => document.getElementById(`inc-area-danno-${id}`)?.focus?.(), 150);
   }
   const nemicoArea = (cb) => parteDi(cb) === 'mostro';
   const pgArea = (cb) => !!cb.pgId && !cb.compagnoId && ctx.personaggio(cb.pgId)?.tipo === 'PG';
@@ -3181,7 +3188,7 @@ window.creaTracker = function creaTracker(ctx, scheda) {
   Object.assign(azioni, scontri.azioni);
   Object.assign(moduli, scontri.moduli);
   // ---- Scena: mappa con le pedine per raccontare fuori dal combattimento, legata al tracker (src/scena.js) ----
-  const scena_ = window.creaScena(ctx, { RE_IMMAGINE, incontroDi, info, sistemaDi, bestiario, mostroDi, creaMostri, combattentePersonaggio, schedeMostro, immagineMostroCb, ordina, annota });
+  const scena_ = window.creaScena(ctx, { RE_IMMAGINE, incontroDi, info, sistemaDi, bestiario, mostroDi, creaMostri, combattentePersonaggio, schedeMostro, immagineMostroCb, ordina, annota, areaDaMappa });
   Object.assign(azioni, scena_.azioni);
   Object.assign(moduli, scena_.moduli);
   // Chi mostra un'immagine del tracker (o toglie quella che c'è) vuole vedere quella: la scena lascia il posto
