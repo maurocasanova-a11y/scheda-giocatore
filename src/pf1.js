@@ -9699,8 +9699,7 @@ window.creaPF1 = function creaPF1(ctx) {
   }
 
   // ---- Organizzazione della scheda: linguette per categoria, modalità «Al tavolo», ricerca, promemoria ----
-  const CATEGORIE_SCHEDA = [['tutto', 'Tutto', '📜'], ['personaggio', 'Personaggio', '🧝'], ['combattimento', 'Combattimento', '⚔'], ['abilita', 'Abilità e talenti', '🎯'],
-    ['magia', 'Magia', '✨'], ['classe', 'Classe', '🛡'], ['equip', 'Equipaggiamento', '🎒']];
+  // Il disegno e la ricerca stanno in src/scheda-parti.js, comuni alle altre schede
   const CAT_SEZ = {
     razza: 'personaggio', lingue: 'personaggio', classi: 'personaggio', preferita: 'personaggio', avanzamento: 'personaggio', prestigio: 'personaggio', archetipi: 'personaggio',
     fede: 'personaggio', mitico: 'personaggio', progressione: 'personaggio', tratti: 'abilita',
@@ -9712,30 +9711,6 @@ window.creaPF1 = function creaPF1(ctx) {
   const SEZ_COSTRUZIONE = new Set(['razza', 'lingue', 'classi', 'preferita', 'avanzamento', 'prestigio', 'archetipi', 'progressione', 'officina', 'tratti']);
   const leggi = (k2, def) => { try { return localStorage.getItem(k2) || def; } catch { return def; } };
   const scrivi = (k2, v) => { try { localStorage.setItem(k2, v); } catch { /* vale per ora */ } };
-  let catScheda = leggi('pf1-categoria', 'tutto');
-  let modoScheda = leggi('pf1-modo', 'costruzione');
-  let cercaScheda = '';
-  // Filtra le sezioni con il testo cercato (senza ridisegnare: il campo resta com'è)
-  function filtraScheda() {
-    const box = document.querySelector('.pf-scheda');
-    if (!box) return;
-    const q = norm(cercaScheda.trim());
-    box.classList.toggle('pf-cercando', !!q);
-    let trovate = 0;
-    for (const sz of box.querySelectorAll('.pf-sez')) {
-      const si = !q || norm(sz.textContent).includes(q) || [...sz.querySelectorAll('input, select, textarea')].some((x) => norm(x.value || x.selectedOptions?.[0]?.text || '').includes(q));
-      sz.classList.toggle('pf-trovata', !!q && si);
-      sz.classList.toggle('pf-esclusa', !!q && !si);
-      if (q && si) { trovate++; if (!sz.open) sz.open = true; }
-    }
-    const conto = box.querySelector('.pf-cerca-conto');
-    if (conto) conto.textContent = q ? (trovate ? `${trovate} sezion${trovate > 1 ? 'i' : 'e'}` : 'nessuna sezione') : '';
-  }
-  document.addEventListener('input', (e) => {
-    if (e.target?.id !== 'pf1-cerca') return;
-    cercaScheda = e.target.value;
-    filtraScheda();
-  });
   // Cose da fare sulla scheda, ognuna con la sezione dove si fa
   function daFare(p, d, c) {
     const dove = (t) => (/razza/.test(t) ? 'razza' : /classe/.test(t) ? 'classi' : /gradi/.test(t) ? 'abilita' : /talent/.test(t) ? 'capacita' : /aument/.test(t) ? 'avanzamento' : '');
@@ -9791,7 +9766,6 @@ window.creaPF1 = function creaPF1(ctx) {
     const { k, campo, num, chk, sel, dado, togli, aggiungi } = aiutanti(p, c);
     const sezione = (chiave, titolo, corpo, extraTesta = '') => `<details class="pannello pf-sez" data-sez="${chiave}" data-cat="${CAT_SEZ[chiave] || 'classe'}"${SEZ_COSTRUZIONE.has(chiave) ? ' data-costr="1"' : ''} ${chiuse.has(chiave) ? '' : 'open'}>
         <summary><h3>${titolo}</h3>${extraTesta}</summary>${corpo}</details>`;
-    if (cercaScheda) setTimeout(filtraScheda, 0);
 
     // Classi
     const classi = d.classi.map((cl) => `<div class="pf-riga">
@@ -10368,29 +10342,15 @@ window.creaPF1 = function creaPF1(ctx) {
     const corpoMitico = sezioneMitica(p, d, c);
 
     const fare = GIOCATORE ? [] : daFare(p, d, c);
-    return `<div class="pf-scheda${modoScheda === 'tavolo' ? ' pf-modo-tavolo' : ''}" data-pf1-scheda="${id}" data-cat-vista="${esc(catScheda)}">
-      ${cruscotto(p, d, c, k)}
-      <nav class="pf-linguette" aria-label="Parti della scheda">
-        ${CATEGORIE_SCHEDA.map(([k2, t, ic]) => `<button class="${catScheda === k2 ? 'attiva' : ''}" data-azione="pf1-categoria" data-k="${k2}" aria-pressed="${catScheda === k2}"><span aria-hidden="true">${ic}</span> ${t}</button>`).join('')}
-      </nav>
-      <div class="pf-barra pf-comandi">
-        <span class="pf-modo" role="group" aria-label="Modalità della scheda">
-            <button class="${modoScheda !== 'tavolo' ? 'attiva' : ''}" data-azione="pf1-modo" data-k="costruzione" title="Tutte le sezioni, anche quelle per costruire il personaggio" aria-label="Costruzione">🔨 <span class="testo-medio">Costruzione</span></button>
-            <button class="${modoScheda === 'tavolo' ? 'attiva' : ''}" data-azione="pf1-modo" data-k="tavolo" title="Solo quello che si usa in partita: razza, classi, avanzamento, tratti e officina si nascondono" aria-label="Al tavolo">🎲 <span class="testo-medio">Al tavolo</span></button>
-          </span>
-          <label class="pf-cerca"><span aria-hidden="true">🔍</span><input id="pf1-cerca" type="search" value="${esc(cercaScheda)}" placeholder="Cerca nella scheda…" aria-label="Cerca nella scheda"><small class="pf-cerca-conto muto"></small></label>
-        <button data-azione="pf1-riposo" data-id="${id}" title="Riposo di 8 ore: recupera PF pari al livello, slot di incantesimo e potere mitico" aria-label="Riposo (8 ore)">🌙 Riposo <span class="testo-medio">(8 ore)</span></button>
-        ${(() => {
+    const sali = (() => {
           if (!GIOCATORE) return `<button class="primario" data-azione="pf1-livello-apri" data-id="${id}" title="Avanzamento guidato al livello successivo">⬆ Sali <span class="testo-stretto">di livello</span></button>`;
           const manca = mancaPerSalire(p, d, c);
           return manca.length ? `<button class="primario" disabled title="Completa prima il livello attuale">⬆ Sali <span class="testo-stretto">di livello</span></button>`
             : `<button class="primario" data-azione="pf1-livello-apri" data-id="${id}" title="Avanzamento guidato al livello successivo">⬆ Sali <span class="testo-stretto">di livello</span></button>`;
-        })()}
-        <details class="menu-altro"><summary title="Vista da tavolo e sfondo" aria-label="Altri comandi della scheda">⋯</summary><div>
-          <a class="bottone" href="#/personaggio/${id}/tavolo" title="Riepilogo compatto, da stampare o esportare">📋 Vista da tavolo e stampa</a>
-          <button data-azione="scrittura-apri" title="Sfondo di Pathfinder 1, carattere e grandezza dei testi">🎨 Sfondo e caratteri</button>
-        </div></details>
-      </div>
+        })();
+    return `<div ${window.SchedaParti.radice('pf1', 'pf-scheda')} data-pf1-scheda="${id}">
+      ${cruscotto(p, d, c, k)}
+      ${window.SchedaParti.testata({ sis: 'pf1', id, comandi: `<button data-azione="pf1-riposo" data-id="${id}" title="Riposo di 8 ore: recupera PF pari al livello, slot di incantesimo e potere mitico" aria-label="Riposo (8 ore)">🌙 Riposo <span class="testo-medio">(8 ore)</span></button>${sali}` })}
       ${fare.length ? `<div class="pf-da-fare"><b>📌 Da fare:</b>${fare.map((x) => `<button class="pf-fare" ${x.sez ? `data-azione="pf1-vai" data-sez="${x.sez}"` : 'disabled'}>${esc(x.testo)}</button>`).join('')}</div>` : ''}
       <p class="muto pf-riga-bonus">Bonus attivi: <b class="pf-attivi">${k('bonusAttivi')}</b></p>
       ${GIOCATORE && salita?.pgId !== id ? (() => { const manca = mancaPerSalire(p, d, c); return manca.length ? `<div class="pannello pf-da-completare"><b>${d.classi.length ? `Per completare il ${c.liv}° livello` : 'Per iniziare'}</b>${d.classi.length ? ' (poi potrai salire al successivo)' : ''}:<ul>${manca.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; })() : ''}
@@ -10845,22 +10805,12 @@ window.creaPF1 = function creaPF1(ctx) {
       ctx.render();
     },
     'pf1-tira'(el) { const p = ctx.personaggio(el.dataset.id); if (p) tira(p, el.dataset.tiro); },
-    'pf1-categoria'(el) {
-      catScheda = CATEGORIE_SCHEDA.some(([k2]) => k2 === el.dataset.k) ? el.dataset.k : 'tutto';
-      scrivi('pf1-categoria', catScheda);
-      ctx.render();
-    },
-    'pf1-modo'(el) {
-      modoScheda = el.dataset.k === 'tavolo' ? 'tavolo' : 'costruzione';
-      scrivi('pf1-modo', modoScheda);
-      ctx.render();
-    },
     // Promemoria: porta alla sezione (cambiando linguetta e modalità se serve) e la apre
     'pf1-vai'(el) {
       const k2 = el.dataset.sez;
       const cat = CAT_SEZ[k2] || 'classe';
-      if (catScheda !== 'tutto' && catScheda !== cat) { catScheda = cat; scrivi('pf1-categoria', cat); }
-      if (modoScheda === 'tavolo' && SEZ_COSTRUZIONE.has(k2)) { modoScheda = 'costruzione'; scrivi('pf1-modo', modoScheda); }
+      if (!['tutto', cat].includes(window.SchedaParti.categoria('pf1'))) window.SchedaParti.mettiCategoria('pf1', cat);
+      if (SEZ_COSTRUZIONE.has(k2)) window.SchedaParti.mettiModo('pf1', 'costruzione');
       if (k2 === 'abilita') window.VistaAbilita?.modifica(true); // si va lì per assegnare i gradi: caselle già aperte
       chiuse.delete(k2);
       ctx.render();

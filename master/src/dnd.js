@@ -1021,7 +1021,7 @@ window.creaDND = function creaDND(ctx) {
     const togli = (lista, elem) => `<button class="btn-x" data-azione="dnd-rimuovi" data-id="${id}" data-lista="${esc(lista)}" data-elem="${esc(elem)}" title="Rimuovi">×</button>`;
     const aggiungi = (lista, testo) => `<button class="btn-piccolo" data-azione="dnd-aggiungi" data-id="${id}" data-lista="${lista}">+ ${testo}</button>`;
     const dado = (tiro, titolo) => `<button class="btn-dado" data-azione="dnd-tira" data-id="${id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)} (Maiusc = vantaggio, Ctrl = svantaggio)">🎲</button>`;
-    const sezione = (chiave, titolo, corpo, extra = '') => `<details class="pannello pf-sez dnd-sez" data-sez="${chiave}" ${chiuse.has(chiave) ? '' : 'open'}><summary><h3>${titolo}</h3>${extra}</summary>${corpo}</details>`;
+    const sezione = (chiave, titolo, corpo, extra = '') => `<details class="pannello pf-sez dnd-sez" data-sez="${chiave}" ${window.SchedaParti.sezione(chiave)} ${chiuse.has(chiave) ? '' : 'open'}><summary><h3>${titolo}</h3>${extra}</summary>${corpo}</details>`;
     const wiki = (pagina, testo = '📖 wiki') => (pagina ? `<a class="btn-piccolo" href="${esc(WIKI + pagina.replace(/ /g, '_'))}" target="_blank" rel="noopener" title="Apri la pagina sul wiki">${testo}</a>` : '');
     const razza = razzaDi(d);
     const sotto = sottoDi(d);
@@ -1285,7 +1285,8 @@ window.creaDND = function creaDND(ctx) {
         ${kk.righe.map((r, i) => `<tr class="${i + 1 === L ? 'prog-attuale' : i + 1 > L ? 'prog-futuro' : ''}"><td><b>${i + 1}°</b></td>${r.map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     }).join('') + "<p class=\"muto pf-aiuto\">Tabelle del Manuale del Giocatore (l'Artefice dal wiki Fandom italiano).</p>";
 
-    return `<div class="pf1-scheda" data-dnd-scheda="${id}">
+    return `<div ${window.SchedaParti.radice('dnd', 'pf1-scheda')} data-dnd-scheda="${id}">
+      ${window.SchedaParti.testata({ sis: 'dnd', id, presenti: new Set(['personaggio', 'combattimento', 'abilita', 'equip', ...(corpoInc ? ['magia'] : []), ...(c.risorse.length ? ['classe'] : [])]), comandi: `<button data-azione="dnd-riposo-lungo" data-id="${id}" title="Riposo lungo: PF al massimo, metà dei dadi vita, slot, risorse, tiri contro la morte e un livello di indebolimento" aria-label="Riposo lungo">🌙 Riposo <span class="testo-medio">lungo</span></button>${GIOCATORE && mancaPerSalire(p, d).length ? '' : `<button class="primario" data-azione="dnd-livello-apri" data-id="${id}" title="Avanzamento guidato al livello successivo">⬆ Sali <span class="testo-stretto">di livello</span></button>`}`, menu: `<button data-azione="dnd-riposo-breve" data-id="${id}" title="Slot del patto e risorse che si recuperano con un riposo breve">☕ Riposo breve</button>` })}
       ${window.EffettiScontro.riquadro(d.effetti, 'dnd', esc, 'dnd-effetto-x', id)}
       ${salita?.pgId === id ? sezioneSalita(p, d, c) : ''}
       ${sezione('razza', 'Razza e background', corpoRazza)}

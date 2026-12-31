@@ -1152,8 +1152,7 @@ label > input + .gr-io.io-cond { margin: -.2em .3em -.2em .1em; }
   .lista-comb:not(.due-colonne) .comb.plancia > .comb-azioni { justify-self: end; }
 }
 /* ---- Scheda di Pathfinder 1: linguette, comandi su una riga, bonus attivi ---- */
-.pf-comandi { position: relative; z-index: 12; justify-content: flex-start; gap: 8px; margin: 0 0 8px; }
-.pf-comandi:has(.menu-altro[open]) { z-index: 45; }
+.pf-comandi { justify-content: flex-start; gap: 8px; margin: 0 0 8px; }
 body.con-sfondo-campagna #contenuto .pf-riga-bonus { padding: 6px 12px; border-radius: var(--raggio); background: var(--fondo-leggibile); }
 .pf-comandi .pf-cerca { flex: 1 1 150px; min-width: 0; }
 .pf-comandi .pf-cerca input { width: 100%; max-width: 280px; min-width: 0; }
@@ -1164,7 +1163,10 @@ body.con-sfondo-campagna #contenuto .pf-riga-bonus { padding: 6px 12px; border-r
 .menu-altro > summary:hover, .menu-altro[open] > summary { border-color: var(--oro); }
 .menu-altro > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 45; display: flex; flex-direction: column; gap: 6px; width: max-content; padding: 8px; border: 1px solid var(--oro-scuro); border-radius: var(--raggio); background: var(--barra); box-shadow: 0 8px 24px rgba(0, 0, 0, .55); }
 @media print { .pf-comandi, .pf-riga-bonus { display: none !important; } }
-.pf-scheda { container: scheda / inline-size; }
+.parti-testa { container: scheda / inline-size; position: relative; z-index: 12; display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.parti-testa:has(.menu-altro[open]) { z-index: 45; }
+.pf-scheda > .parti-testa { margin-bottom: 0; }
+.parti-testa > * { margin: 0; }
 @container scheda (max-width: 760px) {
   .pf-linguette > button { padding: 5px 8px; font-size: 12.5px; }
   .pf-linguette { gap: 4px; }

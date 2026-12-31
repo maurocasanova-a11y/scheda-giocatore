@@ -576,7 +576,7 @@ window.creaSF = function creaSF(ctx) {
     const togli = (lista, elem) => `<button class="btn-x" data-azione="sf-rimuovi" data-id="${id}" data-lista="${esc(lista)}" data-elem="${esc(elem)}" title="Rimuovi">×</button>`;
     const aggiungi = (lista, testo) => `<button class="btn-piccolo" data-azione="sf-aggiungi" data-id="${id}" data-lista="${lista}">+ ${testo}</button>`;
     const dado = (tiro, titolo) => `<button class="btn-dado" data-azione="sf-tira" data-id="${id}" data-tiro="${esc(tiro)}" title="Tira: ${esc(titolo)}">🎲</button>`;
-    const sezione = (chiave, titolo, corpo, extra = '') => `<details class="pannello pf-sez sf-sez" data-sez="${chiave}" ${chiuse.has(chiave) ? '' : 'open'}><summary><h3>${titolo}</h3>${extra}</summary>${corpo}</details>`;
+    const sezione = (chiave, titolo, corpo, extra = '') => `<details class="pannello pf-sez sf-sez" data-sez="${chiave}" ${window.SchedaParti.sezione(chiave)} ${chiuse.has(chiave) ? '' : 'open'}><summary><h3>${titolo}</h3>${extra}</summary>${corpo}</details>`;
     const razza = razzaDi(d);
     const tema = temaDi(d);
     const wiki = (pagina, testo = '📖 wiki') => (pagina ? `<a class="btn-piccolo" href="${esc(WIKI + pagina.replace(/ /g, '_'))}" target="_blank" rel="noopener" title="Apri la pagina sul wiki Absalom Outsider">${testo}</a>` : '');
@@ -833,7 +833,8 @@ window.creaSF = function creaSF(ctx) {
         ${dc.righe.map((r, i) => `<tr class="${i + 1 === L ? 'prog-attuale' : i + 1 > L ? 'prog-futuro' : ''}"><td><b>${i + 1}°</b></td><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td>${inc ? `<td>${esc(r.slice(5).join(' / '))}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
     }).join('') + '<p class="muto pf-aiuto">Tabelle dal wiki Absalom Outsider (starfinder.altervista.org).</p>';
 
-    return `<div class="pf1-scheda" data-sf-scheda="${id}">
+    return `<div ${window.SchedaParti.radice('sf', 'pf1-scheda')} data-sf-scheda="${id}">
+      ${window.SchedaParti.testata({ sis: 'sf', id, presenti: new Set(['personaggio', 'combattimento', 'abilita', 'equip', ...(corpoInc ? ['magia'] : []), ...(c.livMs || c.livSo || c.livOp ? ['classe'] : [])]), comandi: `<button data-azione="sf-riposo-lungo" data-id="${id}" title="Riposo di 8 ore: PR, PS e PF (livello) recuperati" aria-label="Riposo (8 ore)">🌙 Riposo <span class="testo-medio">(8 ore)</span></button>${GIOCATORE && mancaPerSalire(p, d, c).length ? '' : `<button class="primario" data-azione="sf-livello-apri" data-id="${id}" title="Avanzamento guidato al livello successivo">⬆ Sali <span class="testo-stretto">di livello</span></button>`}`, menu: `<button data-azione="sf-riposo" data-id="${id}" title="10 minuti di riposo spendendo 1 PR: Stamina al massimo">☕ Riposo breve (1 PR)</button>` })}
       ${riquadroFerito(p)}
       <div class="pf-barra-azioni"><span class="muto">Bonus attivi: <b>${esc(c.bonusAttivi.join(', ') || 'nessuno')}</b></span></div>
       ${salita?.pgId === id ? sezioneSalita(p, d, c) : ''}
@@ -1083,9 +1084,9 @@ window.creaSF = function creaSF(ctx) {
       <div class="pf-riga"><span class="muto">Incantesimi conosciuti (tabella del mistico, senza quelli della connessione):</span> ${conteggi}</div>
       <ul class="op-privilegi">
         ${voce(true, 'Tocco di Cura', `${haEpifania(d, 'Tocco di Cura Potenziato') ? 'azione standard, 1 volta al giorno e poi 1 PR per uso' : '1 volta al giorno, 10 minuti'}: cura un alleato fino a <b>${5 * L}</b> PF`)}
-        ${voce(L >= 2, 'Arma Specializzata', 'talento bonus per le armi della classe (danni già nella scheda)')}
+        ${voce(L >= 3, 'Arma Specializzata', 'talento bonus per le armi della classe (danni già nella scheda)')}
         ${voce(L >= 2 || haPrimoPotere(d, 'Akashica'), 'Incanalare Abilità', c.incanalare ? `+${c.incanalare} cognitivo alle abilità della connessione` : '')}
-        ${voce(L >= 3, 'Collegamento Mentale', 'a volontà, una volta al giorno per creatura toccata')}
+        ${voce(L >= 2, 'Collegamento Mentale', 'a volontà, una volta al giorno per creatura toccata')}
         ${voce(L >= 11, 'Legame Telepatico', 'permanente, fino a 6 creature consenzienti')}
         ${voce(L >= 19, 'Trascendenza', 'ogni incantesimo della connessione 1 volta al giorno senza slot; proiezione psichica (1 PR)')}
         ${voce(L >= 20, 'Illuminazione', '1 volta al giorno per 1 minuto: +4 a colpire, TS e prove; 20 PR per i poteri della connessione; Miracolo 1 volta a settimana')}

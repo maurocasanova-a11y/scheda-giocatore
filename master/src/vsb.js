@@ -650,7 +650,7 @@ window.creaVSB = function creaVSB(ctx) {
     const parti = PARTI.filter(([k]) => k !== 'discipline' || poteri);
     const vista = creando || !parti.some(([k]) => k === parte) ? 'tutto' : parte;
     const linguette = creando ? '' : `<nav class="pf-linguette vsb-linguette" aria-label="Parti della scheda">${parti.map(([k, t, ic]) => `<button class="${vista === k ? 'attiva' : ''}" data-azione="vsb-parte" data-k="${k}" aria-pressed="${vista === k}"><span aria-hidden="true">${ic}</span> ${t}</button>`).join('')}</nav>`;
-    return `<div class="vsb-scheda" data-vsb-scheda="${id}" data-cat-vista="${vista}">${guida}${linguette}${tiro}${concetto}${descrClan}${storia}${attributi}${abilita}${vantaggi}${poteri}${combatte}${risorse}${bestia}${sentiero}${sottoposti}${altro}</div>`;
+    return `<div class="vsb-scheda con-parti" data-vsb-scheda="${id}" data-cat-vista="${vista}">${guida}${window.SchedaParti.testata({ sis: 'vsb', id, linguette, modi: false })}${tiro}${concetto}${descrClan}${storia}${attributi}${abilita}${vantaggi}${poteri}${combatte}${risorse}${bestia}${sentiero}${sottoposti}${altro}</div>`;
   }
 
   // ---- Azioni ----

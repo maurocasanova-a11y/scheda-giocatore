@@ -117,7 +117,7 @@
   const INFUSIONI = {
     'Arma Incantata': { l: 2, r: (x) => `Arma semplice o da guerra: +${x.L >= 10 ? 2 : 1} ai tiri per colpire e per i danni.` },
     'Arma Ritornante': { l: 2, r: 'Arma semplice o da guerra con la proprietà lancio: +1 a colpire e ai danni, torna in mano dopo il lancio.' },
-    'Colpo a Ripetizione': { l: 2, r: 'Arma con munizioni: +1 a colpire e ai danni a distanza, ignora ricarica e crea da sola le munizioni.' },
+    'Colpo a Ripetizione': { l: 2, r: 'Arma con munizioni (sintonia): +1 a colpire e ai danni a distanza, ignora ricarica e crea da sola le munizioni.' },
     'Difesa Incantata': { l: 2, r: (x) => `Armatura o scudo: +${x.L >= 10 ? 2 : 1} alla CA.` },
     'Focus Arcano Incantato': { l: 2, r: (x) => `Verga, bastone o bacchetta (sintonia): +${x.L >= 10 ? 2 : 1} agli attacchi con incantesimo, che ignorano la mezza copertura.` },
     'Mente Aguzza': { l: 2, r: 'Armatura o veste, 4 cariche: fallito il TS per la concentrazione, 1 carica lo trasforma in successo; 1d4 cariche all’alba.' },
@@ -128,7 +128,7 @@
     'Armatura Resistente': { l: 6, r: 'Armatura (sintonia): resistenza a un tipo di danno scelto infondendola.' },
     'Scudo Repulsivo': { l: 6, r: 'Scudo (sintonia): +1 alla CA; 4 cariche per respingere di 4,5 m chi ti colpisce in mischia.' },
     'Stivali del Sentiero Tortuoso': { l: 6, r: 'Stivali (sintonia): azione bonus, ti teletrasporti fino a 4,5 m in uno spazio occupato nel turno.' },
-    'Armatura della Forza Magica': { l: 10, r: 'Armatura (sintonia), 6 cariche: + mod. INT alle prove e ai TS di Forza, o reazione per non cadere prono.' },
+    'Armatura della Forza Magica': { l: 2, r: 'Armatura (sintonia), 6 cariche: + mod. INT alle prove e ai TS di Forza, o reazione per non cadere prono.' },
     'Elmo della Consapevolezza': { l: 10, r: 'Elmo (sintonia): vantaggio all’iniziativa e non puoi essere sorpreso se non incapacitato.' },
     'Armatura Propulsiva Arcana': { l: 14, r: 'Armatura (sintonia): +1,5 m di velocità, guanti come armi da mischia (1d8 forza, lancio 6/18 m), sostituisce gli arti mancanti.' },
   };
@@ -148,7 +148,8 @@
           ris: { k: 'campo-difensivo', nome: 'Campo Difensivo (Guardiano)', max: (x) => x.comp, riposo: 'lungo' }, temp: (x) => x.L },
         { l: 5, n: 'Attacco Extra', r: 'Due attacchi con l’azione di Attacco.' },
         { l: 9, n: 'Modifiche all’Armatura', r: 'L’armatura conta come quattro oggetti per le infusioni (corazza, stivali, elmo, arma) e due infusioni in più, solo su di essa.' },
-        { l: 15, n: 'Armatura Perfezionata', r: (x) => `Guardiano: reazione, attiri fino a 9 m una creatura Grande o più piccola (TS Forza CD ${x.cd('INT')}) e la attacchi. Infiltrato: chi è colpito dal lanciatore di fulmini brilla e ha svantaggio contro di te; il prossimo attacco contro di lui ha vantaggio e +1d6 fulmine.` },
+        { l: 15, n: 'Armatura Perfezionata', r: (x) => `Guardiano: reazione quando una creatura Enorme o più piccola finisce il turno entro 9 m: TS Forza CD ${x.cd('INT')} o la attiri di 7,5 m e, se arriva entro 1,5 m, la attacchi. Infiltrato: chi è colpito dal lanciatore di fulmini brilla e ha svantaggio contro di te; il prossimo attacco contro di lui ha vantaggio e +1d6 fulmine.`,
+          ris: { k: 'armatura-perfezionata', nome: 'Armatura Perfezionata (reazione del Guardiano)', max: (x) => x.comp, riposo: 'lungo' } },
       ] },
       Artigliere: { re: /artiglier/i, inc: { 3: ['Onda Tonante', 'Scudo'], 5: ['Frantumare', 'Raggio Rovente'], 9: ['Muro di Vento', 'Palla di Fuoco'], 13: ['Muro di Fuoco', 'Tempesta di Ghiaccio'], 17: ['Cono di Freddo', 'Muro di Forza'] }, priv: [
         { l: 3, n: 'Competenza negli Strumenti', r: 'Strumenti da intagliatore.' },

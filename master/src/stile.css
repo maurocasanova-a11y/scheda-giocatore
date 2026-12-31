@@ -2301,10 +2301,10 @@ button.vsb-nome { cursor: pointer; text-decoration: underline dotted; text-under
 .vsb-storia h4 { margin: 0 0 .2rem; }
 .vsb-storia p { margin: 0; }
 /* Vampiri: parti della scheda, poteri delle Discipline, sangue e Bestia (src/vsb-gioco.js) */
-.vsb-scheda[data-cat-vista="personaggio"] .vsb-sez:not([data-cat="personaggio"]),
-.vsb-scheda[data-cat-vista="tratti"] .vsb-sez:not([data-cat="tratti"]),
-.vsb-scheda[data-cat-vista="discipline"] .vsb-sez:not([data-cat="discipline"]),
-.vsb-scheda[data-cat-vista="gioco"] .vsb-sez:not([data-cat="gioco"]) { display: none; }
+.vsb-scheda:not(.pf-cercando)[data-cat-vista="personaggio"] .vsb-sez:not([data-cat="personaggio"]),
+.vsb-scheda:not(.pf-cercando)[data-cat-vista="tratti"] .vsb-sez:not([data-cat="tratti"]),
+.vsb-scheda:not(.pf-cercando)[data-cat-vista="discipline"] .vsb-sez:not([data-cat="discipline"]),
+.vsb-scheda:not(.pf-cercando)[data-cat-vista="gioco"] .vsb-sez:not([data-cat="gioco"]) { display: none; }
 @media print { .vsb-scheda .vsb-sez { display: block !important; } }
 .vsb-disc { border-top: 1px solid var(--bordo); padding: 4px 0; }
 .vsb-disc > summary { cursor: pointer; font-weight: 600; padding: 5px 0; }
@@ -2481,18 +2481,20 @@ button.pf-cr-num:hover { background: rgba(212, 166, 74, .16); }
 .pf-da-fare { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px dashed #c9853a; border-radius: 8px; background: rgba(201, 133, 58, .08); }
 .pf-fare { font-size: 13px; padding: 3px 10px; border-radius: 14px; border-color: #c9853a; }
 /* Linguette: si vedono solo le sezioni della categoria (la ricerca le mostra tutte) */
-.pf-scheda:not(.pf-cercando)[data-cat-vista="personaggio"] .pf-sez:not([data-cat="personaggio"]),
-.pf-scheda:not(.pf-cercando)[data-cat-vista="combattimento"] .pf-sez:not([data-cat="combattimento"]),
-.pf-scheda:not(.pf-cercando)[data-cat-vista="abilita"] .pf-sez:not([data-cat="abilita"]),
-.pf-scheda:not(.pf-cercando)[data-cat-vista="magia"] .pf-sez:not([data-cat="magia"]),
-.pf-scheda:not(.pf-cercando)[data-cat-vista="classe"] .pf-sez:not([data-cat="classe"]),
-.pf-scheda:not(.pf-cercando)[data-cat-vista="equip"] .pf-sez:not([data-cat="equip"]) { display: none; }
-.pf-scheda.pf-modo-tavolo:not(.pf-cercando) .pf-sez[data-costr] { display: none; }
-.pf-sez.pf-esclusa { display: none; }
+.con-parti:not(.pf-cercando)[data-cat-vista="personaggio"] .pf-sez:not([data-cat="personaggio"]),
+.con-parti:not(.pf-cercando)[data-cat-vista="combattimento"] .pf-sez:not([data-cat="combattimento"]),
+.con-parti:not(.pf-cercando)[data-cat-vista="abilita"] .pf-sez:not([data-cat="abilita"]),
+.con-parti:not(.pf-cercando)[data-cat-vista="magia"] .pf-sez:not([data-cat="magia"]),
+.con-parti:not(.pf-cercando)[data-cat-vista="classe"] .pf-sez:not([data-cat="classe"]),
+.con-parti:not(.pf-cercando)[data-cat-vista="equip"] .pf-sez:not([data-cat="equip"]) { display: none; }
+.con-parti.pf-modo-tavolo:not(.pf-cercando) .pf-sez[data-costr] { display: none; }
+/* Dati, immagini, note e documenti stanno in «Tutto» e «Personaggio»; nella ricerca si vedono solo se contengono il testo */
+.con-parti:not(.pf-cercando):not([data-cat-vista="tutto"]):not([data-cat-vista="personaggio"]) > .pannello:is([data-blocco="dati"], [data-blocco="immagini"], [data-blocco="note"], [data-blocco="documenti"]) { display: none; }
+.pf-sez.pf-esclusa, .con-parti > .pannello.pf-esclusa { display: none; }
 .pf-sez.pf-trovata { outline: 1px solid var(--oro, #d4a64a); outline-offset: 2px; }
 .pf-sez.pf-lampeggia { animation: pf-lampeggia 1.4s ease; }
 @keyframes pf-lampeggia { 0%, 60% { box-shadow: 0 0 0 3px var(--oro, #d4a64a), 0 0 22px rgba(212, 166, 74, .6); } 100% { box-shadow: none; } }
-@media print { .pf-cruscotto, .pf-linguette, .pf-da-fare { display: none !important; } .pf-scheda .pf-sez { display: block !important; } }
+@media print { .pf-cruscotto, .pf-linguette, .pf-da-fare { display: none !important; } .con-parti .pf-sez { display: block !important; } }
 /* Tablet e telefono: una colonna, pulsanti grandi, cruscotto compatto */
 @media (max-width: 760px) {
   .pf-cruscotto { position: static; gap: 4px; padding: 6px; } /* sul telefono occuperebbe troppo schermo restando fisso */

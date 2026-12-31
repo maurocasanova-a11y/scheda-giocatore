@@ -1437,7 +1437,7 @@
               ${campi}
             </div>
           </section>
-          ${p.tipo !== 'Mostro' && !schedaPf1 ? `<div class="barra-azioni no-stampa"><a class="bottone" href="#/personaggio/${p.id}/tavolo" title="Scheda compatta, da stampare o esportare in PDF o Markdown (.md)">📋 Vista da tavolo e stampa</a></div>` : ''}
+          ${p.tipo !== 'Mostro' && !schedaPf1 && !schedaSf && !schedaDnd && !schedaVsb ? `<div class="barra-azioni no-stampa"><a class="bottone" href="#/personaggio/${p.id}/tavolo" title="Scheda compatta, da stampare o esportare in PDF o Markdown (.md)">📋 Vista da tavolo e stampa</a></div>` : ''}
           ${p.tipo === 'Mostro' ? pannelloMostro(p, c) : schedaPf1 ? `${p.pronto?.r ? ppronti.pannello(p) : ''}${p.pronto?.r && !p.pronto.scheda && !p.pf1?.classi?.length ? '' : pf1.vistaScheda(p, r)}` : schedaSf ? sf.vistaScheda(p, r) : schedaDnd ? dnd.vistaScheda(p, r) : schedaVsb ? vsb.vistaScheda(p, r) : `
           ${r.caratteristiche.length ? `<section class="pannello" data-blocco="caratteristiche"><h3>Caratteristiche</h3><div class="griglia-car">${car}</div></section>` : ''}
           ${r.risorse.length ? `<section class="pannello" data-blocco="risorse"><h3>Risorse</h3><div class="griglia-risorse">${ris}</div></section>` : ''}
@@ -4986,7 +4986,7 @@
     if (via && !c.tavolo.fogli.includes(via)) { memorizzaEliminazione('foglio', via.nome, c.id, { fogli: [{ campagnaId: c.id, s: via }] }, `<b>${esc(via.nome || 'Foglio')}</b> eliminato`); salva(); }
   };
   Object.assign(azioni, dnd.azioni);
-  Object.assign(azioni, vsb.azioni);
+  Object.assign(azioni, vsb.azioni, window.SchedaParti.azioni(() => render()));
   Object.assign(azioni, window.Lancio.azioni(azioni, (h, t) => toast(h, t)));
   Object.assign(moduli, sf.moduli);
 
