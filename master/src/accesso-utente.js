@@ -15,7 +15,7 @@
   const VISTO = 'accesso-utente-visto'; // «aggiornato» dell'ultima versione online letta o scritta da qui
   const DOMINIO = 'utenti.cronache-del-master.firebaseapp.com';
   const PEZZO = 1000000;
-  const ATTESA = 4000;
+  const ATTESA = 4000, ATTESA_LUNGA = 10000, AL_MASSIMO = 45000; // con tanti dati (immagini) si aspetta di più: a ogni invio partono tutti
   const URL_ID = CFG.authURL || 'https://identitytoolkit.googleapis.com/v1/accounts';
   const URL_RINNOVO = CFG.authURL ? `${CFG.authURL}/token` : 'https://securetoken.googleapis.com/v1/token';
   const ls = {
@@ -130,10 +130,11 @@
       const vecchia = await db('GET', 'dati');
       if (vecchia) { await db('PUT', `copie/${ora}`, vecchia); salvata = true; }
     }
-    await db('PUT', 'dati', await impacchetta(dati));
+    const pacco = await impacchetta(dati);
+    await db('PUT', 'dati', pacco);
     ls.set(VISTO, String(await quandoOnline()));
     ls.set(SOSPESO, null);
-    return { salvata };
+    return { salvata, peso: pacco.dimensione };
   }
 
   // ---------- Archivio con l'account: copia su questo dispositivo + online ----------
@@ -141,16 +142,18 @@
   const notifica = () => { try { stato.cambio?.(); } catch { /* niente */ } };
   // chiediSubito: la schermata di accesso all'apertura (app dal browser); nell'app del PC si entra dalle Impostazioni
   function avvolgi(archivio, { chiediSubito = true } = {}) {
-    let timer = null, ultimi = null, coda = Promise.resolve();
+    let timer = null, primaModifica = 0, grande = false, ultimi = null, coda = Promise.resolve();
     let daZero = false; // senza account su un dispositivo che ha i dati di un account: si comincia da zero
     const invia = () => {
       if (!acc || !ultimi) return coda;
       const d = ultimi;
       ultimi = null;
+      primaModifica = 0;
       coda = coda.then(async () => {
         stato.inviando = true; notifica();
         try {
           const r = await scriviOnline(d);
+          grande = r.peso > PEZZO;
           stato.ultimo = Date.now(); stato.errore = '';
           if (r.salvata) stato.avviso?.('Un altro dispositivo aveva salvato i dati del tuo account mentre lavoravi qui: la sua versione è conservata tra le copie online, non è andata persa.');
         } catch (e) { stato.errore = String(e.message || e); ultimi = ultimi || d; }
@@ -169,7 +172,8 @@
       ultimi = d;
       ls.set(SOSPESO, '1');
       clearTimeout(timer);
-      timer = setTimeout(invia, ATTESA);
+      primaModifica = primaModifica || Date.now();
+      timer = setTimeout(invia, grande ? Math.max(0, Math.min(ATTESA_LUNGA, primaModifica + AL_MASSIMO - Date.now())) : ATTESA);
     };
     addEventListener('online', () => { if (ultimi) invia(); });
     addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ultimi) { clearTimeout(timer); invia(); } });

@@ -262,7 +262,7 @@ window.creaScena = function creaScena(ctx, t) {
     const b = box(s.id);
     if (!b) { ctx.render(); return; }
     const q = st(s.id), f = b.querySelector('.sn-foglio');
-    b.querySelector('.sn-segni').innerHTML = disegnaSegni(c, s);
+    window.disegnaTenendo(b.querySelector('.sn-segni'), disegnaSegni(c, s));
     f.classList.toggle('sn-disegna', !!(q.zona || q.str));
     f.classList.toggle('sn-metti', !!q.mano);
     if (solo === 'segni') return;
@@ -632,7 +632,7 @@ window.creaScena = function creaScena(ctx, t) {
         g.x = dentro(da.x + (ev.clientX - e.clientX) / r.width); g.y = dentro(da.y + (ev.clientY - e.clientY) / r.height);
         el.style.left = `${g.x * 100}%`; el.style.top = `${g.y * 100}%`;
         tattica.muove(f, c, s, da, g);
-      }, () => { if (!spostato) return; tattica.aggancia(s, g); fatto(c, s); });
+      }, () => { if (!spostato) return; tattica.aggancia(s, g); ctx.salva(); if (q.sagoma) { aggiorna(c, s); return; } el.style.left = `${g.x * 100}%`; el.style.top = `${g.y * 100}%`; el.classList.toggle('sn-velata', g.tipo !== 'pg' && tattica.coperto(s, g.x, g.y)); f.querySelector('.sn-misura')?.remove(); });
     });
     document.addEventListener('keydown', (e) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.ctrlKey || e.altKey || e.metaKey) return;

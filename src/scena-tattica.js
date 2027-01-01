@@ -102,13 +102,14 @@ window.creaTattica = function creaTattica(ctx, t) {
     const { col, righe } = s.nebbia;
     return !bitDi(s)[Math.min(righe - 1, Math.max(0, Math.floor(y * righe))) * col + Math.min(col - 1, Math.max(0, Math.floor(x * col)))];
   }
-  const segna = (s, cella_, valore) => {
-    const bit = bitDi(s).slice(), { col, righe } = s.nebbia;
+  // provvisorio = si sta ancora trascinando: la maschera cambia sul posto e si scrive nei dati alla fine
+  const segna = (s, cella_, valore, provvisorio = false) => {
+    const bit = provvisorio ? bitDi(s) : bitDi(s).slice(), { col, righe } = s.nebbia;
     for (let j = 0; j < righe; j++) for (let i = 0; i < col; i++) if (cella_((i + 0.5) / col, (j + 0.5) / righe, i, j)) bit[j * col + i] = valore ? 1 : 0;
-    scriviBit(s, bit);
+    if (!provvisorio) scriviBit(s, bit);
   };
   // Pennellata da un punto all'altro, larga «metri» di raggio
-  function pennella(s, a, b, metri, scopri) {
+  function pennella(s, a, b, metri, scopri, provvisorio = false) {
     const k = cella(s), raggio = metri / k.metri, { col, righe } = s.nebbia;
     const A = { x: a.x / k.w, y: a.y / k.h }, B = { x: b.x / k.w, y: b.y / k.h }, vx = B.x - A.x, vy = B.y - A.y, l2 = vx * vx + vy * vy;
     const [pi, pj] = [Math.min(col - 1, Math.floor(b.x * col)), Math.min(righe - 1, Math.floor(b.y * righe))];
@@ -116,7 +117,7 @@ window.creaTattica = function creaTattica(ctx, t) {
       if (i === pi && j === pj) return true;
       const X = x / k.w - A.x, Y = y / k.h - A.y, q = l2 ? Math.min(1, Math.max(0, (X * vx + Y * vy) / l2)) : 0;
       return Math.hypot(X - q * vx, Y - q * vy) <= raggio;
-    }, scopri);
+    }, scopri, provvisorio);
   }
   const riquadro = (s, a, b, scopri) => segna(s, (x, y) => x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x) && y >= Math.min(a.y, b.y) && y <= Math.max(a.y, b.y), scopri);
   // Tratti coperti di ogni riga: [riga, da, a (escluso)]
@@ -131,11 +132,14 @@ window.creaTattica = function creaTattica(ctx, t) {
     return l;
   }
   // Ai bordi della mappa esce di un po', perché la sfumatura non lasci passare niente
+  function percorso(s) {
+    const { col, righe } = s.nebbia;
+    return tratti(s).map(([j, da, a]) => { const x = da ? da : -4, X = a < col ? a : col + 4, y = j ? j : -4, Y = j < righe - 1 ? j + 1 : righe + 4; return `M${x} ${y}H${X}V${Y}H${x}Z`; }).join('');
+  }
   function disegnaNebbia(s, stile = '') {
     if (!attiva(s)) return '';
     const { col, righe } = s.nebbia;
-    const d = tratti(s).map(([j, da, a]) => { const x = da ? da : -4, X = a < col ? a : col + 4, y = j ? j : -4, Y = j < righe - 1 ? j + 1 : righe + 4; return `M${x} ${y}H${X}V${Y}H${x}Z`; }).join('');
-    return `<svg class="sn-nebbia" viewBox="0 0 ${col} ${righe}" preserveAspectRatio="none" aria-hidden="true"${stile ? ` style="${stile}"` : ''}><path d="${d}"/></svg>`;
+    return `<svg class="sn-nebbia" viewBox="0 0 ${col} ${righe}" preserveAspectRatio="none" aria-hidden="true"${stile ? ` style="${stile}"` : ''}><path d="${percorso(s)}"/></svg>`;
   }
   // Sull'immagine ritagliata per i telefoni: nero dove non si è ancora scoperto
   function dipingi(p, s, z, w, h) {
@@ -175,6 +179,12 @@ window.creaTattica = function creaTattica(ctx, t) {
   }
   const misura = (p, testo) => `<span class="sn-misura${p.x > 0.8 ? ' a-sinistra' : ''}" style="left:${p.x * 100}%;top:${p.y * 100}%">${esc(testo)}</span>`;
   const ridisegna = (f, c, s) => { const el = f.querySelector('.sn-tat'); if (el) el.outerHTML = strato(c, s); };
+  const soloNebbia = (f, s) => f.querySelector('.sn-nebbia path')?.setAttribute('d', percorso(s));
+  // Finito di scoprire: le pedine in ombra cambiano, il resto del banco no
+  function nebbiaFatta(f, s) {
+    for (const el of f.querySelectorAll('.sn-pedina')) { const g = s.segni.find((x) => x.id === el.dataset.segno); if (g) el.classList.toggle('sn-velata', g.tipo !== 'pg' && coperto(s, g.x, g.y)); }
+    ctx.salva();
+  }
   // Mentre si trascina una pedina: di quanto si è spostata
   function muove(f, c, s, da, a) {
     if (!s.griglia?.on) return;
@@ -328,20 +338,26 @@ window.creaTattica = function creaTattica(ctx, t) {
     e.preventDefault();
     const str = q.str;
     let da = NOMI[str] ? origine(s, str, punto(e)) : punto(e), prima = da;
-    if (str === 'nebbia' && !q.quadro) { pennella(s, da, da, q.penna || 3, !q.copri); ridisegna(f, c, s); }
+    const pennello = str === 'nebbia' && !q.quadro;
+    if (pennello) { pennella(s, da, da, q.penna || 3, !q.copri, true); soloNebbia(f, s); }
     segui(f, e, (ev) => {
       if (!lontano(ev)) return;
       t.mosso();
       const p = punto(ev);
       if (str === 'righello') q.riga = { a: da, b: p };
       else if (NOMI[str]) { q.bozza = sagomaDa(c, s, str, da, p); q.punta = p; }
-      else if (str === 'nebbia' && !q.quadro) { pennella(s, prima, p, q.penna || 3, !q.copri); prima = p; }
+      else if (pennello) { pennella(s, prima, p, q.penna || 3, !q.copri, true); prima = p; soloNebbia(f, s); return; }
       else q.riq = { a: da, b: p };
       ridisegna(f, c, s);
     }, () => {
       const { bozza, riq } = q;
       q.bozza = q.riq = q.punta = null;
-      if (str === 'nebbia') { if (riq) riquadro(s, riq.a, riq.b, !q.copri); fatto(c, s); return; }
+      if (str === 'nebbia') {
+        if (riq) riquadro(s, riq.a, riq.b, !q.copri); else if (pennello) scriviBit(s, bitDi(s));
+        ridisegna(f, c, s);
+        nebbiaFatta(f, s);
+        return;
+      }
       if (!t.spostato()) return;
       if (bozza) { (s.sagome = s.sagome || []).push(bozza); q.sagoma = bozza.id; q.str = ''; fatto(c, s); }
       else if (str === 'calibra' && riq) { if (allinea(s, riq.a, riq.b, q.conta || 5)) q.str = ''; fatto(c, s); }

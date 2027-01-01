@@ -72,6 +72,8 @@
   // ================= Stato =================
   let S = null;
   let timerSalva = null;
+  let pesoSalva = 0; // ms dell'ultimo salvataggio: se il computer fatica, si salva un po' più di rado
+  let ultimoSchermo = { hash: '', html: '' };
   let ultimoHash = null;
   // Tasto «Indietro» (src/cronologia.js): torna alla pagina di prima, nel punto in cui si era
   const TITOLI_PAGINA = { campagne: 'Campagne', fonti: 'Biblioteca', regolamenti: 'Regolamenti', help: 'Help', dadi: 'Tiradadi', cerca: 'Ricerca', archivio: 'Archivio', impostazioni: 'Impostazioni', giocatore: 'I miei personaggi', schede: 'Schede Giocatore', entra: 'Schede Giocatore', mappa: 'Mappa' };
@@ -175,7 +177,9 @@
     timerSalva = setTimeout(async () => {
       timerSalva = null;
       try {
-        const ok = await archivio.salva(S);
+        const t0 = performance.now(), salvata = archivio.salva(S);
+        pesoSalva = performance.now() - t0; // la parte che tiene ferma la pagina
+        const ok = await salvata;
         if (ok === false) { statoSalvataggio('🔒 Non salvato (sola lettura)'); return; }
         statoSalvataggio(`Salvato alle ${new Date().toLocaleTimeString('it-IT')}${CW_DATI && CW.stato('dati').permesso === 'ok' ? ' nella cartella' : ''}`);
         // Giocatore con la cartella delle schede: ogni scheda va anche lì, come file per il master
@@ -190,7 +194,7 @@
         statoSalvataggio('⚠ Errore di salvataggio');
         avvisoGrave(`I dati NON sono stati salvati su disco (${esc(e.message || e)}). Non chiudere l'app: usa «Esporta backup» (pagina Archivio) per metterli al sicuro.`);
       }
-    }, 400);
+    }, Math.min(1500, Math.max(400, pesoSalva * 12)));
   }
   let statoDati = null; // cartella dati, sola lettura, PC (solo nell'app)
   // App Android in costruzione (Impostazioni): lo stato arriva dal processo principale mentre GitHub lavora
@@ -2066,7 +2070,11 @@
     document.body.classList.toggle('vista-carta', p[0] === 'personaggio' && p[2] !== 'tavolo' && !SCHERMO && cartaAttiva());
     const contenuto = $('#contenuto');
     const eraA = contenuto.scrollTop;
-    contenuto.innerHTML = html + PIEDE_LICENZE();
+    const intera = html + PIEDE_LICENZE();
+    // Finestra dei giocatori: a ogni salvataggio del master arriva tutto, ma spesso qui non cambia niente
+    if (SCHERMO && hash === ultimoSchermo.hash && intera === ultimoSchermo.html) return;
+    if (SCHERMO) ultimoSchermo = { hash, html: intera };
+    if (SCHERMO || html.includes('sn-fondo')) window.disegnaTenendo(contenuto, intera); else contenuto.innerHTML = intera;
     // Arrivando dalla ricerca: parola evidenziata nella pagina della lore
     if (p[0] === 'campagna' && p[2] === 'lore' && q.get('cerca')) evidenziaLore($('.lore-pagina:not(.lore-in-modifica) .lore-testo', contenuto), q.get('cerca'));
     if (p[0] === 'personaggio' && p[2] !== 'tavolo' && personaggio(p[1])) ordinaBlocchi(personaggio(p[1]), contenuto);
