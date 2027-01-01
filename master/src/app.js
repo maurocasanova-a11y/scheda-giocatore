@@ -2583,6 +2583,7 @@
     if (ACC.sospeso()) return 'Modifiche in attesa di andare online (partono dopo qualche secondo).';
     return st.ultimo ? `Tutto online (ultimo invio o lettura alle ${new Date(st.ultimo).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}).` : 'Tutto online.';
   }
+  const acc = { copie: null, errore: '' }; // versioni sostituite, lette quando si chiedono
   function sezioneAccount() {
     if (!ACC) return '';
     const u = ACC.utente();
@@ -2594,8 +2595,11 @@
     return `<section class="pannello imp-dati"><h3>Account</h3>
       <p>Sei entrato come <b>${esc(u.nome)}</b>. I dati stanno online nel tuo account (database Firebase del progetto, leggibili solo da te) e una copia ${window.gdr?.web ? 'su questo dispositivo' : 'nella cartella dei dati di questo PC'}.</p>
       <p class="muto" id="acc-stato">${esc(statoAccount())}</p>
-      <p class="muto">Lavora su un dispositivo alla volta: se due salvano insieme, la versione sostituita resta tra le copie online del tuo account.</p>
-      <button data-azione="acc-invia">⬆ Manda online adesso</button> <button data-azione="acc-esci">Esci dall'account</button></section>`;
+      <p class="muto">Quando torni sull'app, i dati salvati da un altro dispositivo arrivano da soli. Se hai modifiche non ancora mandate su tutti e due, l'app chiede quale versione tenere.</p>
+      <button data-azione="acc-invia">⬆ Manda online adesso</button> <button data-azione="acc-esci">Esci dall'account</button>
+      <h4>Versioni sostituite</h4>
+      <p class="muto">Ogni volta che una versione prende il posto di un'altra, quella di prima si conserva qui.</p>
+      ${acc.errore ? `<p class="oltre">${esc(acc.errore)}</p>` : ''}${acc.copie ? acc.copie.length ? `<ul class="acc-copie">${acc.copie.map((x) => `<li><b>${quando(x.quando)}</b> <span class="muto">${kb(x.dimensione)}</span> <button class="btn-piccolo" data-azione="acc-copia-usa" data-k="${esc(x.k)}">↩ Recupera</button> <button class="btn-piccolo" data-azione="acc-copia-file" data-k="${esc(x.k)}" title="Un file di backup: con «Importa» puoi riprendere solo alcune campagne">⬇ Scarica</button></li>`).join('')}</ul>` : '<p class="muto">Nessuna.</p>' : '<button data-azione="acc-copie">🕘 Mostra le versioni sostituite</button>'}</section>`;
   }
   // Amministrazione degli account dei master (solo app del PC): la chiave dell'account di servizio resta nel processo principale
   const adm = { stato: null, lista: null, carico: false, errore: '' };
@@ -3660,6 +3664,33 @@
       await archivio.salva(S);
       await archivio.invia();
       toast(ACC.stato.errore ? `Non è andato online: ${esc(ACC.stato.errore)}` : 'Dati online', ACC.stato.errore ? 'errore' : 'ok');
+    },
+    async 'acc-copie'() {
+      acc.errore = '';
+      try { acc.copie = await archivio.copie(); } catch (e) { acc.errore = `Non si leggono: ${e.message || e}`; }
+      render();
+    },
+    async 'acc-copia-file'(el) {
+      try { const d = await archivio.apriCopia(el.dataset.k), r = await archivio.esporta(d); if (r !== false && r !== null) toast('⬇ File di backup salvato'); } catch (e) { toast(`Non riuscito: ${esc(e.message || e)}`, 'errore'); }
+    },
+    async 'acc-copia-usa'(el) {
+      try {
+        const d = await archivio.apriCopia(el.dataset.k);
+        if (!Array.isArray(d?.campagne) || !Array.isArray(d.personaggi)) throw new Error('la copia non contiene dati dell\'app');
+        if (!confirm(`Versione del ${quando(Number(el.dataset.k))}\n\nCampagne: ${d.campagne.map((c) => c.nome).join(', ') || 'nessuna'}\nPersonaggi: ${d.personaggi.length} · Sessioni: ${(d.sessioni || []).length}\n\nMetterla al posto dei dati di adesso (campagne: ${S.campagne.length}, personaggi: ${S.personaggi.length}, sessioni: ${S.sessioni.length})? Quelli di adesso restano tra le versioni sostituite.`)) return;
+        clearTimeout(timerSalva); timerSalva = null;
+        await archivio.salva(S);
+        await archivio.invia();
+        if (ACC.stato.errore) throw new Error(ACC.stato.errore);
+        await archivio.mettiDaParte();
+        S = normalizza(d);
+        await archivio.salva(S);
+        await archivio.invia();
+        acc.copie = null;
+        render();
+        if (ACC.stato.errore) throw new Error(ACC.stato.errore);
+        toast('↩ Versione recuperata');
+      } catch (e) { toast(`Recupero non riuscito: ${esc(e.message || e)}`, 'errore'); }
     },
     async 'acc-esci'() {
       if (!confirm('Uscire dall\'account? I dati restano online e li ritrovi entrando di nuovo.')) return;
@@ -5341,12 +5372,27 @@
       ACC.stato.avviso = (t) => avvisoGrave(esc(t));
       ACC.stato.cambio = () => { const el = document.getElementById('acc-stato'); if (el) el.textContent = statoAccount(); };
     }
+    if (ACC) {
+      // Si lascia stare chi sta scrivendo o ha una finestra aperta: in quel caso si chiede al salvataggio
+      ACC.stato.occupato = () => !S || !!timerSalva || !!document.querySelector('#st-overlay, .accesso-velo, .velo') || !!document.activeElement?.closest?.('input, textarea, select, [contenteditable="true"]');
+      ACC.stato.sostituisci = (d, q) => {
+        if (!S) return; // ancora in apertura: ci pensa l'avvio
+        clearTimeout(timerSalva); timerSalva = null;
+        S = normalizza(d);
+        archivio.puntoFermo(S);
+        acc.copie = null;
+        render();
+        statoSalvataggio(`Aggiornato alle ${new Date().toLocaleTimeString('it-IT')}`);
+        toast(`☁ Dati aggiornati: un altro dispositivo li ha salvati il ${esc(quando(q))}`);
+      };
+    }
     try { dati = await archivio.carica(); } catch (e) { console.error(e); erroreLettura = true; }
     if (CW_DATI && CW.stato('dati').permesso === 'ricollega') {
       setTimeout(() => avvisoGrave(`La cartella dei dati «${esc(CW.stato('dati').nome)}» va ricollegata: finché non lo fai lavori sui dati di questo browser.
         <button data-azione="cw-ricollega" data-k="dati">🔗 Ricollega</button>`), 0);
     }
     S = normalizza(dati || statoIniziale());
+    if (ACC && dati) archivio.puntoFermo(S);
     if (SCHERMO) {
       // Schermo del tracker: niente barra laterale, e si ridisegna a ogni salvataggio della finestra principale
       document.body.classList.add('modo-schermo');

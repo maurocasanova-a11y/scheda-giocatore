@@ -6,15 +6,19 @@
 // - chi legge e scrive lo decidono le regole del database (firebase-regole.json: ognuno solo il suo «utenti/<uid>»);
 // - questo dispositivo tiene una copia (IndexedDB) per lavorare anche senza rete: le modifiche partono dopo qualche secondo,
 //   e quelle rimaste in sospeso (rete assente, pagina chiusa) partono alla prossima apertura;
-// - se un altro dispositivo ha scritto nel frattempo, la sua versione non si perde: va in utenti/<uid>/copie/<quando>.
+// - se un altro dispositivo ha scritto nel frattempo: senza modifiche in sospeso qui si prende la sua versione (tornando sull'app e ogni
+//   minuto si guarda la data online); con modifiche da tutte e due le parti si chiede quale tenere. Quella scartata va in utenti/<uid>/copie/<quando>.
 (function () {
   const CFG = window.DAL_VIVO_CONFIG || {};
   const CHIAVE = 'accesso-utente'; // { uid, email, idToken, refreshToken, scade }
   const PROPRIETARIO = 'accesso-utente-locale'; // di chi sono i dati di questo dispositivo ('' = di nessun account)
   const SOSPESO = 'accesso-utente-sospeso'; // '1' = modifiche non ancora online
   const VISTO = 'accesso-utente-visto'; // «aggiornato» dell'ultima versione online letta o scritta da qui
+  const IMPRONTA = 'accesso-utente-impronta'; // dei dati uguali a quelli online: un salvataggio senza cambiamenti non è una modifica
+  const MODIFICA = 'accesso-utente-modifica'; // quando è stata fatta qui l'ultima modifica
   const DOMINIO = 'utenti.cronache-del-master.firebaseapp.com';
   const PEZZO = 1000000;
+  const OGNI = 60000; // controllo dei salvataggi degli altri dispositivi
   const ATTESA = 4000, ATTESA_LUNGA = 10000, AL_MASSIMO = 45000; // con tanti dati (immagini) si aspetta di più: a ogni invio partono tutti
   const URL_ID = CFG.authURL || 'https://identitytoolkit.googleapis.com/v1/accounts';
   const URL_RINNOVO = CFG.authURL ? `${CFG.authURL}/token` : 'https://securetoken.googleapis.com/v1/token';
@@ -95,9 +99,9 @@
     return inCorso;
   }
   const base = () => String(CFG.databaseURL || '').replace(/\/+$/, '');
-  async function db(metodo, p, valore) {
+  async function db(metodo, p, valore, domanda = '') {
     const t = await gettone();
-    return richiesta(`${base()}/utenti/${encodeURIComponent(acc.uid)}/${p}.json?auth=${encodeURIComponent(t)}`, {
+    return richiesta(`${base()}/utenti/${encodeURIComponent(acc.uid)}/${p}.json?auth=${encodeURIComponent(t)}${domanda}`, {
       method: metodo, headers: valore === undefined ? {} : { 'Content-Type': 'application/json' }, body: valore === undefined ? undefined : JSON.stringify(valore),
     });
   }
@@ -121,21 +125,13 @@
   }
   const leggiOnline = async () => { const p = await db('GET', 'dati'); return p ? { dati: await spacchetta(p), aggiornato: Number(p.aggiornato) || 0 } : null; };
   const quandoOnline = async () => Number(await db('GET', 'dati/aggiornato')) || 0;
-  // Scrive i dati; se qualcun altro ha scritto dopo l'ultima lettura da qui, la sua versione va tra le copie
-  async function scriviOnline(dati) {
-    const visto = Number(ls.get(VISTO)) || 0;
-    const ora = await quandoOnline();
-    let salvata = false;
-    if (ora && ora !== visto) {
-      const vecchia = await db('GET', 'dati');
-      if (vecchia) { await db('PUT', `copie/${ora}`, vecchia); salvata = true; }
-    }
-    const pacco = await impacchetta(dati);
-    await db('PUT', 'dati', pacco);
-    ls.set(VISTO, String(await quandoOnline()));
-    ls.set(SOSPESO, null);
-    return { salvata, peso: pacco.dimensione };
+  // Impronta veloce di un testo (per accorgersi dei cambiamenti, non per sicurezza)
+  function impronta(testo) {
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < testo.length; i++) { const c = testo.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    return `${testo.length}-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
   }
+  const improntaDi = (d) => impronta(JSON.stringify(d));
 
   // ---------- Archivio con l'account: copia su questo dispositivo + online ----------
   const stato = { ultimo: 0, errore: '', inviando: false, avviso: null, cambio: null };
@@ -144,39 +140,94 @@
   function avvolgi(archivio, { chiediSubito = true } = {}) {
     let timer = null, primaModifica = 0, grande = false, ultimi = null, coda = Promise.resolve();
     let daZero = false; // senza account su un dispositivo che ha i dati di un account: si comincia da zero
+    // Versione online da cui viene quello che c'è in questa finestra: in memoria, perché un'altra scheda del browser ha la sua
+    let visto = Number(ls.get(VISTO)) || 0;
+    let mia = ls.get(IMPRONTA) || '', tentata = ''; // impronta dei dati di questa finestra uguali a quelli online; e dell'ultimo invio provato
+    const segnaMia = (x) => { mia = x || ''; ls.set(IMPRONTA, x); };
+    let adottati = null; // dati online presi durante l'apertura al posto di quelli di questo dispositivo
+    const segnaVisto = (q) => { visto = Number(q) || 0; ls.set(VISTO, String(visto)); };
+    // Da qui in poi i dati di questa finestra sono quelli online
+    async function adotta(online) {
+      if (await archivio.salva(online.dati) === false) return false; // sola lettura
+      clearTimeout(timer); ultimi = null; primaModifica = 0;
+      segnaVisto(online.aggiornato); segnaMia(improntaDi(online.dati)); ls.set(SOSPESO, null);
+      stato.ultimo = Date.now(); stato.errore = '';
+      adottati = online.dati;
+      stato.sostituisci?.(online.dati, online.aggiornato);
+      return true;
+    }
+    // Scrive i dati; se qualcun altro ha scritto dopo l'ultima lettura da qui si chiede quale versione tenere: l'altra va tra le copie
+    async function scriviOnline(dati) {
+      const ora = await quandoOnline();
+      if (ora && ora !== visto) {
+        const vecchia = await db('GET', 'dati'), suoi = vecchia && await spacchetta(vecchia);
+        if (suoi && ![mia, tentata].includes(improntaDi(suoi))) { // li avevo mandati io (risposta persa per strada): niente da chiedere
+          const scelta = await chiediVersione({ online: suoi, aggiornato: ora, qui: dati, modificato: Number(ls.get(MODIFICA)) || 0 });
+          if (scelta === 'online') {
+            await db('PUT', `copie/${Date.now()}`, await impacchetta(dati));
+            await adotta({ dati: suoi, aggiornato: ora });
+            return;
+          }
+          await db('PUT', `copie/${ora}`, vecchia);
+        }
+      }
+      const pacco = await impacchetta(dati), imp = improntaDi(dati);
+      tentata = imp;
+      await db('PUT', 'dati', pacco);
+      grande = pacco.dimensione > PEZZO;
+      segnaVisto(await quandoOnline());
+      segnaMia(imp);
+      if (!ultimi) ls.set(SOSPESO, null);
+    }
     const invia = () => {
-      if (!acc || !ultimi) return coda;
-      const d = ultimi;
-      ultimi = null;
-      primaModifica = 0;
       coda = coda.then(async () => {
+        if (!acc || !ultimi) return;
+        const d = ultimi;
+        ultimi = null;
+        primaModifica = 0;
         stato.inviando = true; notifica();
         try {
-          const r = await scriviOnline(d);
-          grande = r.peso > PEZZO;
-          stato.ultimo = Date.now(); stato.errore = '';
-          if (r.salvata) stato.avviso?.('Un altro dispositivo aveva salvato i dati del tuo account mentre lavoravi qui: la sua versione è conservata tra le copie online, non è andata persa.');
+          if (mia && improntaDi(d) === mia) { if (!ultimi) ls.set(SOSPESO, null); } // niente di cambiato: non si sovrascrive nessuno
+          else { await scriviOnline(d); stato.ultimo = Date.now(); }
+          stato.errore = '';
         } catch (e) { stato.errore = String(e.message || e); ultimi = ultimi || d; }
         stato.inviando = false; notifica();
       });
       return coda;
     };
+    // Tornando sull'app, e ogni minuto: se un altro dispositivo ha salvato e qui non c'è niente in sospeso si prendono i suoi dati
+    let guardo = false;
+    async function controlla() {
+      if (!acc || ultimi || guardo || stato.inviando || stato.occupato?.() || ls.get(PROPRIETARIO) !== acc.uid) return false;
+      guardo = true;
+      try {
+        const ora = await quandoOnline();
+        if (!ora || ora === visto) return false;
+        const online = await leggiOnline();
+        if (!online?.dati || ultimi || stato.occupato?.()) return false; // nel frattempo si è ripreso a lavorare: si chiede al salvataggio
+        return await adotta(online);
+      } catch { return false; } finally { guardo = false; }
+    }
+    // Finestra dimenticata aperta su un altro dispositivo: quello che cambia da solo (giocatori collegati) aspetta che ci si torni
+    const nascosta = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
     const programma = (d) => {
       if (!acc) {
         // Dal primo salvataggio i dati di questo dispositivo non sono più dell'account: alla riapertura si ritrovano, entrando si chiede quali tenere
-        if (daZero) { daZero = false; for (const k of [PROPRIETARIO, SOSPESO, VISTO]) ls.set(k, null); }
+        if (daZero) { daZero = false; for (const k of [PROPRIETARIO, SOSPESO, VISTO, IMPRONTA]) ls.set(k, null); }
         // Accesso scaduto mentre si lavora: le modifiche restano segnate e partono quando si rientra (senza, vincerebbero i dati online)
         else if (!uscito && ls.get(PROPRIETARIO)) ls.set(SOSPESO, '1');
         return;
       }
       ultimi = d;
-      ls.set(SOSPESO, '1');
+      ls.set(SOSPESO, '1'); ls.set(MODIFICA, String(Date.now()));
       clearTimeout(timer);
       primaModifica = primaModifica || Date.now();
-      timer = setTimeout(invia, grande ? Math.max(0, Math.min(ATTESA_LUNGA, primaModifica + AL_MASSIMO - Date.now())) : ATTESA);
+      timer = setTimeout(() => { if (!nascosta()) invia(); }, grande ? Math.max(0, Math.min(ATTESA_LUNGA, primaModifica + AL_MASSIMO - Date.now())) : ATTESA);
     };
     addEventListener('online', () => { if (ultimi) invia(); });
-    addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ultimi) { clearTimeout(timer); invia(); } });
+    addEventListener('visibilitychange', () => { if (!nascosta()) { if (ultimi) invia(); else controlla(); } else if (ultimi) { clearTimeout(timer); invia(); } });
+    addEventListener('focus', () => { controlla(); });
+    if (typeof document !== 'undefined') setInterval(() => { if (document.visibilityState === 'visible') controlla(); }, OGNI);
     return {
       ...archivio,
       async carica() {
@@ -193,24 +244,25 @@
         const mio = ls.get(PROPRIETARIO) === acc.uid;
         if (!mio && ls.get(PROPRIETARIO)) await salvaSospesi(); // erano di un altro account
         try {
-          if (mio && ls.get(SOSPESO) && locale) { ultimi = locale; await invia(); return locale; } // modifiche rimaste in sospeso qui
+          // Modifiche rimaste in sospeso qui: vanno online (se intanto ha salvato un altro dispositivo si chiede)
+          if (mio && ls.get(SOSPESO) && locale && improntaDi(locale) !== mia) { adottati = null; ultimi = locale; await invia(); return adottati || locale; }
           const online = await leggiOnline();
           const liberi = locale && (mio || !ls.get(PROPRIETARIO));
           // Primo accesso da qui con dati sia nell'account sia su questo dispositivo: scegli tu quali tenere, gli altri non si perdono
-          if (online?.dati && liberi && !mio && !confirm(`Il tuo account «${nomeDa(acc.email)}» ha già dei dati, e ce ne sono anche su questo dispositivo.\n\nOK = usa i dati dell'account (prima salvo un backup di quelli di questo dispositivo).\nAnnulla = manda nell'account i dati di questo dispositivo (la versione dell'account resta tra le copie online).`)) {
+          if (online?.dati && liberi && !mio && await chiediVersione({ online: online.dati, aggiornato: online.aggiornato, qui: locale, primo: true }) === 'qui') {
             await db('PUT', `copie/${online.aggiornato || Date.now()}`, await db('GET', 'dati'));
-            ls.set(PROPRIETARIO, acc.uid); ls.set(VISTO, String(online.aggiornato)); ultimi = locale; await invia(); return locale;
+            ls.set(PROPRIETARIO, acc.uid); segnaVisto(online.aggiornato); segnaMia(null); ultimi = locale; await invia(); return locale;
           }
           if (online?.dati && liberi && !mio) { try { await archivio.esporta?.(locale); } catch { /* niente */ } }
           if (online?.dati) {
             await archivio.salva(online.dati);
-            ls.set(PROPRIETARIO, acc.uid); ls.set(VISTO, String(online.aggiornato)); ls.set(SOSPESO, null);
+            ls.set(PROPRIETARIO, acc.uid); segnaVisto(online.aggiornato); segnaMia(improntaDi(online.dati)); ls.set(SOSPESO, null);
             stato.ultimo = Date.now(); notifica();
             return online.dati;
           }
           // Account nuovo, ancora vuoto: i dati di questo dispositivo vi entrano solo se non sono di un altro account e lo vuoi tu
           if (liberi && (mio || confirm(`Il tuo account «${nomeDa(acc.email)}» è ancora vuoto.\n\nCopiarci i dati che ci sono su questo dispositivo?\n\nOK = sì, Annulla = comincia da zero (prima scarico un backup di quelli di questo dispositivo).`))) {
-            ls.set(PROPRIETARIO, acc.uid); ultimi = locale; await invia(); return locale;
+            ls.set(PROPRIETARIO, acc.uid); segnaMia(null); ultimi = locale; await invia(); return locale;
           }
           if (liberi) { try { await archivio.esporta?.(locale); } catch { /* niente */ } }
           ls.set(PROPRIETARIO, acc.uid);
@@ -225,9 +277,41 @@
       // false = non scritti (app del PC in sola lettura, conflitto): allora non vanno nemmeno online
       async salva(d) { const r = await archivio.salva(d); if (r !== false) programma(d); return r; },
       invia: () => { clearTimeout(timer); return invia(); },
+      controlla,
+      // Dopo l'apertura l'app sistema i dati (campi nuovi): non sono modifiche dell'utente
+      puntoFermo(d) { if (acc && !ultimi && !ls.get(SOSPESO) && ls.get(PROPRIETARIO) === acc.uid && mia) segnaMia(improntaDi(d)); },
+      // Versioni sostituite, dalla più recente: [{ k, quando, dimensione }]
+      async copie() {
+        const ks = Object.keys(await db('GET', 'copie', undefined, '&shallow=true') || {}).sort((x, y) => y - x);
+        return Promise.all(ks.map(async (k) => ({ k, quando: Number(k), dimensione: Number(await db('GET', `copie/${k}/dimensione`)) || 0 })));
+      },
+      apriCopia: async (k) => spacchetta(await db('GET', `copie/${k}`)),
+      // Prima di rimettere una copia: la versione online di adesso va tra le copie
+      async mettiDaParte() { const p = await db('GET', 'dati'); if (p) await db('PUT', `copie/${Number(p.aggiornato) || Date.now()}`, p); },
       inSospeso: () => !!ultimi || !!ls.get(SOSPESO),
       salvaSync(d) { const r = archivio.salvaSync(d); if (r !== false) programma(d); return r; },
     };
+  }
+
+  // ---------- Due versioni diverse: quale tenere ----------
+  const data = (t) => (t ? new Date(t).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+  const contenuto = (d) => { const c = (d?.campagne || []).length, p = (d?.personaggi || []).length, s = (d?.sessioni || []).length; return `${c} ${c === 1 ? 'campagna' : 'campagne'}, ${p} ${p === 1 ? 'personaggio' : 'personaggi'}, ${s} ${s === 1 ? 'sessione' : 'sessioni'}`; };
+  // Restituisce 'online' o 'qui'. Senza risposta non si manda niente: le modifiche restano su questo dispositivo
+  function chiediVersione(info) {
+    if (stato.scelta) return Promise.resolve(stato.scelta(info));
+    return new Promise((fatto) => {
+      const velo = document.createElement('div');
+      velo.className = 'accesso-velo';
+      velo.innerHTML = `<div class="accesso-box accesso-versioni" role="dialog" aria-modal="true" aria-label="Quale versione tenere">
+        <h2>Quale versione vuoi tenere?</h2>
+        <p>${info.primo ? 'Il tuo account ha già dei dati, e ce ne sono anche su questo dispositivo.' : 'Un altro dispositivo ha salvato i dati del tuo account, e anche qui ci sono modifiche non ancora mandate online.'}</p>
+        <button type="button" class="btn-primario" data-v="online">☁ Quella online<small>${info.aggiornato ? `salvata il ${data(info.aggiornato)} · ` : ''}${contenuto(info.online)}</small></button>
+        <button type="button" data-v="qui">💻 Quella di questo dispositivo<small>${info.modificato ? `modificata il ${data(info.modificato)} · ` : ''}${contenuto(info.qui)}</small></button>
+        <small class="muto">${info.primo ? 'Se scegli quella online, dei dati di questo dispositivo si salva prima un file di backup. Se scegli quella di questo dispositivo, l\'altra resta tra le versioni sostituite (Impostazioni → Account).' : 'L\'altra non si perde: la ritrovi in Impostazioni → Account → Versioni sostituite.'}</small>
+      </div>`;
+      velo.addEventListener('click', (e) => { const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return; e.stopPropagation(); velo.remove(); fatto(v); });
+      document.body.appendChild(velo);
+    });
   }
 
   // ---------- Schermata di accesso ----------
