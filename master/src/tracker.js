@@ -1993,18 +1993,36 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       return { per: 'colpo', righe };
     }
     const q = Math.max(0, Math.round(t.totale));
-    inc.danniVivi = [...(inc.danniVivi || []), ...su.map((b) => ({ id: uid(), chi: nomeCb(chi), per: t.per, etichetta: t.etichetta || t.espr, q, su: b.id, colpito: t.per === 'danni' ? chi.colpiVivi?.[b.id] ?? null : null }))].slice(-30);
+    const g = su.length > 1 ? uid() : ''; // stesso tiro su più bersagli: il master li può applicare insieme
+    inc.danniVivi = [...(inc.danniVivi || []), ...su.map((b) => ({ id: uid(), ...(g ? { g } : {}), chi: nomeCb(chi), per: t.per, etichetta: t.etichetta || t.espr, q, su: b.id, colpito: t.per === 'danni' ? chi.colpiVivi?.[b.id] ?? null : null }))].slice(-60);
     return { per: t.per, righe: su.map((b) => ({ nome: vistoDaPg(b), vero: nomeCb(b), colpito: null })) };
   }
   function boxDanniVivi(inc, attr) {
     const l = inc.fase ? (inc.danniVivi || []).map((x) => [x, inc.combattenti.find((cb) => cb.id === x.su)]).filter(([, cb]) => cb) : [];
     if (!l.length) return '';
+    const fatti = new Set();
+    const insieme = (x) => { // prima riga di un tiro su più bersagli: tutti in un colpo solo
+      const altri = x.g && !fatti.has(x.g) ? l.filter(([y]) => y.g === x.g) : [];
+      fatti.add(x.g);
+      if (altri.length < 2) return '';
+      const cura = x.per === 'cura', b = (modo, testo, cl) => `<button class="btn-piccolo ${cl}" data-azione="inc-vivo-tutti" ${attr} data-g="${esc(x.g)}" data-modo="${modo}">${testo}</button>`;
+      return `<div class="inc-avviso inc-vivo-gruppo"><span>📡 <b>${esc(x.chi)}</b> → <b>${altri.length} bersagli</b> · ${esc(x.etichetta)}</span>
+        ${b('si', cura ? `+${x.q} a tutti` : `−${x.q} a tutti`, 'primario')}${cura ? '' : b('meta', `½ −${Math.floor(x.q / 2)} a tutti`, '')}${b('no', '× Ignora tutti', '')}</div>`;
+    };
     return `<div class="inc-avvisi inc-danni-vivi">${l.map(([x, cb]) => {
       const cura = x.per === 'cura', b = (modo, testo, titolo, cl) => `<button class="btn-piccolo ${cl}" data-azione="inc-vivo-danno" ${attr} data-vd="${esc(x.id)}" data-modo="${modo}" title="${titolo}">${testo}</button>`;
-      return `<div class="inc-avviso"><span>📡 <b>${esc(x.chi)}</b> → <b>${esc(nomeCb(cb))}</b> · ${esc(x.etichetta)}${x.colpito === false ? ' <small class="oltre">attacco mancato</small>' : x.colpito ? ' <small class="cm-piu">colpito</small>' : ''}</span>
+      return `${insieme(x)}<div class="inc-avviso"><span>📡 <b>${esc(x.chi)}</b> → <b>${esc(nomeCb(cb))}</b> · ${esc(x.etichetta)}${x.colpito === false ? ' <small class="oltre">attacco mancato</small>' : x.colpito ? ' <small class="cm-piu">colpito</small>' : ''}</span>
         ${b('si', cura ? `+${x.q} cura` : `−${x.q} danni`, cura ? 'Applica la cura' : 'Applica i danni', 'primario')}${cura ? '' : b('meta', `½ −${Math.floor(x.q / 2)}`, 'Metà danni (tiro salvezza riuscito, resistenza)', '')}
         ${b('no', '×', 'Ignora', '')}</div>`;
     }).join('')}</div>`;
+  }
+  function applicaVivo(inc, x, modo) {
+    inc.danniVivi = (inc.danniVivi || []).filter((y) => y !== x);
+    const cb = inc.combattenti.find((y) => y.id === x.su), q = modo === 'meta' ? Math.floor(x.q / 2) : x.q;
+    if (!cb || modo === 'no') return;
+    const avvisi = dannoCura(inc, cb, x.per === 'cura' ? 1 : -1, q, { tipo: tipoDanno(x.etichetta) });
+    annota(inc, `📡 ${x.chi}: ${q} ${x.per === 'cura' ? 'PF curati a' : 'danni a'} ${nomeCb(cb)} (${x.etichetta}${modo === 'meta' ? ', dimezzati' : ''})`);
+    for (const [t, k] of avvisi) ctx.toast(t, k);
   }
   function lancioDalVivo(c, pgId, l) {
     const inc = c?.incontro;
@@ -2171,13 +2189,14 @@ window.creaTracker = function creaTracker(ctx, scheda) {
       const inc = incontroDi(ctx.campagna(el.dataset.camp));
       const x = (inc.danniVivi || []).find((y) => y.id === el.dataset.vd);
       if (!x) return;
-      inc.danniVivi = inc.danniVivi.filter((y) => y !== x);
-      const cb = inc.combattenti.find((y) => y.id === x.su), q = el.dataset.modo === 'meta' ? Math.floor(x.q / 2) : x.q;
-      if (cb && el.dataset.modo !== 'no') {
-        const avvisi = dannoCura(inc, cb, x.per === 'cura' ? 1 : -1, q, { tipo: tipoDanno(x.etichetta) });
-        annota(inc, `📡 ${x.chi}: ${q} ${x.per === 'cura' ? 'PF curati a' : 'danni a'} ${nomeCb(cb)} (${x.etichetta}${el.dataset.modo === 'meta' ? ', dimezzati' : ''})`);
-        for (const [t, k] of avvisi) ctx.toast(t, k);
-      }
+      applicaVivo(inc, x, el.dataset.modo);
+      ctx.salva();
+      ctx.render();
+    },
+    // Tutti i bersagli dello stesso tiro; chi è stato mancato dall'attacco resta da decidere a mano
+    'inc-vivo-tutti'(el) {
+      const inc = incontroDi(ctx.campagna(el.dataset.camp)), modo = el.dataset.modo;
+      for (const x of (inc.danniVivi || []).filter((y) => y.g && y.g === el.dataset.g && (modo === 'no' || y.colpito !== false))) applicaVivo(inc, x, modo);
       ctx.salva();
       ctx.render();
     },

@@ -2645,6 +2645,10 @@ button.pf-cr-num:hover { background: rgba(212, 166, 74, .16); }
 .lb-gruppo { margin: 12px 0 6px; }
 button.lb-uno { text-align: left; min-height: 42px; }
 button.lb-uno.acceso { border-color: var(--oro); }
+.lb-tasti { flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.lb-tasti .btn-piccolo { min-height: 40px; }
+.lb-tasti.lb-manca { outline: 2px solid var(--oro); outline-offset: 4px; border-radius: 8px; }
+.inc-vivo-gruppo { border-left: 3px solid var(--oro); }
 @media print { #dv-bersaglio { display: none; } }
 #scambio-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .rv-riga { display: flex; align-items: center; gap: 6px; }

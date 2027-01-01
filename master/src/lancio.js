@@ -40,10 +40,25 @@
   // Combattenti divisi per parte: prima chi sta con i giocatori, poi nemici e sconosciuti (un master con una versione vecchia non dice la parte)
   function gruppi(possibili, voce) {
     const g = [['🛡 Alleati', possibili.filter((x) => x.parte === 'alleato')], [possibili.some((x) => x.parte) ? '👹 Nemici e sconosciuti' : 'Combattenti', possibili.filter((x) => x.parte !== 'alleato')]];
-    return g.filter(([, l]) => l.length).map(([titolo, l]) => `<h4 class="lb-gruppo">${titolo}</h4><div class="riv-griglia lb-griglia">${l.map(voce).join('')}</div>`).join('');
+    return g.filter(([, l]) => l.length).map(([titolo, l]) => `<h4 class="lb-gruppo">${titolo}</h4><div class="riv-griglia lb-griglia" data-lb-gruppo="${l[0].parte === 'alleato' ? 'alleati' : 'nemici'}">${l.map(voce).join('')}</div>`).join('');
+  }
+  // Tasti che scelgono un gruppo intero in un colpo solo. Chi è a terra conta tra gli alleati (va curato), non tra i nemici
+  const delGruppo = (possibili, quale) => possibili.filter((x) => (quale === 'tutti' ? true : quale === 'alleati' ? x.parte === 'alleato' : x.parte !== 'alleato' && !x.giu));
+  function tastiGruppo(possibili, conMe = false, tutti = true) {
+    const parti = possibili.some((x) => x.parte), na = delGruppo(possibili, 'alleati').length + (conMe ? 1 : 0), nn = delGruppo(possibili, 'nemici').length;
+    const t = (k, testo, q) => `<button type="button" class="btn-piccolo" data-lb-tutti="${k}" title="Sceglie tutto il gruppo; premuto di nuovo lo toglie">${testo} (${q})</button>`;
+    return `<div class="pf-riga lb-tasti">${parti && na ? t('alleati', '🛡 Tutti gli alleati', na) : ''}${parti && nn ? t('nemici', '👹 Tutti i nemici', nn) : ''}${tutti || !parti ? t('tutti', 'Tutti', possibili.length + (conMe ? 1 : 0)) : ''}</div>`;
+  }
+  // Spunta il gruppo; se era già tutto spuntato lo toglie
+  function spuntaGruppo(ov, possibili, quale) {
+    const ids = new Set(delGruppo(possibili, quale).map((x) => x.id));
+    if (quale !== 'nemici') ids.add('io');
+    const c = [...ov.querySelectorAll('input[name=lb-bersaglio]')].filter((x) => ids.has(x.value)), si = c.some((x) => !x.checked);
+    for (const x of c) x.checked = si;
   }
   // Bersaglio di un attacco (uno solo: basta toccarlo) o di danni e cure (anche più d'uno). fatto(ids): [] = senza bersaglio
-  function scegli(ctx, { titolo, nota = '', possibili, mio = '', scelti = [], molti = false }, fatto) {
+  // modi: [[valore, testo], …] = un tasto di conferma per ognuno (es. cura o danni); il valore è il secondo parametro di fatto
+  function scegli(ctx, { titolo, nota = '', possibili, mio = '', scelti = [], molti = false, modi = [['', 'Conferma']] }, fatto) {
     const { esc, norm } = ctx;
     document.getElementById('st-overlay')?.remove();
     const sono = (x) => norm(x.nome) === norm(mio);
@@ -54,16 +69,27 @@
     ov.id = 'st-overlay';
     ov.innerHTML = `<div class="info-box ia-box" role="dialog" aria-label="${esc(titolo)}">
       <div class="info-testa"><h2>🎯 ${esc(titolo)}</h2><button class="btn-x" data-lb-fai="annulla" title="Annulla">×</button></div>
-      <div class="info-corpo">${nota ? `<p class="muto">${esc(nota)}</p>` : ''}${gruppi(possibili, voce)}
-        <div class="pf-piede">${molti ? '<button class="primario" data-lb-fai="ok">Conferma</button>' : ''}<button data-lb-fai="nessuno">Senza bersaglio</button></div></div></div>`;
+      <div class="info-corpo">${nota ? `<p class="muto">${esc(nota)}</p>` : ''}${tastiGruppo(possibili, false, molti)}${gruppi(possibili, voce)}
+        <div class="pf-piede">${molti ? modi.map(([v, testo], i) => `<button class="${i ? '' : 'primario'}" data-lb-fai="ok" data-modo="${esc(v)}">${esc(testo)}</button>`).join('') : ''}<button data-lb-fai="nessuno">Senza bersaglio</button></div></div></div>`;
     ov.addEventListener('click', (e) => {
+      const gruppo = e.target.closest('[data-lb-tutti]')?.dataset.lbTutti;
+      if (gruppo) {
+        e.stopPropagation();
+        if (molti) { ov.querySelector('.lb-manca')?.classList.remove('lb-manca'); spuntaGruppo(ov, possibili, gruppo); return; }
+        ov.remove();
+        fatto(delGruppo(possibili, gruppo).map((x) => x.id).slice(0, 20));
+        return;
+      }
       const uno = e.target.closest('[data-lb]')?.dataset.lb, fai = e.target === ov ? 'annulla' : e.target.closest('[data-lb-fai]')?.dataset.lbFai;
       if (!uno && !fai) return;
       e.stopPropagation();
       const ids = uno ? [uno] : fai === 'ok' ? [...ov.querySelectorAll('input:checked')].map((x) => x.value) : [];
+      // «Conferma» senza nessuno spuntato: si resta qui (per rinunciare c'è «Senza bersaglio»)
+      if (fai === 'ok' && !ids.length) { ov.querySelector('.lb-tasti')?.classList.add('lb-manca'); return; }
       ov.remove();
-      if (fai !== 'annulla') fatto(ids);
+      if (fai !== 'annulla') fatto(ids, e.target.closest('[data-modo]')?.dataset.modo || '');
     });
+    ov.addEventListener('change', () => ov.querySelector('.lb-manca')?.classList.remove('lb-manca'));
     document.body.appendChild(ov);
   }
 
@@ -71,7 +97,7 @@
   function apri(ctx, p, { nome, azione, dataset, possibili, raggio = '', durataTesto = '', io = false }) {
     const { esc, norm } = ctx;
     document.getElementById('st-overlay')?.remove();
-    const mio = norm(p.nome || '');
+    const mio = norm(p.nome || ''), altri = possibili.filter((x) => norm(x.nome) !== mio);
     const voce = (id, n, sel) => `<label class="riv lb-voce"><input type="checkbox" name="lb-bersaglio" value="${esc(id)}" ${sel ? 'checked' : ''}> ${esc(n)}</label>`;
     const ov = document.createElement('div');
     ov.id = 'st-overlay';
@@ -79,18 +105,25 @@
       <div class="info-testa"><h2>✨ ${esc(nome)}</h2><button class="btn-x" data-azione="lancio-chiudi" title="Annulla">×</button></div>
       <div class="info-corpo">
         <p class="muto">Su chi lo lanci? Il master lo vede nel tracker e l'azione compare sullo schermo del tavolo.${raggio ? ` Gittata: ${esc(raggio)}.` : ''}${durataTesto ? ` Dura ${esc(durataTesto)}.` : ''}</p>
+        ${tastiGruppo(altri, true)}
         <div class="riv-griglia lb-griglia">${voce('io', `${p.nome || 'Me stesso'} (me)`, io)}</div>
-        ${gruppi(possibili.filter((x) => norm(x.nome) !== mio), (x) => voce(x.id, x.nome, false))}
+        ${gruppi(altri, (x) => voce(x.id, x.nome, false))}
         <div class="pf-piede"><button class="primario" data-azione="lancio-ok">✨ Lancia</button>
-          <button class="btn-piccolo" data-azione="lancio-tutti" title="Spunta tutti i combattenti">Tutti</button>
           <button class="btn-piccolo" data-azione="lancio-ok" data-nessuno="1" title="Per esempio su un punto o su un oggetto">Senza bersaglio</button>
           <button data-azione="lancio-chiudi">Annulla</button></div>
       </div></div>`;
     ov.lancio = { azione, dataset: { ...dataset } };
     document.body.appendChild(ov);
-    ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
     // «Me stesso» proposto dall'app lascia il posto al primo bersaglio scelto; se lo spunta il giocatore, resta
     let proposto = io;
+    ov.addEventListener('click', (e) => {
+      if (e.target === ov) { ov.remove(); return; }
+      const gruppo = e.target.closest('[data-lb-tutti]')?.dataset.lbTutti;
+      if (!gruppo) return;
+      if (proposto && gruppo === 'nemici') ov.querySelector('input[value="io"]').checked = false;
+      proposto = false;
+      spuntaGruppo(ov, altri, gruppo);
+    });
     ov.addEventListener('change', (e) => {
       const me = ov.querySelector('input[value="io"]');
       if (proposto && e.target !== me && e.target.checked && me) me.checked = false;
@@ -100,7 +133,6 @@
   // Azioni della finestra; «tutte» è l'elenco delle azioni dell'app, «toast» il suo avviso
   const azioni = (tutte, toast) => ({
     'lancio-chiudi'() { document.getElementById('st-overlay')?.remove(); },
-    'lancio-tutti'() { for (const x of document.querySelectorAll('#st-overlay input[name=lb-bersaglio]')) x.checked = true; },
     'lancio-ok'(el) {
       const ov = document.getElementById('st-overlay');
       if (!ov?.lancio) return;

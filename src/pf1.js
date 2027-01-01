@@ -8791,16 +8791,22 @@ window.creaPF1 = function creaPF1(ctx) {
       ${righe}${oracoloVita(d) && !(d.oracolo.rivelazioni || []).includes('Incanalare') ? `<div class="pf-riga"><span class="muto">Il Mistero della Vita permette di incanalare con la rivelazione «Incanalare», non ancora scelta.</span>
         <button class="btn-piccolo" data-azione="pf1-rivelazione" data-id="${id}" data-nome="Incanalare">+ Prendi Incanalare</button></div>` : ''}`;
   }
-  function usaEnergia(p, chiave, modo) {
+  function usaEnergia(p, chiave, modo, scelto = false) {
     const d = dati(p);
     const r = risorseDivine(d, calcola(p, ctx.regDi(p))).find((x) => x.chiave === chiave);
     if (!r) return;
     const costo = modo === 'incanala' ? 2 : 1;
     if (r.usati + costo > r.usi) { ctx.toast(`${esc(r.nome)}: usi esauriti per oggi`, 'errore'); return; }
-    d.energia.usati[chiave] = r.usati + costo;
     const dadi = modo === 'incanala' ? r.incanalaDa.dadi : r.dadi;
     const nome = modo === 'incanala' ? r.incanalaDa.nome : r.nome;
     const tipo = tipoEnergia(d);
+    // Scheda collegata al master: prima si sceglie su chi, poi si spende l'uso
+    if (!scelto) {
+      const modi = [['cura', '💚 Cura'], ['danni', '💥 Danni']], cd = modo === 'incanala' ? r.incanalaDa.cd : r.cd;
+      if (tipo === 'negativa' || chiave === 'incanalareMorte') modi.reverse();
+      if (ctx.chiediBersagli?.(p, { titolo: nome, modi, nota: `${dadi}d6 di energia ${tipo}: ${tipo === 'positiva' ? 'cura i vivi o ferisce i non morti' : 'ferisce i vivi o cura i non morti'}. Scegli su chi vale${cd ? `; chi è ferito tira Volontà CD ${cd} per dimezzare` : ''}.` }, () => usaEnergia(p, chiave, modo, true))) return;
+    }
+    d.energia.usati[chiave] = r.usati + costo;
     ctx.salva();
     ctx.eseguiTiro(`${dadi}d6`, `${p.nome} · ${nome}${r.incanala || modo === 'incanala' ? ' (' + tipo + ')' : ''}`);
     ctx.render();

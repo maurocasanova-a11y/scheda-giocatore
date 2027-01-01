@@ -2767,6 +2767,7 @@
     toast: (h, t, extra) => toast(h, t, extra),
     padroneDi: (id) => S.personaggi.find((p) => p.pf1?.compagni?.some?.((x) => x.id === id)), // di chi è un compagno nel tracker
     // Scheda collegata a uno scontro dal vivo: i combattenti visibili sullo schermo del tavolo (bersagli degli incantesimi)
+    chiediBersagli: (p, o, fatto) => chiediBersagli(p, o, fatto),
     bersagliDalVivo: () => bersagliDalVivo(),
     eseguiTiro: (e, et, o) => eseguiTiro(e, et, o),
     personaggio: (id) => personaggio(id),
@@ -4211,8 +4212,9 @@
     if (!dvG.codice || dvG.tiriPrivati || !dvAttivo()) return;
     const t = window.TiriVivo.confeziona(tiro, personaggio(dvG.pgId)?.nome);
     if (!t) return;
-    const per = window.TiriVivo.perCosa(dvG.chiaveTiro || '', tiro.etichetta, tiro.espr);
-    const su = per && bersagliDalVivo() ? bersagliTiro(dvG.chiaveTiro).filter((id) => id !== '-') : [];
+    const mira = dvG.mira; // scelti apposta per questo tiro (incanalare energia)
+    const per = mira ? mira.per : window.TiriVivo.perCosa(dvG.chiaveTiro || '', tiro.etichetta, tiro.espr);
+    const su = mira ? mira.ids : per && bersagliDalVivo() ? bersagliTiro(dvG.chiaveTiro).filter((id) => id !== '-') : [];
     if (su.length) Object.assign(t, { per, bersagli: su });
     const codice = dvG.codice;
     DV.mioUid().then((io) => DV.aggiungi(`sessioni/${codice}/eventi`, { uid: io, testo: window.TiriVivo.riga(t).slice(0, 480), t: DV.ORA, tiro: t })).catch(() => {});
@@ -4228,10 +4230,16 @@
     if (!possibili || !dvG.pgId || !personaggio(dvG.pgId)) { el?.remove(); return; }
     if (!el) { el = document.createElement('button'); el.id = 'dv-bersaglio'; el.dataset.azione = 'dv-bersaglio'; el.title = 'Bersaglio dei tuoi attacchi: tocca per cambiarlo'; document.body.appendChild(el); }
     const nomi = (dvG.bersagli || []).map((id) => possibili.find((x) => x.id === id)?.nome).filter(Boolean);
-    el.innerHTML = `🎯 ${nomi.length ? `<b>${esc(nomi.join(', '))}</b>` : dvG.bersagli?.[0] === '-' ? 'senza bersaglio' : 'Scegli il bersaglio'}`;
+    el.innerHTML = `🎯 ${nomi.length ? `<b>${esc(nomi.length > 2 ? `${nomi.length} bersagli` : nomi.join(', '))}</b>` : dvG.bersagli?.[0] === '-' ? 'senza bersaglio' : 'Scegli il bersaglio'}`;
   }
   const scegliBersaglio = (poi) => window.Lancio.scegli({ esc, norm }, { titolo: 'Chi attacchi?', nota: 'Vale per i prossimi attacchi e danni, finché non lo cambi.', possibili: bersagliDalVivo() || [], mio: personaggio(dvG.pgId)?.nome || '', scelti: dvG.bersagli || [] },
     (ids) => { dvG.bersagli = ids.length ? ids : ['-']; aggiornaBersaglio(); poi?.(); });
+  // Potere che vale per più creature (incanalare, imporre le mani): si chiede ogni volta su chi, e se cura o ferisce. false = scheda non collegata a uno scontro
+  function chiediBersagli(p, o, fatto) {
+    if (!dvG.codice || dvG.pgId !== p.id || dvG.tiriPrivati || !bersagliDalVivo()?.length) return false;
+    window.Lancio.scegli({ esc, norm }, { ...o, possibili: bersagliDalVivo(), mio: p.nome, molti: true }, (ids, per) => { dvG.mira = ids.length ? { per, ids } : null; try { fatto(); } finally { dvG.mira = null; } });
+    return true;
+  }
   // I tasti dei dadi delle schede: prima di un attacco senza bersaglio si chiede su chi; di un incantesimo non lanciato da qui, su chi vale
   function conBersaglio(k) {
     const prima = azioni[k];
@@ -4244,7 +4252,8 @@
         window.Lancio.scegli({ esc, norm }, { titolo: nome, nota: 'Su chi vale? Puoi sceglierne più d’uno.', possibili: bersagliDalVivo(), mio: personaggio(dvG.pgId)?.nome || '', molti: true }, (ids) => { dvG.lancio = { nome, ids: ids.length ? ids : ['-'] }; vai(); });
         return undefined;
       }
-      if (!nome && !dvG.bersagli?.length && window.TiriVivo.perCosa(chiave) === 'colpo') { scegliBersaglio(vai); return undefined; }
+      // Con un gruppo intero scelto prima, al nuovo attacco si richiede: di solito si colpisce uno solo
+      if (!nome && dvG.bersagli?.length !== 1 && window.TiriVivo.perCosa(chiave) === 'colpo') { scegliBersaglio(vai); return undefined; }
       return vai();
     };
   }
